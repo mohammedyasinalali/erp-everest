@@ -1,0 +1,27 @@
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Design tool scratch (drafts live here; approved ones are copied to design/)
+.superpowers/
+
+# .NET
+bin/
+obj/
+*.user
+appsettings.*.local.json
+
+# Node / React
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
