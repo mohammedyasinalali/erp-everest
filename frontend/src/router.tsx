@@ -6,7 +6,11 @@ import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
+import PortalCommissionsPage from './pages/portal/PortalCommissionsPage'
+import PortalDocumentsPage from './pages/portal/PortalDocumentsPage'
 import PortalHomePage from './pages/portal/PortalHomePage'
+import PortalInstallmentsPage from './pages/portal/PortalInstallmentsPage'
+import PortalReportPage from './pages/portal/PortalReportPage'
 import AgentProfilePage from './pages/agents/AgentProfilePage'
 import AgentsPage from './pages/agents/AgentsPage'
 
@@ -42,10 +46,10 @@ export const routes: RouteObject[] = [
         element: <PortalLayout />,
         children: [
           { index: true, element: <PortalHomePage /> },
-          { path: 'installments', element: <PlaceholderPage titleKey="portal.nav.installments" /> },
-          { path: 'documents', element: <PlaceholderPage titleKey="portal.nav.documents" /> },
-          { path: 'commissions', element: <PlaceholderPage titleKey="portal.nav.commissions" /> },
-          { path: 'report', element: <PlaceholderPage titleKey="portal.nav.report" /> },
+          { path: 'installments', element: <PortalInstallmentsPage /> },
+          { path: 'documents', element: <PortalDocumentsPage /> },
+          { path: 'commissions', element: <PortalCommissionsPage /> },
+          { path: 'report', element: <PortalReportPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

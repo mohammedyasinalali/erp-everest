@@ -5,7 +5,7 @@ import LanguageSwitcher from '../components/LanguageSwitcher'
 import UserCard from '../components/UserCard'
 import styles from './Shell.module.css'
 
-export type NavItem = { to: string; key: string; end?: boolean }
+export type NavItem = { to: string; key: string; end?: boolean; badge?: number }
 
 export function NavGroup({ title, items }: { title?: string; items: NavItem[] }) {
   const { t } = useTranslation()
@@ -20,6 +20,11 @@ export function NavGroup({ title, items }: { title?: string; items: NavItem[] })
           className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}
         >
           {t(item.key)}
+          {!!item.badge && (
+            <span className={styles.badge} aria-label={t('portal.nav.badge', { count: item.badge })}>
+              {item.badge}
+            </span>
+          )}
         </NavLink>
       ))}
     </>

@@ -70,11 +70,53 @@
       "installments": "Installments",
       "documents": "Documents",
       "commissions": "Commissions",
-      "report": "Report"
+      "report": "Report",
+      "badge_one": "{{count}} without a receipt",
+      "badge_other": "{{count}} without a receipt"
     },
     "home": {
       "greeting": "Hello {{name}}",
-      "subtitle": "Everything about your students and your account with Everest"
+      "subtitle": "Everything about your students and your account with Everest",
+      "missingNote": "Due installments without a receipt",
+      "commissions": "Commissions owed to you",
+      "students": "Your students",
+      "installmentsText": "Your students' tuition installments and each payment's receipt",
+      "documentsText": "Your contract, receipts and papers",
+      "commissionsText": "Your commission for each student you enrolled",
+      "reportText": "Your activity with the company since your contract started",
+      "withoutReceipt_one": "{{count}} without receipt",
+      "withoutReceipt_other": "{{count}} without receipt",
+      "missingDocs_one": "{{count}} paper missing",
+      "missingDocs_other": "{{count}} papers missing",
+      "dueAmount": "{{amount}} due"
+    },
+    "installments": {
+      "subtitle": "Installments are paid to the university by bank transfer. After paying, upload the receipt here so we can confirm it.",
+      "banner_one": "You have {{count}} due installment without an accepted receipt yet.",
+      "banner_other": "You have {{count}} due installments without an accepted receipt yet.",
+      "upload": "Upload receipt",
+      "reupload": "Upload again",
+      "none": "Your students have no installments yet."
+    },
+    "documents": {
+      "subtitle": "All the papers between you and the company in one place",
+      "explainer": "Upload your papers here. Contracts and payout receipts come from the company.",
+      "bankNeeded": "Needed to pay your commissions",
+      "fromCompany": "Provided by the company",
+      "download": "Download"
+    },
+    "commissions": {
+      "subtitle": "Your commission for each student you enrolled with us",
+      "due": "Owed to you",
+      "students_one": "{{count}} student",
+      "students_other": "{{count}} students",
+      "paid": "Paid to you",
+      "sinceStart": "Since your contract started",
+      "last": "Last payment",
+      "paidPill": "Paid"
+    },
+    "report": {
+      "subtitle": "Your activity with the company since your contract started"
     }
   },
   "agents": {
@@ -228,6 +270,33 @@
     "newStudents": "New students",
     "receipts": "Receipts",
     "commissions": "Commissions",
-    "none": "No activity yet."
+    "none": "No activity yet.",
+    "you": {
+      "totalCommissions": "Your total commissions",
+      "students": "Students you enrolled"
+    }
+  },
+  "upload": {
+    "title": "Upload receipt",
+    "installment": "Installment",
+    "paidOn": "Date paid at the bank",
+    "amount": "Amount paid",
+    "currency": "Currency",
+    "choose": "Choose a file",
+    "orDrag": "or drag it here",
+    "change": "Change file",
+    "hint": "PDF or image, up to 10 MB",
+    "submit": "Upload receipt",
+    "sending": "Uploading…",
+    "errors": {
+      "date": "The payment date must be today or earlier.",
+      "amount": "Enter the amount paid (more than zero, up to two decimals).",
+      "noFile": "Choose the receipt file.",
+      "tooBig": "The file is larger than 10 MB.",
+      "type": "The file must be a PDF or an image.",
+      "exists": "This installment already has a receipt waiting or confirmed. The list has been refreshed.",
+      "invalid": "Some details are invalid. Check the fields and try again.",
+      "network": "The upload didn't go through. Check your connection and try again."
+    }
   }
 }
