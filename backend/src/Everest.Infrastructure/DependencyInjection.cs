@@ -1,3 +1,4 @@
+using Everest.Infrastructure.Files;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +16,9 @@ public static class DependencyInjection
         services.AddDbContext<EverestDbContext>(options => options
             .UseNpgsql(connectionString)
             .UseSnakeCaseNamingConvention());
+
+        var storageRoot = configuration["Storage:Root"] ?? Path.Combine(AppContext.BaseDirectory, "App_Data", "files");
+        services.AddSingleton<IFileStorage>(new LocalFileStorage(storageRoot));
 
         return services;
     }

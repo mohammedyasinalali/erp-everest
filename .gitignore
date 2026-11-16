@@ -8,6 +8,7 @@
 .superpowers/
 
 # .NET
+App_Data/
 bin/
 obj/
 *.user

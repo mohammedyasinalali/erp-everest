@@ -31,6 +31,17 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // PostgreSQL timestamptz only accepts UTC values; store every DateTimeOffset as UTC,
+        // whatever offset the code used (e.g. Istanbul time +03:00).
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcConverter>();
+    }
+
+    private sealed class UtcConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, DateTimeOffset>(
+        value => value.ToUniversalTime(),
+        value => value);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

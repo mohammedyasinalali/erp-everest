@@ -23,6 +23,9 @@ internal static class ClaimsPrincipalExtensions
     public static Guid? AgentId(this System.Security.Claims.ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirst(EverestClaims.AgentId)?.Value, out var id) ? id : null;
 
+    public static Guid UserId(this System.Security.Claims.ClaimsPrincipal user) =>
+        Guid.Parse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+
     public static bool IsStaff(this System.Security.Claims.ClaimsPrincipal user) =>
         user.IsInRole(Roles.Admin) || user.IsInRole(Roles.Staff);
 }
