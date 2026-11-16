@@ -100,6 +100,9 @@ public class AgentsTests(ApiFactory factory)
         var byName = await GetAsync<List<AgentListItem>>(admin, $"/api/agents?search={Uri.EscapeDataString(scenario.AgentName)}");
         Assert.Equal(scenario.AgentId, Assert.Single(byName).Id);
 
+        // An unknown filter is the caller's mistake, not a server error.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/agents?filter=Bogus")).StatusCode);
+
         // Wildcards in the search box are treated as text, not patterns.
         Assert.Empty(await GetAsync<List<AgentListItem>>(admin, "/api/agents?search=%25%25%25"));
     }
