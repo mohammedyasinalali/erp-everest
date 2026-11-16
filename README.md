@@ -59,6 +59,14 @@ dotnet run --project src/Everest.Api
 - `GET /api/health/ready`: the API can reach the database.
 - `GET /openapi/v1.json`: OpenAPI document (Development only).
 
+On first start in Development, the API applies migrations and creates an admin account:
+
+| Email | Password |
+|---|---|
+| `admin@everest.local` | `everest-dev-admin1` |
+
+These are development-only values from `appsettings.Development.json`. In production, set `Seed__Admin__Email`, `Seed__Admin__Password` and `Seed__Admin__FullName` as environment variables for the first start, then change the password after signing in.
+
 **3. Frontend** (runs on http://localhost:5173 and proxies `/api` to the backend)
 
 ```bash
@@ -73,13 +81,30 @@ npm run dev
 cd backend && dotnet test
 ```
 
-`Everest.Infrastructure.Tests` runs against a real PostgreSQL. Start it first with `docker compose up -d`. The tests create and drop their own `everest_test` database. To point them at another server, set `EVEREST_TEST_DATABASE`.
+`Everest.Infrastructure.Tests` and `Everest.Api.Tests` run against a real PostgreSQL. Start it first with `docker compose up -d`. The tests create and drop their own databases (`everest_test` and `everest_api_test`). To point them at another server, set `EVEREST_TEST_DATABASE`.
 
 ```bash
 cd frontend && npm run lint && npm test && npm run build
 ```
 
 CI runs the same checks on every push and pull request (`.github/workflows/ci.yml`).
+
+## Authentication
+
+- Cookie-based sign-in (ASP.NET Core Identity). The `everest.auth` cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` outside Development. Sessions last 8 hours with sliding renewal, or longer with "keep me signed in".
+- Roles: `Admin`, `Staff`, `Agent`. Every API endpoint requires a signed-in user unless it's explicitly public (health checks, login).
+- Agents sign in to the agent portal (`/portal`); staff and admins use the main app.
+- Protections: account lockout after 5 wrong passwords (15 minutes), at most 10 login attempts per minute per IP, and the same error for a wrong email and a wrong password. Deactivating a user or suspending an agent blocks sign-in, and deactivating a user also ends their existing sessions within a minute.
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST /api/auth/login` | anyone | Sign in |
+| `POST /api/auth/logout` | anyone | Sign out |
+| `GET /api/auth/me` | signed in | Current user |
+| `POST /api/auth/change-password` | signed in | Change own password |
+| `GET /api/users` | Admin | List accounts |
+| `POST /api/users` | Admin | Create an account (agent accounts need `agentId`) |
+| `POST /api/users/{id}/deactivate` · `/activate` | Admin | Block or unblock an account |
 
 ## Database migrations
 

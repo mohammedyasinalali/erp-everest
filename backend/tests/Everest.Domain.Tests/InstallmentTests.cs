@@ -7,6 +7,8 @@ public class InstallmentTests
 {
     private static readonly DateOnly DueOn = new(2026, 10, 1);
 
+    private static readonly Guid Reviewer = Guid.NewGuid();
+
     private static Installment NewInstallment() =>
         TestData.Enrollment().AddInstallment(TestData.Usd(1600), DueOn);
 
@@ -42,7 +44,7 @@ public class InstallmentTests
     {
         var installment = NewInstallment();
         var receipt = installment.SubmitReceipt(DueOn, TestData.Usd(1600), TestData.File(), TestData.Now);
-        receipt.Confirm(TestData.Now.AddHours(1));
+        receipt.Confirm(Reviewer, TestData.Now.AddHours(1));
         Assert.Equal(InstallmentStatus.Confirmed, installment.StatusOn(DueOn));
         Assert.Equal(TestData.Now.AddHours(1), receipt.ReviewedAt);
     }
@@ -53,8 +55,8 @@ public class InstallmentTests
         var installment = NewInstallment();
         var first = installment.SubmitReceipt(DueOn, TestData.Usd(1600), TestData.File(), TestData.Now);
 
-        Assert.Throws<DomainException>(() => first.Reject(" ", TestData.Now));
-        first.Reject("الصورة مو واضحة", TestData.Now.AddHours(1));
+        Assert.Throws<DomainException>(() => first.Reject(" ", Reviewer, TestData.Now));
+        first.Reject("الصورة مو واضحة", Reviewer, TestData.Now.AddHours(1));
         Assert.Equal(InstallmentStatus.Rejected, installment.StatusOn(DueOn));
 
         installment.SubmitReceipt(DueOn, TestData.Usd(1600), TestData.File(), TestData.Now.AddHours(2));
@@ -70,7 +72,7 @@ public class InstallmentTests
         Assert.Throws<DomainException>(() =>
             installment.SubmitReceipt(DueOn, TestData.Usd(1600), TestData.File(), TestData.Now));
 
-        receipt.Confirm(TestData.Now);
+        receipt.Confirm(Reviewer, TestData.Now);
         Assert.Throws<DomainException>(() =>
             installment.SubmitReceipt(DueOn, TestData.Usd(1600), TestData.File(), TestData.Now));
     }
@@ -79,9 +81,9 @@ public class InstallmentTests
     public void A_receipt_can_only_be_reviewed_once()
     {
         var receipt = NewInstallment().SubmitReceipt(DueOn, TestData.Usd(1600), TestData.File(), TestData.Now);
-        receipt.Confirm(TestData.Now);
-        Assert.Throws<DomainException>(() => receipt.Confirm(TestData.Now));
-        Assert.Throws<DomainException>(() => receipt.Reject("late", TestData.Now));
+        receipt.Confirm(Reviewer, TestData.Now);
+        Assert.Throws<DomainException>(() => receipt.Confirm(Reviewer, TestData.Now));
+        Assert.Throws<DomainException>(() => receipt.Reject("late", Reviewer, TestData.Now));
     }
 
     [Fact]

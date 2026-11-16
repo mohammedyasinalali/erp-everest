@@ -1,16 +1,16 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Everest.Api.Tests;
 
-public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+[Collection(ApiCollection.Name)]
+public class HealthEndpointTests(ApiFactory factory)
 {
-    [Fact]
-    public async Task Liveness_returns_ok_without_database()
+    [Theory]
+    [InlineData("/api/health")]
+    [InlineData("/api/health/ready")]
+    public async Task Health_checks_are_public(string url)
     {
-        var client = factory.CreateClient();
-
-        var response = await client.GetAsync("/api/health");
+        var response = await factory.CreateClient().GetAsync(url);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());

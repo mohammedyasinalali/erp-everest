@@ -25,6 +25,9 @@ public class PaymentReceipt : Entity
 
     public DateTimeOffset? ReviewedAt { get; private set; }
 
+    /// <summary>The staff user who confirmed or rejected the receipt.</summary>
+    public Guid? ReviewedById { get; private set; }
+
     public string? RejectionReason { get; private set; }
 
     private PaymentReceipt()
@@ -47,18 +50,20 @@ public class PaymentReceipt : Entity
         SubmittedAt = submittedAt;
     }
 
-    public void Confirm(DateTimeOffset reviewedAt)
+    public void Confirm(Guid reviewerId, DateTimeOffset reviewedAt)
     {
         EnsurePending();
         Status = ReceiptStatus.Confirmed;
+        ReviewedById = reviewerId;
         ReviewedAt = reviewedAt;
     }
 
-    public void Reject(string reason, DateTimeOffset reviewedAt)
+    public void Reject(string reason, Guid reviewerId, DateTimeOffset reviewedAt)
     {
         EnsurePending();
         RejectionReason = Guard.Required(reason, "Rejection reason");
         Status = ReceiptStatus.Rejected;
+        ReviewedById = reviewerId;
         ReviewedAt = reviewedAt;
     }
 

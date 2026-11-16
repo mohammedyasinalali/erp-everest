@@ -1,0 +1,31 @@
+using Everest.Domain.Agents;
+using Microsoft.AspNetCore.Identity;
+
+namespace Everest.Infrastructure.Identity;
+
+/// <summary>A login account. Agent accounts are linked to exactly one <see cref="Agent"/>.</summary>
+public class ApplicationUser : IdentityUser<Guid>
+{
+    public ApplicationUser()
+    {
+        Id = Guid.CreateVersion7();
+        SecurityStamp = Guid.NewGuid().ToString();
+    }
+
+    public string FullName { get; set; } = null!;
+
+    /// <summary>Set only for users in the Agent role.</summary>
+    public Guid? AgentId { get; set; }
+
+    public Agent? Agent { get; set; }
+
+    /// <summary>Deactivated users cannot sign in. Accounts are never deleted, to keep history intact.</summary>
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>ar, en or tr.</summary>
+    public string PreferredLanguage { get; set; } = "ar";
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? LastSignInAt { get; set; }
+}

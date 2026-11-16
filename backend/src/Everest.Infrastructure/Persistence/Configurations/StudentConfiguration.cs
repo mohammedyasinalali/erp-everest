@@ -1,4 +1,5 @@
 using Everest.Domain.Students;
+using Everest.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -51,15 +52,20 @@ internal sealed class PaymentReceiptConfiguration : IEntityTypeConfiguration<Pay
 {
     public void Configure(EntityTypeBuilder<PaymentReceipt> builder)
     {
-        builder.ToTable("payment_receipts", t => t.HasCheckConstraint(
-            "ck_payment_receipts_rejection_reason",
-            "status <> 'Rejected' OR rejection_reason IS NOT NULL"));
+        builder.ToTable("payment_receipts", t =>
+        {
+            t.HasCheckConstraint("ck_payment_receipts_rejection_reason", "status <> 'Rejected' OR rejection_reason IS NOT NULL");
+            t.HasCheckConstraint(
+                "ck_payment_receipts_review",
+                "(status = 'Pending') = (reviewed_at IS NULL AND reviewed_by_id IS NULL)");
+        });
         builder.MapMoney(r => r.AmountPaid, "amount_paid");
         builder.Property(r => r.Status).HasEnumAsString();
         builder.Property(r => r.RejectionReason).HasMaxLength(500);
         builder.HasOne(r => r.File).WithMany().HasForeignKey(r => r.FileId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(r => r.FileId).IsUnique();
         builder.HasIndex(r => r.Status);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReviewedById).OnDelete(DeleteBehavior.Restrict);
 
         // At most one live (pending or confirmed) receipt per installment; rejected ones are kept as history.
         builder.HasIndex(r => r.InstallmentId)

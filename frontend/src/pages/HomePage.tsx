@@ -1,35 +1,36 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { apiGet } from '../lib/api'
+import { useAuth } from '../auth/context'
+import { api } from '../lib/api'
 
-type ApiState = 'checking' | 'ok' | 'down'
+type ServerState = 'checking' | 'ok' | 'down'
 
 export default function HomePage() {
   const { t } = useTranslation()
-  const [api, setApi] = useState<ApiState>('checking')
+  const { state } = useAuth()
+  const [server, setServer] = useState<ServerState>('checking')
 
   useEffect(() => {
     const controller = new AbortController()
-    apiGet('/health/ready', { signal: controller.signal })
-      .then((res) => setApi(res.ok ? 'ok' : 'down'))
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted) setApi('down')
-        return err
+    api
+      .get('/health/ready', { signal: controller.signal })
+      .then(() => setServer('ok'))
+      .catch(() => {
+        if (!controller.signal.aborted) setServer('down')
       })
     return () => controller.abort()
   }, [])
 
-  const label = { checking: t('home.apiChecking'), ok: t('home.apiOk'), down: t('home.apiDown') }[api]
+  const label = { checking: t('home.apiChecking'), ok: t('home.apiOk'), down: t('home.apiDown') }[server]
+  const color = server === 'ok' ? 'var(--green)' : server === 'down' ? 'var(--orange)' : undefined
 
   return (
     <>
-      <h1>{t('home.title')}</h1>
+      <h1>{t('home.greeting', { name: state.user?.fullName ?? '' })}</h1>
       <p className="muted">{t('home.subtitle')}</p>
       <section className="card">
         <h2>{t('home.apiStatus')}</h2>
-        <p style={{ margin: 0, color: api === 'ok' ? 'var(--green)' : api === 'down' ? 'var(--orange)' : undefined }}>
-          {label}
-        </p>
+        <p style={{ margin: 0, color }}>{label}</p>
       </section>
     </>
   )
