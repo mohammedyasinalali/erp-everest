@@ -1,0 +1,35 @@
+{
+  "nav": {
+    "work": "İş",
+    "home": "Ana sayfa",
+    "tasks": "Görevler",
+    "management": "Yönetim",
+    "agents": "Acenteler",
+    "employees": "Çalışanlar",
+    "documents": "Belgeler",
+    "comingSoon": "Yakında",
+    "finance": "Finans",
+    "admissions": "Kabuller",
+    "sales": "Satış",
+    "marketing": "Pazarlama",
+    "it": "BT",
+    "system": "Sistem",
+    "settings": "Ayarlar"
+  },
+  "common": {
+    "soon": "Yakında",
+    "notFound": "Sayfa bulunamadı",
+    "backHome": "Ana sayfaya dön"
+  },
+  "home": {
+    "title": "Everest ERP'ye hoş geldiniz",
+    "subtitle": "Proje hazır. Ekranlar tek tek oluşturulacak.",
+    "apiStatus": "Sunucu durumu",
+    "apiChecking": "Kontrol ediliyor…",
+    "apiOk": "Çalışıyor",
+    "apiDown": "Bağlı değil"
+  },
+  "placeholder": {
+    "underConstruction": "Bu sayfa yapım aşamasında."
+  }
+}

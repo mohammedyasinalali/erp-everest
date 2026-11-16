@@ -1,0 +1,35 @@
+{
+  "nav": {
+    "work": "العمل",
+    "home": "الرئيسية",
+    "tasks": "المهام",
+    "management": "الإدارة",
+    "agents": "الوكلاء",
+    "employees": "الموظفين",
+    "documents": "المستندات",
+    "comingSoon": "قريباً",
+    "finance": "المالية",
+    "admissions": "القبولات",
+    "sales": "المبيعات",
+    "marketing": "التسويق",
+    "it": "IT",
+    "system": "النظام",
+    "settings": "الإعدادات"
+  },
+  "common": {
+    "soon": "قريباً",
+    "notFound": "الصفحة مو موجودة",
+    "backHome": "رجوع للرئيسية"
+  },
+  "home": {
+    "title": "أهلاً بك في Everest ERP",
+    "subtitle": "المشروع جاهز للبدء. الشاشات رح تنبنى وحدة وحدة.",
+    "apiStatus": "حالة الخادم",
+    "apiChecking": "عم نتأكد…",
+    "apiOk": "شغّال",
+    "apiDown": "مو متصل"
+  },
+  "placeholder": {
+    "underConstruction": "هالصفحة لسا قيد البناء."
+  }
+}

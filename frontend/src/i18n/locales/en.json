@@ -1,0 +1,35 @@
+{
+  "nav": {
+    "work": "Work",
+    "home": "Home",
+    "tasks": "Tasks",
+    "management": "Management",
+    "agents": "Agents",
+    "employees": "Employees",
+    "documents": "Documents",
+    "comingSoon": "Coming soon",
+    "finance": "Finance",
+    "admissions": "Admissions",
+    "sales": "Sales",
+    "marketing": "Marketing",
+    "it": "IT",
+    "system": "System",
+    "settings": "Settings"
+  },
+  "common": {
+    "soon": "Soon",
+    "notFound": "Page not found",
+    "backHome": "Back to home"
+  },
+  "home": {
+    "title": "Welcome to Everest ERP",
+    "subtitle": "The project is ready. Screens will be built one by one.",
+    "apiStatus": "Server status",
+    "apiChecking": "Checking…",
+    "apiOk": "Online",
+    "apiDown": "Not connected"
+  },
+  "placeholder": {
+    "underConstruction": "This page is under construction."
+  }
+}
