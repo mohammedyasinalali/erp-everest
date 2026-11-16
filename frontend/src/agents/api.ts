@@ -1,0 +1,129 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../lib/api'
+import type {
+  AgentDocumentRow,
+  AgentDocuments,
+  AgentListFilter,
+  AgentListItem,
+  AgentProfile,
+  AgentReport,
+  AgentsSummary,
+  CommissionRow,
+  InstallmentRow,
+  SaveAgentRequest,
+} from './types'
+
+export const agentKeys = {
+  all: ['agents'] as const,
+  list: (filter: AgentListFilter, search: string) => ['agents', 'list', filter, search] as const,
+  summary: ['agents', 'summary'] as const,
+  detail: (id: string) => ['agents', id] as const,
+  tab: (id: string, tab: string) => ['agents', id, tab] as const,
+}
+
+export function useAgents(filter: AgentListFilter, search: string) {
+  const params = new URLSearchParams({ filter })
+  if (search.trim()) params.set('search', search.trim())
+  return useQuery({
+    queryKey: agentKeys.list(filter, search.trim()),
+    queryFn: ({ signal }) => api.get<AgentListItem[]>(`/agents?${params}`, { signal }),
+    placeholderData: (previous) => previous,
+  })
+}
+
+export function useAgentsSummary() {
+  return useQuery({
+    queryKey: agentKeys.summary,
+    queryFn: ({ signal }) => api.get<AgentsSummary>('/agents/summary', { signal }),
+  })
+}
+
+export function useAgent(id: string) {
+  return useQuery({
+    queryKey: agentKeys.detail(id),
+    queryFn: ({ signal }) => api.get<AgentProfile>(`/agents/${id}`, { signal }),
+  })
+}
+
+export function useAgentInstallments(id: string) {
+  return useQuery({
+    queryKey: agentKeys.tab(id, 'installments'),
+    queryFn: ({ signal }) => api.get<InstallmentRow[]>(`/agents/${id}/installments`, { signal }),
+  })
+}
+
+export function useAgentDocuments(id: string) {
+  return useQuery({
+    queryKey: agentKeys.tab(id, 'documents'),
+    queryFn: ({ signal }) => api.get<AgentDocuments>(`/agents/${id}/documents`, { signal }),
+  })
+}
+
+export function useAgentCommissions(id: string) {
+  return useQuery({
+    queryKey: agentKeys.tab(id, 'commissions'),
+    queryFn: ({ signal }) => api.get<CommissionRow[]>(`/agents/${id}/commissions`, { signal }),
+  })
+}
+
+export function useAgentReport(id: string) {
+  return useQuery({
+    queryKey: agentKeys.tab(id, 'report'),
+    queryFn: ({ signal }) => api.get<AgentReport>(`/agents/${id}/report`, { signal }),
+  })
+}
+
+/** After any change, refresh every agents query: counts on the list and profile depend on it. */
+function useInvalidateAgents() {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ queryKey: agentKeys.all })
+}
+
+export function useSaveAgent(id?: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (body: SaveAgentRequest) =>
+      id ? api.put<AgentProfile>(`/agents/${id}`, body) : api.post<AgentProfile>('/agents', body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetAgentStatus(id: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (action: 'suspend' | 'activate') => api.post<void>(`/agents/${id}/${action}`),
+    onSuccess: invalidate,
+  })
+}
+
+export function useReviewReceipt() {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (input: { receiptId: string; action: 'confirm' } | { receiptId: string; action: 'reject'; reason: string }) =>
+      input.action === 'confirm'
+        ? api.post<InstallmentRow>(`/receipts/${input.receiptId}/confirm`)
+        : api.post<InstallmentRow>(`/receipts/${input.receiptId}/reject`, { reason: input.reason }),
+    onSettled: invalidate,
+  })
+}
+
+export function usePayDueCommissions(id: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: () => api.post<{ paid: number }>(`/agents/${id}/commissions/pay-due`, {}),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUploadAgentDocument(id: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (form: FormData) => api.upload<AgentDocumentRow>(`/agents/${id}/documents`, form),
+    onSuccess: invalidate,
+  })
+}
+
+/** Link that opens a stored file (receipt, document) in a new tab. */
+export function fileUrl(fileId: string, download = false): string {
+  return `/api/files/${fileId}${download ? '?download=true' : ''}`
+}

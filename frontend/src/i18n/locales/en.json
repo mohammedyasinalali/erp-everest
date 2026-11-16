@@ -20,7 +20,16 @@
   "common": {
     "soon": "Soon",
     "notFound": "Page not found",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "loadError": "Couldn't load the data.",
+    "retry": "Try again",
+    "saveError": "Couldn't save. Please try again.",
+    "actions": "Actions",
+    "breadcrumb": "Breadcrumb"
   },
   "home": {
     "greeting": "Hello, {{name}}",
@@ -67,5 +76,158 @@
       "greeting": "Hello {{name}}",
       "subtitle": "Everything about your students and your account with Everest"
     }
+  },
+  "agents": {
+    "title": "Agents",
+    "subtitle": "Every agent the company works with",
+    "add": "Add agent",
+    "search": "Search by name, city or phone",
+    "filterLabel": "Filter agents",
+    "filters": {
+      "All": "All",
+      "MissingReceipts": "Missing receipts",
+      "Active": "Active",
+      "Suspended": "Suspended"
+    },
+    "stats": {
+      "active": "Active agents",
+      "suspended_one": "{{count}} suspended",
+      "suspended_other": "{{count}} suspended",
+      "pendingReview": "Waiting for your review",
+      "receiptsUploaded": "Receipts uploaded",
+      "missing": "Missing receipts",
+      "atAgents_one": "at {{count}} agent",
+      "atAgents_other": "at {{count}} agents",
+      "commissions": "Agent commissions",
+      "readyToPay": "Ready to pay"
+    },
+    "cols": {
+      "agent": "Agent",
+      "students": "Students",
+      "receipts": "Receipts",
+      "toReview": "To review",
+      "commissions": "Owed"
+    },
+    "none": "No agents match this filter.",
+    "complete": "Complete",
+    "missingCount_one": "{{count}} missing",
+    "missingCount_other": "{{count}} missing",
+    "status": {
+      "Active": "Active",
+      "Suspended": "Suspended"
+    },
+    "contractUntil": "Contract until {{date}}",
+    "suspend": "Suspend agent",
+    "activate": "Reactivate agent",
+    "suspendTitle": "Suspend {{name}}?",
+    "suspendBody": "A suspended agent can't sign in to the portal, and any open session ends. You can reactivate them at any time.",
+    "profile": {
+      "pendingNote_one": "and {{count}} waiting for review",
+      "pendingNote_other": "and {{count}} waiting for review",
+      "commissionsDue": "Commissions owed",
+      "dueCount_one": "{{count}} commission due",
+      "dueCount_other": "{{count}} commissions due",
+      "students": "Students",
+      "newThisMonth_one": "{{count}} new this month",
+      "newThisMonth_other": "{{count}} new this month"
+    },
+    "tabs": {
+      "installments": "Installments",
+      "documents": "Documents",
+      "commissions": "Commissions",
+      "report": "Report"
+    },
+    "form": {
+      "addTitle": "Add agent",
+      "editTitle": "Edit agent",
+      "fullName": "Full name",
+      "country": "Country",
+      "city": "City",
+      "phone": "Phone",
+      "email": "Email (optional)",
+      "contractStartsOn": "Contract start",
+      "contractEndsOn": "Contract end",
+      "notes": "Notes",
+      "contractDatesError": "The contract must end after it starts.",
+      "invalid": "Some details are missing or invalid. Check the fields."
+    },
+    "location": "{{city}}, {{country}}"
+  },
+  "receipts": {
+    "explainer": "Tuition installments for this agent's students. The agent pays at the bank and uploads the receipt; you confirm or reject it.",
+    "none": "This agent's students have no installments.",
+    "cols": {
+      "student": "Student",
+      "university": "University",
+      "amount": "Installment",
+      "dueOn": "Due",
+      "receipt": "Receipt"
+    },
+    "view": "View",
+    "confirm": "Confirm",
+    "reject": "Reject",
+    "rejectTitle": "Reject receipt",
+    "rejectSubtitle": "{{student}} · {{amount}}. The agent will see the reason and upload a new receipt.",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. the photo isn't clear, the amount doesn't match…",
+    "alreadyReviewed": "Someone else already reviewed this receipt. The list has been refreshed.",
+    "status": {
+      "uploadedToday": "Uploaded today",
+      "PendingReview": "Waiting for review",
+      "notUploaded_one": "Not uploaded · {{count}} day",
+      "notUploaded_other": "Not uploaded · {{count}} days",
+      "rejected": "Rejected: {{reason}}",
+      "Confirmed": "Confirmed",
+      "Upcoming": "Upcoming"
+    }
+  },
+  "documents": {
+    "explainer": "The agent's official papers",
+    "upload": "Upload document",
+    "uploadShort": "Upload",
+    "uploadTitle": "Upload a document for this agent",
+    "open": "Open",
+    "missing": "Missing",
+    "none": "No documents yet.",
+    "uploadedOn": "Uploaded {{date}}",
+    "type": "Document type",
+    "title": "Title",
+    "file": "File",
+    "fileHint": "PDF or image, up to 10 MB",
+    "fileRequired": "Choose a file.",
+    "tooBig": "The file is larger than 10 MB.",
+    "badFile": "The file must be a PDF or an image, up to 10 MB.",
+    "types": {
+      "AgencyContract": "Agency contract",
+      "IdentityDocument": "ID document",
+      "CommercialRegistration": "Commercial registration",
+      "BankDetails": "Bank account details",
+      "PayoutReceipt": "Payout receipt",
+      "Other": "Other document"
+    }
+  },
+  "commissions": {
+    "explainer": "What the agent is owed for enrolled students",
+    "payDue": "Pay due commissions",
+    "none": "No commissions yet.",
+    "amount": "Commission",
+    "status": "Status",
+    "Due": "Due",
+    "Paid": "Paid",
+    "payTitle": "Pay due commissions",
+    "payBody_one": "{{count}} commission will be marked as paid today, totalling {{total}}.",
+    "payBody_other": "{{count}} commissions will be marked as paid today, totalling {{total}}.",
+    "payConfirm": "Confirm payment"
+  },
+  "report": {
+    "explainer": "The agent's activity since the start of the contract",
+    "confirmed": "Confirmed installments",
+    "totalCommissions": "Total commissions",
+    "students": "Students enrolled",
+    "month": "Month",
+    "newStudents": "New students",
+    "receipts": "Receipts",
+    "commissions": "Commissions",
+    "none": "No activity yet."
   }
 }

@@ -1,0 +1,287 @@
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AgentListItem, AgentProfile, AgentsSummary, InstallmentRow } from '../../agents/types'
+import { admin, json, mockApi, renderApp, type Route } from '../../test/utils'
+
+const ahmad: AgentListItem = {
+  id: 'ahmad',
+  fullName: 'أحمد العلي',
+  city: 'إسطنبول',
+  country: 'تركيا',
+  phone: '+90 532 000 12 34',
+  status: 'Active',
+  studentCount: 14,
+  missingReceipts: 2,
+  pendingReview: 1,
+  commissionsDue: [{ amount: 1150, currency: 'USD' }],
+}
+
+const khaled: AgentListItem = {
+  ...ahmad,
+  id: 'khaled',
+  fullName: 'خالد العمر',
+  city: 'بغداد',
+  status: 'Suspended',
+  missingReceipts: 0,
+  pendingReview: 0,
+  commissionsDue: [],
+}
+
+const summary: AgentsSummary = {
+  activeAgents: 42,
+  suspendedAgents: 3,
+  pendingReview: 4,
+  missingReceipts: 7,
+  agentsWithMissingReceipts: 5,
+  commissionsDue: [{ amount: 6250, currency: 'USD' }],
+}
+
+const profile: AgentProfile = {
+  id: 'ahmad',
+  fullName: 'أحمد العلي',
+  country: 'تركيا',
+  city: 'إسطنبول',
+  phone: '+90 532 000 12 34',
+  email: null,
+  status: 'Active',
+  contractStartsOn: '2026-07-12',
+  contractEndsOn: '2027-06-30',
+  notes: null,
+  loginEmail: null,
+  studentCount: 14,
+  newStudentsThisMonth: 2,
+  missingReceipts: 2,
+  pendingReview: 1,
+  dueCommissionCount: 3,
+  commissionsDue: [{ amount: 1150, currency: 'USD' }],
+  installmentCount: 3,
+  documentCount: 1,
+  commissionCount: 2,
+}
+
+const file = { id: 'f1', fileName: 'decont.pdf', contentType: 'application/pdf', sizeBytes: 100 }
+
+const installments: InstallmentRow[] = [
+  {
+    id: 'i1',
+    studentName: 'عمر الشامي',
+    universityName: 'بهتشه شهير',
+    number: 1,
+    amount: { amount: 2100, currency: 'USD' },
+    dueOn: '2026-11-05',
+    status: 'PendingReview',
+    daysOverdue: 0,
+    latestReceipt: {
+      id: 'r1',
+      paidOn: '2026-11-14',
+      amountPaid: { amount: 2100, currency: 'USD' },
+      submittedAt: '2026-11-10T10:00:00Z',
+      status: 'Pending',
+      rejectionReason: null,
+      reviewedAt: null,
+      file,
+    },
+  },
+  {
+    id: 'i2',
+    studentName: 'يوسف كردي',
+    universityName: 'إستنبول آيدن',
+    number: 1,
+    amount: { amount: 1600, currency: 'USD' },
+    dueOn: '2026-10-01',
+    status: 'AwaitingReceipt',
+    daysOverdue: 45,
+    latestReceipt: null,
+  },
+  {
+    id: 'i3',
+    studentName: 'رهف منصور',
+    universityName: 'أوزيين',
+    number: 1,
+    amount: { amount: 1900, currency: 'EUR' },
+    dueOn: '2026-11-01',
+    status: 'Rejected',
+    daysOverdue: 15,
+    latestReceipt: {
+      id: 'r3',
+      paidOn: '2026-10-30',
+      amountPaid: { amount: 1900, currency: 'EUR' },
+      submittedAt: '2026-11-01T10:00:00Z',
+      status: 'Rejected',
+      rejectionReason: 'الصورة مو واضحة',
+      reviewedAt: '2026-11-02T10:00:00Z',
+      file,
+    },
+  },
+]
+
+/** Routes for one agent's screens; records POSTs so tests can check what was sent. */
+function agentRoutes(posts: { url: string; body: unknown }[], overrides: Route[] = []): Route[] {
+  return [
+    ...overrides,
+    (url, method, init) => {
+      if (method !== 'POST' && method !== 'PUT') return undefined
+      posts.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      return undefined
+    },
+    (url) => (url.includes('/agents/summary') ? json(summary) : undefined),
+    (url) => (/\/api\/agents\?/.test(url) ? json(url.includes('Suspended') ? [khaled] : [ahmad, khaled]) : undefined),
+    (url) => (url.endsWith('/agents/ahmad') ? json(profile) : undefined),
+    (url) => (url.endsWith('/agents/missing') ? json({ title: 'Not Found' }, 404) : undefined),
+    (url) => (url.endsWith('/ahmad/installments') ? json(installments) : undefined),
+    (url) =>
+      url.endsWith('/ahmad/documents')
+        ? json({
+            documents: [
+              { id: 'd1', type: 'AgencyContract', title: 'عقد الوكالة', uploadedAt: '2026-07-12T10:00:00Z', file },
+            ],
+            missingRequired: ['BankDetails'],
+          })
+        : undefined,
+    (url, method) =>
+      url.endsWith('/ahmad/commissions') && method === 'GET'
+        ? json([
+            { id: 'c1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 450, currency: 'USD' }, status: 'Due', paidOn: null },
+            { id: 'c2', studentName: 'يوسف كردي', universityName: 'إستنبول آيدن', amount: { amount: 400, currency: 'USD' }, status: 'Paid', paidOn: '2026-09-01' },
+          ])
+        : undefined,
+    (url) => (url.includes('/receipts/') || url.includes('/pay-due') ? json({}) : undefined),
+  ]
+}
+
+describe('Agents list', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the summary cards and one row per agent like the mockup', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents')
+
+    expect(await screen.findByRole('heading', { name: 'الوكلاء', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByText('$6,250')).toBeInTheDocument()
+    expect(screen.getByText('عند 5 وكلاء')).toBeInTheDocument()
+
+    const row = (await screen.findByText('أحمد العلي')).closest('tr')!
+    expect(within(row).getByText('2 ناقصين')).toBeInTheDocument()
+    expect(within(row).getByText('$1,150')).toBeInTheDocument()
+    const suspended = screen.getByText('خالد العمر').closest('tr')!
+    expect(within(suspended).getByText('موقوف')).toBeInTheDocument()
+    expect(within(suspended).getByText('$0')).toBeInTheDocument()
+  })
+
+  it('asks the API for the chosen filter', async () => {
+    const fetchMock = mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents')
+    const chip = await screen.findByRole('button', { name: 'موقوفين' })
+    await act(async () => fireEvent.click(chip))
+
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('filter=Suspended'))).toBe(true)
+    await vi.waitFor(() => expect(screen.queryByText('أحمد العلي')).not.toBeInTheDocument())
+  })
+
+  it('opens the agent profile when a row is clicked', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    const { router } = await renderApp('/agents')
+    const name = await screen.findByText('أحمد العلي')
+    await act(async () => fireEvent.click(name.closest('tr')!))
+    expect(router.state.location.pathname).toBe('/agents/ahmad')
+    expect(await screen.findByText('العقد لحد 30 حزيران 2027')).toBeInTheDocument()
+  })
+})
+
+describe('Agent profile', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists installments with the right receipt status', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents/ahmad')
+
+    const pending = (await screen.findByText('عمر الشامي')).closest('tr')!
+    expect(within(pending).getByText('بانتظار التأكيد')).toBeInTheDocument()
+    expect(within(pending).getByRole('button', { name: 'تأكيد' })).toBeInTheDocument()
+    expect(within(pending).getByRole('link', { name: 'عرض' })).toHaveAttribute('href', '/api/files/f1')
+
+    const missing = screen.getByText('يوسف كردي').closest('tr')!
+    expect(within(missing).getByText('ما انرفع · 45 يوم')).toBeInTheDocument()
+    expect(within(missing).queryByRole('button')).not.toBeInTheDocument()
+
+    const rejected = screen.getByText('رهف منصور').closest('tr')!
+    expect(within(rejected).getByText('مرفوض: الصورة مو واضحة')).toBeInTheDocument()
+    expect(within(rejected).getByText('€1,900')).toBeInTheDocument()
+  })
+
+  it('confirms a receipt', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    mockApi({ signedIn: admin, routes: agentRoutes(posts) })
+    await renderApp('/agents/ahmad')
+    const button = await screen.findByRole('button', { name: 'تأكيد' })
+    await act(async () => fireEvent.click(button))
+    expect(posts.map((p) => p.url)).toContain('/api/receipts/r1/confirm')
+  })
+
+  it('rejects a receipt only with a reason', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    mockApi({ signedIn: admin, routes: agentRoutes(posts) })
+    await renderApp('/agents/ahmad')
+    const row = (await screen.findByText('عمر الشامي')).closest('tr')!
+    await act(async () => fireEvent.click(within(row).getByRole('button', { name: 'رفض' })))
+
+    const dialog = await screen.findByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: 'رفض' })
+    await act(async () => fireEvent.click(submit))
+    expect(posts.some((p) => p.url.includes('/reject'))).toBe(false)
+
+    fireEvent.change(within(dialog).getByLabelText('سبب الرفض'), { target: { value: 'المبلغ ناقص' } })
+    await act(async () => fireEvent.click(submit))
+    expect(posts).toContainEqual({ url: '/api/receipts/r1/reject', body: { reason: 'المبلغ ناقص' } })
+  })
+
+  it('tells the user when someone else already reviewed the receipt', async () => {
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes(
+        [],
+        [(url) => (url.endsWith('/r1/confirm') ? json({ title: 'x', code: 'already_reviewed' }, 409) : undefined)],
+      ),
+    })
+    await renderApp('/agents/ahmad')
+    const button = await screen.findByRole('button', { name: 'تأكيد' })
+    await act(async () => fireEvent.click(button))
+    expect(await screen.findByRole('alert')).toHaveTextContent('حدا تاني راجع هالديكونت قبلك')
+  })
+
+  it('flags missing required documents', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents/ahmad')
+    const tab = await screen.findByRole('tab', { name: /الأوراق/ })
+    await act(async () => fireEvent.click(tab))
+
+    const missing = (await screen.findByText('معلومات الحساب البنكي')).closest('.doc')!
+    expect(missing).toHaveClass('missing')
+    expect(within(missing as HTMLElement).getByText('ناقصة')).toBeInTheDocument()
+    expect(screen.getByText('عقد الوكالة')).toBeInTheDocument()
+  })
+
+  it('pays due commissions after confirming', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    mockApi({ signedIn: admin, routes: agentRoutes(posts) })
+    await renderApp('/agents/ahmad')
+    const tab = await screen.findByRole('tab', { name: /العمولات/ })
+    await act(async () => fireEvent.click(tab))
+
+    const pay = await screen.findByRole('button', { name: 'دفع العمولات المستحقة' })
+    await act(async () => fireEvent.click(pay))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('$450')
+    expect(posts.some((p) => p.url.includes('pay-due'))).toBe(false)
+
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
+    expect(posts.map((p) => p.url)).toContain('/api/agents/ahmad/commissions/pay-due')
+  })
+
+  it('shows not found for an unknown agent', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents/missing')
+    expect(await screen.findByRole('heading', { name: 'الصفحة مو موجودة' })).toBeInTheDocument()
+  })
+})

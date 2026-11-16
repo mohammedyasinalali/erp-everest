@@ -65,6 +65,8 @@ On first start in Development, the API applies migrations and creates an admin a
 |---|---|
 | `admin@everest.local` | `everest-dev-admin1` |
 
+It also loads demo data matching the approved mockups (6 agents, students, installments, receipts and documents) and an agent login `ahmad@agent.local` / `agent-dev-pass1`. To start over, drop the `everest` database and restart the API.
+
 These are development-only values from `appsettings.Development.json`. In production, set `Seed__Admin__Email`, `Seed__Admin__Password` and `Seed__Admin__FullName` as environment variables for the first start, then change the password after signing in.
 
 **3. Frontend** (runs on http://localhost:5173 and proxies `/api` to the backend)
@@ -105,6 +107,23 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/users` | Admin | List accounts |
 | `POST /api/users` | Admin | Create an account (agent accounts need `agentId`) |
 | `POST /api/users/{id}/deactivate` · `/activate` | Admin | Block or unblock an account |
+
+## Agents API (staff only)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/agents?filter=All\|MissingReceipts\|Active\|Suspended&search=` | Agents list with student, missing-receipt and pending-review counts and due commissions |
+| `GET /api/agents/summary` | Numbers for the cards above the list |
+| `GET /api/agents/{id}` · `POST /api/agents` · `PUT /api/agents/{id}` | Profile, add, edit |
+| `POST /api/agents/{id}/suspend` · `/activate` | Suspending blocks sign-in and ends the agent's open session |
+| `GET /api/agents/{id}/installments` | Installments with receipt status, most urgent first |
+| `POST /api/receipts/{id}/confirm` · `/reject` `{reason}` | Review a receipt (409 if it was already reviewed) |
+| `GET /api/agents/{id}/documents` · `POST` (multipart) | Papers and missing required ones; upload PDF/images ≤ 10 MB |
+| `GET /api/agents/{id}/commissions` · `POST …/commissions/pay-due` | Commissions; mark all due as paid |
+| `GET /api/agents/{id}/report` | Totals and monthly activity (last 12 months) |
+| `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
+
+A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
 
 ## Database migrations
 
