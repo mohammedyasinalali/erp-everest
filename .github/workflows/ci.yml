@@ -8,6 +8,22 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: everest
+          POSTGRES_PASSWORD: everest_dev
+          POSTGRES_DB: everest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U everest"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      EVEREST_TEST_DATABASE: Host=localhost;Port=5432;Database=everest_test;Username=everest;Password=everest_dev
     defaults:
       run:
         working-directory: backend
@@ -19,6 +35,10 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
       - run: dotnet test --no-build --configuration Release
+      - name: Check migrations are up to date with the model
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project src/Everest.Infrastructure --startup-project src/Everest.Api
 
   frontend:
     runs-on: ubuntu-latest

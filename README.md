@@ -23,7 +23,9 @@ backend/
     Everest.Domain/          Entities and business rules (no dependencies)
     Everest.Infrastructure/  EF Core DbContext, PostgreSQL, external services
   tests/
-    Everest.Api.Tests/       Integration tests (WebApplicationFactory)
+    Everest.Api.Tests/             HTTP tests (WebApplicationFactory)
+    Everest.Domain.Tests/          Business-rule unit tests (no database)
+    Everest.Infrastructure.Tests/  Schema and constraint tests against PostgreSQL
 frontend/
   src/
     i18n/                    i18next setup + ar/en/tr translations
@@ -71,6 +73,8 @@ npm run dev
 cd backend && dotnet test
 ```
 
+`Everest.Infrastructure.Tests` runs against a real PostgreSQL. Start it first with `docker compose up -d`. The tests create and drop their own `everest_test` database. To point them at another server, set `EVEREST_TEST_DATABASE`.
+
 ```bash
 cd frontend && npm run lint && npm test && npm run build
 ```
@@ -87,6 +91,10 @@ dotnet tool restore
 dotnet ef migrations add <Name> --project src/Everest.Infrastructure --startup-project src/Everest.Api
 dotnet ef database update --project src/Everest.Infrastructure --startup-project src/Everest.Api
 ```
+
+## Data model
+
+See [`docs/data-model.md`](docs/data-model.md).
 
 ## Design
 

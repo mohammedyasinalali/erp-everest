@@ -1,0 +1,86 @@
+using Everest.Domain.Students;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Everest.Infrastructure.Persistence.Configurations;
+
+internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
+{
+    public void Configure(EntityTypeBuilder<Student> builder)
+    {
+        builder.ToTable("students");
+        builder.Property(s => s.FullName).HasMaxLength(200);
+        builder.Property(s => s.Nationality).HasMaxLength(100);
+        builder.Property(s => s.PassportNumber).HasMaxLength(50);
+        builder.Property(s => s.Phone).HasMaxLength(40);
+        builder.Property(s => s.Email).HasMaxLength(254);
+        builder.HasOne(s => s.Agent).WithMany().HasForeignKey(s => s.AgentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(s => s.FullName);
+    }
+}
+
+internal sealed class EnrollmentConfiguration : IEntityTypeConfiguration<Enrollment>
+{
+    public void Configure(EntityTypeBuilder<Enrollment> builder)
+    {
+        builder.ToTable("enrollments");
+        builder.Property(e => e.Program).HasMaxLength(200);
+        builder.HasOne(e => e.Student).WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.University).WithMany().HasForeignKey(e => e.UniversityId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(e => e.Installments).WithOne(i => i.Enrollment).HasForeignKey(i => i.EnrollmentId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(e => e.Installments).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasOne(e => e.Commission).WithOne(c => c.Enrollment).HasForeignKey<Commission>(c => c.EnrollmentId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class InstallmentConfiguration : IEntityTypeConfiguration<Installment>
+{
+    public void Configure(EntityTypeBuilder<Installment> builder)
+    {
+        builder.ToTable("installments", t => t.HasCheckConstraint("ck_installments_number", "number > 0"));
+        builder.MapMoney(i => i.Amount, "amount");
+        builder.HasIndex(i => new { i.EnrollmentId, i.Number }).IsUnique();
+        builder.HasIndex(i => i.DueOn);
+        builder.HasMany(i => i.Receipts).WithOne(r => r.Installment).HasForeignKey(r => r.InstallmentId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(i => i.Receipts).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Ignore(i => i.LatestReceipt);
+    }
+}
+
+internal sealed class PaymentReceiptConfiguration : IEntityTypeConfiguration<PaymentReceipt>
+{
+    public void Configure(EntityTypeBuilder<PaymentReceipt> builder)
+    {
+        builder.ToTable("payment_receipts", t => t.HasCheckConstraint(
+            "ck_payment_receipts_rejection_reason",
+            "status <> 'Rejected' OR rejection_reason IS NOT NULL"));
+        builder.MapMoney(r => r.AmountPaid, "amount_paid");
+        builder.Property(r => r.Status).HasEnumAsString();
+        builder.Property(r => r.RejectionReason).HasMaxLength(500);
+        builder.HasOne(r => r.File).WithMany().HasForeignKey(r => r.FileId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => r.FileId).IsUnique();
+        builder.HasIndex(r => r.Status);
+
+        // At most one live (pending or confirmed) receipt per installment; rejected ones are kept as history.
+        builder.HasIndex(r => r.InstallmentId)
+            .IsUnique()
+            .HasFilter("status IN ('Pending', 'Confirmed')")
+            .HasDatabaseName("ux_payment_receipts_one_live_per_installment");
+        builder.HasIndex(r => new { r.InstallmentId, r.SubmittedAt });
+    }
+}
+
+internal sealed class CommissionConfiguration : IEntityTypeConfiguration<Commission>
+{
+    public void Configure(EntityTypeBuilder<Commission> builder)
+    {
+        builder.ToTable("commissions", t => t.HasCheckConstraint(
+            "ck_commissions_paid_on",
+            "(status = 'Paid') = (paid_on IS NOT NULL)"));
+        builder.MapMoney(c => c.Amount, "amount");
+        builder.Property(c => c.Status).HasEnumAsString();
+        builder.HasOne(c => c.Agent).WithMany().HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(c => c.EnrollmentId).IsUnique();
+        builder.HasIndex(c => new { c.AgentId, c.Status });
+    }
+}

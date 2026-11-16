@@ -1,0 +1,72 @@
+using Everest.Domain.Common;
+using Everest.Domain.Files;
+
+namespace Everest.Domain.Students;
+
+/// <summary>A bank receipt (ديكونت) uploaded as proof that an installment was paid.</summary>
+public class PaymentReceipt : Entity
+{
+    public Guid InstallmentId { get; private set; }
+
+    public Installment Installment { get; private set; } = null!;
+
+    public DateOnly PaidOn { get; private set; }
+
+    /// <summary>What the agent says they paid. May differ in currency from the installment.</summary>
+    public Money AmountPaid { get; private set; } = null!;
+
+    public Guid FileId { get; private set; }
+
+    public StoredFile File { get; private set; } = null!;
+
+    public DateTimeOffset SubmittedAt { get; private set; }
+
+    public ReceiptStatus Status { get; private set; } = ReceiptStatus.Pending;
+
+    public DateTimeOffset? ReviewedAt { get; private set; }
+
+    public string? RejectionReason { get; private set; }
+
+    private PaymentReceipt()
+    {
+    }
+
+    internal PaymentReceipt(Installment installment, DateOnly paidOn, Money amountPaid, StoredFile file, DateTimeOffset submittedAt)
+    {
+        if (amountPaid.Amount == 0)
+        {
+            throw new DomainException("Amount paid must be greater than zero.");
+        }
+
+        Installment = installment;
+        InstallmentId = installment.Id;
+        PaidOn = paidOn;
+        AmountPaid = amountPaid;
+        File = file;
+        FileId = file.Id;
+        SubmittedAt = submittedAt;
+    }
+
+    public void Confirm(DateTimeOffset reviewedAt)
+    {
+        EnsurePending();
+        Status = ReceiptStatus.Confirmed;
+        ReviewedAt = reviewedAt;
+    }
+
+    public void Reject(string reason, DateTimeOffset reviewedAt)
+    {
+        EnsurePending();
+        RejectionReason = Guard.Required(reason, "Rejection reason");
+        Status = ReceiptStatus.Rejected;
+        ReviewedAt = reviewedAt;
+    }
+
+    private void EnsurePending()
+    {
+        if (Status != ReceiptStatus.Pending)
+        {
+            throw new DomainException("Only a pending receipt can be reviewed.");
+        }
+    }
+}
