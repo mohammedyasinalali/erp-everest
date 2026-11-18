@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Everest.Api/Everest.Api.csproj" />
+    <Project Path="src/Everest.Domain/Everest.Domain.csproj" />
+    <Project Path="src/Everest.Infrastructure/Everest.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Everest.Api.Tests/Everest.Api.Tests.csproj" />
+  </Folder>
+</Solution>
