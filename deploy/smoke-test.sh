@@ -15,7 +15,7 @@ ok() { echo "ok   $*"; }
 code=$(curl_ -o /dev/null -w '%{http_code}' "http://${BASE#https://}/")
 [ "$code" = "308" ] || fail "http should redirect to https (got $code)"; ok "http → https redirect"
 
-curl_ -D - -o /dev/null "$BASE/" | grep -qi '^strict-transport-security' || fail "missing HSTS header"; ok "security headers"
+curl_ -D - -o /dev/null "$BASE/" | grep -i '^strict-transport-security' > /dev/null || fail "missing HSTS header"; ok "security headers"
 curl_ "$BASE/agents" | grep -q '<div id="root">' || fail "app page not served for deep links"; ok "web app"
 [ "$(curl_ "$BASE/api/health/ready")" = "Healthy" ] || fail "API not ready"; ok "API + database"
 
@@ -34,7 +34,9 @@ code=$(curl_ -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code}' -H 'Content-Type
 [ "$(curl_ -b "$JAR" "$BASE/api/agents")" = "[]" ] || fail "expected an empty agents list (no demo data in production)"; ok "password changed, no demo data"
 
 docker compose run --rm -T backup now > /dev/null || fail "backup failed"
-latest=$(ls -t backups/db-*.dump | head -1)
-docker compose exec -T db pg_restore --list < "$latest" > /dev/null || fail "backup is not restorable"; ok "backup made and readable ($latest)"
+# Backups are root-only on the host, so check them from inside the backup container.
+latest=$(docker compose run --rm -T --entrypoint sh backup -c 'ls -t /backups/db-*.dump | head -1')
+docker compose run --rm -T --entrypoint pg_restore backup --list "$latest" > /dev/null || fail "backup is not restorable"
+ok "backup made and readable ($latest)"
 
 echo "All checks passed."

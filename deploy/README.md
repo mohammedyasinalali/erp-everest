@@ -134,6 +134,7 @@ It asks for confirmation, stops the app, replaces the database (and the uploaded
 - The firewall (`ufw`) allows only SSH, HTTP and HTTPS. Docker publishes only ports 80 and 443.
 - HTTPS everywhere (HTTP redirects), HSTS, a strict Content-Security-Policy, and no framing. Uploads above 12 MB are refused at the proxy.
 - The first admin must replace the password from `.env` on first sign-in.
+- The cookie encryption keys on the `everest_keys` volume are stored unencrypted (the API logs a warning about it at start). Anyone who can read the server's Docker volumes could forge sign-in cookies, so keep root access to the server restricted.
 
 ## Tested
 

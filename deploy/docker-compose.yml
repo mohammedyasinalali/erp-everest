@@ -36,7 +36,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      ConnectionStrings__Database: "Host=db;Port=5432;Database=everest;Username=everest;Password=${POSTGRES_PASSWORD}"
+      # GSS encryption off: the image has no Kerberos libraries and the connection never leaves Docker.
+      ConnectionStrings__Database: "Host=db;Port=5432;Database=everest;Username=everest;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable"
       Database__MigrateOnStartup: "true"
       Seed__Admin__Email: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in deploy/.env}
       Seed__Admin__Password: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in deploy/.env}
