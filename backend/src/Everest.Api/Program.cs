@@ -47,6 +47,7 @@ if (app.Environment.IsDevelopment())
 app.UseCors(FrontendCors);
 app.UseAuthentication();
 app.UseAuthorization();
+app.UsePasswordChangeGate();
 app.UseRateLimiter();
 
 var api = app.MapGroup("/api");

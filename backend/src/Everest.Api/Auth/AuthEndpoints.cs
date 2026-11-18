@@ -12,7 +12,8 @@ public record LoginRequest([Required, EmailAddress] string Email, [Required] str
 
 public record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
 
-public record CurrentUser(Guid Id, string FullName, string Email, string Role, Guid? AgentId, string PreferredLanguage);
+public record CurrentUser(
+    Guid Id, string FullName, string Email, string Role, Guid? AgentId, string PreferredLanguage, bool MustChangePassword);
 
 internal static class AuthEndpoints
 {
@@ -88,10 +89,24 @@ internal static class AuthEndpoints
             return TypedResults.Unauthorized();
         }
 
+        if (request.NewPassword == request.CurrentPassword)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["newPassword"] = ["The new password must be different from the current one."],
+            });
+        }
+
         var result = await signInManager.UserManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (!result.Succeeded)
         {
             return TypedResults.ValidationProblem(result.ToErrorDictionary());
+        }
+
+        if (user.MustChangePassword)
+        {
+            user.MustChangePassword = false;
+            await signInManager.UserManager.UpdateAsync(user);
         }
 
         // Re-issue the cookie with the new security stamp so this session stays signed in.
@@ -106,7 +121,7 @@ internal static class AuthEndpoints
     internal static async Task<CurrentUser> ToCurrentUserAsync(UserManager<ApplicationUser> userManager, ApplicationUser user)
     {
         var role = (await userManager.GetRolesAsync(user)).SingleOrDefault() ?? "";
-        return new CurrentUser(user.Id, user.FullName, user.Email!, role, user.AgentId, user.PreferredLanguage);
+        return new CurrentUser(user.Id, user.FullName, user.Email!, role, user.AgentId, user.PreferredLanguage, user.MustChangePassword);
     }
 
     internal static Dictionary<string, string[]> ToErrorDictionary(this IdentityResult result) =>
