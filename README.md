@@ -9,7 +9,7 @@ Internal management system for **Everest Education**, a student-services company
 | Backend | ASP.NET Core Web API (.NET 10), EF Core + Npgsql | [`backend/`](backend) |
 | Frontend | React 19 + TypeScript + Vite, React Router, i18next | [`frontend/`](frontend) |
 | Database | PostgreSQL 17 | [`docker-compose.yml`](docker-compose.yml) |
-| Hosting | Hostinger VPS | — |
+| Hosting | Hostinger VPS, Docker Compose + Caddy | [`deploy/`](deploy) |
 
 Languages: Arabic (default, RTL), English and Turkish (LTR).
 
@@ -35,6 +35,10 @@ frontend/
     styles/                  Global styles and brand tokens
 design/mockups/              Approved screen designs (open in a browser)
 ```
+
+## Deploying
+
+Production runs with Docker Compose (Caddy for HTTPS, API, PostgreSQL, daily backups) on one server. See **[deploy/README.md](deploy/README.md)**.
 
 ## Running locally
 

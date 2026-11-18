@@ -1,0 +1,42 @@
+#!/bin/sh
+# Checks a freshly started stack end to end. Used by CI after `docker compose up`.
+# FOR TEST INSTALLS ONLY: it changes the first admin's password to a random one. Don't run it
+# against the real server.
+set -eu
+cd "$(dirname "$0")"
+
+BASE="${BASE:-https://localhost}"
+JAR="$(mktemp)"
+trap 'rm -f "$JAR"' EXIT
+curl_() { curl -sS --insecure --noproxy '*' "$@"; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+ok() { echo "ok   $*"; }
+
+code=$(curl_ -o /dev/null -w '%{http_code}' "http://${BASE#https://}/")
+[ "$code" = "308" ] || fail "http should redirect to https (got $code)"; ok "http → https redirect"
+
+curl_ -D - -o /dev/null "$BASE/" | grep -i '^strict-transport-security' > /dev/null || fail "missing HSTS header"; ok "security headers"
+curl_ "$BASE/agents" | grep -q '<div id="root">' || fail "app page not served for deep links"; ok "web app"
+[ "$(curl_ "$BASE/api/health/ready")" = "Healthy" ] || fail "API not ready"; ok "API + database"
+
+login=$(curl_ -c "$JAR" -D - -o /dev/null -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" "$BASE/api/auth/login")
+echo "$login" | grep -q '^HTTP/[0-9.]* 200' || fail "admin login failed"
+echo "$login" | grep -i '^set-cookie: everest.auth' | grep -qi 'secure' || fail "auth cookie is not Secure"; ok "admin login (Secure cookie)"
+
+code=$(curl_ -b "$JAR" -o /dev/null -w '%{http_code}' "$BASE/api/agents")
+[ "$code" = "403" ] || fail "first admin should have to change the password (got $code)"; ok "first admin must change password"
+
+NEW_PASSWORD="smoke-$(date +%s)-pass1"
+code=$(curl_ -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d "{\"currentPassword\":\"$ADMIN_PASSWORD\",\"newPassword\":\"$NEW_PASSWORD\"}" "$BASE/api/auth/change-password")
+[ "$code" = "204" ] || fail "password change failed ($code)"
+[ "$(curl_ -b "$JAR" "$BASE/api/agents")" = "[]" ] || fail "expected an empty agents list (no demo data in production)"; ok "password changed, no demo data"
+
+docker compose run --rm -T backup now > /dev/null || fail "backup failed"
+# Backups are root-only on the host, so check them from inside the backup container.
+latest=$(docker compose run --rm -T --entrypoint sh backup -c 'ls -t /backups/db-*.dump | head -1')
+docker compose run --rm -T --entrypoint pg_restore backup --list "$latest" > /dev/null || fail "backup is not restorable"
+ok "backup made and readable ($latest)"
+
+echo "All checks passed."

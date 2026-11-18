@@ -1,0 +1,141 @@
+# Deploying Everest ERP
+
+Everything runs with Docker Compose on one Linux server (e.g. a Hostinger VPS):
+
+| Container | What it does | Reachable from the internet |
+|---|---|---|
+| `web` | Caddy: serves the React app, forwards `/api` to the API, gets and renews HTTPS certificates (Let's Encrypt) automatically | Yes, ports 80 and 443 |
+| `api` | ASP.NET Core API (runs as a non-root user) | No |
+| `db` | PostgreSQL 17 | No |
+| `backup` | Daily database + uploaded-files backup to `deploy/backups/`, keeps 14 days | No |
+
+Data lives in Docker volumes: `everest_db-data` (database), `everest_files` (uploaded receipts and documents), `everest_keys` (sign-in cookie keys), `everest_caddy-data` (certificates).
+
+## What you need
+
+- A VPS with **Ubuntu 22.04 or 24.04**, at least **2 vCPU / 4 GB RAM** (the first build needs ~2 GB) and 40 GB disk. Hostinger "KVM 2" fits.
+- A domain or subdomain for the system, e.g. `erp.everest-edu.com`.
+- SSH access as root.
+
+## First install
+
+**1. Point the domain at the server.** In your DNS provider, add an `A` record for the subdomain with the VPS IP address. Wait until `ping erp.everest-edu.com` shows the VPS IP. HTTPS will not work before that.
+
+**2. Connect to the server** and install git:
+
+```bash
+ssh root@YOUR_SERVER_IP
+```
+
+```bash
+apt-get update && apt-get install -y git
+```
+
+**3. Get the code.** The repository is private, so give the server read-only access with a *deploy key*:
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/everest_deploy -C everest-server
+```
+
+```bash
+cat ~/.ssh/everest_deploy.pub
+```
+
+Copy the output into GitHub → repository → **Settings → Deploy keys → Add deploy key** (leave "Allow write access" off). Then:
+
+```bash
+printf 'Host github.com\n  IdentityFile ~/.ssh/everest_deploy\n' >> ~/.ssh/config
+```
+
+```bash
+git clone git@github.com:mohammedyasinalali/erp-everest.git /opt/everest
+```
+
+Prepare the server (Docker, a firewall allowing only SSH/80/443, automatic security updates):
+
+```bash
+sh /opt/everest/deploy/setup-vps.sh
+```
+
+**4. Configure.**
+
+```bash
+cd /opt/everest/deploy && cp .env.example .env && chmod 600 .env && nano .env
+```
+
+Fill in every value. For the database password:
+
+```bash
+openssl rand -base64 32
+```
+
+**5. Start.** The first build takes a few minutes.
+
+```bash
+./deploy.sh
+```
+
+**6. Sign in** at `https://your-domain` with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env`. You'll be asked to choose a new password right away; the one in `.env` stops working after that. Then create the other accounts from **Users**.
+
+## Updating
+
+After changes are merged into `main`:
+
+```bash
+cd /opt/everest/deploy && ./deploy.sh
+```
+
+It pulls the code, **backs up first**, rebuilds, and restarts. Database migrations run automatically on start. Users may see the site unavailable for a few seconds while the API restarts; they stay signed in.
+
+## Backups
+
+- Every day at `BACKUP_TIME_UTC` (default 23:30 UTC = 02:30 Istanbul) into `/opt/everest/deploy/backups/`:
+  - `db-YYYYMMDD-HHMMSS.dump`, the database (checked to be readable before it's kept)
+  - `files-YYYYMMDD-HHMMSS.tar.gz`, the uploaded receipts and documents
+- Older than `BACKUP_KEEP_DAYS` (default 14) are deleted. Files are readable by root only.
+- Back up now:
+
+  ```bash
+  docker compose run --rm backup now
+  ```
+
+**Keep a copy somewhere else.** Backups on the same server don't help if the server is lost. At minimum, turn on Hostinger's automatic VPS snapshots (hPanel → VPS → Snapshots & Backups), and regularly download a recent pair of files, e.g. from your computer:
+
+```bash
+scp "root@YOUR_SERVER_IP:/opt/everest/deploy/backups/*-$(date +%Y%m%d)-*" ./everest-backups/
+```
+
+## Restoring
+
+From `/opt/everest/deploy`, with the two files from the same backup (the files archive is optional):
+
+```bash
+./restore.sh backups/db-20261118-233000.dump backups/files-20261118-233000.tar.gz
+```
+
+It asks for confirmation, stops the app, replaces the database (and the uploaded files), and starts it again. This was tested end to end: data changed after the backup was gone, and deleted files were back.
+
+## Day-to-day
+
+| Task | Command (in `/opt/everest/deploy`) |
+|---|---|
+| Status | `docker compose ps` |
+| API logs | `docker compose logs -f --tail 200 api` |
+| Web/HTTPS logs | `docker compose logs -f --tail 200 web` |
+| Restart everything | `docker compose restart` |
+| Disk usage | `df -h && docker system df` |
+
+**HTTPS doesn't work:** check the DNS record points to the server, that ports 80 and 443 are open (`ufw status`), and read `docker compose logs web`. Let's Encrypt limits retries, so fix DNS before restarting many times.
+
+## Security notes
+
+- Only Caddy is reachable from outside. The API and the database are on Docker's internal network.
+- `.env` holds the secrets: keep it `chmod 600`, never commit it (it's git-ignored).
+- The firewall (`ufw`) allows only SSH, HTTP and HTTPS. Docker publishes only ports 80 and 443.
+- HTTPS everywhere (HTTP redirects), HSTS, a strict Content-Security-Policy, and no framing. Uploads above 12 MB are refused at the proxy.
+- The first admin must replace the password from `.env` on first sign-in.
+- The cookie encryption keys on the `everest_keys` volume are stored unencrypted (the API logs a warning about it at start). Anyone who can read the server's Docker volumes could forge sign-in cookies, so keep root access to the server restricted.
+
+## Tested
+
+The CI job `production-stack` builds these images from the real Dockerfiles, starts the full stack with `DOMAIN=localhost`, and runs `smoke-test.sh`. That covers the HTTPS redirect and security headers, the app and API health, admin sign-in with a Secure cookie, the forced password change, no demo data, and a restorable backup.
