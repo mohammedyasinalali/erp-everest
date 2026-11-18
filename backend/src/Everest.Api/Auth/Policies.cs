@@ -1,0 +1,28 @@
+using Everest.Infrastructure.Identity;
+
+namespace Everest.Api.Auth;
+
+public static class Policies
+{
+    /// <summary>Company users: Admin or Staff.</summary>
+    public const string Staff = "staff";
+
+    public const string Admin = "admin";
+
+    public const string Agent = "agent";
+}
+
+public static class EverestClaims
+{
+    public const string AgentId = "everest:agent_id";
+    public const string FullName = "everest:full_name";
+}
+
+internal static class ClaimsPrincipalExtensions
+{
+    public static Guid? AgentId(this System.Security.Claims.ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirst(EverestClaims.AgentId)?.Value, out var id) ? id : null;
+
+    public static bool IsStaff(this System.Security.Claims.ClaimsPrincipal user) =>
+        user.IsInRole(Roles.Admin) || user.IsInRole(Roles.Staff);
+}

@@ -51,7 +51,22 @@ These hold even if application code has a bug or two requests race:
 
 Every amount is stored with its currency (`USD`, `EUR`, `TRY`) as `numeric(18,2)` plus a 3-letter code. Amounts in different currencies are never added together.
 
-### Open questions
+### Commission amounts
 
-- **Commission calculation.** For now staff enter the commission amount for each enrollment. Once the rule is known (fixed per student, % of tuition, or per university), it can be calculated automatically.
-- **Users and permissions.** There are no user accounts yet. When login is added, agents will be linked to a user account, and receipt reviews will record which staff member reviewed them.
+There is no fixed rule: the commission differs from case to case (by agent, university and student). Staff enter the amount for each enrollment, and it can be changed until it's paid.
+
+## Users and roles
+
+| Table | What it holds |
+|---|---|
+| `users` | Login accounts (ASP.NET Core Identity): name, email, password hash, active flag, preferred language, last sign-in. `agent_id` links an agent account to its agent, with at most one account per agent. |
+| `roles`, `user_roles` | Each user has exactly one role: `Admin`, `Staff` or `Agent`. |
+| `user_claims`, `user_logins`, `user_tokens`, `role_claims` | Standard Identity tables, unused for now. |
+
+`payment_receipts.reviewed_by_id` records the staff user who confirmed or rejected a receipt. The database requires a reviewer and a review time on every non-pending receipt.
+
+| Role | Who | Can do |
+|---|---|---|
+| Admin | Company management (CEO) | Everything, including creating and deactivating accounts |
+| Staff | Employees | Work with agents, students, receipts and documents |
+| Agent | External agents | Only their own students, installments, documents and commissions (agent portal) |

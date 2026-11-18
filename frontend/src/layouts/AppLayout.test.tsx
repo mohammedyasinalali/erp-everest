@@ -1,45 +1,59 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import i18n from '../i18n'
-import { routes } from '../router'
+import { act, fireEvent, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { admin, mockApi, renderApp, staff } from '../test/utils'
 
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  return render(<RouterProvider router={router} />)
-}
-
-describe('AppLayout', () => {
-  beforeEach(async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('Healthy'))))
-    await act(() => i18n.changeLanguage('ar'))
-  })
-
+describe('Staff app shell', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('defaults to Arabic and right-to-left', () => {
-    renderAt('/')
+  it('defaults to Arabic and right-to-left', async () => {
+    mockApi({ signedIn: admin })
+    await renderApp('/')
+    expect(await screen.findByRole('link', { name: 'الوكلاء' })).toBeInTheDocument()
     expect(document.documentElement.dir).toBe('rtl')
-    expect(screen.getByRole('link', { name: 'الوكلاء' })).toBeInTheDocument()
   })
 
   it('switches to English and left-to-right', async () => {
-    renderAt('/')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'English' })))
+    mockApi({ signedIn: admin })
+    await renderApp('/')
+    const target = await screen.findByRole('button', { name: 'English' })
+    await act(async () => fireEvent.click(target))
     expect(document.documentElement.dir).toBe('ltr')
     expect(document.documentElement.lang).toBe('en')
     expect(screen.getByRole('link', { name: 'Agents' })).toBeInTheDocument()
   })
 
   it('switches to Turkish', async () => {
-    renderAt('/')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Türkçe' })))
+    mockApi({ signedIn: admin })
+    await renderApp('/')
+    const target = await screen.findByRole('button', { name: 'Türkçe' })
+    await act(async () => fireEvent.click(target))
     expect(document.documentElement.lang).toBe('tr')
     expect(screen.getByRole('link', { name: 'Acenteler' })).toBeInTheDocument()
   })
 
-  it('shows the server as online when the health check passes', async () => {
-    renderAt('/')
+  it('greets the user and shows the server as online', async () => {
+    mockApi({ signedIn: admin })
+    await renderApp('/')
+    expect(await screen.findByRole('heading', { name: 'أهلاً محمد' })).toBeInTheDocument()
     expect(await screen.findByText('شغّال')).toBeInTheDocument()
+  })
+
+  it('shows the users page link to admins only', async () => {
+    mockApi({ signedIn: admin })
+    const { unmount } = await renderApp('/')
+    expect(await screen.findByRole('link', { name: 'المستخدمين' })).toBeInTheDocument()
+    unmount()
+
+    mockApi({ signedIn: staff })
+    await renderApp('/')
+    await screen.findByRole('link', { name: 'الوكلاء' })
+    expect(screen.queryByRole('link', { name: 'المستخدمين' })).not.toBeInTheDocument()
+  })
+
+  it('sends staff away from the admin-only users page', async () => {
+    mockApi({ signedIn: staff })
+    const { router } = await renderApp('/users')
+    await screen.findByRole('link', { name: 'الوكلاء' })
+    expect(router.state.location.pathname).toBe('/')
   })
 })

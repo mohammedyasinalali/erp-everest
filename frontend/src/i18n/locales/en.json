@@ -14,7 +14,8 @@
     "marketing": "Marketing",
     "it": "IT",
     "system": "System",
-    "settings": "Settings"
+    "settings": "Settings",
+    "users": "Users"
   },
   "common": {
     "soon": "Soon",
@@ -22,7 +23,7 @@
     "backHome": "Back to home"
   },
   "home": {
-    "title": "Welcome to Everest ERP",
+    "greeting": "Hello, {{name}}",
     "subtitle": "The project is ready. Screens will be built one by one.",
     "apiStatus": "Server status",
     "apiChecking": "Checking…",
@@ -31,5 +32,40 @@
   },
   "placeholder": {
     "underConstruction": "This page is under construction."
+  },
+  "roles": {
+    "Admin": "Administrator",
+    "Staff": "Staff",
+    "Agent": "Agent"
+  },
+  "auth": {
+    "title": "Sign in",
+    "subtitle": "Sign in to your Everest account",
+    "email": "Email",
+    "password": "Password",
+    "rememberMe": "Keep me signed in",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "logout": "Sign out",
+    "errors": {
+      "invalid_credentials": "Wrong email or password.",
+      "locked_out": "Too many failed attempts. Try again in 15 minutes.",
+      "rate_limited": "Too many attempts. Wait a minute and try again.",
+      "network": "Couldn't reach the server. Check your connection and try again."
+    }
+  },
+  "portal": {
+    "title": "Agent portal",
+    "nav": {
+      "home": "Home",
+      "installments": "Installments",
+      "documents": "Documents",
+      "commissions": "Commissions",
+      "report": "Report"
+    },
+    "home": {
+      "greeting": "Hello {{name}}",
+      "subtitle": "Everything about your students and your account with Everest"
+    }
   }
 }

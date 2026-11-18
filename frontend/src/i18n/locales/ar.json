@@ -14,7 +14,8 @@
     "marketing": "التسويق",
     "it": "IT",
     "system": "النظام",
-    "settings": "الإعدادات"
+    "settings": "الإعدادات",
+    "users": "المستخدمين"
   },
   "common": {
     "soon": "قريباً",
@@ -22,7 +23,7 @@
     "backHome": "رجوع للرئيسية"
   },
   "home": {
-    "title": "أهلاً بك في Everest ERP",
+    "greeting": "أهلاً {{name}}",
     "subtitle": "المشروع جاهز للبدء. الشاشات رح تنبنى وحدة وحدة.",
     "apiStatus": "حالة الخادم",
     "apiChecking": "عم نتأكد…",
@@ -31,5 +32,40 @@
   },
   "placeholder": {
     "underConstruction": "هالصفحة لسا قيد البناء."
+  },
+  "roles": {
+    "Admin": "المدير",
+    "Staff": "موظف",
+    "Agent": "وكيل"
+  },
+  "auth": {
+    "title": "تسجيل الدخول",
+    "subtitle": "ادخل على حسابك بنظام Everest",
+    "email": "الإيميل",
+    "password": "كلمة السر",
+    "rememberMe": "خلّيني مسجّل دخول",
+    "signIn": "دخول",
+    "signingIn": "عم ندخّلك…",
+    "logout": "خروج",
+    "errors": {
+      "invalid_credentials": "الإيميل أو كلمة السر غلط.",
+      "locked_out": "في محاولات غلط كتير. جرّب بعد ربع ساعة.",
+      "rate_limited": "محاولات كتير بوقت قصير. استنى دقيقة وجرّب.",
+      "network": "ما قدرنا نوصل للخادم. تأكد من الإنترنت وجرّب كمان مرة."
+    }
+  },
+  "portal": {
+    "title": "بوابة الوكيل",
+    "nav": {
+      "home": "الرئيسية",
+      "installments": "الأقساط",
+      "documents": "الأوراق",
+      "commissions": "العمولات",
+      "report": "التقرير"
+    },
+    "home": {
+      "greeting": "أهلاً {{name}}",
+      "subtitle": "هون بتلاقي كل شي بيخص طلابك وحسابك مع Everest"
+    }
   }
 }

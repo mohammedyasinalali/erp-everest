@@ -1,0 +1,64 @@
+import { act, render } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { vi } from 'vitest'
+import { AuthProvider } from '../auth/AuthProvider'
+import type { CurrentUser } from '../auth/types'
+import i18n from '../i18n'
+import { routes } from '../router'
+
+export const admin: CurrentUser = {
+  id: '1',
+  fullName: 'محمد',
+  email: 'admin@everest.local',
+  role: 'Admin',
+  agentId: null,
+  preferredLanguage: 'ar',
+}
+
+export const staff: CurrentUser = { ...admin, id: '2', fullName: 'سارة', role: 'Staff' }
+
+export const agent: CurrentUser = { ...admin, id: '3', fullName: 'أحمد العلي', role: 'Agent', agentId: 'a1' }
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+/**
+ * Fakes the backend. `signedIn` is who /auth/me returns (null = no session);
+ * `loginResult` is what POST /auth/login answers.
+ */
+export function mockApi(options: { signedIn: CurrentUser | null; loginResult?: CurrentUser | { status: number; code?: string } }) {
+  let current = options.signedIn
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const method = init?.method ?? 'GET'
+    if (url.endsWith('/auth/me')) return current ? json(current) : json({ title: 'Unauthorized' }, 401)
+    if (url.endsWith('/auth/logout')) {
+      current = null
+      return new Response(null, { status: 204 })
+    }
+    if (url.endsWith('/auth/login') && method === 'POST') {
+      const result = options.loginResult
+      if (result && 'role' in result) {
+        current = result
+        return json(result)
+      }
+      return json({ title: 'Error', code: result?.code }, result?.status ?? 401)
+    }
+    if (url.includes('/health')) return new Response('Healthy', { status: 200 })
+    return json({}, 404)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+export async function renderApp(path: string) {
+  await act(() => i18n.changeLanguage('ar'))
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const view = render(
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>,
+  )
+  return { ...view, router }
+}

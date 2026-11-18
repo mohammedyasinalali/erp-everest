@@ -14,7 +14,8 @@
     "marketing": "Pazarlama",
     "it": "BT",
     "system": "Sistem",
-    "settings": "Ayarlar"
+    "settings": "Ayarlar",
+    "users": "Kullanıcılar"
   },
   "common": {
     "soon": "Yakında",
@@ -22,7 +23,7 @@
     "backHome": "Ana sayfaya dön"
   },
   "home": {
-    "title": "Everest ERP'ye hoş geldiniz",
+    "greeting": "Merhaba {{name}}",
     "subtitle": "Proje hazır. Ekranlar tek tek oluşturulacak.",
     "apiStatus": "Sunucu durumu",
     "apiChecking": "Kontrol ediliyor…",
@@ -31,5 +32,40 @@
   },
   "placeholder": {
     "underConstruction": "Bu sayfa yapım aşamasında."
+  },
+  "roles": {
+    "Admin": "Yönetici",
+    "Staff": "Personel",
+    "Agent": "Acente"
+  },
+  "auth": {
+    "title": "Giriş yap",
+    "subtitle": "Everest hesabınıza giriş yapın",
+    "email": "E-posta",
+    "password": "Şifre",
+    "rememberMe": "Oturumum açık kalsın",
+    "signIn": "Giriş yap",
+    "signingIn": "Giriş yapılıyor…",
+    "logout": "Çıkış",
+    "errors": {
+      "invalid_credentials": "E-posta veya şifre hatalı.",
+      "locked_out": "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.",
+      "rate_limited": "Çok fazla deneme. Bir dakika bekleyip tekrar deneyin.",
+      "network": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin."
+    }
+  },
+  "portal": {
+    "title": "Acente portalı",
+    "nav": {
+      "home": "Ana sayfa",
+      "installments": "Taksitler",
+      "documents": "Belgeler",
+      "commissions": "Komisyonlar",
+      "report": "Rapor"
+    },
+    "home": {
+      "greeting": "Merhaba {{name}}",
+      "subtitle": "Öğrencileriniz ve Everest hesabınızla ilgili her şey"
+    }
   }
 }

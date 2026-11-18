@@ -1,7 +1,6 @@
-import { NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { languages } from '../i18n'
-import styles from './AppLayout.module.css'
+import { useAuth } from '../auth/context'
+import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
 
 const workLinks = [
   { to: '/', key: 'nav.home', end: true },
@@ -16,71 +15,30 @@ const managementLinks = [
 
 const comingSoon = ['nav.finance', 'nav.admissions', 'nav.sales', 'nav.marketing', 'nav.it']
 
-const systemLinks = [{ to: '/settings', key: 'nav.settings' }]
-
-type NavItem = { to: string; key: string; end?: boolean }
-
-function NavGroup({ title, items }: { title: string; items: NavItem[] }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <div className={styles.group}>{title}</div>
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}
-        >
-          {t(item.key)}
-        </NavLink>
-      ))}
-    </>
-  )
-}
-
+/** Shell for company users (Admin and Staff). */
 export default function AppLayout() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const { state } = useAuth()
+  const isAdmin = state.user?.role === 'Admin'
+
+  const systemLinks = [
+    ...(isAdmin ? [{ to: '/users', key: 'nav.users' }] : []),
+    { to: '/settings', key: 'nav.settings' },
+  ]
 
   return (
-    <div className={styles.shell}>
-      <aside className={styles.side}>
-        <div className={styles.logo}>
-          EVEREST <span>EDU</span>
-        </div>
-        <nav className={styles.scroll}>
+    <Shell
+      nav={
+        <>
           <NavGroup title={t('nav.work')} items={workLinks} />
           <NavGroup title={t('nav.management')} items={managementLinks} />
-          <div className={styles.group}>{t('nav.comingSoon')}</div>
+          <NavHeading>{t('nav.comingSoon')}</NavHeading>
           {comingSoon.map((key) => (
-            <span key={key} className={`${styles.link} ${styles.soon}`}>
-              {t(key)}
-              <small>{t('common.soon')}</small>
-            </span>
+            <SoonItem key={key} labelKey={key} />
           ))}
           <NavGroup title={t('nav.system')} items={systemLinks} />
-        </nav>
-      </aside>
-
-      <div className={styles.main}>
-        <header className={styles.topbar}>
-          <div className={styles.seg} role="group" aria-label="Language">
-            {languages.map((lang) => (
-              <button
-                key={lang.code}
-                type="button"
-                aria-pressed={i18n.language === lang.code}
-                onClick={() => void i18n.changeLanguage(lang.code)}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
-        </header>
-        <main className={styles.content}>
-          <Outlet />
-        </main>
-      </div>
-    </div>
+        </>
+      }
+    />
   )
 }

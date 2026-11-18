@@ -3,11 +3,15 @@ using Everest.Domain.Common;
 using Everest.Domain.Files;
 using Everest.Domain.Students;
 using Everest.Domain.Universities;
+using Everest.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Infrastructure.Persistence;
 
-public class EverestDbContext(DbContextOptions<EverestDbContext> options) : DbContext(options)
+public class EverestDbContext(DbContextOptions<EverestDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Agent> Agents => Set<Agent>();
 
@@ -29,6 +33,7 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options) : DbCo
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EverestDbContext).Assembly);
 
         // Ids are created in the domain (Guid v7), never by the database. Telling EF this lets it
@@ -56,6 +61,11 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options) : DbCo
     private void StampTimestamps()
     {
         var now = DateTimeOffset.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<ApplicationUser>().Where(e => e.State == EntityState.Added))
+        {
+            entry.Entity.CreatedAt = now;
+        }
+
         foreach (var entry in ChangeTracker.Entries<Entity>())
         {
             if (entry.State == EntityState.Added)

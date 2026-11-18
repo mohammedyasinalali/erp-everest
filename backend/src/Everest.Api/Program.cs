@@ -1,3 +1,6 @@
+using Everest.Api.Auth;
+using Everest.Api.Startup;
+using Everest.Api.Users;
 using Everest.Infrastructure;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -5,7 +8,10 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
 builder.Services.AddOpenApi();
 
 builder.Services.AddHealthChecks()
@@ -25,18 +31,26 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseCors(FrontendCors);
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 var api = app.MapGroup("/api");
 
 // Liveness: the process is up. Does not touch the database.
-api.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
+api.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 // Readiness: the process can reach its dependencies (PostgreSQL).
-api.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+api.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous();
 
+api.MapAuthEndpoints();
+api.MapUserEndpoints();
+
+await app.InitializeDatabaseAsync();
 app.Run();
 
 // Exposed for WebApplicationFactory in integration tests.

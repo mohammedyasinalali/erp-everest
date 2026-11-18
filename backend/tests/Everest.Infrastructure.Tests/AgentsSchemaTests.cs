@@ -3,6 +3,7 @@ using Everest.Domain.Common;
 using Everest.Domain.Files;
 using Everest.Domain.Students;
 using Everest.Domain.Universities;
+using Everest.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -12,6 +13,23 @@ namespace Everest.Infrastructure.Tests;
 public class AgentsSchemaTests(DatabaseFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 16, 10, 0, 0, TimeSpan.Zero);
+
+    private async Task<Guid> CreateStaffUserAsync()
+    {
+        await using var db = fixture.CreateContext();
+        var email = $"staff-{Guid.NewGuid():N}@everest.test";
+        var user = new ApplicationUser
+        {
+            FullName = "موظف",
+            Email = email,
+            UserName = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            NormalizedUserName = email.ToUpperInvariant(),
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return user.Id;
+    }
 
     private static StoredFile NewFile() => new("decont.jpg", "image/jpeg", 2048, $"receipts/{Guid.NewGuid()}");
 
@@ -92,6 +110,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
     public async Task Receipt_review_cycle_persists_with_history()
     {
         var (_, _, installmentId) = await SeedAsync();
+        var reviewer = await CreateStaffUserAsync();
 
         await using (var db = fixture.CreateContext())
         {
@@ -99,7 +118,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
             var first = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now);
             await db.SaveChangesAsync();
 
-            first.Reject("الصورة مو واضحة", Now.AddHours(1));
+            first.Reject("الصورة مو واضحة", reviewer, Now.AddHours(1));
             installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now.AddHours(2));
             await db.SaveChangesAsync();
         }
@@ -111,7 +130,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
             Assert.Equal(InstallmentStatus.PendingReview, installment.StatusOn(new DateOnly(2026, 11, 16)));
             Assert.Equal("الصورة مو واضحة", installment.Receipts.Single(r => r.Status == ReceiptStatus.Rejected).RejectionReason);
 
-            installment.LatestReceipt!.Confirm(Now.AddHours(3));
+            installment.LatestReceipt!.Confirm(reviewer, Now.AddHours(3));
             await db.SaveChangesAsync();
         }
 
@@ -119,6 +138,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
         {
             var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
             Assert.Equal(InstallmentStatus.Confirmed, installment.StatusOn(new DateOnly(2026, 11, 16)));
+            Assert.All(installment.Receipts, r => Assert.Equal(reviewer, r.ReviewedById));
         }
     }
 
@@ -162,5 +182,36 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
             $"DELETE FROM agents WHERE id = {agentId}"));
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, ex.SqlState);
+    }
+
+    [Fact]
+    public async Task Database_rejects_a_reviewed_receipt_without_a_reviewer()
+    {
+        var (_, _, installmentId) = await SeedAsync();
+
+        await using var db = fixture.CreateContext();
+        var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+        var receipt = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now);
+        await db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
+            $"UPDATE payment_receipts SET status = 'Confirmed' WHERE id = {receipt.Id}"));
+        Assert.Equal("ck_payment_receipts_review", ex.ConstraintName);
+    }
+
+    [Fact]
+    public async Task Each_agent_can_have_only_one_login()
+    {
+        var (agentId, _, _) = await SeedAsync();
+
+        await using var db = fixture.CreateContext();
+        foreach (var n in new[] { 1, 2 })
+        {
+            var email = $"agent{n}-{Guid.NewGuid():N}@everest.test";
+            db.Users.Add(new ApplicationUser { FullName = "وكيل", Email = email, UserName = email, AgentId = agentId });
+        }
+
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);
     }
 }
