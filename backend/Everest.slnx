@@ -6,5 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Everest.Api.Tests/Everest.Api.Tests.csproj" />
+    <Project Path="tests/Everest.Domain.Tests/Everest.Domain.Tests.csproj" />
+    <Project Path="tests/Everest.Infrastructure.Tests/Everest.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
