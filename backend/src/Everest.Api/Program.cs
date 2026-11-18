@@ -2,6 +2,7 @@ using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
+using Everest.Api.Portal;
 using Everest.Api.Startup;
 using Everest.Api.Users;
 using Everest.Infrastructure;
@@ -17,6 +18,9 @@ builder.Services.AddSingleton<CompanyClock>();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
+// Unparseable input (e.g. currency=GBP, filter=xyz) is the client's mistake: answer 400 in every
+// environment instead of throwing (the Development default), which the error handler turned into 500.
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
 
@@ -57,6 +61,7 @@ api.MapAuthEndpoints();
 api.MapUserEndpoints();
 api.MapAgentEndpoints().MapAgentTabEndpoints(api);
 api.MapFileEndpoints();
+api.MapPortalEndpoints();
 
 await app.InitializeDatabaseAsync();
 app.Run();

@@ -20,6 +20,18 @@ export const staff: CurrentUser = { ...admin, id: '2', fullName: 'سارة', rol
 
 export const agent: CurrentUser = { ...admin, id: '3', fullName: 'أحمد العلي', role: 'Agent', agentId: 'a1' }
 
+export const portalSummary = {
+  fullName: 'أحمد العلي',
+  city: 'إسطنبول',
+  missingReceipts: 2,
+  pendingReview: 1,
+  dueCommissionCount: 3,
+  commissionsDue: [{ amount: 1150, currency: 'USD' }],
+  studentCount: 14,
+  newStudentsThisMonth: 2,
+  missingDocuments: 1,
+}
+
 export type Route = (url: string, method: string, init?: RequestInit) => Response | undefined
 
 export function json(body: unknown, status = 200) {
@@ -58,6 +70,7 @@ export function mockApi(options: {
       return json({ title: 'Error', code: result?.code }, result?.status ?? 401)
     }
     if (url.includes('/health')) return new Response('Healthy', { status: 200 })
+    if (url.endsWith('/portal/summary')) return json(portalSummary)
     return json({}, 404)
   })
   vi.stubGlobal('fetch', fetchMock)

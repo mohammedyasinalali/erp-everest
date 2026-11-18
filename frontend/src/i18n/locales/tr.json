@@ -70,11 +70,48 @@
       "installments": "Taksitler",
       "documents": "Belgeler",
       "commissions": "Komisyonlar",
-      "report": "Rapor"
+      "report": "Rapor",
+      "badge": "{{count}} dekontsuz"
     },
     "home": {
       "greeting": "Merhaba {{name}}",
-      "subtitle": "Öğrencileriniz ve Everest hesabınızla ilgili her şey"
+      "subtitle": "Öğrencileriniz ve Everest hesabınızla ilgili her şey",
+      "missingNote": "Dekontu olmayan vadesi gelmiş taksitler",
+      "commissions": "Alacağınız komisyonlar",
+      "students": "Öğrencileriniz",
+      "installmentsText": "Öğrencilerinizin üniversite taksitleri ve her ödemenin dekontu",
+      "documentsText": "Sözleşmeniz, makbuzlarınız ve belgeleriniz",
+      "commissionsText": "Kaydettiğiniz her öğrenci için komisyonunuz",
+      "reportText": "Sözleşmenizin başından beri şirketle faaliyetiniz",
+      "withoutReceipt": "{{count}} dekontsuz",
+      "missingDocs": "{{count}} eksik belge",
+      "dueAmount": "{{amount}} ödenecek"
+    },
+    "installments": {
+      "subtitle": "Taksitler üniversiteye banka havalesiyle ödenir. Ödedikten sonra dekontu buraya yükleyin, onaylayalım.",
+      "banner": "Henüz kabul edilmiş dekontu olmayan {{count}} vadesi gelmiş taksitiniz var.",
+      "upload": "Dekont yükle",
+      "reupload": "Yeniden yükle",
+      "none": "Öğrencilerinizin henüz taksiti yok."
+    },
+    "documents": {
+      "subtitle": "Sizinle şirket arasındaki tüm belgeler tek yerde",
+      "explainer": "Belgelerinizi buraya yükleyin. Sözleşmeler ve makbuzlar şirketten gelir.",
+      "bankNeeded": "Komisyonlarınızı ödemek için gerekli",
+      "fromCompany": "Şirket tarafından sağlanır",
+      "download": "İndir"
+    },
+    "commissions": {
+      "subtitle": "Bizimle kaydettiğiniz her öğrenci için komisyonunuz",
+      "due": "Alacağınız",
+      "students": "{{count}} öğrenci",
+      "paid": "Size ödenen",
+      "sinceStart": "Sözleşme başından beri",
+      "last": "Son ödeme",
+      "paidPill": "Ödendi"
+    },
+    "report": {
+      "subtitle": "Sözleşmenizin başından beri şirketle faaliyetiniz"
     }
   },
   "agents": {
@@ -220,6 +257,33 @@
     "newStudents": "Yeni öğrenciler",
     "receipts": "Dekontlar",
     "commissions": "Komisyonlar",
-    "none": "Henüz faaliyet yok."
+    "none": "Henüz faaliyet yok.",
+    "you": {
+      "totalCommissions": "Toplam komisyonunuz",
+      "students": "Kaydettiğiniz öğrenciler"
+    }
+  },
+  "upload": {
+    "title": "Dekont yükle",
+    "installment": "Taksit",
+    "paidOn": "Bankada ödeme tarihi",
+    "amount": "Ödenen tutar",
+    "currency": "Para birimi",
+    "choose": "Dosya seçin",
+    "orDrag": "veya buraya sürükleyin",
+    "change": "Dosyayı değiştir",
+    "hint": "PDF veya resim, en fazla 10 MB",
+    "submit": "Dekontu yükle",
+    "sending": "Yükleniyor…",
+    "errors": {
+      "date": "Ödeme tarihi bugün veya daha önce olmalı.",
+      "amount": "Ödenen tutarı girin (sıfırdan büyük, en fazla iki ondalık).",
+      "noFile": "Dekont dosyasını seçin.",
+      "tooBig": "Dosya 10 MB’tan büyük.",
+      "type": "Dosya PDF veya resim olmalı.",
+      "exists": "Bu taksitin bekleyen veya onaylanmış bir dekontu var. Liste yenilendi.",
+      "invalid": "Bazı bilgiler hatalı. Alanları kontrol edip tekrar deneyin.",
+      "network": "Yükleme başarısız oldu. Bağlantınızı kontrol edip tekrar deneyin."
+    }
   }
 }

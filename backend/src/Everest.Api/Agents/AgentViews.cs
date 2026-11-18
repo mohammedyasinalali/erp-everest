@@ -1,0 +1,166 @@
+using Everest.Api.Common;
+using Everest.Api.Files;
+using Everest.Domain.Agents;
+using Everest.Domain.Files;
+using Everest.Domain.Students;
+using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Agents;
+
+/// <summary>
+/// One agent's installments, documents, commissions and report. Shared by the staff screens
+/// (any agent) and the agent portal (the signed-in agent only), so both always show the same thing.
+/// </summary>
+internal static class AgentViews
+{
+    /// <summary>Documents every agent must have on file; missing ones are flagged.</summary>
+    public static readonly AgentDocumentType[] RequiredDocuments =
+        [AgentDocumentType.AgencyContract, AgentDocumentType.IdentityDocument, AgentDocumentType.BankDetails];
+
+    public static IQueryable<Installment> WithDetails(this IQueryable<Installment> query) =>
+        query
+            .Include(i => i.Enrollment).ThenInclude(e => e.Student)
+            .Include(i => i.Enrollment).ThenInclude(e => e.University)
+            .Include(i => i.Receipts).ThenInclude(r => r.File)
+            .AsSplitQuery();
+
+    public static async Task<List<AgentInstallmentRow>> InstallmentsAsync(EverestDbContext db, Guid agentId, DateOnly today)
+    {
+        var installments = await db.InstallmentsOf(agentId).AsNoTracking().WithDetails().ToListAsync();
+
+        return installments
+            .Select(i => ToRow(i, today))
+            // What needs attention first: receipts to review, then missing, then upcoming, then done.
+            .OrderBy(r => r.Status switch
+            {
+                InstallmentStatus.PendingReview => 0,
+                InstallmentStatus.AwaitingReceipt => 1,
+                InstallmentStatus.Rejected => 1,
+                InstallmentStatus.Upcoming => 2,
+                _ => 3,
+            })
+            .ThenBy(r => r.Status == InstallmentStatus.Confirmed ? -r.DueOn.DayNumber : r.DueOn.DayNumber)
+            .ToList();
+    }
+
+    public static AgentInstallmentRow ToRow(Installment i, DateOnly today)
+    {
+        var status = i.StatusOn(today);
+        var missing = status is InstallmentStatus.AwaitingReceipt or InstallmentStatus.Rejected;
+        var latest = i.LatestReceipt;
+        return new AgentInstallmentRow(
+            i.Id,
+            i.Enrollment.Student.FullName,
+            i.Enrollment.University.Name,
+            i.Number,
+            MoneyDto.From(i.Amount),
+            i.DueOn,
+            status,
+            missing ? Math.Max(0, today.DayNumber - i.DueOn.DayNumber) : 0,
+            latest is null ? null : ToDto(latest));
+    }
+
+    private static ReceiptDto ToDto(PaymentReceipt r) => new(
+        r.Id, r.PaidOn, MoneyDto.From(r.AmountPaid), r.SubmittedAt, r.Status, r.RejectionReason, r.ReviewedAt, ToDto(r.File));
+
+    public static FileDto ToDto(StoredFile f) => new(f.Id, f.FileName, f.ContentType, f.SizeBytes);
+
+    public static async Task<AgentDocumentsResponse> DocumentsAsync(EverestDbContext db, Guid agentId)
+    {
+        var docs = await db.AgentDocuments.AsNoTracking()
+            .Where(d => d.AgentId == agentId)
+            .Include(d => d.File)
+            .OrderBy(d => d.CreatedAt)
+            .ToListAsync();
+
+        var rows = docs.Select(d => new AgentDocumentRow(d.Id, d.Type, d.Title, d.CreatedAt, ToDto(d.File))).ToList();
+        var missing = RequiredDocuments.Where(t => docs.All(d => d.Type != t)).ToList();
+        return new AgentDocumentsResponse(rows, missing);
+    }
+
+    /// <summary>Stores the file and records the document. Returns an error message instead when the upload is invalid.</summary>
+    public static async Task<(AgentDocumentRow? Row, string? Error)> UploadDocumentAsync(
+        EverestDbContext db, IFileStorage storage, Agent agent, AgentDocumentType type, string? title, IFormFile? file)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return (null, "Title is required.");
+        }
+
+        var stored = await FileUploads.SaveAsync(file, $"agents/{agent.Id}", storage);
+        if (stored.Error is { } error)
+        {
+            return (null, error);
+        }
+
+        var document = new AgentDocument(agent, type, title, stored.File!);
+        db.AgentDocuments.Add(document);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch
+        {
+            await storage.DeleteAsync(stored.File!.StorageKey);
+            throw;
+        }
+
+        return (new AgentDocumentRow(document.Id, document.Type, document.Title, document.CreatedAt, ToDto(stored.File!)), null);
+    }
+
+    public static async Task<List<AgentCommissionRow>> CommissionsAsync(EverestDbContext db, Guid agentId)
+    {
+        var rows = await db.Commissions.AsNoTracking()
+            .Where(c => c.AgentId == agentId)
+            .OrderBy(c => c.Status)
+            .ThenByDescending(c => c.Enrollment.EnrolledOn)
+            .Select(c => new
+            {
+                c.Id,
+                Student = c.Enrollment.Student.FullName,
+                University = c.Enrollment.University.Name,
+                c.Amount,
+                c.Status,
+                c.PaidOn,
+            })
+            .ToListAsync();
+
+        return rows.Select(c => new AgentCommissionRow(
+            c.Id, c.Student, c.University, MoneyDto.From(c.Amount), c.Status, c.PaidOn)).ToList();
+    }
+
+    public static async Task<AgentReport> ReportAsync(EverestDbContext db, Guid agentId, DateOnly today)
+    {
+        var enrollments = await db.Enrollments.Where(e => e.Student.AgentId == agentId)
+            .Select(e => e.EnrolledOn).ToListAsync();
+        var receipts = await db.PaymentReceipts.Where(r => r.Installment.Enrollment.Student.AgentId == agentId)
+            .Select(r => r.SubmittedAt).ToListAsync();
+        var commissions = await db.Commissions.Where(c => c.AgentId == agentId)
+            .Select(c => new { c.Enrollment.EnrolledOn, c.Amount }).ToListAsync();
+        var confirmed = await db.InstallmentsOf(agentId)
+            .CountAsync(i => i.Receipts.Any(r => r.Status == ReceiptStatus.Confirmed));
+
+        // Last 12 months, newest first; only months with activity.
+        var months = Enumerable.Range(0, 12)
+            .Select(back => today.AddMonths(-back))
+            .Select(d => (d.Year, d.Month))
+            .Select(m => new AgentReportMonth(
+                m.Year,
+                m.Month,
+                enrollments.Count(d => d.Year == m.Year && d.Month == m.Month),
+                receipts.Count(d => d.Year == m.Year && d.Month == m.Month),
+                MoneyTotals.Sum(commissions
+                    .Where(c => c.EnrolledOn.Year == m.Year && c.EnrolledOn.Month == m.Month)
+                    .Select(c => c.Amount))))
+            .Where(m => m.NewStudents > 0 || m.ReceiptsUploaded > 0 || m.Commissions.Count > 0)
+            .ToList();
+
+        return new AgentReport(
+            confirmed,
+            MoneyTotals.Sum(commissions.Select(c => c.Amount)),
+            await db.Students.CountAsync(s => s.AgentId == agentId),
+            months);
+    }
+}

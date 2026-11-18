@@ -234,6 +234,9 @@
 /* Tables */
 .table-wrap {
   overflow-x: auto;
+  /* Keeps absolutely positioned children (e.g. screen-reader-only headers) inside the scroll box,
+     otherwise they push the whole page sideways in RTL. */
+  position: relative;
 }
 
 table.data {
@@ -525,6 +528,13 @@ dialog.modal footer {
   background: var(--white);
 }
 
+.field select {
+  /* Long option labels must not widen the dialog on phones. */
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 .field textarea {
   min-height: 84px;
   resize: vertical;
@@ -585,4 +595,21 @@ dialog.modal footer {
   .hide-sm {
     display: none;
   }
+}
+
+/* Attention banner (portal installments) */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--orange-soft);
+  border: 1px solid #ffc9a3;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.banner .btn {
+  margin-inline-start: auto;
 }

@@ -5,7 +5,8 @@ import type { InstallmentRow } from '../../../agents/types'
 import Dialog from '../../../components/Dialog'
 import QueryState from '../../../components/QueryState'
 import { ApiError } from '../../../lib/api'
-import { formatDate, formatMoney, isToday } from '../../../lib/format'
+import { formatDate, formatMoney } from '../../../lib/format'
+import ReceiptStatusPill from '../../../agents/ReceiptStatusPill'
 
 export default function InstallmentsTab({ agentId }: { agentId: string }) {
   const { t, i18n } = useTranslation()
@@ -60,7 +61,7 @@ export default function InstallmentsTab({ agentId }: { agentId: string }) {
                       <td>{formatMoney(row.amount, lang)}</td>
                       <td>{formatDate(row.dueOn, lang)}</td>
                       <td>
-                        <StatusPill row={row} />
+                        <ReceiptStatusPill row={row} />
                       </td>
                       <td className="act">
                         {row.latestReceipt && row.status !== 'Rejected' && (
@@ -149,30 +150,4 @@ export default function InstallmentsTab({ agentId }: { agentId: string }) {
       </Dialog>
     </>
   )
-}
-
-function StatusPill({ row }: { row: InstallmentRow }) {
-  const { t } = useTranslation()
-  switch (row.status) {
-    case 'PendingReview':
-      return (
-        <span className="pill info">
-          {row.latestReceipt && isToday(row.latestReceipt.submittedAt)
-            ? t('receipts.status.uploadedToday')
-            : t('receipts.status.PendingReview')}
-        </span>
-      )
-    case 'AwaitingReceipt':
-      return <span className="pill warn">{t('receipts.status.notUploaded', { count: row.daysOverdue })}</span>
-    case 'Rejected':
-      return (
-        <span className="pill rejected" title={row.latestReceipt?.rejectionReason ?? undefined}>
-          {t('receipts.status.rejected', { reason: row.latestReceipt?.rejectionReason ?? '' })}
-        </span>
-      )
-    case 'Confirmed':
-      return <span className="pill ok">{t('receipts.status.Confirmed')}</span>
-    default:
-      return <span className="pill muted">{t('receipts.status.Upcoming')}</span>
-  }
 }

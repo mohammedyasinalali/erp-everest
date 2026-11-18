@@ -6,14 +6,8 @@ import Dialog from '../../../components/Dialog'
 import QueryState from '../../../components/QueryState'
 import { ApiError } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
+import { ACCEPTED_FILE_TYPES as ACCEPT, MAX_FILE_BYTES as MAX_BYTES, fileKind } from '../../../lib/files'
 
-const MAX_BYTES = 10 * 1024 * 1024
-const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic'
-
-function fileKind(contentType: string): string {
-  if (contentType === 'application/pdf') return 'PDF'
-  return contentType.replace('image/', '').toUpperCase().replace('JPEG', 'JPG')
-}
 
 export default function DocumentsTab({ agentId }: { agentId: string }) {
   const { t, i18n } = useTranslation()

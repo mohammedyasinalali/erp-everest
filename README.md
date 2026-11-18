@@ -125,6 +125,19 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 
 A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
 
+## Agent portal API (agents only)
+
+Everything is scoped to the signed-in agent. The agent id comes from the auth cookie, never from the URL.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/portal/summary` | Home page numbers |
+| `GET /api/portal/installments` | Their students' installments with receipt status |
+| `POST /api/portal/installments/{id}/receipt` (multipart: `paidOn`, `amount`, `currency`, `file`) | Upload a bank receipt. Allowed when none is pending or confirmed (so also after a rejection, or ahead of the due date). The payment date can't be in the future. |
+| `GET /api/portal/documents` · `POST` (multipart) | Their papers. They can upload ID, commercial registration, bank details and "other"; contracts and payout receipts come from the company. |
+| `GET /api/portal/commissions` | Due, paid since start, last payment, and the list |
+| `GET /api/portal/report` | Same report staff see |
+
 ## Database migrations
 
 EF Core tools are pinned in `backend/dotnet-tools.json`:
