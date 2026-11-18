@@ -22,6 +22,12 @@ public class ApplicationUser : IdentityUser<Guid>
     /// <summary>Deactivated users cannot sign in. Accounts are never deleted, to keep history intact.</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Set when an admin chose the password (new account or reset). The user must pick their own
+    /// before doing anything else; the API refuses other requests until they do.
+    /// </summary>
+    public bool MustChangePassword { get; set; }
+
     /// <summary>ar, en or tr.</summary>
     public string PreferredLanguage { get; set; } = "ar";
 

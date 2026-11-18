@@ -184,8 +184,8 @@ describe('Agents list', () => {
     const { router } = await renderApp('/agents')
     const name = await screen.findByText('أحمد العلي')
     await act(async () => fireEvent.click(name.closest('tr')!))
-    expect(router.state.location.pathname).toBe('/agents/ahmad')
     expect(await screen.findByText('العقد لحد 30 حزيران 2027')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/agents/ahmad')
   })
 })
 

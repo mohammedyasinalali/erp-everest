@@ -14,6 +14,7 @@ export const admin: CurrentUser = {
   role: 'Admin',
   agentId: null,
   preferredLanguage: 'ar',
+  mustChangePassword: false,
 }
 
 export const staff: CurrentUser = { ...admin, id: '2', fullName: 'سارة', role: 'Staff' }
@@ -57,6 +58,10 @@ export function mockApi(options: {
       if (response) return response
     }
     if (url.endsWith('/auth/me')) return current ? json(current) : json({ title: 'Unauthorized' }, 401)
+    if (url.endsWith('/auth/change-password')) {
+      if (current) current = { ...current, mustChangePassword: false }
+      return new Response(null, { status: 204 })
+    }
     if (url.endsWith('/auth/logout')) {
       current = null
       return new Response(null, { status: 204 })

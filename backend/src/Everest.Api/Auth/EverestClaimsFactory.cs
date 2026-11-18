@@ -21,6 +21,11 @@ internal sealed class EverestClaimsFactory(
             identity.AddClaim(new Claim(EverestClaims.AgentId, agentId.ToString()));
         }
 
+        if (user.MustChangePassword)
+        {
+            identity.AddClaim(new Claim(EverestClaims.MustChangePassword, "true"));
+        }
+
         return identity;
     }
 }

@@ -7,6 +7,8 @@ export interface CurrentUser {
   role: Role
   agentId: string | null
   preferredLanguage: string
+  /** The admin chose this user's password; they must pick their own before using the app. */
+  mustChangePassword: boolean
 }
 
 export type LoginError = 'invalid_credentials' | 'locked_out' | 'rate_limited' | 'network'
@@ -20,6 +22,8 @@ export interface AuthContextValue {
   state: AuthState
   login: (email: string, password: string, rememberMe: boolean) => Promise<LoginError | null>
   logout: () => Promise<void>
+  /** Call after the user changed their own password. */
+  passwordChanged: () => void
 }
 
 /** Where each role lands after signing in. */

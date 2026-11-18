@@ -51,3 +51,15 @@
   background: var(--side-hover);
   color: var(--white);
 }
+
+.pw {
+  display: block;
+  font-size: 12px;
+  color: var(--side-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pw:hover {
+  color: var(--white);
+}

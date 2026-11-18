@@ -96,6 +96,8 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 - Cookie-based sign-in (ASP.NET Core Identity). The `everest.auth` cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` outside Development. Sessions last 8 hours with sliding renewal, or longer with "keep me signed in".
 - Roles: `Admin`, `Staff`, `Agent`. Every API endpoint requires a signed-in user unless it's explicitly public (health checks, login).
 - Agents sign in to the agent portal (`/portal`); staff and admins use the main app.
+- **Temporary passwords:** an account created or reset by an admin must choose its own password on first sign-in. Until it does, the API answers every request outside `/api/auth` with `403 password_change_required`. The first admin in production (from `Seed__Admin__*`) is treated the same way.
+- At least one active admin must always remain. Admins can't change their own role, deactivate themselves, or reset their own password from the users screen.
 - Protections: account lockout after 5 wrong passwords (15 minutes), at most 10 login attempts per minute per IP, and the same error for a wrong email and a wrong password. Deactivating a user or suspending an agent blocks sign-in, and deactivating a user also ends their existing sessions within a minute.
 
 | Endpoint | Who | Purpose |
@@ -104,8 +106,12 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `POST /api/auth/logout` | anyone | Sign out |
 | `GET /api/auth/me` | signed in | Current user |
 | `POST /api/auth/change-password` | signed in | Change own password |
-| `GET /api/users` | Admin | List accounts |
-| `POST /api/users` | Admin | Create an account (agent accounts need `agentId`) |
+| `GET /api/users` | Admin | List accounts (role, linked agent, active, locked, must change password) |
+| `GET /api/users/available-agents` | Admin | Agents that don't have a login yet |
+| `POST /api/users` | Admin | Create an account with a temporary password (agent accounts need `agentId`) |
+| `PUT /api/users/{id}` | Admin | Edit name, email, language; switch Admin ↔ Staff |
+| `POST /api/users/{id}/reset-password` | Admin | Set a new temporary password (ends sessions, clears lockout) |
+| `POST /api/users/{id}/unlock` | Admin | Clear a lockout |
 | `POST /api/users/{id}/deactivate` · `/activate` | Admin | Block or unblock an account |
 
 ## Agents API (staff only)

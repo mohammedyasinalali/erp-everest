@@ -38,7 +38,7 @@ internal static class DatabaseInitializer
         if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(password)
             && (await userManager.GetUsersInRoleAsync(Roles.Admin)).Count == 0)
         {
-            await CreateFirstAdminAsync(config, userManager, email, password, logger);
+            await CreateFirstAdminAsync(config, userManager, email, password, logger, mustChange: !app.Environment.IsDevelopment());
         }
 
         if (config.GetValue<bool>("Seed:DemoData"))
@@ -48,13 +48,15 @@ internal static class DatabaseInitializer
     }
 
     private static async Task CreateFirstAdminAsync(
-        IConfiguration config, UserManager<ApplicationUser> userManager, string email, string password, ILogger logger)
+        IConfiguration config, UserManager<ApplicationUser> userManager, string email, string password, ILogger logger, bool mustChange)
     {
         var admin = new ApplicationUser
         {
             FullName = config["Seed:Admin:FullName"] ?? "Administrator",
             Email = email,
             UserName = email,
+            // Outside development the first password comes from server settings: replace it on first sign-in.
+            MustChangePassword = mustChange,
         };
         var result = await userManager.CreateAsync(admin, password);
         if (result.Succeeded)

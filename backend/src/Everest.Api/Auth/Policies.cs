@@ -16,6 +16,7 @@ public static class EverestClaims
 {
     public const string AgentId = "everest:agent_id";
     public const string FullName = "everest:full_name";
+    public const string MustChangePassword = "everest:must_change_password";
 }
 
 internal static class ClaimsPrincipalExtensions

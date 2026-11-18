@@ -13,6 +13,11 @@ export default function RequireRole({ roles }: { roles: Role[] }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
+  // A password the admin chose must be replaced before anything else.
+  if (state.user.mustChangePassword) {
+    return <Navigate to="/change-password" replace />
+  }
+
   if (!roles.includes(state.user.role)) {
     return <Navigate to={homeFor(state.user.role)} replace />
   }
