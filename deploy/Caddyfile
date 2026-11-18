@@ -1,0 +1,46 @@
+# Caddy: HTTPS (automatic Let's Encrypt certificates), the web app, and /api → API container.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	handle /api/* {
+		# Uploads are limited to 10 MB by the app; leave room for the form fields.
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+
+		# File names under /assets contain a content hash: cache them for a year.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# Everything else (index.html) is checked on every visit, so updates show up immediately.
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+
+		# Single-page app: unknown paths get index.html and React Router takes over.
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

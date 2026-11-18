@@ -9,7 +9,14 @@ using Everest.Infrastructure;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
+if (args is ["healthcheck", ..])
+{
+    return await ProductionSetup.RunHealthCheckAsync();
+}
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddProductionSupport(builder.Configuration);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
@@ -36,6 +43,7 @@ builder.Services.AddCors(options => options.AddPolicy(FrontendCors, policy => po
 
 var app = builder.Build();
 
+app.UseProductionSupport();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -65,7 +73,8 @@ api.MapFileEndpoints();
 api.MapPortalEndpoints();
 
 await app.InitializeDatabaseAsync();
-app.Run();
+await app.RunAsync();
+return 0;
 
 // Exposed for WebApplicationFactory in integration tests.
 public partial class Program;

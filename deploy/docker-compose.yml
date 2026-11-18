@@ -1,0 +1,105 @@
+# Production stack for one server (e.g. a Hostinger VPS). See deploy/README.md.
+#   cd deploy && cp .env.example .env   # then edit .env
+#   docker compose up -d --build
+
+name: everest
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: everest
+      POSTGRES_USER: everest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U everest -d everest"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+    # Not published: only the API and the backup job reach it, inside the Docker network.
+
+  api:
+    build: ../backend
+    image: everest-api:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Database: "Host=db;Port=5432;Database=everest;Username=everest;Password=${POSTGRES_PASSWORD}"
+      Database__MigrateOnStartup: "true"
+      Seed__Admin__Email: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in deploy/.env}
+      Seed__Admin__Password: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in deploy/.env}
+      Seed__Admin__FullName: ${ADMIN_FULL_NAME:-Administrator}
+      AllowedHosts: "${DOMAIN};localhost"
+      Company__TimeZone: Europe/Istanbul
+    volumes:
+      - files:/data/files
+      - keys:/data/keys
+    logging: *logging
+    # Not published: Caddy forwards /api to it.
+
+  web:
+    build: ../frontend
+    image: everest-web:latest
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in deploy/.env (certificate expiry warnings go there)}
+    healthcheck:
+      # Caddy's local admin endpoint answers once the config loaded.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: everest
+      PGDATABASE: everest
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_TIME_UTC: ${BACKUP_TIME_UTC:-23:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/usr/local/bin/backup.sh:ro
+      - files:/data/files:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    command: ["schedule"]
+    logging: *logging
+
+volumes:
+  db-data:
+  files:
+  keys:
+  caddy-data:
+  caddy-config:

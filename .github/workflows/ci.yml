@@ -56,3 +56,34 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Builds the production images from the real Dockerfiles, starts the whole stack
+  # (Caddy + API + PostgreSQL + backups) like on the server, and checks it end to end.
+  production-stack:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test configuration
+        run: |
+          cat > .env <<'ENV'
+          DOMAIN=localhost
+          ACME_EMAIL=ci@example.com
+          POSTGRES_PASSWORD=ci-db-password-1
+          ADMIN_EMAIL=admin@example.com
+          ADMIN_PASSWORD=ci-admin-pass1
+          ADMIN_FULL_NAME=CI Admin
+          BACKUP_DIR=./backups
+          ENV
+      - name: Build and start
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Smoke test
+        run: set -a && . ./.env && set +a && ./smoke-test.sh
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop
+        if: always()
+        run: docker compose down -v
