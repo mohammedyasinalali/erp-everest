@@ -35,12 +35,21 @@ internal static class DatabaseInitializer
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
         var email = config["Seed:Admin:Email"];
         var password = config["Seed:Admin:Password"];
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)
-            || (await userManager.GetUsersInRoleAsync(Roles.Admin)).Count > 0)
+        if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(password)
+            && (await userManager.GetUsersInRoleAsync(Roles.Admin)).Count == 0)
         {
-            return;
+            await CreateFirstAdminAsync(config, userManager, email, password, logger);
         }
 
+        if (config.GetValue<bool>("Seed:DemoData"))
+        {
+            await DemoDataSeeder.SeedAsync(services, logger);
+        }
+    }
+
+    private static async Task CreateFirstAdminAsync(
+        IConfiguration config, UserManager<ApplicationUser> userManager, string email, string password, ILogger logger)
+    {
         var admin = new ApplicationUser
         {
             FullName = config["Seed:Admin:FullName"] ?? "Administrator",

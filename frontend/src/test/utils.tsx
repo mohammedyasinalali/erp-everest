@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
@@ -19,7 +20,9 @@ export const staff: CurrentUser = { ...admin, id: '2', fullName: 'سارة', rol
 
 export const agent: CurrentUser = { ...admin, id: '3', fullName: 'أحمد العلي', role: 'Agent', agentId: 'a1' }
 
-function json(body: unknown, status = 200) {
+export type Route = (url: string, method: string, init?: RequestInit) => Response | undefined
+
+export function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
@@ -27,11 +30,20 @@ function json(body: unknown, status = 200) {
  * Fakes the backend. `signedIn` is who /auth/me returns (null = no session);
  * `loginResult` is what POST /auth/login answers.
  */
-export function mockApi(options: { signedIn: CurrentUser | null; loginResult?: CurrentUser | { status: number; code?: string } }) {
+export function mockApi(options: {
+  signedIn: CurrentUser | null
+  loginResult?: CurrentUser | { status: number; code?: string }
+  /** Extra API routes, tried before the built-in auth ones. */
+  routes?: Route[]
+}) {
   let current = options.signedIn
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
+    for (const route of options.routes ?? []) {
+      const response = route(url, method, init)
+      if (response) return response
+    }
     if (url.endsWith('/auth/me')) return current ? json(current) : json({ title: 'Unauthorized' }, 401)
     if (url.endsWith('/auth/logout')) {
       current = null
@@ -55,10 +67,13 @@ export function mockApi(options: { signedIn: CurrentUser | null; loginResult?: C
 export async function renderApp(path: string) {
   await act(() => i18n.changeLanguage('ar'))
   const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>,
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </QueryClientProvider>,
   )
   return { ...view, router }
 }

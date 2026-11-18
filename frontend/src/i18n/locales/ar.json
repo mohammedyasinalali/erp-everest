@@ -20,7 +20,16 @@
   "common": {
     "soon": "قريباً",
     "notFound": "الصفحة مو موجودة",
-    "backHome": "رجوع للرئيسية"
+    "backHome": "رجوع للرئيسية",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "edit": "تعديل",
+    "loading": "عم نحمّل…",
+    "loadError": "ما قدرنا نجيب البيانات.",
+    "retry": "جرّب كمان مرة",
+    "saveError": "ما زبط الحفظ. جرّب كمان مرة.",
+    "actions": "إجراءات",
+    "breadcrumb": "مسار الصفحة"
   },
   "home": {
     "greeting": "أهلاً {{name}}",
@@ -67,5 +76,159 @@
       "greeting": "أهلاً {{name}}",
       "subtitle": "هون بتلاقي كل شي بيخص طلابك وحسابك مع Everest"
     }
+  },
+  "agents": {
+    "title": "الوكلاء",
+    "subtitle": "كل الوكلاء يلي بيتعاملوا مع الشركة",
+    "add": "أضف وكيل",
+    "search": "ابحث بالاسم أو المدينة أو رقم الهاتف",
+    "filterLabel": "فلترة الوكلاء",
+    "filters": {
+      "All": "الكل",
+      "MissingReceipts": "عندهم ديكونت ناقص",
+      "Active": "نشطين",
+      "Suspended": "موقوفين"
+    },
+    "stats": {
+      "active": "وكلاء نشطين",
+      "suspended": "{{count}} موقوفين",
+      "suspended_one": "موقوف واحد",
+      "pendingReview": "بانتظار مراجعتك",
+      "receiptsUploaded": "ديكونتات مرفوعة",
+      "missing": "ديكونتات ناقصة",
+      "atAgents": "عند {{count}} وكلاء",
+      "atAgents_one": "عند وكيل واحد",
+      "atAgents_two": "عند وكيلين",
+      "commissions": "عمولات للوكلاء",
+      "readyToPay": "جاهزة للدفع",
+      "atAgents_many": "عند {{count}} وكيل"
+    },
+    "cols": {
+      "agent": "الوكيل",
+      "students": "الطلاب",
+      "receipts": "الديكونتات",
+      "toReview": "للمراجعة",
+      "commissions": "إله عمولات"
+    },
+    "none": "ما في وكلاء بهالفلترة.",
+    "complete": "مكتملة",
+    "missingCount": "{{count}} ناقصين",
+    "missingCount_one": "1 ناقص",
+    "status": {
+      "Active": "نشط",
+      "Suspended": "موقوف"
+    },
+    "contractUntil": "العقد لحد {{date}}",
+    "suspend": "إيقاف الوكيل",
+    "activate": "تفعيل الوكيل",
+    "suspendTitle": "إيقاف {{name}}؟",
+    "suspendBody": "الوكيل الموقوف ما بيقدر يدخل على البوابة، وبتنقطع جلسته المفتوحة. بتقدر تفعّله من جديد بأي وقت.",
+    "profile": {
+      "pendingNote": "و{{count}} بانتظار مراجعتك",
+      "pendingNote_one": "وواحد بانتظار مراجعتك",
+      "commissionsDue": "إله عمولات",
+      "dueCount": "{{count}} عمولات مستحقة",
+      "dueCount_one": "عمولة وحدة مستحقة",
+      "students": "طلابه",
+      "newThisMonth": "{{count}} جداد هالشهر",
+      "newThisMonth_one": "واحد جديد هالشهر"
+    },
+    "tabs": {
+      "installments": "الأقساط",
+      "documents": "الأوراق",
+      "commissions": "العمولات",
+      "report": "التقرير"
+    },
+    "form": {
+      "addTitle": "أضف وكيل",
+      "editTitle": "تعديل بيانات الوكيل",
+      "fullName": "الاسم الكامل",
+      "country": "البلد",
+      "city": "المدينة",
+      "phone": "رقم الهاتف",
+      "email": "الإيميل (اختياري)",
+      "contractStartsOn": "بداية العقد",
+      "contractEndsOn": "نهاية العقد",
+      "notes": "ملاحظات",
+      "contractDatesError": "نهاية العقد لازم تكون بعد بدايته.",
+      "invalid": "في معلومات ناقصة أو غلط. تأكد من الحقول."
+    },
+    "location": "{{city}}، {{country}}"
+  },
+  "receipts": {
+    "explainer": "أقساط طلابه للجامعات. الوكيل بيدفع بالبنك وبيرفع الديكونت، وانت بتأكّده أو بترفضه.",
+    "none": "ما في أقساط لطلاب هالوكيل.",
+    "cols": {
+      "student": "الطالب",
+      "university": "الجامعة",
+      "amount": "القسط",
+      "dueOn": "الاستحقاق",
+      "receipt": "الديكونت"
+    },
+    "view": "عرض",
+    "confirm": "تأكيد",
+    "reject": "رفض",
+    "rejectTitle": "رفض الديكونت",
+    "rejectSubtitle": "{{student}} · {{amount}}. الوكيل رح يشوف السبب ويرفع ديكونت جديد.",
+    "reason": "سبب الرفض",
+    "reasonPlaceholder": "مثلاً: الصورة مو واضحة، المبلغ مو مطابق…",
+    "alreadyReviewed": "حدا تاني راجع هالديكونت قبلك. حدّثنا القائمة.",
+    "status": {
+      "uploadedToday": "رُفع اليوم",
+      "PendingReview": "بانتظار التأكيد",
+      "notUploaded": "ما انرفع · {{count}} يوم",
+      "rejected": "مرفوض: {{reason}}",
+      "Confirmed": "مؤكَّد",
+      "Upcoming": "قادم"
+    }
+  },
+  "documents": {
+    "explainer": "الأوراق الرسمية للوكيل",
+    "upload": "رفع ورقة",
+    "uploadShort": "رفع",
+    "uploadTitle": "رفع ورقة للوكيل",
+    "open": "فتح",
+    "missing": "ناقصة",
+    "none": "ما في أوراق لسا.",
+    "uploadedOn": "رُفع {{date}}",
+    "type": "نوع الورقة",
+    "title": "العنوان",
+    "file": "الملف",
+    "fileHint": "PDF أو صورة، لحد 10MB",
+    "fileRequired": "اختار ملف.",
+    "tooBig": "الملف أكبر من 10MB.",
+    "badFile": "الملف لازم يكون PDF أو صورة، لحد 10MB.",
+    "types": {
+      "AgencyContract": "عقد الوكالة",
+      "IdentityDocument": "صورة الهوية",
+      "CommercialRegistration": "سجل تجاري",
+      "BankDetails": "معلومات الحساب البنكي",
+      "PayoutReceipt": "إيصال استلام",
+      "Other": "ورقة تانية"
+    }
+  },
+  "commissions": {
+    "explainer": "العمولات يلي إلو على الطلاب المسجّلين",
+    "payDue": "دفع العمولات المستحقة",
+    "none": "ما في عمولات لسا.",
+    "amount": "العمولة",
+    "status": "الحالة",
+    "Due": "مستحقة",
+    "Paid": "مدفوعة",
+    "payTitle": "دفع العمولات المستحقة",
+    "payBody": "رح تنعلّم {{count}} عمولات كمدفوعة اليوم بمجموع {{total}}.",
+    "payBody_one": "رح تنعلّم عمولة وحدة كمدفوعة اليوم بمبلغ {{total}}.",
+    "payConfirm": "تأكيد الدفع"
+  },
+  "report": {
+    "explainer": "ملخص تعامل الوكيل من أول العقد",
+    "confirmed": "أقساط مؤكَّدة",
+    "totalCommissions": "مجموع عمولاته",
+    "students": "طلاب سجّلهم",
+    "month": "الشهر",
+    "newStudents": "طلاب جدد",
+    "receipts": "ديكونتات",
+    "commissions": "عمولات",
+    "none": "ما في نشاط لسا."
   }
 }

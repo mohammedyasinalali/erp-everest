@@ -3,34 +3,40 @@
 export class ApiError extends Error {
   readonly status: number
   readonly code: string | undefined
+  /** Field errors from a 400 ValidationProblem, keyed by field name. */
+  readonly errors: Record<string, string[]>
 
-  constructor(status: number, code: string | undefined, message: string) {
+  constructor(status: number, code: string | undefined, message: string, errors: Record<string, string[]> = {}) {
     super(message)
     this.status = status
     this.code = code
+    this.errors = errors
   }
 }
 
 async function request<T>(method: string, path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const isForm = body instanceof FormData
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'include',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined || isForm ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     ...init,
   })
 
   if (!res.ok) {
     let code: string | undefined
     let title = res.statusText
+    let errors: Record<string, string[]> = {}
     try {
-      const problem = (await res.json()) as { code?: string; title?: string }
+      const problem = (await res.json()) as { code?: string; title?: string; errors?: Record<string, string[]> }
       code = problem.code
       title = problem.title ?? title
+      errors = problem.errors ?? {}
     } catch {
       // Not a ProblemDetails body.
     }
-    throw new ApiError(res.status, code, title)
+    throw new ApiError(res.status, code, title, errors)
   }
 
   if (res.status === 204) return undefined as T
@@ -41,4 +47,6 @@ async function request<T>(method: string, path: string, body?: unknown, init?: R
 export const api = {
   get: <T>(path: string, init?: RequestInit) => request<T>('GET', path, undefined, init),
   post: <T>(path: string, body?: unknown, init?: RequestInit) => request<T>('POST', path, body ?? {}, init),
+  put: <T>(path: string, body: unknown, init?: RequestInit) => request<T>('PUT', path, body, init),
+  upload: <T>(path: string, form: FormData, init?: RequestInit) => request<T>('POST', path, form, init),
 }

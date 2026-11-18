@@ -1,4 +1,7 @@
+using Everest.Api.Agents;
 using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Files;
 using Everest.Api.Startup;
 using Everest.Api.Users;
 using Everest.Infrastructure;
@@ -10,6 +13,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<CompanyClock>();
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
@@ -49,6 +55,8 @@ api.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check 
 
 api.MapAuthEndpoints();
 api.MapUserEndpoints();
+api.MapAgentEndpoints().MapAgentTabEndpoints(api);
+api.MapFileEndpoints();
 
 await app.InitializeDatabaseAsync();
 app.Run();

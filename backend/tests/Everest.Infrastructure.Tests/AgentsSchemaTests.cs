@@ -214,4 +214,48 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);
     }
+
+    [Fact]
+    public async Task Two_staff_reviewing_the_same_receipt_at_once_cannot_both_win()
+    {
+        var (_, _, installmentId) = await SeedAsync();
+        var reviewer = await CreateStaffUserAsync();
+        Guid receiptId;
+        await using (var db = fixture.CreateContext())
+        {
+            var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+            receiptId = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now).Id;
+            await db.SaveChangesAsync();
+        }
+
+        await using var first = fixture.CreateContext();
+        await using var second = fixture.CreateContext();
+        var a = await first.PaymentReceipts.SingleAsync(r => r.Id == receiptId);
+        var b = await second.PaymentReceipts.SingleAsync(r => r.Id == receiptId);
+
+        a.Confirm(reviewer, Now);
+        b.Reject("late", reviewer, Now);
+        await first.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Times_with_any_offset_are_stored_as_utc()
+    {
+        var (_, _, installmentId) = await SeedAsync();
+        var istanbul = new DateTimeOffset(2026, 11, 16, 12, 0, 0, TimeSpan.FromHours(3));
+        Guid receiptId;
+        await using (var db = fixture.CreateContext())
+        {
+            var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+            receiptId = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), istanbul).Id;
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext();
+        var stored = await read.PaymentReceipts.SingleAsync(r => r.Id == receiptId);
+        Assert.Equal(istanbul, stored.SubmittedAt);
+        Assert.Equal(TimeSpan.Zero, stored.SubmittedAt.Offset);
+    }
 }

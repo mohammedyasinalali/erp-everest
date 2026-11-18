@@ -20,7 +20,16 @@
   "common": {
     "soon": "Yakında",
     "notFound": "Sayfa bulunamadı",
-    "backHome": "Ana sayfaya dön"
+    "backHome": "Ana sayfaya dön",
+    "cancel": "İptal",
+    "save": "Kaydet",
+    "edit": "Düzenle",
+    "loading": "Yükleniyor…",
+    "loadError": "Veriler yüklenemedi.",
+    "retry": "Tekrar dene",
+    "saveError": "Kaydedilemedi. Lütfen tekrar deneyin.",
+    "actions": "İşlemler",
+    "breadcrumb": "Sayfa yolu"
   },
   "home": {
     "greeting": "Merhaba {{name}}",
@@ -67,5 +76,150 @@
       "greeting": "Merhaba {{name}}",
       "subtitle": "Öğrencileriniz ve Everest hesabınızla ilgili her şey"
     }
+  },
+  "agents": {
+    "title": "Acenteler",
+    "subtitle": "Şirketin çalıştığı tüm acenteler",
+    "add": "Acente ekle",
+    "search": "Ad, şehir veya telefonla ara",
+    "filterLabel": "Acenteleri filtrele",
+    "filters": {
+      "All": "Tümü",
+      "MissingReceipts": "Eksik dekont",
+      "Active": "Aktif",
+      "Suspended": "Askıda"
+    },
+    "stats": {
+      "active": "Aktif acenteler",
+      "suspended": "{{count}} askıda",
+      "pendingReview": "İncelemenizi bekleyen",
+      "receiptsUploaded": "Yüklenen dekontlar",
+      "missing": "Eksik dekontlar",
+      "atAgents": "{{count}} acentede",
+      "commissions": "Acente komisyonları",
+      "readyToPay": "Ödemeye hazır"
+    },
+    "cols": {
+      "agent": "Acente",
+      "students": "Öğrenciler",
+      "receipts": "Dekontlar",
+      "toReview": "İncelenecek",
+      "commissions": "Alacağı"
+    },
+    "none": "Bu filtreye uyan acente yok.",
+    "complete": "Tamam",
+    "missingCount": "{{count}} eksik",
+    "status": {
+      "Active": "Aktif",
+      "Suspended": "Askıda"
+    },
+    "contractUntil": "Sözleşme bitişi {{date}}",
+    "suspend": "Acenteyi askıya al",
+    "activate": "Acenteyi aktifleştir",
+    "suspendTitle": "{{name}} askıya alınsın mı?",
+    "suspendBody": "Askıdaki acente portala giriş yapamaz ve açık oturumu kapanır. İstediğiniz zaman tekrar aktifleştirebilirsiniz.",
+    "profile": {
+      "pendingNote": "ve {{count}} inceleme bekliyor",
+      "commissionsDue": "Alacağı komisyonlar",
+      "dueCount": "{{count}} ödenecek komisyon",
+      "students": "Öğrencileri",
+      "newThisMonth": "Bu ay {{count}} yeni"
+    },
+    "tabs": {
+      "installments": "Taksitler",
+      "documents": "Belgeler",
+      "commissions": "Komisyonlar",
+      "report": "Rapor"
+    },
+    "form": {
+      "addTitle": "Acente ekle",
+      "editTitle": "Acenteyi düzenle",
+      "fullName": "Ad soyad",
+      "country": "Ülke",
+      "city": "Şehir",
+      "phone": "Telefon",
+      "email": "E-posta (isteğe bağlı)",
+      "contractStartsOn": "Sözleşme başlangıcı",
+      "contractEndsOn": "Sözleşme bitişi",
+      "notes": "Notlar",
+      "contractDatesError": "Sözleşme bitişi başlangıçtan sonra olmalı.",
+      "invalid": "Bazı bilgiler eksik veya hatalı. Alanları kontrol edin."
+    },
+    "location": "{{city}}, {{country}}"
+  },
+  "receipts": {
+    "explainer": "Acentenin öğrencilerinin üniversite taksitleri. Acente bankadan öder ve dekontu yükler; siz onaylar veya reddedersiniz.",
+    "none": "Bu acentenin öğrencilerinin taksiti yok.",
+    "cols": {
+      "student": "Öğrenci",
+      "university": "Üniversite",
+      "amount": "Taksit",
+      "dueOn": "Vade",
+      "receipt": "Dekont"
+    },
+    "view": "Görüntüle",
+    "confirm": "Onayla",
+    "reject": "Reddet",
+    "rejectTitle": "Dekontu reddet",
+    "rejectSubtitle": "{{student}} · {{amount}}. Acente sebebi görecek ve yeni dekont yükleyecek.",
+    "reason": "Ret sebebi",
+    "reasonPlaceholder": "Örn. fotoğraf net değil, tutar uyuşmuyor…",
+    "alreadyReviewed": "Bu dekontu başka biri zaten inceledi. Liste yenilendi.",
+    "status": {
+      "uploadedToday": "Bugün yüklendi",
+      "PendingReview": "Onay bekliyor",
+      "notUploaded": "Yüklenmedi · {{count}} gün",
+      "rejected": "Reddedildi: {{reason}}",
+      "Confirmed": "Onaylandı",
+      "Upcoming": "Yaklaşan"
+    }
+  },
+  "documents": {
+    "explainer": "Acentenin resmi belgeleri",
+    "upload": "Belge yükle",
+    "uploadShort": "Yükle",
+    "uploadTitle": "Acente için belge yükle",
+    "open": "Aç",
+    "missing": "Eksik",
+    "none": "Henüz belge yok.",
+    "uploadedOn": "{{date}} yüklendi",
+    "type": "Belge türü",
+    "title": "Başlık",
+    "file": "Dosya",
+    "fileHint": "PDF veya resim, en fazla 10 MB",
+    "fileRequired": "Bir dosya seçin.",
+    "tooBig": "Dosya 10 MB’tan büyük.",
+    "badFile": "Dosya PDF veya resim olmalı, en fazla 10 MB.",
+    "types": {
+      "AgencyContract": "Acentelik sözleşmesi",
+      "IdentityDocument": "Kimlik belgesi",
+      "CommercialRegistration": "Ticaret sicili",
+      "BankDetails": "Banka hesap bilgileri",
+      "PayoutReceipt": "Ödeme makbuzu",
+      "Other": "Diğer belge"
+    }
+  },
+  "commissions": {
+    "explainer": "Kayıtlı öğrenciler için acentenin alacağı komisyonlar",
+    "payDue": "Ödenecek komisyonları öde",
+    "none": "Henüz komisyon yok.",
+    "amount": "Komisyon",
+    "status": "Durum",
+    "Due": "Ödenecek",
+    "Paid": "Ödendi",
+    "payTitle": "Ödenecek komisyonları öde",
+    "payBody": "{{count}} komisyon bugün ödendi olarak işaretlenecek, toplam {{total}}.",
+    "payConfirm": "Ödemeyi onayla"
+  },
+  "report": {
+    "explainer": "Sözleşme başından beri acentenin faaliyeti",
+    "confirmed": "Onaylanan taksitler",
+    "totalCommissions": "Toplam komisyon",
+    "students": "Kayıtlı öğrenciler",
+    "month": "Ay",
+    "newStudents": "Yeni öğrenciler",
+    "receipts": "Dekontlar",
+    "commissions": "Komisyonlar",
+    "none": "Henüz faaliyet yok."
   }
 }

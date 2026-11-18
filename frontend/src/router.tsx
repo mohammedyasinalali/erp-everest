@@ -7,6 +7,8 @@ import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import PortalHomePage from './pages/portal/PortalHomePage'
+import AgentProfilePage from './pages/agents/AgentProfilePage'
+import AgentsPage from './pages/agents/AgentsPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -18,7 +20,8 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'tasks', element: <PlaceholderPage titleKey="nav.tasks" /> },
-          { path: 'agents', element: <PlaceholderPage titleKey="nav.agents" /> },
+          { path: 'agents', element: <AgentsPage /> },
+          { path: 'agents/:id', element: <AgentProfilePage /> },
           { path: 'employees', element: <PlaceholderPage titleKey="nav.employees" /> },
           { path: 'documents', element: <PlaceholderPage titleKey="nav.documents" /> },
           { path: 'settings', element: <PlaceholderPage titleKey="nav.settings" /> },

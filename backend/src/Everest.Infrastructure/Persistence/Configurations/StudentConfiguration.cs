@@ -60,6 +60,9 @@ internal sealed class PaymentReceiptConfiguration : IEntityTypeConfiguration<Pay
                 "(status = 'Pending') = (reviewed_at IS NULL AND reviewed_by_id IS NULL)");
         });
         builder.MapMoney(r => r.AmountPaid, "amount_paid");
+        // PostgreSQL's xmin as an optimistic concurrency token: two staff reviewing the same
+        // receipt at once can't both win.
+        builder.Property<uint>("Version").IsRowVersion();
         builder.Property(r => r.Status).HasEnumAsString();
         builder.Property(r => r.RejectionReason).HasMaxLength(500);
         builder.HasOne(r => r.File).WithMany().HasForeignKey(r => r.FileId).OnDelete(DeleteBehavior.Restrict);
@@ -85,6 +88,7 @@ internal sealed class CommissionConfiguration : IEntityTypeConfiguration<Commiss
             "(status = 'Paid') = (paid_on IS NOT NULL)"));
         builder.MapMoney(c => c.Amount, "amount");
         builder.Property(c => c.Status).HasEnumAsString();
+        builder.Property<uint>("Version").IsRowVersion();
         builder.HasOne(c => c.Agent).WithMany().HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => c.EnrollmentId).IsUnique();
         builder.HasIndex(c => new { c.AgentId, c.Status });

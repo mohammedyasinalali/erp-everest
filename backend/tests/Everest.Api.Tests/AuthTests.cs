@@ -4,7 +4,6 @@ using System.Text.Json;
 using Everest.Api.Auth;
 using Everest.Api.Users;
 using Everest.Domain.Agents;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Tests;
@@ -12,7 +11,7 @@ namespace Everest.Api.Tests;
 [Collection(ApiCollection.Name)]
 public class AuthTests(ApiFactory factory)
 {
-    private HttpClient NewClient() => factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+    private HttpClient NewClient() => factory.NewClient();
 
     private static string NewEmail(string prefix) => $"{prefix}-{Guid.NewGuid():N}@everest.test";
 
