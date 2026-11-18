@@ -182,7 +182,10 @@
       "contractDatesError": "Sözleşme bitişi başlangıçtan sonra olmalı.",
       "invalid": "Bazı bilgiler eksik veya hatalı. Alanları kontrol edin."
     },
-    "location": "{{city}}, {{country}}"
+    "location": "{{city}}, {{country}}",
+    "login": "Giriş hesabı",
+    "noLogin": "Giriş hesabı yok",
+    "createLogin": "Giriş hesabı oluştur"
   },
   "receipts": {
     "explainer": "Acentenin öğrencilerinin üniversite taksitleri. Acente bankadan öder ve dekontu yükler; siz onaylar veya reddedersiniz.",
@@ -285,5 +288,92 @@
       "invalid": "Bazı bilgiler hatalı. Alanları kontrol edip tekrar deneyin.",
       "network": "Yükleme başarısız oldu. Bağlantınızı kontrol edip tekrar deneyin."
     }
+  },
+  "users": {
+    "title": "Kullanıcılar",
+    "subtitle": "Personel ve acenteler için giriş hesapları",
+    "add": "Kullanıcı ekle",
+    "search": "Ad veya e-postayla ara",
+    "filterLabel": "Kullanıcıları filtrele",
+    "filters": {
+      "All": "Tümü",
+      "Admin": "Yöneticiler",
+      "Staff": "Personel",
+      "Agent": "Acenteler",
+      "Inactive": "Pasif"
+    },
+    "cols": {
+      "user": "Kullanıcı",
+      "role": "Rol",
+      "status": "Durum",
+      "lastSignIn": "Son giriş"
+    },
+    "none": "Bu filtreye uyan kullanıcı yok.",
+    "you": "siz",
+    "neverSignedIn": "Hiç giriş yapmadı",
+    "status": {
+      "active": "Aktif",
+      "inactive": "Pasif",
+      "locked": "Kilitli",
+      "mustChange": "Şifre değiştirmeli"
+    },
+    "unlock": "Kilidi aç",
+    "resetPassword": "Yeni şifre",
+    "deactivate": "Pasifleştir",
+    "activate": "Aktifleştir",
+    "resetTitle": "{{name}} için yeni şifre",
+    "resetBody": "Açık oturumları kapanır. Bu şifreyle giriş yaptığında kendi şifresini seçmesi istenir.",
+    "deactivateTitle": "{{name}} pasifleştirilsin mi?",
+    "deactivateBody": "Giriş yapamaz ve açık oturumu kapanır. İstediğiniz zaman tekrar aktifleştirebilirsiniz.",
+    "form": {
+      "addTitle": "Kullanıcı ekle",
+      "editTitle": "Kullanıcıyı düzenle",
+      "create": "Hesap oluştur",
+      "role": "Rol",
+      "agent": "Acente",
+      "pickAgent": "Acenteyi seçin",
+      "noAgents": "Tüm acentelerin hesabı var.",
+      "language": "Arayüz dili",
+      "tempPassword": "Geçici şifre",
+      "generate": "Oluştur",
+      "tempHint": "İlk girişte değiştirecek.",
+      "ownRole": "Kendi rolünüzü değiştiremezsiniz.",
+      "agentRole": "Acente hesabı acentesine bağlıdır; rolü değişmez."
+    },
+    "temp": {
+      "title": "Hesap hazır",
+      "subtitle": "Bu bilgileri kullanıcıya iletin. Şifre bir daha gösterilmeyecek ve ilk girişte değiştirmesi istenecek.",
+      "password": "Geçici şifre",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı ✓",
+      "done": "Tamam"
+    },
+    "languages": {
+      "ar": "عربي",
+      "en": "English",
+      "tr": "Türkçe"
+    },
+    "errors": {
+      "emailTaken": "Bu e-posta başka bir hesapta kullanılıyor.",
+      "agent": "Bu acentenin zaten hesabı var veya acente mevcut değil.",
+      "pickAgent": "Acenteyi seçin.",
+      "invalid": "Bazı bilgiler eksik veya hatalı.",
+      "lastAdmin": "Olmadı: en az bir aktif yönetici kalmalı."
+    }
+  },
+  "password": {
+    "title": "Şifre değiştir",
+    "subtitle": "Hesabınız için yeni bir şifre seçin.",
+    "forcedTitle": "Kendi şifrenizi seçin",
+    "forcedSubtitle": "Hoş geldiniz {{name}}. Mevcut şifrenizi bir yönetici belirledi; devam etmeden önce değiştirin.",
+    "current": "Mevcut şifre",
+    "temporary": "Geçici şifre",
+    "new": "Yeni şifre",
+    "confirm": "Yeni şifreyi tekrarlayın",
+    "save": "Şifreyi kaydet",
+    "rules": "En az 10 karakter; küçük harf ve rakam içermeli.",
+    "mismatch": "Yeni şifreler eşleşmiyor.",
+    "same": "Yeni şifre mevcut şifreden farklı olmalı.",
+    "wrongCurrent": "Mevcut şifre yanlış veya yeni şifre kurallara uymuyor."
   }
 }

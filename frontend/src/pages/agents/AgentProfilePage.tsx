@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAgent, useSetAgentStatus } from '../../agents/api'
+import { useAuth } from '../../auth/context'
 import type { AgentProfile } from '../../agents/types'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
@@ -33,6 +34,9 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const [confirmSuspend, setConfirmSuspend] = useState(false)
   const setStatus = useSetAgentStatus(agent.id)
   const suspended = agent.status === 'Suspended'
+  const { state } = useAuth()
+  const navigate = useNavigate()
+  const isAdmin = state.user?.role === 'Admin'
 
   const tabs: { key: Tab; count?: number }[] = [
     { key: 'installments', count: agent.installmentCount },
@@ -67,10 +71,22 @@ function Profile({ agent }: { agent: AgentProfile }) {
               {agent.contractEndsOn && (
                 <span>{t('agents.contractUntil', { date: formatDate(agent.contractEndsOn, lang, { withYear: true }) })}</span>
               )}
+              {agent.loginEmail ? (
+                <span>
+                  {t('agents.login')}: <span dir="ltr">{agent.loginEmail}</span>
+                </span>
+              ) : (
+                <span>{t('agents.noLogin')}</span>
+              )}
             </p>
           </div>
         </div>
         <div className="actions">
+          {isAdmin && !agent.loginEmail && (
+            <button type="button" className="btn" onClick={() => void navigate(`/users?newAgent=${agent.id}`)}>
+              {t('agents.createLogin')}
+            </button>
+          )}
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>

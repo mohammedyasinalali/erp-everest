@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
 import styles from './UserCard.module.css'
@@ -17,6 +18,9 @@ export default function UserCard({ subtitle }: { subtitle?: string }) {
       <div className={styles.who}>
         <b>{user.fullName}</b>
         <small>{subtitle ?? t(`roles.${user.role}`)}</small>
+        <Link to="/change-password" className={styles.pw}>
+          {t('password.title')}
+        </Link>
       </div>
       <button type="button" className={styles.logout} onClick={() => void logout()}>
         {t('auth.logout')}

@@ -1,21 +1,23 @@
+import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import RequireRole from './auth/RequireRole'
 import AppLayout from './layouts/AppLayout'
 import PortalLayout from './layouts/PortalLayout'
 import HomePage from './pages/HomePage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
-import PortalCommissionsPage from './pages/portal/PortalCommissionsPage'
-import PortalDocumentsPage from './pages/portal/PortalDocumentsPage'
 import PortalHomePage from './pages/portal/PortalHomePage'
-import PortalInstallmentsPage from './pages/portal/PortalInstallmentsPage'
-import PortalReportPage from './pages/portal/PortalReportPage'
-import AgentProfilePage from './pages/agents/AgentProfilePage'
-import AgentsPage from './pages/agents/AgentsPage'
+
+/** Load a page's code only when it's first opened (keeps the first download small). */
+function page(load: () => Promise<{ default: ComponentType }>) {
+  return async () => ({ Component: (await load()).default })
+}
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
+  { path: '/change-password', element: <ChangePasswordPage /> },
   {
     element: <RequireRole roles={['Admin', 'Staff']} />,
     children: [
@@ -24,14 +26,14 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'tasks', element: <PlaceholderPage titleKey="nav.tasks" /> },
-          { path: 'agents', element: <AgentsPage /> },
-          { path: 'agents/:id', element: <AgentProfilePage /> },
+          { path: 'agents', lazy: page(() => import('./pages/agents/AgentsPage')) },
+          { path: 'agents/:id', lazy: page(() => import('./pages/agents/AgentProfilePage')) },
           { path: 'employees', element: <PlaceholderPage titleKey="nav.employees" /> },
           { path: 'documents', element: <PlaceholderPage titleKey="nav.documents" /> },
           { path: 'settings', element: <PlaceholderPage titleKey="nav.settings" /> },
           {
             element: <RequireRole roles={['Admin']} />,
-            children: [{ path: 'users', element: <PlaceholderPage titleKey="nav.users" /> }],
+            children: [{ path: 'users', lazy: page(() => import('./pages/users/UsersPage')) }],
           },
           { path: '*', element: <NotFoundPage /> },
         ],
@@ -46,10 +48,10 @@ export const routes: RouteObject[] = [
         element: <PortalLayout />,
         children: [
           { index: true, element: <PortalHomePage /> },
-          { path: 'installments', element: <PortalInstallmentsPage /> },
-          { path: 'documents', element: <PortalDocumentsPage /> },
-          { path: 'commissions', element: <PortalCommissionsPage /> },
-          { path: 'report', element: <PortalReportPage /> },
+          { path: 'installments', lazy: page(() => import('./pages/portal/PortalInstallmentsPage')) },
+          { path: 'documents', lazy: page(() => import('./pages/portal/PortalDocumentsPage')) },
+          { path: 'commissions', lazy: page(() => import('./pages/portal/PortalCommissionsPage')) },
+          { path: 'report', lazy: page(() => import('./pages/portal/PortalReportPage')) },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

@@ -8,6 +8,8 @@ interface DialogProps {
   submitLabel: string
   submitting?: boolean
   danger?: boolean
+  /** For dialogs that only inform (one "OK" button). */
+  hideCancel?: boolean
   onSubmit: () => void
   onClose: () => void
   children?: ReactNode
@@ -21,6 +23,7 @@ export default function Dialog({
   submitLabel,
   submitting,
   danger,
+  hideCancel,
   onSubmit,
   onClose,
   children,
@@ -54,9 +57,11 @@ export default function Dialog({
           {subtitle && <p className="dialog-sub">{subtitle}</p>}
           {children}
           <footer>
-            <button type="button" className="btn" onClick={onClose}>
-              {t('common.cancel')}
-            </button>
+            {!hideCancel && (
+              <button type="button" className="btn" onClick={onClose}>
+                {t('common.cancel')}
+              </button>
+            )}
             <button type="submit" className={`btn ${danger ? 'danger' : 'primary'}`} disabled={submitting}>
               {submitLabel}
             </button>

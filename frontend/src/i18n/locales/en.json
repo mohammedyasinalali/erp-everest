@@ -193,7 +193,10 @@
       "contractDatesError": "The contract must end after it starts.",
       "invalid": "Some details are missing or invalid. Check the fields."
     },
-    "location": "{{city}}, {{country}}"
+    "location": "{{city}}, {{country}}",
+    "login": "Login",
+    "noLogin": "No login account",
+    "createLogin": "Create login"
   },
   "receipts": {
     "explainer": "Tuition installments for this agent's students. The agent pays at the bank and uploads the receipt; you confirm or reject it.",
@@ -298,5 +301,92 @@
       "invalid": "Some details are invalid. Check the fields and try again.",
       "network": "The upload didn't go through. Check your connection and try again."
     }
+  },
+  "users": {
+    "title": "Users",
+    "subtitle": "Login accounts for staff and agents",
+    "add": "Add user",
+    "search": "Search by name or email",
+    "filterLabel": "Filter users",
+    "filters": {
+      "All": "All",
+      "Admin": "Admins",
+      "Staff": "Staff",
+      "Agent": "Agents",
+      "Inactive": "Deactivated"
+    },
+    "cols": {
+      "user": "User",
+      "role": "Role",
+      "status": "Status",
+      "lastSignIn": "Last sign-in"
+    },
+    "none": "No users match this filter.",
+    "you": "you",
+    "neverSignedIn": "Never signed in",
+    "status": {
+      "active": "Active",
+      "inactive": "Deactivated",
+      "locked": "Locked",
+      "mustChange": "Must change password"
+    },
+    "unlock": "Unlock",
+    "resetPassword": "New password",
+    "deactivate": "Deactivate",
+    "activate": "Activate",
+    "resetTitle": "New password for {{name}}",
+    "resetBody": "Their open sessions end. When they sign in with this password, they have to choose their own.",
+    "deactivateTitle": "Deactivate {{name}}?",
+    "deactivateBody": "They won't be able to sign in, and any open session ends. You can reactivate them at any time.",
+    "form": {
+      "addTitle": "Add user",
+      "editTitle": "Edit user",
+      "create": "Create account",
+      "role": "Role",
+      "agent": "Agent",
+      "pickAgent": "Choose the agent",
+      "noAgents": "Every agent already has an account.",
+      "language": "Interface language",
+      "tempPassword": "Temporary password",
+      "generate": "Generate",
+      "tempHint": "They change it the first time they sign in.",
+      "ownRole": "You can't change your own role.",
+      "agentRole": "An agent account belongs to its agent; its role can't change."
+    },
+    "temp": {
+      "title": "Account ready",
+      "subtitle": "Pass these details on to the user. The password won't be shown again, and they'll be asked to change it when they first sign in.",
+      "password": "Temporary password",
+      "copy": "Copy",
+      "copied": "Copied ✓",
+      "done": "Done"
+    },
+    "languages": {
+      "ar": "عربي",
+      "en": "English",
+      "tr": "Türkçe"
+    },
+    "errors": {
+      "emailTaken": "This email is already used by another account.",
+      "agent": "This agent already has an account, or no longer exists.",
+      "pickAgent": "Choose the agent.",
+      "invalid": "Some details are missing or invalid.",
+      "lastAdmin": "That didn't work: there must always be at least one active admin."
+    }
+  },
+  "password": {
+    "title": "Change password",
+    "subtitle": "Choose a new password for your account.",
+    "forcedTitle": "Choose your own password",
+    "forcedSubtitle": "Welcome, {{name}}. Your current password was set by an admin; change it before you continue.",
+    "current": "Current password",
+    "temporary": "Temporary password",
+    "new": "New password",
+    "confirm": "Repeat the new password",
+    "save": "Save password",
+    "rules": "At least 10 characters, with a lowercase letter and a number.",
+    "mismatch": "The new passwords don't match.",
+    "same": "The new password must be different from the current one.",
+    "wrongCurrent": "The current password is wrong, or the new one doesn't meet the rules."
   }
 }
