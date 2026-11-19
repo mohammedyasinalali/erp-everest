@@ -18,14 +18,14 @@ internal static class EmployeeViews
             ? new AwayInfo(leave.Type, leave.EndsOn)
             : null;
 
-    public static LeaveBalance Balance(Employee employee, int year) => new(
+    public static LeaveBalance Balance(Employee employee, int year, WorkCalendar calendar) => new(
         year,
         employee.AnnualLeaveDays,
-        employee.AnnualLeaveTaken(year),
-        employee.AnnualLeavePending(year),
-        employee.AnnualLeaveRemaining(year));
+        employee.AnnualLeaveTaken(year, calendar),
+        employee.AnnualLeavePending(year, calendar),
+        employee.AnnualLeaveRemaining(year, calendar));
 
-    public static EmployeeListItem ToListItem(Employee e, DateOnly today) => new(
+    public static EmployeeListItem ToListItem(Employee e, DateOnly today, WorkCalendar calendar) => new(
         e.Id,
         e.FullName,
         e.JobTitle,
@@ -33,7 +33,7 @@ internal static class EmployeeViews
         e.Phone,
         e.Status,
         Away(e, today),
-        e.AnnualLeaveRemaining(today.Year),
+        e.AnnualLeaveRemaining(today.Year, calendar),
         e.LeaveRequests.Count(r => r.Status == LeaveStatus.Pending),
         e.UserId is not null);
 

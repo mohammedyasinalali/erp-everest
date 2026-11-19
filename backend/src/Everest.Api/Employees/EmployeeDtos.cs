@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Everest.Api.Common;
 using Everest.Domain.Employees;
 
 namespace Everest.Api.Employees;
@@ -46,6 +47,7 @@ public record EmployeeProfile(
     EmployeeStatus Status,
     DateOnly? LeftOn,
     string? Notes,
+    MoneyDto? MonthlySalary,
     Guid? UserId,
     string? LoginEmail,
     AwayInfo? AwayToday,
@@ -75,7 +77,9 @@ public record SaveEmployeeRequest(
     DateOnly HiredOn,
     [Range(0, 60)] int AnnualLeaveDays,
     [MaxLength(4000)] string? Notes,
-    Guid? UserId);
+    Guid? UserId,
+    /// <summary>Monthly salary; null to leave it unrecorded.</summary>
+    MoneyDto? MonthlySalary = null);
 
 public record LeaveInput(
     LeaveType Type,

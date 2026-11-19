@@ -65,10 +65,13 @@ internal static class AuthSetup
             .AddPolicy(Policies.Admin, p => p.RequireRole(Roles.Admin))
             .AddPolicy(Policies.Staff, p => p.RequireRole(Roles.Admin, Roles.Staff))
             .AddPolicy(Policies.Agent, p => p.RequireRole(Roles.Agent).RequireClaim(EverestClaims.AgentId))
+            .AddPolicy(Policies.Hr, p => p.AddRequirements(new HrRequirement()))
             // Every endpoint needs a signed-in user unless it opts out with AllowAnonymous.
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         var loginsPerMinute = configuration.GetValue("Auth:LoginAttemptsPerMinutePerIp", 10);
+        services.AddScoped<IAuthorizationHandler, HrHandler>();
+
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

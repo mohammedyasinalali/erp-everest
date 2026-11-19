@@ -89,14 +89,16 @@ public class Employee : Entity
     /// Asks for leave. Needs <see cref="LeaveRequests"/> loaded: it may not overlap another pending or
     /// approved request (the database enforces this too).
     /// </summary>
-    public LeaveRequest RequestLeave(LeaveType type, DateOnly startsOn, DateOnly endsOn, string? reason, Guid? requestedBy, DateTimeOffset at)
+    public LeaveRequest RequestLeave(
+        LeaveType type, DateOnly startsOn, DateOnly endsOn, string? reason, Guid? requestedBy, DateTimeOffset at,
+        WorkCalendar? calendar = null)
     {
         if (Status == EmployeeStatus.Left)
         {
             throw new DomainException("This employee has left the company.");
         }
 
-        var request = new LeaveRequest(this, type, startsOn, endsOn, reason, requestedBy, at);
+        var request = new LeaveRequest(this, type, startsOn, endsOn, reason, requestedBy, at, calendar ?? WorkCalendar.Default);
         if (_leaveRequests.Any(r => r.IsLive && r.Overlaps(startsOn, endsOn)))
         {
             throw new LeaveOverlapException();
@@ -107,18 +109,38 @@ public class Employee : Entity
     }
 
     /// <summary>Approved annual-leave working days that fall in <paramref name="year"/>.</summary>
-    public int AnnualLeaveTaken(int year) =>
+    public int AnnualLeaveTaken(int year, WorkCalendar? calendar = null) =>
         _leaveRequests
             .Where(r => r.Status == LeaveStatus.Approved && r.Type == LeaveType.Annual)
-            .Sum(r => r.WorkingDaysIn(year));
+            .Sum(r => r.WorkingDaysIn(year, calendar));
 
     /// <summary>Annual leave days still pending approval in <paramref name="year"/>.</summary>
-    public int AnnualLeavePending(int year) =>
+    public int AnnualLeavePending(int year, WorkCalendar? calendar = null) =>
         _leaveRequests
             .Where(r => r.Status == LeaveStatus.Pending && r.Type == LeaveType.Annual)
-            .Sum(r => r.WorkingDaysIn(year));
+            .Sum(r => r.WorkingDaysIn(year, calendar));
 
-    public int AnnualLeaveRemaining(int year) => AnnualLeaveDays - AnnualLeaveTaken(year);
+    public int AnnualLeaveRemaining(int year, WorkCalendar? calendar = null) => AnnualLeaveDays - AnnualLeaveTaken(year, calendar);
+
+    // ── Salary (admins only see it) ──────────────────────────────────────────
+
+    /// <summary>Monthly salary amount; null when not recorded.</summary>
+    public decimal? SalaryAmount { get; private set; }
+
+    public Currency? SalaryCurrency { get; private set; }
+
+    public Money? MonthlySalary => SalaryAmount is { } amount && SalaryCurrency is { } currency ? new Money(amount, currency) : null;
+
+    public void SetSalary(Money? salary)
+    {
+        if (salary is not null && salary.Amount == 0)
+        {
+            throw new DomainException("Salary must be greater than zero.");
+        }
+
+        SalaryAmount = salary?.Amount;
+        SalaryCurrency = salary?.Currency;
+    }
 
     public LeaveRequest? LeaveOn(DateOnly day) =>
         _leaveRequests.FirstOrDefault(r => r.Status == LeaveStatus.Approved && r.Overlaps(day, day));

@@ -17,15 +17,15 @@ public class LeaveTests
     [Fact]
     public void Counts_only_monday_to_friday()
     {
-        Assert.Equal(5, WorkingDays.Between(Monday, Monday.AddDays(6))); // Mon..Sun
+        Assert.Equal(5, WorkCalendar.Default.Between(Monday, Monday.AddDays(6))); // Mon..Sun
     }
 
     [Fact]
     public void Working_days_span_weekends_correctly()
     {
-        Assert.Equal(3, WorkingDays.Between(Monday.AddDays(3), Monday.AddDays(7))); // Thu, Fri, (Sat, Sun), Mon
-        Assert.Equal(0, WorkingDays.Between(Monday.AddDays(5), Monday.AddDays(6))); // Sat, Sun
-        Assert.Equal(1, WorkingDays.Between(Monday, Monday));
+        Assert.Equal(3, WorkCalendar.Default.Between(Monday.AddDays(3), Monday.AddDays(7))); // Thu, Fri, (Sat, Sun), Mon
+        Assert.Equal(0, WorkCalendar.Default.Between(Monday.AddDays(5), Monday.AddDays(6))); // Sat, Sun
+        Assert.Equal(1, WorkCalendar.Default.Between(Monday, Monday));
     }
 
     [Fact]

@@ -53,5 +53,11 @@ public class DemoDataTests(DemoApiFactory factory) : IClassFixture<DemoApiFactor
         var mine = (await sara.GetFromJsonAsync<Everest.Api.Employees.MyLeave>("/api/me/leave", Json))!;
         Assert.Equal("سارة الأحمد", mine.FullName);
         Assert.Equal(2, mine.Balance.Pending);
+
+        // Hiba works in HR: she can manage the calendar without being an admin.
+        var hiba = await factory.SignInAsync(DemoEmployeesSeeder.DemoHrEmail, DemoEmployeesSeeder.DemoHrPassword);
+        var calendar = (await hiba.GetFromJsonAsync<Everest.Api.Calendar.CalendarDto>("/api/calendar", Json))!;
+        Assert.True(calendar.CanEdit);
+        Assert.Contains(calendar.Holidays, h => h.Name == "عيد الجمهورية");
     }
 }

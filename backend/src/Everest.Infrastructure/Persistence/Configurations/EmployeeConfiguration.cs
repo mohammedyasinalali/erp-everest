@@ -13,6 +13,9 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         {
             t.HasCheckConstraint("ck_employees_annual_leave_days", "annual_leave_days BETWEEN 0 AND 60");
             t.HasCheckConstraint("ck_employees_left", "(status = 'Left') = (left_on IS NOT NULL)");
+            t.HasCheckConstraint(
+                "ck_employees_salary",
+                "(salary_amount IS NULL) = (salary_currency IS NULL) AND (salary_amount IS NULL OR salary_amount > 0)");
         });
         builder.Property(e => e.FullName).HasMaxLength(200);
         builder.Property(e => e.JobTitle).HasMaxLength(120);
@@ -21,6 +24,9 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.Notes).HasMaxLength(4000);
         builder.Property(e => e.Department).HasEnumAsString();
         builder.Property(e => e.Status).HasEnumAsString();
+        builder.Property(e => e.SalaryAmount).HasPrecision(18, 2);
+        builder.Property(e => e.SalaryCurrency).HasConversion<string>().HasMaxLength(3);
+        builder.Ignore(e => e.MonthlySalary);
         builder.HasIndex(e => e.FullName);
         builder.HasIndex(e => e.Department);
 

@@ -1,5 +1,6 @@
 using Everest.Api.Agents;
 using Everest.Api.Auth;
+using Everest.Api.Calendar;
 using Everest.Api.Common;
 using Everest.Api.Dashboard;
 using Everest.Api.Employees;
@@ -26,6 +27,7 @@ builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CompanyClock>();
 builder.Services.AddScoped<Notifier>();
+builder.Services.AddScoped<CalendarService>();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
@@ -79,6 +81,7 @@ api.MapEmployeeEndpoints();
 api.MapMyLeaveEndpoints();
 api.MapNotificationEndpoints();
 api.MapDashboardEndpoints();
+api.MapCalendarEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

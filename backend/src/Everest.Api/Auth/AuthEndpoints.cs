@@ -13,7 +13,8 @@ public record LoginRequest([Required, EmailAddress] string Email, [Required] str
 public record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
 
 public record CurrentUser(
-    Guid Id, string FullName, string Email, string Role, Guid? AgentId, string PreferredLanguage, bool MustChangePassword);
+    Guid Id, string FullName, string Email, string Role, Guid? AgentId, string PreferredLanguage, bool MustChangePassword,
+    bool IsHr = false);
 
 internal static class AuthEndpoints
 {
@@ -62,7 +63,8 @@ internal static class AuthEndpoints
         await signInManager.UserManager.UpdateAsync(user);
         await signInManager.SignInAsync(user, isPersistent: request.RememberMe);
 
-        return TypedResults.Ok(await ToCurrentUserAsync(signInManager.UserManager, user));
+        var me = await ToCurrentUserAsync(signInManager.UserManager, user);
+        return TypedResults.Ok(me with { IsHr = await IsHrAsync(db, user, me.Role) });
     }
 
     private static async Task<NoContent> LogoutAsync(SignInManager<ApplicationUser> signInManager)
@@ -72,13 +74,25 @@ internal static class AuthEndpoints
     }
 
     private static async Task<Results<Ok<CurrentUser>, UnauthorizedHttpResult>> MeAsync(
-        HttpContext http, UserManager<ApplicationUser> userManager)
+        HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db)
     {
         var user = await userManager.GetUserAsync(http.User);
-        return user is null
-            ? TypedResults.Unauthorized()
-            : TypedResults.Ok(await ToCurrentUserAsync(userManager, user));
+        if (user is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var me = await ToCurrentUserAsync(userManager, user);
+        return TypedResults.Ok(me with { IsHr = await IsHrAsync(db, user, me.Role) });
     }
+
+    /// <summary>Same rule as the HR policy, for showing or hiding HR screens.</summary>
+    private static async Task<bool> IsHrAsync(EverestDbContext db, ApplicationUser user, string role) =>
+        role == Roles.Admin
+        || (role == Roles.Staff && await db.Employees.AnyAsync(e =>
+            e.UserId == user.Id
+            && e.Department == Everest.Domain.Employees.Department.HumanResources
+            && e.Status == Everest.Domain.Employees.EmployeeStatus.Active));
 
     private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult>> ChangePasswordAsync(
         ChangePasswordRequest request, HttpContext http, SignInManager<ApplicationUser> signInManager)

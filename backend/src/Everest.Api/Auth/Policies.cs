@@ -10,6 +10,9 @@ public static class Policies
     public const string Admin = "admin";
 
     public const string Agent = "agent";
+
+    /// <summary>Admins and Human Resources staff (see <see cref="HrRequirement"/>).</summary>
+    public const string Hr = "hr";
 }
 
 public static class EverestClaims

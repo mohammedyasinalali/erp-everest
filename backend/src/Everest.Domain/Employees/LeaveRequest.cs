@@ -15,7 +15,10 @@ public class LeaveRequest : Entity
 
     public DateOnly EndsOn { get; private set; }
 
-    /// <summary>Monday–Friday days between the dates, both included.</summary>
+    /// <summary>
+    /// Working days between the dates, both included, counted with the company calendar when the request
+    /// was made. Kept as is if the calendar changes later, so past balances don't move.
+    /// </summary>
     public int WorkingDayCount { get; private set; }
 
     public string? Reason { get; private set; }
@@ -38,7 +41,8 @@ public class LeaveRequest : Entity
     }
 
     internal LeaveRequest(
-        Employee employee, LeaveType type, DateOnly startsOn, DateOnly endsOn, string? reason, Guid? requestedBy, DateTimeOffset at)
+        Employee employee, LeaveType type, DateOnly startsOn, DateOnly endsOn, string? reason, Guid? requestedBy, DateTimeOffset at,
+        WorkCalendar calendar)
     {
         if (endsOn < startsOn)
         {
@@ -50,7 +54,7 @@ public class LeaveRequest : Entity
             throw new DomainException("A leave request can't be longer than a year.");
         }
 
-        var days = WorkingDays.Between(startsOn, endsOn);
+        var days = calendar.Between(startsOn, endsOn);
         if (days == 0)
         {
             throw new DomainException("The dates don't include any working day.");
@@ -72,11 +76,20 @@ public class LeaveRequest : Entity
 
     public bool Overlaps(DateOnly from, DateOnly to) => StartsOn <= to && from <= EndsOn;
 
-    public int WorkingDaysIn(int year)
+    /// <summary>
+    /// The part of this leave that falls in <paramref name="year"/>. Leave within one year uses the stored count;
+    /// only leave spanning New Year is split, with <paramref name="calendar"/>.
+    /// </summary>
+    public int WorkingDaysIn(int year, WorkCalendar? calendar = null)
     {
+        if (StartsOn.Year == year && EndsOn.Year == year)
+        {
+            return WorkingDayCount;
+        }
+
         var from = StartsOn.Year < year ? new DateOnly(year, 1, 1) : StartsOn;
         var to = EndsOn.Year > year ? new DateOnly(year, 12, 31) : EndsOn;
-        return from > to ? 0 : WorkingDays.Between(from, to);
+        return from > to ? 0 : (calendar ?? WorkCalendar.Default).Between(from, to);
     }
 
     public void Approve(Guid reviewerId, DateTimeOffset at, string? note = null)
