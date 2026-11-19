@@ -1,6 +1,7 @@
 using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Dashboard;
 using Everest.Api.Employees;
 using Everest.Api.Files;
 using Everest.Api.Notifications;
@@ -77,6 +78,7 @@ api.MapPortalEndpoints();
 api.MapEmployeeEndpoints();
 api.MapMyLeaveEndpoints();
 api.MapNotificationEndpoints();
+api.MapDashboardEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();
