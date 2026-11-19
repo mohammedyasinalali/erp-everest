@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import LanguageSwitcher from '../components/LanguageSwitcher'
+import NotificationBell from '../components/NotificationBell'
 import UserCard from '../components/UserCard'
 import styles from './Shell.module.css'
 
@@ -50,9 +51,12 @@ export default function Shell({ tag, nav, userSubtitle }: { tag?: string; nav: R
   return (
     <div className={styles.shell}>
       <aside className={styles.side}>
-        <div className={styles.logo}>
-          EVEREST <span>EDU</span>
-          {tag && <small className={styles.tag}>{tag}</small>}
+        <div className={styles.top}>
+          <div className={styles.logo}>
+            EVEREST <span>EDU</span>
+            {tag && <small className={styles.tag}>{tag}</small>}
+          </div>
+          <NotificationBell />
         </div>
         <nav className={styles.scroll}>{nav}</nav>
         <UserCard subtitle={userSubtitle} />

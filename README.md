@@ -149,6 +149,16 @@ A receipt counts as **missing** when the installment is due and has no pending o
 
 Leave is counted in working days, Monday to Friday. Annual leave comes out of a yearly allowance (14 days by default, per employee). Two pending or approved leaves for the same person can't overlap; a PostgreSQL exclusion constraint enforces this too.
 
+## Dashboard and notifications API
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/dashboard` | Admin, Staff | Home page: department numbers, decisions waiting, and up to 8 reminders (leave requests to approve, receipts to review, agents with overdue receipts, contracts ending within 30 days). Employee numbers and leave only for admins. |
+| `GET /api/notifications` | Everyone signed in | Your newest 30 notifications and the unread count |
+| `POST /api/notifications/{id}/read` · `/read-all` | Everyone signed in | Mark as read |
+
+Notifications are created when an agent uploads a receipt (to company staff), when a receipt is confirmed or rejected and when commissions are paid (to the agent), and when leave is requested (to admins) or decided (to the employee). Only the type and its values are stored; the app writes the sentence in the reader's language.
+
 ## Agent portal API (agents only)
 
 Everything is scoped to the signed-in agent. The agent id comes from the auth cookie, never from the URL.
