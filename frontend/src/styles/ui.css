@@ -613,3 +613,21 @@ dialog.modal footer {
 .banner .btn {
   margin-inline-start: auto;
 }
+
+/* Settings: add-holiday row (name, from, to, button) — stacks on phones. */
+.holiday-form {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.holiday-form .field {
+  margin-bottom: 0;
+}
+
+@media (max-width: 860px) {
+  .holiday-form {
+    grid-template-columns: 1fr;
+  }
+}

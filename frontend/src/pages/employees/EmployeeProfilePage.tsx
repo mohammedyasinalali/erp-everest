@@ -9,7 +9,7 @@ import { LeaveTable } from '../../employees/LeaveBits'
 import LeaveFormDialog from '../../employees/LeaveFormDialog'
 import type { EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
-import { formatDate, todayIso } from '../../lib/format'
+import { formatDate, formatMoney, todayIso } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
 import EmployeeFormDialog from './EmployeeFormDialog'
 
@@ -79,6 +79,7 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
               </span>
               <span dir="ltr">{e.phone}</span>
               <span>{t('employees.hiredOn', { date: formatDate(e.hiredOn, lang, { withYear: true }) })}</span>
+              {e.monthlySalary && <span>{t('employees.salaryLine', { amount: formatMoney(e.monthlySalary, lang) })}</span>}
               {left && e.leftOn && <span>{t('employees.leftOn', { date: formatDate(e.leftOn, lang, { withYear: true }) })}</span>}
               <span>
                 {e.loginEmail ? (

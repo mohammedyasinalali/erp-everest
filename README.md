@@ -69,7 +69,7 @@ On first start in Development, the API applies migrations and creates an admin a
 |---|---|
 | `admin@everest.local` | `everest-dev-admin1` |
 
-It also loads demo data matching the approved mockups (6 agents, students, installments, receipts and documents; 8 employees with leave), an agent login `ahmad@agent.local` / `agent-dev-pass1`, and a staff login `sara@everest.local` / `staff-dev-pass1`. To start over, drop the `everest` database and restart the API.
+It also loads demo data matching the approved mockups (6 agents, students, installments, receipts and documents; 8 employees with leave), an agent login `ahmad@agent.local` / `agent-dev-pass1`, a staff login `sara@everest.local` / `staff-dev-pass1`, and an HR staff login `hiba@everest.local` / `hr-dev-pass1`. To start over, drop the `everest` database and restart the API.
 
 These are development-only values from `appsettings.Development.json`. In production, set `Seed__Admin__Email`, `Seed__Admin__Password` and `Seed__Admin__FullName` as environment variables for the first start, then change the password after signing in.
 
@@ -147,7 +147,15 @@ A receipt counts as **missing** when the installment is due and has no pending o
 | `GET /api/leave-requests/pending` · `POST /api/leave-requests/{id}/approve` · `/reject` `{note}` · `/cancel` | Admin | Leave approvals |
 | `GET /api/me/leave` · `POST /api/me/leave` · `POST /api/me/leave/{id}/cancel` | Admin, Staff | Your own balance and requests (needs your login linked to an employee record) |
 
-Leave is counted in working days, Monday to Friday. Annual leave comes out of a yearly allowance (14 days by default, per employee). Two pending or approved leaves for the same person can't overlap; a PostgreSQL exclusion constraint enforces this too.
+Leave is counted in working days, using the company's **work calendar**: weekly days off (Saturday and Sunday by default) and public holidays. Each request keeps the day count it got when it was made, so changing the calendar later doesn't move past balances. Annual leave comes out of a yearly allowance (14 days by default, per employee). Two pending or approved leaves for the same person can't overlap; a PostgreSQL exclusion constraint enforces this too. Employee records also hold an optional monthly salary (admins only).
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/calendar` | Admin, Staff | Weekly days off, public holidays (from last year on), and whether you may edit |
+| `PUT /api/calendar/weekend` `{weekendDays}` | Admin, HR | Change the weekly days off (at least one working day) |
+| `POST /api/calendar/holidays` · `DELETE /api/calendar/holidays/{id}` | Admin, HR | Add a holiday (one day or a few) / remove it |
+
+**HR** means admins plus staff whose login is linked to an active employee record in the *Human Resources* department. There's no separate role: moving someone into or out of HR in their employee record changes what they can do.
 
 ## Dashboard and notifications API
 

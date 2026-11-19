@@ -4,7 +4,7 @@ import Dialog from '../../components/Dialog'
 import { useAvailableUsers, useSaveEmployee } from '../../employees/api'
 import { departments, type Department, type EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
-import { todayIso } from '../../lib/format'
+import { todayIso, type Currency } from '../../lib/format'
 
 /** Add an employee, or edit one when `employee` is given. */
 export default function EmployeeFormDialog({
@@ -31,6 +31,8 @@ export default function EmployeeFormDialog({
     annualLeaveDays: '14',
     notes: '',
     userId: '',
+    salary: '',
+    salaryCurrency: 'TRY' as Currency,
   })
   const [error, setError] = useState<string | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
@@ -48,6 +50,8 @@ export default function EmployeeFormDialog({
         annualLeaveDays: String(employee?.annualLeaveDays ?? 14),
         notes: employee?.notes ?? '',
         userId: employee?.userId ?? '',
+        salary: employee?.monthlySalary ? String(employee.monthlySalary.amount) : '',
+        salaryCurrency: employee?.monthlySalary?.currency ?? 'TRY',
       })
       setError(null)
     }
@@ -59,6 +63,9 @@ export default function EmployeeFormDialog({
   function submit() {
     const allowance = Number(form.annualLeaveDays)
     if (!Number.isInteger(allowance) || allowance < 0 || allowance > 60) return setError(t('employees.errors.allowance'))
+    const salary = form.salary.trim() ? Number(form.salary) : null
+    if (salary !== null && (!(salary > 0) || Math.round(salary * 100) !== salary * 100))
+      return setError(t('employees.errors.salary'))
     setError(null)
     save.mutate(
       {
@@ -71,6 +78,7 @@ export default function EmployeeFormDialog({
         annualLeaveDays: allowance,
         notes: form.notes.trim() || null,
         userId: form.userId || null,
+        monthlySalary: salary === null ? null : { amount: salary, currency: form.salaryCurrency },
       },
       {
         onSuccess: onSaved,
@@ -140,6 +148,28 @@ export default function EmployeeFormDialog({
           <span>{t('employees.form.annualLeave')}</span>
           <input required type="number" min={0} max={60} value={form.annualLeaveDays} onChange={set('annualLeaveDays')} />
         </label>
+      </div>
+      <div className="field">
+        <span id="salary-label">{t('employees.form.salary')}</span>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input
+            aria-labelledby="salary-label"
+            dir="ltr"
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            step="0.01"
+            value={form.salary}
+            onChange={set('salary')}
+            style={{ flex: 1, minWidth: 0 }}
+          />
+          <select aria-label={t('upload.currency')} value={form.salaryCurrency} onChange={set('salaryCurrency')} style={{ width: 110 }}>
+            {(['TRY', 'USD', 'EUR'] as Currency[]).map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+        <small className="muted">{t('employees.form.salaryHint')}</small>
       </div>
       <label className="field">
         <span>{t('employees.form.login')}</span>

@@ -1,3 +1,5 @@
+import type { Money } from '../lib/format'
+
 export type Department =
   | 'Management'
   | 'Agents'
@@ -85,6 +87,7 @@ export interface EmployeeProfile {
   status: EmployeeStatus
   leftOn: string | null
   notes: string | null
+  monthlySalary: Money | null
   userId: string | null
   loginEmail: string | null
   awayToday: AwayInfo | null
@@ -116,6 +119,7 @@ export interface SaveEmployee {
   annualLeaveDays: number
   notes: string | null
   userId: string | null
+  monthlySalary: Money | null
 }
 
 export interface LeaveInput {
@@ -139,17 +143,4 @@ export interface MyLeave {
   department: Department
   balance: LeaveBalance
   requests: LeaveRow[]
-}
-
-/** Monday–Friday days between two YYYY-MM-DD dates, both included (same rule as the server). */
-export function workingDaysBetween(from: string, to: string): number {
-  if (!from || !to || to < from) return 0
-  const start = new Date(`${from}T00:00:00Z`)
-  const end = new Date(`${to}T00:00:00Z`)
-  let count = 0
-  for (const d = start; d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
-    const day = d.getUTCDay()
-    if (day !== 0 && day !== 6) count++
-  }
-  return count
 }

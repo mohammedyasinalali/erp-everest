@@ -9,6 +9,8 @@ export interface CurrentUser {
   preferredLanguage: string
   /** The admin chose this user's password; they must pick their own before using the app. */
   mustChangePassword: boolean
+  /** Admins, and staff working in Human Resources (they manage the work calendar). */
+  isHr?: boolean
 }
 
 export type LoginError = 'invalid_credentials' | 'locked_out' | 'rate_limited' | 'network'

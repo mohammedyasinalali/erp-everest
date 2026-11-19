@@ -48,5 +48,6 @@ export const api = {
   get: <T>(path: string, init?: RequestInit) => request<T>('GET', path, undefined, init),
   post: <T>(path: string, body?: unknown, init?: RequestInit) => request<T>('POST', path, body ?? {}, init),
   put: <T>(path: string, body: unknown, init?: RequestInit) => request<T>('PUT', path, body, init),
+  delete: <T>(path: string, init?: RequestInit) => request<T>('DELETE', path, undefined, init),
   upload: <T>(path: string, form: FormData, init?: RequestInit) => request<T>('POST', path, form, init),
 }
