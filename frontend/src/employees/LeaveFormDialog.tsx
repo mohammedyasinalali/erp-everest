@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import Dialog from '../components/Dialog'
 import { ApiError } from '../lib/api'
 import { todayIso } from '../lib/format'
-import { leaveTypes, workingDaysBetween, type LeaveInput, type LeaveType } from './types'
+import { useCalendar, workingDaysBetween } from '../calendar/api'
+import { leaveTypes, type LeaveInput, type LeaveType } from './types'
 
 /**
  * Leave dates form. Used by staff asking for leave (future dates only) and by admins recording
@@ -48,7 +49,9 @@ export default function LeaveFormDialog({
     }
   }
 
-  const days = workingDaysBetween(from, to)
+  // Counted with the company's days off and public holidays, like the server does.
+  const calendar = useCalendar()
+  const days = workingDaysBetween(from, to, calendar.data)
 
   function fail(err: unknown) {
     if (err instanceof ApiError && err.code === 'leave_overlap') setError(t('leave.errors.overlap'))

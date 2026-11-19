@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { EmployeeListItem, EmployeeProfile, MyLeave, PendingLeave } from '../../employees/types'
-import { workingDaysBetween } from '../../employees/types'
+import { workingDaysBetween } from '../../calendar/api'
 import { todayIso } from '../../lib/format'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
@@ -60,6 +60,7 @@ const profile: EmployeeProfile = {
   status: 'Active',
   leftOn: null,
   notes: null,
+  monthlySalary: { amount: 42000, currency: 'TRY' },
   userId: 'u-sara',
   loginEmail: 'sara@everest.local',
   awayToday: null,
@@ -165,6 +166,7 @@ describe('Employees (admin)', () => {
     expect(await screen.findByText('الباقي من إجازة 2026')).toBeInTheDocument()
     expect(screen.getByText('من أصل 14 يوم')).toBeInTheDocument()
     expect(screen.getByText('sara@everest.local')).toBeInTheDocument()
+    expect(screen.getByText('الراتب ₺42,000 شهرياً')).toBeInTheDocument()
 
     const record = screen.getByRole('button', { name: 'تسجيل إجازة' })
     await act(async () => fireEvent.click(record))
@@ -223,7 +225,7 @@ describe('My leave (staff)', () => {
     fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: '2999-01-05' } }) // Saturday
     fireEvent.change(within(dialog).getByLabelText('لحد'), { target: { value: '2999-01-06' } }) // Sunday
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إرسال الطلب' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('السبت والأحد عطلة')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('ما فيها أيام دوام')
     expect(posts).toHaveLength(0)
   })
 
@@ -245,5 +247,32 @@ describe('Working days', () => {
     expect(workingDaysBetween('2026-11-19', '2026-11-23')).toBe(3)
     expect(workingDaysBetween('2026-11-20', '2026-11-19')).toBe(0)
     expect(workingDaysBetween(todayIso(), todayIso())).toBeLessThanOrEqual(1)
+  })
+
+  it('follows the company calendar', () => {
+    // Friday + Saturday off, Tuesday 17 Nov a holiday: Mon 16 .. Sun 22 = Mon, Wed, Thu, Sun.
+    const calendar = {
+      weekendDays: ['Friday', 'Saturday'] as const,
+      holidays: [{ id: 'h', name: 'x', startsOn: '2026-11-17', endsOn: '2026-11-17' }],
+    }
+    expect(workingDaysBetween('2026-11-16', '2026-11-22', { ...calendar, weekendDays: [...calendar.weekendDays] })).toBe(4)
+  })
+})
+
+describe('Employee salary', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is sent with the employee form', async () => {
+    const posts: Post[] = []
+    mockApi({ signedIn: admin, routes: routes(posts) })
+    await renderApp('/employees/sara')
+    const edit = await screen.findByRole('button', { name: 'تعديل' })
+    await act(async () => fireEvent.click(edit))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('الراتب الشهري (اختياري)')).toHaveValue(42000)
+    fireEvent.change(within(dialog).getByLabelText('الراتب الشهري (اختياري)'), { target: { value: '1500' } })
+    fireEvent.change(within(dialog).getByLabelText('العملة'), { target: { value: 'USD' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(posts[0]).toMatchObject({ url: '/api/employees/sara', body: { monthlySalary: { amount: 1500, currency: 'USD' } } })
   })
 })

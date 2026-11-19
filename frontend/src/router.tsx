@@ -30,7 +30,7 @@ export const routes: RouteObject[] = [
           { path: 'agents/:id', lazy: page(() => import('./pages/agents/AgentProfilePage')) },
           { path: 'my-leave', lazy: page(() => import('./pages/employees/MyLeavePage')) },
           { path: 'documents', element: <PlaceholderPage titleKey="nav.documents" /> },
-          { path: 'settings', element: <PlaceholderPage titleKey="nav.settings" /> },
+          { path: 'settings', lazy: page(() => import('./pages/SettingsPage')) },
           {
             element: <RequireRole roles={['Admin']} />,
             children: [

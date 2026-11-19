@@ -267,4 +267,36 @@ public class EmployeesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/employees/{it.Id}/reinstate", null)).StatusCode);
         Assert.Contains(await GetAsync<List<EmployeeListItem>>(admin, "/api/employees"), e => e.Id == it.Id);
     }
+
+    [Fact]
+    public async Task Monthly_salary_is_saved_shown_and_can_be_cleared()
+    {
+        var admin = await factory.AdminAsync();
+        var employee = await CreateAsync(admin);
+        Assert.Null(employee.MonthlySalary);
+
+        object Body(object? salary) => new
+        {
+            fullName = employee.FullName, jobTitle = "موظف", department = "Admissions", phone = "+90", email = (string?)null,
+            hiredOn = "2025-01-01", annualLeaveDays = 14, notes = (string?)null, userId = (Guid?)null, monthlySalary = salary,
+        };
+
+        var saved = await admin.PutAsJsonAsync($"/api/employees/{employee.Id}", Body(new { amount = 45000, currency = "TRY" }));
+        Assert.Equal(new Everest.Api.Common.MoneyDto(45000, Everest.Domain.Common.Currency.TRY),
+            (await saved.Content.ReadFromJsonAsync<EmployeeProfile>(Json))!.MonthlySalary);
+        Assert.Equal(new Everest.Api.Common.MoneyDto(45000, Everest.Domain.Common.Currency.TRY),
+            (await GetAsync<EmployeeProfile>(admin, $"/api/employees/{employee.Id}")).MonthlySalary);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await admin.PutAsJsonAsync($"/api/employees/{employee.Id}", Body(new { amount = 0, currency = "USD" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await admin.PutAsJsonAsync($"/api/employees/{employee.Id}", Body(new { amount = 1000.555, currency = "USD" }))).StatusCode);
+
+        var cleared = await admin.PutAsJsonAsync($"/api/employees/{employee.Id}", Body(null));
+        Assert.Null((await cleared.Content.ReadFromJsonAsync<EmployeeProfile>(Json))!.MonthlySalary);
+
+        // Salaries are on admin-only endpoints: staff (even HR) can't read profiles.
+        var staff = await factory.NewUserAsync("Staff");
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync($"/api/employees/{employee.Id}")).StatusCode);
+    }
 }

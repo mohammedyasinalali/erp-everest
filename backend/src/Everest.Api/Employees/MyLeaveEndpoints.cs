@@ -1,4 +1,5 @@
 using Everest.Api.Auth;
+using Everest.Api.Calendar;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
 using Everest.Domain.Notifications;
@@ -36,7 +37,8 @@ internal static class MyLeaveEndpoints
         return db.Employees.WithLeave().SingleOrDefaultAsync(e => e.UserId == userId);
     }
 
-    private static async Task<Results<Ok<MyLeave>, ProblemHttpResult>> GetAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<MyLeave>, ProblemHttpResult>> GetAsync(
+        HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         if (await MineAsync(http, db) is not { } employee)
         {
@@ -48,12 +50,12 @@ internal static class MyLeaveEndpoints
             employee.FullName,
             employee.JobTitle,
             employee.Department,
-            EmployeeViews.Balance(employee, clock.Today.Year),
+            EmployeeViews.Balance(employee, clock.Today.Year, await calendars.GetAsync()),
             await EmployeeViews.LeaveRowsAsync(db, employee.LeaveRequests)));
     }
 
     private static async Task<Results<Created<LeaveRow>, ValidationProblem, ProblemHttpResult>> RequestAsync(
-        LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+        LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier, CalendarService calendars)
     {
         if (await MineAsync(http, db) is not { } employee)
         {
@@ -68,7 +70,8 @@ internal static class MyLeaveEndpoints
         LeaveRequest request;
         try
         {
-            request = employee.RequestLeave(input.Type, input.StartsOn, input.EndsOn, input.Reason, http.User.UserId(), clock.Now);
+            request = employee.RequestLeave(
+                input.Type, input.StartsOn, input.EndsOn, input.Reason, http.User.UserId(), clock.Now, await calendars.GetAsync());
         }
         catch (LeaveOverlapException ex)
         {

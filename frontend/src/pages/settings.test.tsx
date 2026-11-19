@@ -1,0 +1,72 @@
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { admin, json, mockApi, renderApp, staff, type Route } from '../test/utils'
+
+const calendar = (canEdit: boolean) => ({
+  weekendDays: ['Saturday', 'Sunday'],
+  holidays: [{ id: 'h1', name: 'عيد الجمهورية', startsOn: '2026-10-29', endsOn: '2026-10-29' }],
+  canEdit,
+})
+
+type Call = { url: string; method: string; body: unknown }
+
+function routes(calls: Call[], canEdit: boolean): Route[] {
+  return [
+    (url, method, init) => {
+      if (method === 'GET' || url.includes('/auth/')) return undefined
+      calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      return method === 'POST' ? json({ id: 'h2', name: 'x', startsOn: '2027-03-20', endsOn: '2027-03-22' }, 201) : new Response(null, { status: 204 })
+    },
+    (url) => (url.endsWith('/api/calendar') ? json(calendar(canEdit)) : undefined),
+  ]
+}
+
+describe('Settings: work calendar', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lets HR (and admins) change the weekly days off', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls, true) })
+    await renderApp('/settings')
+
+    const days = await screen.findByRole('group', { name: 'العطلة الأسبوعية' })
+    expect(within(days).getByRole('button', { name: 'السبت' })).toHaveAttribute('aria-pressed', 'true')
+    const save = screen.getByRole('button', { name: 'حفظ' })
+    expect(save).toBeDisabled()
+
+    await act(async () => fireEvent.click(within(days).getByRole('button', { name: 'الأحد' })))
+    await act(async () => fireEvent.click(within(days).getByRole('button', { name: 'الجمعة' })))
+    await act(async () => fireEvent.click(save))
+    expect(calls).toContainEqual({ url: '/api/calendar/weekend', method: 'PUT', body: { weekendDays: ['Saturday', 'Friday'] } })
+  })
+
+  it('adds and deletes public holidays', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls, true) })
+    await renderApp('/settings')
+    const card = (await screen.findByRole('heading', { name: 'العطل الرسمية' })).closest('section')!
+    expect(within(card).getByText('عيد الجمهورية')).toBeInTheDocument()
+
+    fireEvent.change(within(card).getByLabelText('المناسبة'), { target: { value: 'عيد الفطر' } })
+    fireEvent.change(within(card).getByLabelText('من'), { target: { value: '2027-03-20' } })
+    fireEvent.change(within(card).getByLabelText('لحد'), { target: { value: '2027-03-22' } })
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: '+ إضافة' })))
+    expect(calls).toContainEqual({
+      url: '/api/calendar/holidays',
+      method: 'POST',
+      body: { name: 'عيد الفطر', startsOn: '2027-03-20', endsOn: '2027-03-22' },
+    })
+
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'حذف عيد الجمهورية' })))
+    expect(calls).toContainEqual({ url: '/api/calendar/holidays/h1', method: 'DELETE', body: undefined })
+  })
+
+  it('is read-only for other staff', async () => {
+    mockApi({ signedIn: staff, routes: routes([], false) })
+    await renderApp('/settings')
+    expect(await screen.findByRole('note')).toHaveTextContent('المدير وقسم الموارد البشرية بس')
+    expect(within(screen.getByRole('group', { name: 'العطلة الأسبوعية' })).getByRole('button', { name: 'الجمعة' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'حفظ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ إضافة' })).not.toBeInTheDocument()
+  })
+})

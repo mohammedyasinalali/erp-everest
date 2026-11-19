@@ -504,13 +504,17 @@
       "annualLeave": "Annual leave days",
       "login": "Login account",
       "noLogin": "No login",
-      "loginHint": "Link their account so they can ask for leave themselves. Accounts are created in Users."
+      "loginHint": "Link their account so they can ask for leave themselves. Accounts are created in Users.",
+      "salary": "Monthly salary (optional)",
+      "salaryHint": "Only admins see it."
     },
     "errors": {
       "allowance": "Annual leave must be between 0 and 60 days.",
       "invalid": "Some details are missing or invalid. Check the fields.",
-      "leftOn": "The leaving date must be after the hire date."
-    }
+      "leftOn": "The leaving date must be after the hire date.",
+      "salary": "The salary must be more than zero, with up to two decimals."
+    },
+    "salaryLine": "Salary {{amount}} / month"
   },
   "leave": {
     "types": {
@@ -550,7 +554,7 @@
       "invalid": "The dates or details are not valid.",
       "past": "You can't ask for leave in the past.",
       "order": "The end date must be after the start.",
-      "weekend": "These dates have no working days (Saturday and Sunday are off).",
+      "weekend": "These dates have no working days (weekly days off or public holidays).",
       "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed."
     }
   },
@@ -588,6 +592,37 @@
       "OverdueReceipts_one": "{{agent}} (agent) has {{count}} overdue installment ({{oldestDays}} days)",
       "OverdueReceipts_other": "{{agent}} (agent) has {{count}} overdue installments",
       "ContractEnding": "{{agent}}'s contract ends in {{daysLeft}} days ({{date}})"
+    }
+  },
+  "settings": {
+    "subtitle": "Company settings",
+    "readOnly": "Only admins and Human Resources can change these settings.",
+    "weekend": {
+      "title": "Weekly days off",
+      "subtitle": "Days off each week. They don't count as leave. Changes apply to new requests only.",
+      "allOff": "At least one day must be a working day.",
+      "saved": "Saved ✓"
+    },
+    "holidays": {
+      "title": "Public holidays",
+      "subtitle": "Days that don't count as leave. Add religious holidays each year, as their dates move.",
+      "name": "Occasion",
+      "namePlaceholder": "e.g. Eid al-Fitr",
+      "add": "Add",
+      "delete": "Delete",
+      "deleteNamed": "Delete {{name}}",
+      "none": "No public holidays recorded.",
+      "nameRequired": "Enter the name of the occasion.",
+      "invalid": "The dates are not valid (a holiday must be under a month)."
+    },
+    "days": {
+      "Monday": "Monday",
+      "Tuesday": "Tuesday",
+      "Wednesday": "Wednesday",
+      "Thursday": "Thursday",
+      "Friday": "Friday",
+      "Saturday": "Saturday",
+      "Sunday": "Sunday"
     }
   }
 }

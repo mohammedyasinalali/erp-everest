@@ -1,4 +1,5 @@
 using Everest.Api.Common;
+using Everest.Domain.Common;
 using Everest.Domain.Employees;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
@@ -15,6 +16,8 @@ public static class DemoEmployeesSeeder
 {
     public const string DemoStaffEmail = "sara@everest.local";
     public const string DemoStaffPassword = "staff-dev-pass1";
+    public const string DemoHrEmail = "hiba@everest.local";
+    public const string DemoHrPassword = "hr-dev-pass1";
 
     internal static async Task SeedAsync(IServiceProvider services, ILogger logger)
     {
@@ -52,7 +55,7 @@ public static class DemoEmployeesSeeder
         var omar = Add("عمر حداد", "مسؤول الوكلاء", Department.Agents, "+90 532 000 00 03", new DateOnly(2023, 6, 15));
         // Sick today (or the next working day, if this runs on a weekend).
         var workday = today;
-        while (!WorkingDays.IsWorkingDay(workday))
+        while (!WorkCalendar.Default.IsWorkingDay(workday))
         {
             workday = workday.AddDays(1);
         }
@@ -64,12 +67,31 @@ public static class DemoEmployeesSeeder
             .Approve(admin.Id, now.AddDays(-19));
 
         Add("كريم يوسف", "محاسب", Department.Finance, "+90 532 000 00 05", new DateOnly(2023, 2, 1));
-        Add("هبة منصور", "موارد بشرية", Department.HumanResources, "+90 532 000 00 06", new DateOnly(2025, 1, 5))
-            .RequestLeave(LeaveType.Unpaid, today.AddDays(14), today.AddDays(16), "أمور شخصية", null, now.AddHours(-3));
+        var hiba = Add("هبة منصور", "موارد بشرية", Department.HumanResources, "+90 532 000 00 06", new DateOnly(2025, 1, 5));
+        hiba.RequestLeave(LeaveType.Unpaid, today.AddDays(14), today.AddDays(16), "أمور شخصية", null, now.AddHours(-3));
         Add("Emre Demir", "Satış Temsilcisi", Department.Sales, "+90 532 000 00 07", new DateOnly(2025, 5, 12));
         Add("نادر سليم", "دعم تقني", Department.IT, "+90 532 000 00 08", new DateOnly(2022, 11, 1)).MarkLeft(today.AddMonths(-2));
 
+        sara.SetSalary(new Money(42000, Currency.TRY));
+        omar.SetSalary(new Money(1500, Currency.USD));
+        hiba.SetSalary(new Money(40000, Currency.TRY));
+
+        // Turkish public holidays with fixed dates (religious holidays move each year; HR adds them).
+        db.PublicHolidays.AddRange(
+            new PublicHoliday("عيد الجمهورية", new DateOnly(today.Year, 10, 29), new DateOnly(today.Year, 10, 29)),
+            new PublicHoliday("رأس السنة", new DateOnly(today.Year + 1, 1, 1), new DateOnly(today.Year + 1, 1, 1)),
+            new PublicHoliday("عيد السيادة الوطنية والطفل", new DateOnly(today.Year + 1, 4, 23), new DateOnly(today.Year + 1, 4, 23)),
+            new PublicHoliday("عيد العمال", new DateOnly(today.Year + 1, 5, 1), new DateOnly(today.Year + 1, 5, 1)));
+
         await db.SaveChangesAsync();
+
+        // A staff login for Hiba (HR), so the calendar settings can be tried by someone who isn't an admin.
+        var hr = new ApplicationUser { FullName = hiba.FullName, Email = DemoHrEmail, UserName = DemoHrEmail };
+        if ((await users.CreateAsync(hr, DemoHrPassword)).Succeeded)
+        {
+            await users.AddToRoleAsync(hr, Roles.Staff);
+            hiba.LinkUser(hr.Id);
+        }
 
         // A staff login for Sara, so "My leave" can be tried.
         var login = new ApplicationUser { FullName = sara.FullName, Email = DemoStaffEmail, UserName = DemoStaffEmail };

@@ -1,4 +1,5 @@
 using Everest.Api.Auth;
+using Everest.Api.Calendar;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
 using Everest.Domain.Notifications;
@@ -35,7 +36,8 @@ internal static class EmployeeEndpoints
     }
 
     private static async Task<Ok<List<EmployeeListItem>>> ListAsync(
-        EverestDbContext db, CompanyClock clock, Department? department = null, EmployeeStatus? status = EmployeeStatus.Active,
+        EverestDbContext db, CompanyClock clock, CalendarService calendars, Department? department = null,
+        EmployeeStatus? status = EmployeeStatus.Active,
         string? search = null)
     {
         var query = db.Employees.AsNoTracking().WithLeave();
@@ -57,7 +59,8 @@ internal static class EmployeeEndpoints
         }
 
         var list = await query.OrderBy(e => e.FullName).ToListAsync();
-        return TypedResults.Ok(list.Select(e => EmployeeViews.ToListItem(e, clock.Today)).ToList());
+        var calendar = await calendars.GetAsync();
+        return TypedResults.Ok(list.Select(e => EmployeeViews.ToListItem(e, clock.Today, calendar)).ToList());
     }
 
     private static async Task<Ok<EmployeesSummary>> SummaryAsync(EverestDbContext db, CompanyClock clock)
@@ -88,13 +91,16 @@ internal static class EmployeeEndpoints
         return TypedResults.Ok(rows);
     }
 
-    private static async Task<Results<Ok<EmployeeProfile>, NotFound>> GetAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<EmployeeProfile>, NotFound>> GetAsync(
+        Guid id, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         var employee = await db.Employees.AsNoTracking().WithLeave().SingleOrDefaultAsync(e => e.Id == id);
-        return employee is null ? TypedResults.NotFound() : TypedResults.Ok(await ProfileAsync(db, employee, clock.Today));
+        return employee is null
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(await ProfileAsync(db, employee, clock.Today, await calendars.GetAsync()));
     }
 
-    private static async Task<EmployeeProfile> ProfileAsync(EverestDbContext db, Employee e, DateOnly today) => new(
+    private static async Task<EmployeeProfile> ProfileAsync(EverestDbContext db, Employee e, DateOnly today, WorkCalendar calendar) => new(
         e.Id,
         e.FullName,
         e.JobTitle,
@@ -106,14 +112,15 @@ internal static class EmployeeEndpoints
         e.Status,
         e.LeftOn,
         e.Notes,
+        e.MonthlySalary is { } salary ? MoneyDto.From(salary) : null,
         e.UserId,
         e.UserId is { } userId ? await db.Users.Where(u => u.Id == userId).Select(u => u.Email).SingleOrDefaultAsync() : null,
         EmployeeViews.Away(e, today),
-        EmployeeViews.Balance(e, today.Year),
+        EmployeeViews.Balance(e, today.Year, calendar),
         await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests));
 
     private static async Task<Results<Created<EmployeeProfile>, ValidationProblem>> CreateAsync(
-        SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock)
+        SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         if (await CheckUserAsync(db, request.UserId, null) is { } problem)
         {
@@ -126,6 +133,7 @@ internal static class EmployeeEndpoints
             employee = new Employee(request.FullName, request.JobTitle, request.Department, request.Phone, request.HiredOn, request.Email);
             employee.Update(request.FullName, request.JobTitle, request.Department, request.Phone, request.Email, request.HiredOn,
                 request.AnnualLeaveDays);
+            employee.SetSalary(request.MonthlySalary is { } salary ? new Money(salary.Amount, salary.Currency) : null);
         }
         catch (DomainException ex)
         {
@@ -136,11 +144,12 @@ internal static class EmployeeEndpoints
         employee.LinkUser(request.UserId);
         db.Employees.Add(employee);
         await db.SaveChangesAsync();
-        return TypedResults.Created($"/api/employees/{employee.Id}", await ProfileAsync(db, employee, clock.Today));
+        return TypedResults.Created(
+            $"/api/employees/{employee.Id}", await ProfileAsync(db, employee, clock.Today, await calendars.GetAsync()));
     }
 
     private static async Task<Results<Ok<EmployeeProfile>, NotFound, ValidationProblem>> UpdateAsync(
-        Guid id, SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock)
+        Guid id, SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         var employee = await db.Employees.WithLeave().SingleOrDefaultAsync(e => e.Id == id);
         if (employee is null)
@@ -157,6 +166,7 @@ internal static class EmployeeEndpoints
         {
             employee.Update(request.FullName, request.JobTitle, request.Department, request.Phone, request.Email, request.HiredOn,
                 request.AnnualLeaveDays);
+            employee.SetSalary(request.MonthlySalary is { } salary ? new Money(salary.Amount, salary.Currency) : null);
         }
         catch (DomainException ex)
         {
@@ -166,7 +176,7 @@ internal static class EmployeeEndpoints
         employee.Notes = Clean(request.Notes);
         employee.LinkUser(request.UserId);
         await db.SaveChangesAsync();
-        return TypedResults.Ok(await ProfileAsync(db, employee, clock.Today));
+        return TypedResults.Ok(await ProfileAsync(db, employee, clock.Today, await calendars.GetAsync()));
     }
 
     /// <summary>Only company accounts, and each one for a single employee.</summary>
@@ -233,7 +243,7 @@ internal static class EmployeeEndpoints
 
     /// <summary>An admin records leave for someone (e.g. a sick day phoned in). It is approved right away.</summary>
     private static async Task<Results<Created<LeaveRow>, NotFound, ValidationProblem, ProblemHttpResult>> RecordLeaveAsync(
-        Guid id, LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock)
+        Guid id, LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         var employee = await db.Employees.WithLeave().SingleOrDefaultAsync(e => e.Id == id);
         if (employee is null)
@@ -245,7 +255,8 @@ internal static class EmployeeEndpoints
         LeaveRequest request;
         try
         {
-            request = employee.RequestLeave(input.Type, input.StartsOn, input.EndsOn, input.Reason, admin, clock.Now);
+            request = employee.RequestLeave(
+                input.Type, input.StartsOn, input.EndsOn, input.Reason, admin, clock.Now, await calendars.GetAsync());
             request.Approve(admin, clock.Now);
         }
         catch (LeaveOverlapException ex)
@@ -266,8 +277,9 @@ internal static class EmployeeEndpoints
         return TypedResults.Created($"/api/employees/{id}", row);
     }
 
-    private static async Task<Ok<List<PendingLeave>>> PendingAsync(EverestDbContext db, CompanyClock clock)
+    private static async Task<Ok<List<PendingLeave>>> PendingAsync(EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
+        var calendar = await calendars.GetAsync();
         var pending = await db.LeaveRequests.AsNoTracking()
             .Where(r => r.Status == LeaveStatus.Pending)
             .OrderBy(r => r.StartsOn)
@@ -279,7 +291,7 @@ internal static class EmployeeEndpoints
         var rows = employees
             .SelectMany(e => e.LeaveRequests.Where(r => r.Status == LeaveStatus.Pending).Select(r => new PendingLeave(
                 r.Id, e.Id, e.FullName, e.Department, r.Type, r.StartsOn, r.EndsOn, r.WorkingDayCount, r.Reason, r.RequestedAt,
-                e.AnnualLeaveRemaining(r.StartsOn.Year))))
+                e.AnnualLeaveRemaining(r.StartsOn.Year, calendar))))
             .OrderBy(r => r.StartsOn)
             .ToList();
         return TypedResults.Ok(rows);

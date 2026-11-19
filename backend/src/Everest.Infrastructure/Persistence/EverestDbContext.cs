@@ -39,6 +39,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    public DbSet<WorkWeek> WorkWeeks => Set<WorkWeek>();
+
+    public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // PostgreSQL timestamptz only accepts UTC values; store every DateTimeOffset as UTC,

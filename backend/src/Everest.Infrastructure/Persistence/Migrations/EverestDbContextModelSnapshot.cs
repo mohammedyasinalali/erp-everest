@@ -203,6 +203,16 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("phone");
 
+                    b.Property<decimal?>("SalaryAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("salary_amount");
+
+                    b.Property<string>("SalaryCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("salary_currency");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -235,6 +245,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_employees_annual_leave_days", "annual_leave_days BETWEEN 0 AND 60");
 
                             t.HasCheckConstraint("ck_employees_left", "(status = 'Left') = (left_on IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_employees_salary", "(salary_amount IS NULL) = (salary_currency IS NULL) AND (salary_amount IS NULL OR salary_amount > 0)");
                         });
                 });
 
@@ -337,6 +349,72 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_leave_requests_review", "(status IN ('Approved', 'Rejected')) = (reviewed_by_id IS NOT NULL AND reviewed_at IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.PublicHoliday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_public_holidays");
+
+                    b.HasIndex("StartsOn")
+                        .HasDatabaseName("ix_public_holidays_starts_on");
+
+                    b.ToTable("public_holidays", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_public_holidays_dates", "ends_on >= starts_on");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.WorkWeek", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("WeekendDays")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("weekend_days");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_week");
+
+                    b.ToTable("work_week", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Files.StoredFile", b =>

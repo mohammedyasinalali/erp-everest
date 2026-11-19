@@ -481,13 +481,17 @@
       "annualLeave": "Yıllık izin günü",
       "login": "Giriş hesabı",
       "noLogin": "Hesap yok",
-      "loginHint": "Kendi izin talebini gönderebilmesi için hesabını bağlayın. Hesaplar Kullanıcılar ekranında oluşturulur."
+      "loginHint": "Kendi izin talebini gönderebilmesi için hesabını bağlayın. Hesaplar Kullanıcılar ekranında oluşturulur.",
+      "salary": "Aylık maaş (isteğe bağlı)",
+      "salaryHint": "Yalnızca yöneticiler görür."
     },
     "errors": {
       "allowance": "Yıllık izin 0 ile 60 gün arasında olmalı.",
       "invalid": "Bazı bilgiler eksik veya hatalı.",
-      "leftOn": "Ayrılış tarihi işe giriş tarihinden sonra olmalı."
-    }
+      "leftOn": "Ayrılış tarihi işe giriş tarihinden sonra olmalı.",
+      "salary": "Maaş sıfırdan büyük olmalı, en fazla iki ondalık."
+    },
+    "salaryLine": "Maaş {{amount}} / ay"
   },
   "leave": {
     "types": {
@@ -525,7 +529,7 @@
       "invalid": "Tarihler veya bilgiler geçersiz.",
       "past": "Geçmiş tarihli izin talep edemezsiniz.",
       "order": "Bitiş tarihi başlangıçtan sonra olmalı.",
-      "weekend": "Bu tarihlerde iş günü yok (Cumartesi ve Pazar tatil).",
+      "weekend": "Bu tarihlerde iş günü yok (haftalık tatil veya resmi tatil).",
       "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi."
     }
   },
@@ -557,6 +561,37 @@
       "ReceiptToReview": "{{agent}} incelemenizi bekleyen {{count}} dekont yükledi",
       "OverdueReceipts": "{{agent}} (acente): {{count}} gecikmiş taksit",
       "ContractEnding": "{{agent}} sözleşmesi {{daysLeft}} gün içinde bitiyor ({{date}})"
+    }
+  },
+  "settings": {
+    "subtitle": "Şirket ayarları",
+    "readOnly": "Bu ayarları yalnızca yöneticiler ve İnsan Kaynakları değiştirebilir.",
+    "weekend": {
+      "title": "Haftalık tatil",
+      "subtitle": "Haftanın tatil günleri. İzinden sayılmaz. Değişiklikler yalnızca yeni taleplere uygulanır.",
+      "allOff": "En az bir gün iş günü olmalı.",
+      "saved": "Kaydedildi ✓"
+    },
+    "holidays": {
+      "title": "Resmi tatiller",
+      "subtitle": "İzinden sayılmayan günler. Dini bayramları her yıl ekleyin, tarihleri değişir.",
+      "name": "Tatil",
+      "namePlaceholder": "örn. Ramazan Bayramı",
+      "add": "Ekle",
+      "delete": "Sil",
+      "deleteNamed": "{{name}} sil",
+      "none": "Kayıtlı resmi tatil yok.",
+      "nameRequired": "Tatilin adını girin.",
+      "invalid": "Tarihler geçersiz (tatil bir aydan kısa olmalı)."
+    },
+    "days": {
+      "Monday": "Pazartesi",
+      "Tuesday": "Salı",
+      "Wednesday": "Çarşamba",
+      "Thursday": "Perşembe",
+      "Friday": "Cuma",
+      "Saturday": "Cumartesi",
+      "Sunday": "Pazar"
     }
   }
 }
