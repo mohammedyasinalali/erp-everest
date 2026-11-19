@@ -1,5 +1,7 @@
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Notifications;
+using Everest.Domain.Notifications;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
 using Everest.Domain.Students;
@@ -70,7 +72,7 @@ internal static class AgentTabEndpoints
             : TypedResults.NotFound();
 
     private static async Task<Results<Ok<PayDueCommissionsResult>, NotFound>> PayDueCommissionsAsync(
-        Guid id, PayDueCommissionsRequest request, EverestDbContext db, CompanyClock clock)
+        Guid id, PayDueCommissionsRequest request, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         if (!await db.Agents.AnyAsync(a => a.Id == id))
         {
@@ -85,19 +87,31 @@ internal static class AgentTabEndpoints
         }
 
         await db.SaveChangesAsync();
-        return TypedResults.Ok(new PayDueCommissionsResult(due.Count, MoneyTotals.Sum(due.Select(c => c.Amount))));
+        var total = MoneyTotals.Sum(due.Select(c => c.Amount));
+        if (due.Count > 0)
+        {
+            await notifier.ToAgentAsync(id, NotificationType.CommissionsPaid, new()
+            {
+                ["count"] = due.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                // e.g. "850 USD; 300 EUR": currencies are never added together.
+                ["total"] = string.Join("; ", total.Select(m =>
+                    $"{Notifier.Amount(m.Amount)} {m.Currency}")),
+            }, "/portal/commissions");
+        }
+
+        return TypedResults.Ok(new PayDueCommissionsResult(due.Count, total));
     }
 
     private static async Task<Results<Ok<AgentInstallmentRow>, NotFound, ProblemHttpResult>> ConfirmReceiptAsync(
-        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        await ReviewAsync(id, http, db, clock, (receipt, reviewer) => receipt.Confirm(reviewer, clock.Now));
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier) =>
+        await ReviewAsync(id, http, db, clock, notifier, (receipt, reviewer) => receipt.Confirm(reviewer, clock.Now));
 
     private static async Task<Results<Ok<AgentInstallmentRow>, NotFound, ProblemHttpResult>> RejectReceiptAsync(
-        Guid id, RejectReceiptRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        await ReviewAsync(id, http, db, clock, (receipt, reviewer) => receipt.Reject(request.Reason, reviewer, clock.Now));
+        Guid id, RejectReceiptRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier) =>
+        await ReviewAsync(id, http, db, clock, notifier, (receipt, reviewer) => receipt.Reject(request.Reason, reviewer, clock.Now));
 
     private static async Task<Results<Ok<AgentInstallmentRow>, NotFound, ProblemHttpResult>> ReviewAsync(
-        Guid receiptId, HttpContext http, EverestDbContext db, CompanyClock clock, Action<PaymentReceipt, Guid> review)
+        Guid receiptId, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier, Action<PaymentReceipt, Guid> review)
     {
         var receipt = await db.PaymentReceipts.SingleOrDefaultAsync(r => r.Id == receiptId);
         if (receipt is null)
@@ -130,6 +144,26 @@ internal static class AgentTabEndpoints
 
         var installment = await db.Installments.AsNoTracking().WithDetails()
             .SingleAsync(i => i.Id == receipt.InstallmentId);
+        if (installment.Enrollment.Student.AgentId is { } agentId)
+        {
+            var data = new Dictionary<string, string>
+            {
+                ["student"] = installment.Enrollment.Student.FullName,
+                ["amount"] = Notifier.Amount(receipt.AmountPaid.Amount),
+                ["currency"] = receipt.AmountPaid.Currency.ToString(),
+            };
+            if (receipt.RejectionReason is { } reason)
+            {
+                data["reason"] = reason;
+            }
+
+            await notifier.ToAgentAsync(
+                agentId,
+                receipt.Status == ReceiptStatus.Confirmed ? NotificationType.ReceiptConfirmed : NotificationType.ReceiptRejected,
+                data,
+                "/portal/installments");
+        }
+
         return TypedResults.Ok(AgentViews.ToRow(installment, clock.Today));
     }
 }

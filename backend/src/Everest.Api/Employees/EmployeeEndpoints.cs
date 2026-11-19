@@ -1,5 +1,7 @@
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Notifications;
+using Everest.Domain.Notifications;
 using Everest.Domain.Common;
 using Everest.Domain.Employees;
 using Everest.Infrastructure.Identity;
@@ -283,13 +285,50 @@ internal static class EmployeeEndpoints
         return TypedResults.Ok(rows);
     }
 
-    private static Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ApproveAsync(
-        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(id, db, r => r.Approve(http.User.UserId(), clock.Now, body.Note));
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ApproveAsync(
+        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var result = await ChangeAsync(id, db, r => r.Approve(http.User.UserId(), clock.Now, body.Note));
+        await NotifyDecisionAsync(result, id, db, notifier);
+        return result;
+    }
 
-    private static Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> RejectAsync(
-        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(id, db, r => r.Reject(http.User.UserId(), body.Note ?? "", clock.Now));
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> RejectAsync(
+        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var result = await ChangeAsync(id, db, r => r.Reject(http.User.UserId(), body.Note ?? "", clock.Now));
+        await NotifyDecisionAsync(result, id, db, notifier);
+        return result;
+    }
+
+    /// <summary>Tells the employee about the decision on their request.</summary>
+    private static async Task NotifyDecisionAsync(
+        Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult> result, Guid requestId, EverestDbContext db, Notifier notifier)
+    {
+        if (result.Result is not NoContent)
+        {
+            return;
+        }
+
+        var r = await db.LeaveRequests.AsNoTracking().SingleAsync(x => x.Id == requestId);
+        var data = new Dictionary<string, string>
+        {
+            ["type"] = r.Type.ToString(),
+            ["days"] = r.WorkingDayCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["from"] = r.StartsOn.ToString("yyyy-MM-dd"),
+            ["to"] = r.EndsOn.ToString("yyyy-MM-dd"),
+        };
+        if (r.ReviewNote is { } note)
+        {
+            data["note"] = note;
+        }
+
+        await notifier.ToEmployeeAsync(
+            r.EmployeeId,
+            r.Status == LeaveStatus.Approved ? NotificationType.LeaveApproved : NotificationType.LeaveRejected,
+            data,
+            "/my-leave");
+    }
 
     private static Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> CancelAsync(
         Guid id, EverestDbContext db, CompanyClock clock) =>

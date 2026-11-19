@@ -1,0 +1,26 @@
+namespace Everest.Domain.Notifications;
+
+/// <summary>What happened. The app shows each type with its own wording, in the reader's language.</summary>
+public enum NotificationType
+{
+    /// <summary>To staff: an agent uploaded a bank receipt.</summary>
+    ReceiptUploaded,
+
+    /// <summary>To the agent: staff confirmed their receipt.</summary>
+    ReceiptConfirmed,
+
+    /// <summary>To the agent: staff rejected their receipt (with the reason).</summary>
+    ReceiptRejected,
+
+    /// <summary>To the agent: their due commissions were paid.</summary>
+    CommissionsPaid,
+
+    /// <summary>To admins: an employee asked for leave.</summary>
+    LeaveRequested,
+
+    /// <summary>To the employee: their leave was approved.</summary>
+    LeaveApproved,
+
+    /// <summary>To the employee: their leave was rejected (with the reason).</summary>
+    LeaveRejected,
+}

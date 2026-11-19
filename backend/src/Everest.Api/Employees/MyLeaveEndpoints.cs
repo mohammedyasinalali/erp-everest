@@ -1,5 +1,7 @@
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Notifications;
+using Everest.Domain.Notifications;
 using Everest.Domain.Common;
 using Everest.Domain.Employees;
 using Everest.Infrastructure.Persistence;
@@ -51,7 +53,7 @@ internal static class MyLeaveEndpoints
     }
 
     private static async Task<Results<Created<LeaveRow>, ValidationProblem, ProblemHttpResult>> RequestAsync(
-        LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock)
+        LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         if (await MineAsync(http, db) is not { } employee)
         {
@@ -81,6 +83,15 @@ internal static class MyLeaveEndpoints
         {
             return conflict;
         }
+
+        await notifier.ToCompanyAsync(NotificationType.LeaveRequested, new()
+        {
+            ["employee"] = employee.FullName,
+            ["type"] = request.Type.ToString(),
+            ["days"] = request.WorkingDayCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["from"] = request.StartsOn.ToString("yyyy-MM-dd"),
+            ["to"] = request.EndsOn.ToString("yyyy-MM-dd"),
+        }, $"/employees/{employee.Id}", adminsOnly: true, except: http.User.UserId());
 
         return TypedResults.Created("/api/me/leave", (await EmployeeViews.LeaveRowsAsync(db, [request])).Single());
     }

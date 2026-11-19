@@ -2,6 +2,7 @@ using Everest.Domain.Agents;
 using Everest.Domain.Common;
 using Everest.Domain.Employees;
 using Everest.Domain.Files;
+using Everest.Domain.Notifications;
 using Everest.Domain.Students;
 using Everest.Domain.Universities;
 using Everest.Infrastructure.Identity;
@@ -35,6 +36,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
     public DbSet<Employee> Employees => Set<Employee>();
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
