@@ -69,7 +69,7 @@ On first start in Development, the API applies migrations and creates an admin a
 |---|---|
 | `admin@everest.local` | `everest-dev-admin1` |
 
-It also loads demo data matching the approved mockups (6 agents, students, installments, receipts and documents) and an agent login `ahmad@agent.local` / `agent-dev-pass1`. To start over, drop the `everest` database and restart the API.
+It also loads demo data matching the approved mockups (6 agents, students, installments, receipts and documents; 8 employees with leave), an agent login `ahmad@agent.local` / `agent-dev-pass1`, and a staff login `sara@everest.local` / `staff-dev-pass1`. To start over, drop the `everest` database and restart the API.
 
 These are development-only values from `appsettings.Development.json`. In production, set `Seed__Admin__Email`, `Seed__Admin__Password` and `Seed__Admin__FullName` as environment variables for the first start, then change the password after signing in.
 
@@ -134,6 +134,20 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
 
 A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
+
+## Employees and leave API
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/employees?department=&status=Active\|Left&search=` | Admin | List with "away today", annual leave left, pending requests |
+| `GET /api/employees/summary` | Admin | Employees, away today, pending requests, former |
+| `GET /api/employees/{id}` · `POST /api/employees` · `PUT /api/employees/{id}` | Admin | Profile with balance and leave history; add; edit (incl. linking an Admin/Staff login) |
+| `POST /api/employees/{id}/left` · `/reinstate` | Admin | Left the company (kept for history) / back |
+| `POST /api/employees/{id}/leave` | Admin | Record leave for someone (approved right away, past dates allowed) |
+| `GET /api/leave-requests/pending` · `POST /api/leave-requests/{id}/approve` · `/reject` `{note}` · `/cancel` | Admin | Leave approvals |
+| `GET /api/me/leave` · `POST /api/me/leave` · `POST /api/me/leave/{id}/cancel` | Admin, Staff | Your own balance and requests (needs your login linked to an employee record) |
+
+Leave is counted in working days, Monday to Friday. Annual leave comes out of a yearly allowance (14 days by default, per employee). Two pending or approved leaves for the same person can't overlap; a PostgreSQL exclusion constraint enforces this too.
 
 ## Agent portal API (agents only)
 

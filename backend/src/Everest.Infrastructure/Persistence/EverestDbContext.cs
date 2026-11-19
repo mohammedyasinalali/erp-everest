@@ -1,5 +1,6 @@
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
+using Everest.Domain.Employees;
 using Everest.Domain.Files;
 using Everest.Domain.Students;
 using Everest.Domain.Universities;
@@ -30,6 +31,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
     public DbSet<Commission> Commissions => Set<Commission>();
 
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+
+    public DbSet<Employee> Employees => Set<Employee>();
+
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

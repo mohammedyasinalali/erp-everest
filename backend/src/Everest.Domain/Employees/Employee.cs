@@ -1,0 +1,125 @@
+using Everest.Domain.Common;
+
+namespace Everest.Domain.Employees;
+
+/// <summary>A company employee (HR record). May be linked to a login account (Admin or Staff).</summary>
+public class Employee : Entity
+{
+    public const int DefaultAnnualLeaveDays = 14;
+
+    private readonly List<LeaveRequest> _leaveRequests = [];
+
+    public string FullName { get; private set; } = null!;
+
+    public string JobTitle { get; private set; } = null!;
+
+    public Department Department { get; private set; }
+
+    public string Phone { get; private set; } = null!;
+
+    public string? Email { get; private set; }
+
+    public DateOnly HiredOn { get; private set; }
+
+    /// <summary>Paid annual leave per calendar year, in working days.</summary>
+    public int AnnualLeaveDays { get; private set; } = DefaultAnnualLeaveDays;
+
+    public EmployeeStatus Status { get; private set; } = EmployeeStatus.Active;
+
+    public DateOnly? LeftOn { get; private set; }
+
+    public string? Notes { get; set; }
+
+    /// <summary>The login account of this employee, if they have one.</summary>
+    public Guid? UserId { get; private set; }
+
+    public IReadOnlyCollection<LeaveRequest> LeaveRequests => _leaveRequests;
+
+    private Employee()
+    {
+    }
+
+    public Employee(string fullName, string jobTitle, Department department, string phone, DateOnly hiredOn, string? email = null)
+    {
+        Update(fullName, jobTitle, department, phone, email, hiredOn, DefaultAnnualLeaveDays);
+    }
+
+    public void Update(
+        string fullName, string jobTitle, Department department, string phone, string? email, DateOnly hiredOn, int annualLeaveDays)
+    {
+        if (annualLeaveDays is < 0 or > 60)
+        {
+            throw new DomainException("Annual leave must be between 0 and 60 days.");
+        }
+
+        if (LeftOn is { } left && left < hiredOn)
+        {
+            throw new DomainException("The hire date must be before the leaving date.");
+        }
+
+        FullName = Guard.Required(fullName, nameof(FullName));
+        JobTitle = Guard.Required(jobTitle, nameof(JobTitle));
+        Department = department;
+        Phone = Guard.Required(phone, nameof(Phone));
+        Email = Guard.Optional(email);
+        HiredOn = hiredOn;
+        AnnualLeaveDays = annualLeaveDays;
+    }
+
+    public void LinkUser(Guid? userId) => UserId = userId;
+
+    public void MarkLeft(DateOnly leftOn)
+    {
+        if (leftOn < HiredOn)
+        {
+            throw new DomainException("The leaving date can't be before the hire date.");
+        }
+
+        Status = EmployeeStatus.Left;
+        LeftOn = leftOn;
+    }
+
+    public void Reinstate()
+    {
+        Status = EmployeeStatus.Active;
+        LeftOn = null;
+    }
+
+    /// <summary>
+    /// Asks for leave. Needs <see cref="LeaveRequests"/> loaded: it may not overlap another pending or
+    /// approved request (the database enforces this too).
+    /// </summary>
+    public LeaveRequest RequestLeave(LeaveType type, DateOnly startsOn, DateOnly endsOn, string? reason, Guid? requestedBy, DateTimeOffset at)
+    {
+        if (Status == EmployeeStatus.Left)
+        {
+            throw new DomainException("This employee has left the company.");
+        }
+
+        var request = new LeaveRequest(this, type, startsOn, endsOn, reason, requestedBy, at);
+        if (_leaveRequests.Any(r => r.IsLive && r.Overlaps(startsOn, endsOn)))
+        {
+            throw new LeaveOverlapException();
+        }
+
+        _leaveRequests.Add(request);
+        return request;
+    }
+
+    /// <summary>Approved annual-leave working days that fall in <paramref name="year"/>.</summary>
+    public int AnnualLeaveTaken(int year) =>
+        _leaveRequests
+            .Where(r => r.Status == LeaveStatus.Approved && r.Type == LeaveType.Annual)
+            .Sum(r => r.WorkingDaysIn(year));
+
+    /// <summary>Annual leave days still pending approval in <paramref name="year"/>.</summary>
+    public int AnnualLeavePending(int year) =>
+        _leaveRequests
+            .Where(r => r.Status == LeaveStatus.Pending && r.Type == LeaveType.Annual)
+            .Sum(r => r.WorkingDaysIn(year));
+
+    public int AnnualLeaveRemaining(int year) => AnnualLeaveDays - AnnualLeaveTaken(year);
+
+    public LeaveRequest? LeaveOn(DateOnly day) =>
+        _leaveRequests.FirstOrDefault(r => r.Status == LeaveStatus.Approved && r.Overlaps(day, day));
+}

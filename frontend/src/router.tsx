@@ -28,12 +28,16 @@ export const routes: RouteObject[] = [
           { path: 'tasks', element: <PlaceholderPage titleKey="nav.tasks" /> },
           { path: 'agents', lazy: page(() => import('./pages/agents/AgentsPage')) },
           { path: 'agents/:id', lazy: page(() => import('./pages/agents/AgentProfilePage')) },
-          { path: 'employees', element: <PlaceholderPage titleKey="nav.employees" /> },
+          { path: 'my-leave', lazy: page(() => import('./pages/employees/MyLeavePage')) },
           { path: 'documents', element: <PlaceholderPage titleKey="nav.documents" /> },
           { path: 'settings', element: <PlaceholderPage titleKey="nav.settings" /> },
           {
             element: <RequireRole roles={['Admin']} />,
-            children: [{ path: 'users', lazy: page(() => import('./pages/users/UsersPage')) }],
+            children: [
+              { path: 'users', lazy: page(() => import('./pages/users/UsersPage')) },
+              { path: 'employees', lazy: page(() => import('./pages/employees/EmployeesPage')) },
+              { path: 'employees/:id', lazy: page(() => import('./pages/employees/EmployeeProfilePage')) },
+            ],
           },
           { path: '*', element: <NotFoundPage /> },
         ],
