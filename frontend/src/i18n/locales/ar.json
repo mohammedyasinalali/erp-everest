@@ -33,12 +33,55 @@
     "breadcrumb": "مسار الصفحة"
   },
   "home": {
-    "greeting": "أهلاً {{name}}",
-    "subtitle": "المشروع جاهز للبدء. الشاشات رح تنبنى وحدة وحدة.",
-    "apiStatus": "حالة الخادم",
-    "apiChecking": "عم نتأكد…",
-    "apiOk": "شغّال",
-    "apiDown": "مو متصل"
+    "subtitle": "نظرة سريعة على الشركة اليوم",
+    "morning": "صباح الخير، {{name}}",
+    "evening": "مسا الخير، {{name}}",
+    "banner": {
+      "text": "اليوم عندك {{items}} بتحتاج متابعة.",
+      "and": " و",
+      "missing": "{{count}} ديكونتات ناقصة",
+      "missing_one": "ديكونت ناقص",
+      "missing_two": "ديكونتين ناقصين",
+      "review": "{{count}} ديكونتات للمراجعة",
+      "review_one": "ديكونت للمراجعة",
+      "review_two": "ديكونتين للمراجعة",
+      "leave": "{{count}} طلبات إجازة",
+      "leave_one": "طلب إجازة",
+      "leave_two": "طلبين إجازة"
+    },
+    "departments": {
+      "title": "الأقسام",
+      "subtitle": "الأرقام الأساسية لكل قسم",
+      "missing": "{{count}} أقساط متأخرة",
+      "missing_one": "قسط متأخر",
+      "missing_two": "قسطين متأخرين",
+      "away": "{{count}} غايبين اليوم",
+      "away_zero": "كلهم بالدوام",
+      "away_one": "واحد غايب اليوم",
+      "contracts": "{{count}} عقود قربت تنتهي",
+      "contracts_one": "عقد قرب ينتهي",
+      "contracts_two": "عقدين قربوا ينتهوا",
+      "agentPapers": "أوراق الوكلاء"
+    },
+    "reminders": {
+      "title": "إشعارات وتذكيرات",
+      "subtitle": "آخر الأشياء يلي بتحتاجك",
+      "none": "ما في شي بيحتاجك هلأ 👌",
+      "open": "فتح",
+      "area": {
+        "LeaveRequest": "الموظفين",
+        "ReceiptToReview": "الوكلاء",
+        "OverdueReceipts": "الوكلاء",
+        "ContractEnding": "المستندات"
+      }
+    },
+    "decisions": {
+      "title": "بتحتاج قرارك",
+      "subtitle": "الأشياء يلي ناطرة موافقة أو دفع",
+      "receipts": "ديكونتات للمراجعة",
+      "leave": "طلبات إجازة",
+      "commissions": "عمولات مستحقة للوكلاء"
+    }
   },
   "placeholder": {
     "underConstruction": "هالصفحة لسا قيد البناء."
@@ -432,8 +475,8 @@
       "subtitle_one": "طلب واحد",
       "subtitle_two": "طلبين",
       "balance": "رصيده السنوي",
-      "remaining": "باقيله {{count}} يوم",
-      "remaining_one": "باقيله يوم واحد"
+      "remaining": "باقي {{count}} يوم",
+      "remaining_one": "باقي يوم واحد"
     },
     "cols": {
       "employee": "الموظف",
@@ -457,9 +500,9 @@
     "leftOnLabel": "آخر يوم دوام",
     "reinstate": "رجّعه على رأس عمله",
     "balance": {
-      "remaining": "باقي من إجازته {{year}}",
+      "remaining": "الباقي من إجازة {{year}}",
       "of": "من أصل {{count}} يوم",
-      "taken": "أخد هالسنة",
+      "taken": "المأخوذ هالسنة",
       "pending": "بانتظار الموافقة"
     },
     "form": {
@@ -533,5 +576,36 @@
     "send": "إرسال الطلب",
     "requests": "طلباتي",
     "noRecord": "حسابك لسا مش مربوط بملف موظف. اطلب من المدير يربطه من شاشة الموظفين."
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "bell": "الإشعارات",
+    "bellUnread": "الإشعارات: {{count}} جداد",
+    "markAll": "تعليم الكل كمقروء",
+    "none": "ما في إشعارات لسا.",
+    "new": "جديد",
+    "types": {
+      "ReceiptUploaded": "ديكونت جديد من {{agent}} لـ {{student}} ({{money}})",
+      "ReceiptConfirmed": "تأكّد ديكونت {{student}} ({{money}})",
+      "ReceiptRejected": "انرفض ديكونت {{student}}: {{reason}}",
+      "CommissionsPaid": "انصرفتلك {{count}} عمولات: {{total}}",
+      "CommissionsPaid_one": "انصرفتلك عمولة: {{total}}",
+      "CommissionsPaid_two": "انصرفتلك عمولتين: {{total}}",
+      "LeaveRequested": "طلب إجازة {{leaveType}} من {{employee}}: {{count}} أيام ({{dates}})",
+      "LeaveRequested_one": "طلب إجازة {{leaveType}} من {{employee}}: يوم واحد ({{dates}})",
+      "LeaveRequested_two": "طلب إجازة {{leaveType}} من {{employee}}: يومين ({{dates}})",
+      "LeaveApproved": "انقبلت إجازتك ({{dates}})",
+      "LeaveRejected": "انرفضت إجازتك ({{dates}}): {{note}}",
+      "LeaveRequest": "طلب إجازة من {{employee}}: {{count}} أيام ({{dates}})",
+      "LeaveRequest_one": "طلب إجازة من {{employee}}: يوم واحد ({{dates}})",
+      "LeaveRequest_two": "طلب إجازة من {{employee}}: يومين ({{dates}})",
+      "ReceiptToReview": "{{count}} ديكونتات من {{agent}} بتنتظر مراجعتك",
+      "ReceiptToReview_one": "ديكونت {{student}} من {{agent}} بينتظر مراجعتك",
+      "ReceiptToReview_two": "ديكونتين من {{agent}} بينتظروا مراجعتك",
+      "OverdueReceipts": "{{agent}} (وكيل): {{count}} أقساط متأخرة",
+      "OverdueReceipts_one": "{{agent}} (وكيل): قسط متأخر من {{oldestDays}} يوم",
+      "OverdueReceipts_two": "{{agent}} (وكيل): قسطين متأخرين",
+      "ContractEnding": "عقد {{agent}} بينتهي بعد {{daysLeft}} يوم ({{date}})"
+    }
   }
 }

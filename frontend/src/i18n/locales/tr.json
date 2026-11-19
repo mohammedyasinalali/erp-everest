@@ -33,12 +33,43 @@
     "breadcrumb": "Sayfa yolu"
   },
   "home": {
-    "greeting": "Merhaba {{name}}",
-    "subtitle": "Proje hazır. Ekranlar tek tek oluşturulacak.",
-    "apiStatus": "Sunucu durumu",
-    "apiChecking": "Kontrol ediliyor…",
-    "apiOk": "Çalışıyor",
-    "apiDown": "Bağlı değil"
+    "subtitle": "Bugün şirkete hızlı bir bakış",
+    "morning": "Günaydın {{name}}",
+    "evening": "İyi akşamlar {{name}}",
+    "banner": {
+      "text": "Bugün takip etmeniz gereken: {{items}}.",
+      "and": " ve ",
+      "missing": "{{count}} eksik dekont",
+      "review": "{{count}} incelenecek dekont",
+      "leave": "{{count}} izin talebi"
+    },
+    "departments": {
+      "title": "Departmanlar",
+      "subtitle": "Her departmanın temel rakamları",
+      "missing": "{{count}} gecikmiş taksit",
+      "away": "Bugün {{count}} kişi izinli",
+      "contracts": "{{count}} sözleşme bitmek üzere",
+      "agentPapers": "Acente belgeleri"
+    },
+    "reminders": {
+      "title": "Bildirimler ve hatırlatmalar",
+      "subtitle": "Sizi bekleyen son işler",
+      "none": "Şu an sizi bekleyen bir şey yok 👌",
+      "open": "Aç",
+      "area": {
+        "LeaveRequest": "Çalışanlar",
+        "ReceiptToReview": "Acenteler",
+        "OverdueReceipts": "Acenteler",
+        "ContractEnding": "Belgeler"
+      }
+    },
+    "decisions": {
+      "title": "Kararınızı bekleyenler",
+      "subtitle": "Onay veya ödeme bekleyen işler",
+      "receipts": "İncelenecek dekontlar",
+      "leave": "İzin talepleri",
+      "commissions": "Acentelere ödenecek komisyonlar"
+    }
   },
   "placeholder": {
     "underConstruction": "Bu sayfa yapım aşamasında."
@@ -506,5 +537,26 @@
     "send": "Talebi gönder",
     "requests": "Taleplerim",
     "noRecord": "Hesabınız henüz bir çalışan kaydına bağlı değil. Bir yöneticiden Çalışanlar ekranından bağlamasını isteyin."
+  },
+  "notifications": {
+    "title": "Bildirimler",
+    "bell": "Bildirimler",
+    "bellUnread": "Bildirimler: {{count}} yeni",
+    "markAll": "Tümünü okundu yap",
+    "none": "Henüz bildirim yok.",
+    "new": "Yeni",
+    "types": {
+      "ReceiptUploaded": "{{agent}}, {{student}} için dekont yükledi ({{money}})",
+      "ReceiptConfirmed": "{{student}} dekontu onaylandı ({{money}})",
+      "ReceiptRejected": "{{student}} dekontu reddedildi: {{reason}}",
+      "CommissionsPaid": "{{count}} komisyon ödendi: {{total}}",
+      "LeaveRequested": "{{employee}} {{count}} gün {{leaveType}} izin istedi ({{dates}})",
+      "LeaveApproved": "İzniniz onaylandı ({{dates}})",
+      "LeaveRejected": "İzniniz reddedildi ({{dates}}): {{note}}",
+      "LeaveRequest": "{{employee}} {{count}} gün izin istedi ({{dates}})",
+      "ReceiptToReview": "{{agent}} incelemenizi bekleyen {{count}} dekont yükledi",
+      "OverdueReceipts": "{{agent}} (acente): {{count}} gecikmiş taksit",
+      "ContractEnding": "{{agent}} sözleşmesi {{daysLeft}} gün içinde bitiyor ({{date}})"
+    }
   }
 }

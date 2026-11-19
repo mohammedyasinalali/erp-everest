@@ -33,12 +33,49 @@
     "breadcrumb": "Breadcrumb"
   },
   "home": {
-    "greeting": "Hello, {{name}}",
-    "subtitle": "The project is ready. Screens will be built one by one.",
-    "apiStatus": "Server status",
-    "apiChecking": "Checking…",
-    "apiOk": "Online",
-    "apiDown": "Not connected"
+    "subtitle": "A quick look at the company today",
+    "morning": "Good morning, {{name}}",
+    "evening": "Good evening, {{name}}",
+    "banner": {
+      "text": "Today you have {{items}} to follow up.",
+      "and": " and ",
+      "missing_one": "{{count}} missing receipt",
+      "missing_other": "{{count}} missing receipts",
+      "review_one": "{{count}} receipt to review",
+      "review_other": "{{count}} receipts to review",
+      "leave_one": "{{count}} leave request",
+      "leave_other": "{{count}} leave requests"
+    },
+    "departments": {
+      "title": "Departments",
+      "subtitle": "The key numbers for each department",
+      "missing_one": "{{count}} overdue installment",
+      "missing_other": "{{count}} overdue installments",
+      "away_one": "{{count}} away today",
+      "away_other": "{{count}} away today",
+      "contracts_one": "{{count}} contract ending soon",
+      "contracts_other": "{{count}} contracts ending soon",
+      "agentPapers": "Agent papers"
+    },
+    "reminders": {
+      "title": "Notifications and reminders",
+      "subtitle": "The latest things that need you",
+      "none": "Nothing needs you right now 👌",
+      "open": "Open",
+      "area": {
+        "LeaveRequest": "Employees",
+        "ReceiptToReview": "Agents",
+        "OverdueReceipts": "Agents",
+        "ContractEnding": "Documents"
+      }
+    },
+    "decisions": {
+      "title": "Waiting for your decision",
+      "subtitle": "Things waiting for approval or payment",
+      "receipts": "Receipts to review",
+      "leave": "Leave requests",
+      "commissions": "Commissions due to agents"
+    }
   },
   "placeholder": {
     "underConstruction": "This page is under construction."
@@ -525,5 +562,32 @@
     "send": "Send request",
     "requests": "My requests",
     "noRecord": "Your account isn't linked to an employee record yet. Ask an admin to link it from Employees."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications",
+    "bellUnread_one": "Notifications: {{count}} new",
+    "bellUnread_other": "Notifications: {{count}} new",
+    "markAll": "Mark all as read",
+    "none": "No notifications yet.",
+    "new": "New",
+    "types": {
+      "ReceiptUploaded": "{{agent}} uploaded a receipt for {{student}} ({{money}})",
+      "ReceiptConfirmed": "{{student}}'s receipt was confirmed ({{money}})",
+      "ReceiptRejected": "{{student}}'s receipt was rejected: {{reason}}",
+      "CommissionsPaid_one": "{{count}} commission was paid to you: {{total}}",
+      "CommissionsPaid_other": "{{count}} commissions were paid to you: {{total}}",
+      "LeaveRequested_one": "{{employee}} asked for {{count}} day of {{leaveType}} leave ({{dates}})",
+      "LeaveRequested_other": "{{employee}} asked for {{count}} days of {{leaveType}} leave ({{dates}})",
+      "LeaveApproved": "Your leave was approved ({{dates}})",
+      "LeaveRejected": "Your leave was rejected ({{dates}}): {{note}}",
+      "LeaveRequest_one": "{{employee}} asked for {{count}} day off ({{dates}})",
+      "LeaveRequest_other": "{{employee}} asked for {{count}} days off ({{dates}})",
+      "ReceiptToReview_one": "{{agent}} uploaded {{student}}'s receipt, waiting for your review",
+      "ReceiptToReview_other": "{{agent}} uploaded {{count}} receipts waiting for your review",
+      "OverdueReceipts_one": "{{agent}} (agent) has {{count}} overdue installment ({{oldestDays}} days)",
+      "OverdueReceipts_other": "{{agent}} (agent) has {{count}} overdue installments",
+      "ContractEnding": "{{agent}}'s contract ends in {{daysLeft}} days ({{date}})"
+    }
   }
 }

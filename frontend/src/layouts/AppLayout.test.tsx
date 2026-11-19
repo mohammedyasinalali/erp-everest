@@ -31,11 +31,10 @@ describe('Staff app shell', () => {
     expect(screen.getByRole('link', { name: 'Acenteler' })).toBeInTheDocument()
   })
 
-  it('greets the user and shows the server as online', async () => {
+  it('greets the user on the home page', async () => {
     mockApi({ signedIn: admin })
     await renderApp('/')
-    expect(await screen.findByRole('heading', { name: 'أهلاً محمد' })).toBeInTheDocument()
-    expect(await screen.findByText('شغّال')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /(صباح|مسا) الخير، محمد/ })).toBeInTheDocument()
   })
 
   it('shows the users page link to admins only', async () => {

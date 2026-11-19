@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface DialogProps {
@@ -30,6 +30,8 @@ export default function Dialog({
 }: DialogProps) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
+  // Unique per dialog: a page can hold several (e.g. reject + upload on an agent's profile).
+  const titleId = useId()
 
   useEffect(() => {
     const dialog = ref.current
@@ -50,10 +52,10 @@ export default function Dialog({
   }
 
   return (
-    <dialog ref={ref} className="modal" onClose={onClose} aria-labelledby="dialog-title">
+    <dialog ref={ref} className="modal" onClose={onClose} aria-labelledby={titleId}>
       {open && (
         <form onSubmit={handleSubmit}>
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           {subtitle && <p className="dialog-sub">{subtitle}</p>}
           {children}
           <footer>

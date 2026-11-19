@@ -126,7 +126,7 @@ describe('Employees (admin)', () => {
     expect(within(card).getByText('مناسبة عائلية')).toBeInTheDocument()
     expect(within(card).getByText('يومين')).toBeInTheDocument()
     expect(within(card).getByText(/^23 – 24 تشرين الثاني/)).toBeInTheDocument()
-    expect(within(card).getByText('باقيله 9 يوم')).toBeInTheDocument()
+    expect(within(card).getByText('باقي 9 يوم')).toBeInTheDocument()
   })
 
   it('approves from the list, and rejects only with a reason', async () => {
@@ -162,7 +162,7 @@ describe('Employees (admin)', () => {
     mockApi({ signedIn: admin, routes: routes(posts) })
     await renderApp('/employees/sara')
 
-    expect(await screen.findByText('باقي من إجازته 2026')).toBeInTheDocument()
+    expect(await screen.findByText('الباقي من إجازة 2026')).toBeInTheDocument()
     expect(screen.getByText('من أصل 14 يوم')).toBeInTheDocument()
     expect(screen.getByText('sara@everest.local')).toBeInTheDocument()
 

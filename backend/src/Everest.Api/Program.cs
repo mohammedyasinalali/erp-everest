@@ -1,8 +1,10 @@
 using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Dashboard;
 using Everest.Api.Employees;
 using Everest.Api.Files;
+using Everest.Api.Notifications;
 using Everest.Api.Portal;
 using Everest.Api.Startup;
 using Everest.Api.Users;
@@ -23,6 +25,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CompanyClock>();
+builder.Services.AddScoped<Notifier>();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
@@ -74,6 +77,8 @@ api.MapFileEndpoints();
 api.MapPortalEndpoints();
 api.MapEmployeeEndpoints();
 api.MapMyLeaveEndpoints();
+api.MapNotificationEndpoints();
+api.MapDashboardEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

@@ -33,6 +33,14 @@ export const portalSummary = {
   missingDocuments: 1,
 }
 
+export const emptyDashboard = {
+  agents: { active: 0, missingReceipts: 0, agentsWithMissingReceipts: 0 },
+  employees: null,
+  documents: { agentDocuments: 0, contractsEndingSoon: 0 },
+  decisions: { receiptsToReview: 0, leaveRequests: 0, dueCommissions: 0, commissionsDue: [] },
+  reminders: [],
+}
+
 export type Route = (url: string, method: string, init?: RequestInit) => Response | undefined
 
 export function json(body: unknown, status = 200) {
@@ -76,6 +84,8 @@ export function mockApi(options: {
     }
     if (url.includes('/health')) return new Response('Healthy', { status: 200 })
     if (url.endsWith('/portal/summary')) return json(portalSummary)
+    if (url.endsWith('/api/notifications')) return json({ unread: 0, items: [] })
+    if (url.endsWith('/api/dashboard')) return json(emptyDashboard)
     return json({}, 404)
   })
   vi.stubGlobal('fetch', fetchMock)

@@ -1,0 +1,161 @@
+.wrap {
+  position: relative;
+}
+
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--side-muted);
+}
+
+.bell:hover,
+.bell[aria-expanded='true'] {
+  background: var(--side-hover);
+  color: var(--white);
+}
+
+.badge {
+  /* Sits on the bell's top corner without hiding the bell. */
+  position: absolute;
+  top: 1px;
+  inset-inline-end: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: var(--white);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  border: 2px solid var(--navy);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  /* The bell is at the inner edge of the sidebar: open towards the page content (works in RTL and LTR). */
+  inset-inline-start: -12px;
+  z-index: 50;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 100px));
+  overflow: auto;
+  background: var(--white);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(32, 50, 82, 0.22);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--white);
+}
+
+.head b {
+  font-size: 16px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  text-align: start;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.item:hover {
+  background: var(--bg);
+}
+
+.unread {
+  background: #f7faff;
+}
+
+.icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.warn {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.ok {
+  background: #e8f5ee;
+  color: var(--green);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.text small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+  margin-top: 6px;
+  flex: none;
+}
+
+.empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 28px 16px;
+  margin: 0;
+}
+
+/* Phones: the sidebar is stacked on top, so pin the panel to the screen edges instead. */
+@media (max-width: 860px) {
+  .panel {
+    position: fixed;
+    top: 64px;
+    inset-inline: 12px;
+    width: auto;
+  }
+}

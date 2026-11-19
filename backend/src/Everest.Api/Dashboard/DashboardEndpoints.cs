@@ -1,0 +1,163 @@
+using Everest.Api.Agents;
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Domain.Agents;
+using Everest.Domain.Employees;
+using Everest.Domain.Students;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Dashboard;
+
+public record DashboardAgents(int Active, int MissingReceipts, int AgentsWithMissingReceipts);
+
+public record DashboardEmployees(int Active, int AwayToday);
+
+public record DashboardDocuments(int AgentDocuments, int ContractsEndingSoon);
+
+public record DashboardDecisions(int ReceiptsToReview, int LeaveRequests, int DueCommissions, List<MoneyDto> CommissionsDue);
+
+public enum ReminderKind
+{
+    /// <summary>An employee asked for leave (admins). Can be approved right from the dashboard.</summary>
+    LeaveRequest,
+
+    /// <summary>An agent uploaded a receipt that is waiting for review.</summary>
+    ReceiptToReview,
+
+    /// <summary>An agent has installments past due without an accepted receipt.</summary>
+    OverdueReceipts,
+
+    /// <summary>An agent's contract ends soon.</summary>
+    ContractEnding,
+}
+
+/// <summary>One line in "notifications and reminders": what needs attention now, with where to act.</summary>
+public record Reminder(ReminderKind Kind, Dictionary<string, string> Data, DateTimeOffset? At, string Link, Guid? ActionId);
+
+/// <summary>The home page. Employee numbers and leave are for admins only (null / 0 for staff).</summary>
+public record DashboardResponse(
+    DashboardAgents Agents,
+    DashboardEmployees? Employees,
+    DashboardDocuments Documents,
+    DashboardDecisions Decisions,
+    List<Reminder> Reminders);
+
+internal static class DashboardEndpoints
+{
+    /// <summary>How far ahead an agent's contract end counts as "ending soon".</summary>
+    public const int ContractWarningDays = 30;
+
+    private const int MaxReminders = 8;
+
+    public static void MapDashboardEndpoints(this IEndpointRouteBuilder api)
+    {
+        api.MapGet("/dashboard", GetAsync).WithTags("Dashboard").RequireAuthorization(Policies.Staff);
+    }
+
+    private static async Task<Ok<DashboardResponse>> GetAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var today = clock.Today;
+        var isAdmin = http.User.IsInRole(Infrastructure.Identity.Roles.Admin);
+        var missing = AgentQueries.MissingReceipt(today);
+        var contractLimit = today.AddDays(ContractWarningDays);
+
+        // ── Agents ────────────────────────────────────────────────────────────
+        var activeAgents = await db.Agents.CountAsync(a => a.Status == AgentStatus.Active);
+        var overdueByAgent = await db.Installments
+            .Where(i => i.Enrollment.Student.AgentId != null)
+            .Where(missing)
+            .GroupBy(i => i.Enrollment.Student.AgentId!.Value)
+            .Select(g => new { AgentId = g.Key, Count = g.Count(), OldestDue = g.Min(i => i.DueOn) })
+            .ToListAsync();
+
+        // ── Receipts and commissions waiting ──────────────────────────────────
+        var toReview = await db.PaymentReceipts
+            .Where(r => r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null)
+            .OrderByDescending(r => r.SubmittedAt)
+            .Select(r => new
+            {
+                AgentId = r.Installment.Enrollment.Student.AgentId!.Value,
+                Student = r.Installment.Enrollment.Student.FullName,
+                r.SubmittedAt,
+            })
+            .ToListAsync();
+        var due = await db.Commissions.Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
+
+        // ── Documents / contracts ─────────────────────────────────────────────
+        var documents = await db.AgentDocuments.CountAsync();
+        var endingContracts = await db.Agents
+            .Where(a => a.Status == AgentStatus.Active && a.ContractEndsOn != null
+                        && a.ContractEndsOn >= today && a.ContractEndsOn <= contractLimit)
+            .OrderBy(a => a.ContractEndsOn)
+            .Select(a => new { a.Id, a.FullName, EndsOn = a.ContractEndsOn!.Value })
+            .ToListAsync();
+
+        // ── Employees and leave (admins) ──────────────────────────────────────
+        DashboardEmployees? employees = null;
+        var leaveRequests = new List<(Guid Id, Guid EmployeeId, string Name, int Days, DateOnly From, DateOnly To, DateTimeOffset At)>();
+        if (isAdmin)
+        {
+            employees = new DashboardEmployees(
+                await db.Employees.CountAsync(e => e.Status == EmployeeStatus.Active),
+                await db.LeaveRequests.CountAsync(r =>
+                    r.Status == LeaveStatus.Approved && r.StartsOn <= today && r.EndsOn >= today
+                    && r.Employee.Status == EmployeeStatus.Active));
+            leaveRequests = (await db.LeaveRequests
+                    .Where(r => r.Status == LeaveStatus.Pending)
+                    .OrderByDescending(r => r.RequestedAt)
+                    .Select(r => new { r.Id, r.EmployeeId, r.Employee.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt })
+                    .ToListAsync())
+                .Select(r => (r.Id, r.EmployeeId, r.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt))
+                .ToList();
+        }
+
+        // ── Reminders: things to act on, most actionable first ────────────────
+        var agentIds = overdueByAgent.Select(o => o.AgentId).Concat(toReview.Select(r => r.AgentId)).Distinct().ToList();
+        var agentNames = await db.Agents.Where(a => agentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName);
+
+        var reminders = new List<Reminder>();
+        reminders.AddRange(leaveRequests.Select(r => new Reminder(
+            ReminderKind.LeaveRequest,
+            new() { ["employee"] = r.Name, ["days"] = $"{r.Days}", ["from"] = $"{r.From:yyyy-MM-dd}", ["to"] = $"{r.To:yyyy-MM-dd}" },
+            r.At,
+            $"/employees/{r.EmployeeId}",
+            r.Id)));
+        reminders.AddRange(toReview
+            .GroupBy(r => r.AgentId)
+            .Select(g => new Reminder(
+                ReminderKind.ReceiptToReview,
+                new() { ["agent"] = agentNames.GetValueOrDefault(g.Key, ""), ["count"] = $"{g.Count()}", ["student"] = g.First().Student },
+                g.Max(r => r.SubmittedAt),
+                $"/agents/{g.Key}",
+                null)));
+        reminders.AddRange(overdueByAgent
+            .OrderByDescending(o => o.Count)
+            .ThenBy(o => o.OldestDue)
+            .Select(o => new Reminder(
+                ReminderKind.OverdueReceipts,
+                new()
+                {
+                    ["agent"] = agentNames.GetValueOrDefault(o.AgentId, ""),
+                    ["count"] = $"{o.Count}",
+                    ["oldestDays"] = $"{today.DayNumber - o.OldestDue.DayNumber}",
+                },
+                null,
+                $"/agents/{o.AgentId}",
+                null)));
+        reminders.AddRange(endingContracts.Select(c => new Reminder(
+            ReminderKind.ContractEnding,
+            new() { ["agent"] = c.FullName, ["date"] = $"{c.EndsOn:yyyy-MM-dd}", ["daysLeft"] = $"{c.EndsOn.DayNumber - today.DayNumber}" },
+            null,
+            $"/agents/{c.Id}",
+            null)));
+
+        return TypedResults.Ok(new DashboardResponse(
+            new DashboardAgents(activeAgents, overdueByAgent.Sum(o => o.Count), overdueByAgent.Count),
+            employees,
+            new DashboardDocuments(documents, endingContracts.Count),
+            new DashboardDecisions(toReview.Count, leaveRequests.Count, due.Count, MoneyTotals.Sum(due)),
+            reminders.Take(MaxReminders).ToList()));
+    }
+}

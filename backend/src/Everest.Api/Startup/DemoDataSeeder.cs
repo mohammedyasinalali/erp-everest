@@ -2,6 +2,7 @@ using System.Text;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
 using Everest.Domain.Files;
+using Everest.Domain.Notifications;
 using Everest.Domain.Students;
 using Everest.Domain.Universities;
 using Everest.Infrastructure.Files;
@@ -95,6 +96,8 @@ public static class DemoDataSeeder
         nourStudent.SetCommission(new Money(980, Currency.EUR));
 
         var murat = AddAgent(db, "مراد يلماز", "تركيا", "أنقرة", "+90 312 000 00 22");
+        // Contract ending soon, so the dashboard's "contracts ending" reminder has something to show.
+        murat.SetContract(new DateOnly(2025, 12, 1), services.GetRequiredService<Everest.Api.Common.CompanyClock>().Today.AddDays(14));
         var muratStudent = Enroll(db, new Student("Mehmet Kaya", murat), ozyegin, new DateOnly(2026, 10, 1));
         muratStudent.AddInstallment(new Money(65000, Currency.TRY), new DateOnly(2026, 11, 3))
             .SubmitReceipt(new DateOnly(2026, 11, 3), new Money(65000, Currency.TRY), await FileAsync("dekont-mehmet.pdf"), UploadedAt.AddDays(-1));
@@ -120,6 +123,26 @@ public static class DemoDataSeeder
         {
             await users.AddToRoleAsync(login, Roles.Agent);
         }
+
+        // A few notifications so the bell has something to show (one read, the rest new).
+        db.Notifications.Add(new Notification(reviewer, NotificationType.ReceiptUploaded,
+            new() { ["agent"] = ahmad.FullName, ["student"] = "عمر الشامي", ["amount"] = "2100", ["currency"] = "USD" },
+            $"/agents/{ahmad.Id}"));
+        db.Notifications.Add(new Notification(reviewer, NotificationType.ReceiptUploaded,
+            new() { ["agent"] = murat.FullName, ["student"] = "Mehmet Kaya", ["amount"] = "65000", ["currency"] = "TRY" },
+            $"/agents/{murat.Id}"));
+        if (login.Id != Guid.Empty && await db.Users.AnyAsync(u => u.Id == login.Id))
+        {
+            db.Notifications.Add(new Notification(login.Id, NotificationType.ReceiptRejected,
+                new() { ["student"] = "رهف منصور", ["amount"] = "1900", ["currency"] = "EUR", ["reason"] = "الصورة مو واضحة" },
+                "/portal/installments"));
+            var paid = new Notification(login.Id, NotificationType.CommissionsPaid,
+                new() { ["count"] = "1", ["total"] = "400 USD" }, "/portal/commissions");
+            paid.MarkRead(UploadedAt);
+            db.Notifications.Add(paid);
+        }
+
+        await db.SaveChangesAsync();
 
         logger.LogWarning("Seeded demo agents data. Demo agent login: {Email}", DemoAgentEmail);
     }

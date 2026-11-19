@@ -2,6 +2,8 @@ using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
+using Everest.Api.Notifications;
+using Everest.Domain.Notifications;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
 using Everest.Domain.Students;
@@ -69,7 +71,8 @@ internal static class PortalEndpoints
         HttpContext http,
         EverestDbContext db,
         IFileStorage storage,
-        CompanyClock clock)
+        CompanyClock clock,
+        Notifier notifier)
     {
         var agentId = http.User.AgentId()!.Value;
         var installment = await db.InstallmentsOf(agentId).WithDetails().SingleOrDefaultAsync(i => i.Id == id);
@@ -128,6 +131,15 @@ internal static class PortalEndpoints
             await storage.DeleteAsync(stored.File!.StorageKey);
             throw;
         }
+
+        var agentName = await db.Agents.Where(a => a.Id == agentId).Select(a => a.FullName).SingleAsync();
+        await notifier.ToCompanyAsync(NotificationType.ReceiptUploaded, new()
+        {
+            ["agent"] = agentName,
+            ["student"] = installment.Enrollment.Student.FullName,
+            ["amount"] = Notifier.Amount(amountPaid.Amount),
+            ["currency"] = amountPaid.Currency.ToString(),
+        }, $"/agents/{agentId}");
 
         return TypedResults.Created("/api/portal/installments", AgentViews.ToRow(installment, clock.Today));
     }
