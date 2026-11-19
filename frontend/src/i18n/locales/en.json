@@ -15,7 +15,8 @@
     "it": "IT",
     "system": "System",
     "settings": "Settings",
-    "users": "Users"
+    "users": "Users",
+    "myLeave": "My leave"
   },
   "common": {
     "soon": "Soon",
@@ -388,5 +389,141 @@
     "mismatch": "The new passwords don't match.",
     "same": "The new password must be different from the current one.",
     "wrongCurrent": "The current password is wrong, or the new one doesn't meet the rules."
+  },
+  "departments": {
+    "Management": "Management",
+    "Agents": "Agents",
+    "Admissions": "Admissions",
+    "Documents": "Documents",
+    "HumanResources": "Human resources",
+    "Finance": "Finance",
+    "Sales": "Sales",
+    "Marketing": "Marketing",
+    "IT": "IT"
+  },
+  "employees": {
+    "title": "Employees",
+    "subtitle": "Company staff and their leave",
+    "add": "Add employee",
+    "search": "Search by name, job title or phone",
+    "allDepartments": "All departments",
+    "statusFilter": "Employee status",
+    "filters": {
+      "Active": "Current",
+      "Left": "Former"
+    },
+    "status": {
+      "Left": "Left the company"
+    },
+    "stats": {
+      "active": "Employees",
+      "left_one": "{{count}} former",
+      "left_other": "{{count}} former",
+      "away": "Away today",
+      "awayNote": "On approved leave",
+      "pending": "Leave requests",
+      "pendingNote": "Waiting for you"
+    },
+    "pending": {
+      "title": "Leave requests waiting for you",
+      "subtitle_one": "{{count}} request",
+      "subtitle_other": "{{count}} requests",
+      "balance": "Annual balance",
+      "remaining_one": "{{count}} day left",
+      "remaining_other": "{{count}} days left"
+    },
+    "cols": {
+      "employee": "Employee",
+      "today": "Today",
+      "balance": "Annual leave left"
+    },
+    "none": "No employees match this filter.",
+    "atWork": "At work",
+    "awayUntil": "{{type}} until {{date}}",
+    "pendingCount_one": "{{count}} request",
+    "pendingCount_other": "{{count}} requests",
+    "hiredOn": "Since {{date}}",
+    "leftOn": "Left {{date}}",
+    "history": "Leave history",
+    "recordLeave": "Record leave",
+    "recordLeaveHint": "Leave you record for {{name}} counts as approved right away.",
+    "markLeft": "Left the company",
+    "markLeftTitle": "Did {{name}} leave the company?",
+    "markLeftBody": "Their record and leave history are kept, but they no longer show among current employees. Deactivate their login (if any) from Users.",
+    "leftOnLabel": "Last working day",
+    "reinstate": "Reinstate",
+    "balance": {
+      "remaining": "Annual leave left in {{year}}",
+      "of": "Of {{count}} days",
+      "taken": "Taken this year",
+      "pending": "Waiting for approval"
+    },
+    "form": {
+      "addTitle": "Add employee",
+      "editTitle": "Edit employee",
+      "jobTitle": "Job title",
+      "department": "Department",
+      "hiredOn": "Hire date",
+      "annualLeave": "Annual leave days",
+      "login": "Login account",
+      "noLogin": "No login",
+      "loginHint": "Link their account so they can ask for leave themselves. Accounts are created in Users."
+    },
+    "errors": {
+      "allowance": "Annual leave must be between 0 and 60 days.",
+      "invalid": "Some details are missing or invalid. Check the fields.",
+      "leftOn": "The leaving date must be after the hire date."
+    }
+  },
+  "leave": {
+    "types": {
+      "Annual": "Annual",
+      "Sick": "Sick",
+      "Unpaid": "Unpaid",
+      "Other": "Other"
+    },
+    "status": {
+      "Pending": "Waiting",
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Cancelled": "Cancelled"
+    },
+    "cols": {
+      "type": "Type",
+      "dates": "Dates",
+      "days": "Working days",
+      "status": "Status",
+      "note": "Note"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "none": "No leave yet.",
+    "from": "From",
+    "to": "To",
+    "reason": "Reason (optional)",
+    "workingDays_one": "{{count}} working day",
+    "workingDays_other": "{{count}} working days",
+    "approve": "Approve",
+    "reject": "Reject",
+    "cancel": "Cancel leave",
+    "rejectTitle": "Reject {{name}}'s request",
+    "rejectReason": "Reason",
+    "errors": {
+      "overlap": "Another leave already covers some of these days.",
+      "invalid": "The dates or details are not valid.",
+      "past": "You can't ask for leave in the past.",
+      "order": "The end date must be after the start.",
+      "weekend": "These dates have no working days (Saturday and Sunday are off).",
+      "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed."
+    }
+  },
+  "myLeave": {
+    "title": "My leave",
+    "subtitle": "Your balance and leave requests",
+    "ask": "Ask for leave",
+    "askHint": "Your request goes to an admin for approval.",
+    "send": "Send request",
+    "requests": "My requests",
+    "noRecord": "Your account isn't linked to an employee record yet. Ask an admin to link it from Employees."
   }
 }

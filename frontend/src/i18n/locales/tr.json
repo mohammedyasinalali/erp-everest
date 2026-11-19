@@ -15,7 +15,8 @@
     "it": "BT",
     "system": "Sistem",
     "settings": "Ayarlar",
-    "users": "Kullanıcılar"
+    "users": "Kullanıcılar",
+    "myLeave": "İzinlerim"
   },
   "common": {
     "soon": "Yakında",
@@ -375,5 +376,135 @@
     "mismatch": "Yeni şifreler eşleşmiyor.",
     "same": "Yeni şifre mevcut şifreden farklı olmalı.",
     "wrongCurrent": "Mevcut şifre yanlış veya yeni şifre kurallara uymuyor."
+  },
+  "departments": {
+    "Management": "Yönetim",
+    "Agents": "Acenteler",
+    "Admissions": "Kabuller",
+    "Documents": "Belgeler",
+    "HumanResources": "İnsan kaynakları",
+    "Finance": "Finans",
+    "Sales": "Satış",
+    "Marketing": "Pazarlama",
+    "IT": "BT"
+  },
+  "employees": {
+    "title": "Çalışanlar",
+    "subtitle": "Şirket personeli ve izinleri",
+    "add": "Çalışan ekle",
+    "search": "Ad, unvan veya telefonla ara",
+    "allDepartments": "Tüm departmanlar",
+    "statusFilter": "Çalışan durumu",
+    "filters": {
+      "Active": "Mevcut",
+      "Left": "Ayrılanlar"
+    },
+    "status": {
+      "Left": "Ayrıldı"
+    },
+    "stats": {
+      "active": "Çalışanlar",
+      "left": "{{count}} ayrılan",
+      "away": "Bugün izinli",
+      "awayNote": "Onaylı izinde",
+      "pending": "İzin talepleri",
+      "pendingNote": "Onayınızı bekliyor"
+    },
+    "pending": {
+      "title": "Onayınızı bekleyen izin talepleri",
+      "subtitle": "{{count}} talep",
+      "balance": "Yıllık bakiye",
+      "remaining": "{{count}} gün kaldı"
+    },
+    "cols": {
+      "employee": "Çalışan",
+      "today": "Bugün",
+      "balance": "Kalan yıllık izin"
+    },
+    "none": "Bu filtreye uyan çalışan yok.",
+    "atWork": "İşte",
+    "awayUntil": "{{date}} tarihine kadar {{type}}",
+    "pendingCount": "{{count}} talep",
+    "hiredOn": "{{date}} tarihinden beri",
+    "leftOn": "{{date}} ayrıldı",
+    "history": "İzin geçmişi",
+    "recordLeave": "İzin kaydet",
+    "recordLeaveHint": "{{name}} için kaydettiğiniz izin doğrudan onaylı sayılır.",
+    "markLeft": "Şirketten ayrıldı",
+    "markLeftTitle": "{{name}} şirketten ayrıldı mı?",
+    "markLeftBody": "Kaydı ve izin geçmişi saklanır ama mevcut çalışanlar arasında görünmez. Varsa giriş hesabını Kullanıcılar ekranından pasifleştirin.",
+    "leftOnLabel": "Son iş günü",
+    "reinstate": "Göreve geri al",
+    "balance": {
+      "remaining": "{{year}} kalan yıllık izin",
+      "of": "{{count}} günden",
+      "taken": "Bu yıl kullanılan",
+      "pending": "Onay bekleyen"
+    },
+    "form": {
+      "addTitle": "Çalışan ekle",
+      "editTitle": "Çalışanı düzenle",
+      "jobTitle": "Unvan",
+      "department": "Departman",
+      "hiredOn": "İşe giriş tarihi",
+      "annualLeave": "Yıllık izin günü",
+      "login": "Giriş hesabı",
+      "noLogin": "Hesap yok",
+      "loginHint": "Kendi izin talebini gönderebilmesi için hesabını bağlayın. Hesaplar Kullanıcılar ekranında oluşturulur."
+    },
+    "errors": {
+      "allowance": "Yıllık izin 0 ile 60 gün arasında olmalı.",
+      "invalid": "Bazı bilgiler eksik veya hatalı.",
+      "leftOn": "Ayrılış tarihi işe giriş tarihinden sonra olmalı."
+    }
+  },
+  "leave": {
+    "types": {
+      "Annual": "Yıllık",
+      "Sick": "Hastalık",
+      "Unpaid": "Ücretsiz",
+      "Other": "Diğer"
+    },
+    "status": {
+      "Pending": "Bekliyor",
+      "Approved": "Onaylandı",
+      "Rejected": "Reddedildi",
+      "Cancelled": "İptal edildi"
+    },
+    "cols": {
+      "type": "Tür",
+      "dates": "Tarihler",
+      "days": "İş günü",
+      "status": "Durum",
+      "note": "Not"
+    },
+    "days": "{{count}} gün",
+    "none": "Henüz izin yok.",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "reason": "Sebep (isteğe bağlı)",
+    "workingDays": "{{count}} iş günü",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "cancel": "İzni iptal et",
+    "rejectTitle": "{{name}} talebini reddet",
+    "rejectReason": "Ret sebebi",
+    "errors": {
+      "overlap": "Bu günlerin bir kısmında başka bir izin var.",
+      "invalid": "Tarihler veya bilgiler geçersiz.",
+      "past": "Geçmiş tarihli izin talep edemezsiniz.",
+      "order": "Bitiş tarihi başlangıçtan sonra olmalı.",
+      "weekend": "Bu tarihlerde iş günü yok (Cumartesi ve Pazar tatil).",
+      "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi."
+    }
+  },
+  "myLeave": {
+    "title": "İzinlerim",
+    "subtitle": "Bakiyeniz ve izin talepleriniz",
+    "ask": "İzin talep et",
+    "askHint": "Talebiniz onay için yöneticiye gider.",
+    "send": "Talebi gönder",
+    "requests": "Taleplerim",
+    "noRecord": "Hesabınız henüz bir çalışan kaydına bağlı değil. Bir yöneticiden Çalışanlar ekranından bağlamasını isteyin."
   }
 }

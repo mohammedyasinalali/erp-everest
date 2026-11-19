@@ -51,7 +51,7 @@ public class LeaveTests
     {
         var sara = Sara();
         var first = sara.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(2), null, null, Now);
-        Assert.Throws<DomainException>(() => sara.RequestLeave(LeaveType.Sick, Monday.AddDays(2), Monday.AddDays(3), null, null, Now));
+        Assert.Throws<LeaveOverlapException>(() => sara.RequestLeave(LeaveType.Sick, Monday.AddDays(2), Monday.AddDays(3), null, null, Now));
 
         first.Reject(Admin, "ضغط شغل", Now);
         var second = sara.RequestLeave(LeaveType.Annual, Monday.AddDays(1), Monday.AddDays(3), null, null, Now);

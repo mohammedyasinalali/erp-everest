@@ -5,12 +5,7 @@ import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
 const workLinks = [
   { to: '/', key: 'nav.home', end: true },
   { to: '/tasks', key: 'nav.tasks' },
-]
-
-const managementLinks = [
-  { to: '/agents', key: 'nav.agents' },
-  { to: '/employees', key: 'nav.employees' },
-  { to: '/documents', key: 'nav.documents' },
+  { to: '/my-leave', key: 'nav.myLeave' },
 ]
 
 const comingSoon = ['nav.finance', 'nav.admissions', 'nav.sales', 'nav.marketing', 'nav.it']
@@ -20,6 +15,13 @@ export default function AppLayout() {
   const { t } = useTranslation()
   const { state } = useAuth()
   const isAdmin = state.user?.role === 'Admin'
+
+  // HR records are admin-only; staff manage their own leave from "my leave".
+  const managementLinks = [
+    { to: '/agents', key: 'nav.agents' },
+    ...(isAdmin ? [{ to: '/employees', key: 'nav.employees' }] : []),
+    { to: '/documents', key: 'nav.documents' },
+  ]
 
   const systemLinks = [
     ...(isAdmin ? [{ to: '/users', key: 'nav.users' }] : []),
