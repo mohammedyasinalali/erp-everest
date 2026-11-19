@@ -44,6 +44,7 @@ internal static class DatabaseInitializer
         if (config.GetValue<bool>("Seed:DemoData"))
         {
             await DemoDataSeeder.SeedAsync(services, logger);
+            await DemoEmployeesSeeder.SeedAsync(services, logger);
         }
     }
 

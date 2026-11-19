@@ -42,5 +42,16 @@ public class DemoDataTests(DemoApiFactory factory) : IClassFixture<DemoApiFactor
 
         // Ahmad's demo login works.
         await factory.SignInAsync(DemoDataSeeder.DemoAgentEmail, DemoDataSeeder.DemoAgentPassword);
+
+        // Employees from the CEO dashboard: Sara asked for two days, two people are away today.
+        var summary = (await admin.GetFromJsonAsync<Everest.Api.Employees.EmployeesSummary>("/api/employees/summary", Json))!;
+        Assert.Equal(7, summary.ActiveEmployees);
+        Assert.Equal(1, summary.LeftEmployees);
+        Assert.Equal(2, summary.AwayToday);
+        Assert.Equal(2, summary.PendingRequests);
+        var sara = await factory.SignInAsync(DemoEmployeesSeeder.DemoStaffEmail, DemoEmployeesSeeder.DemoStaffPassword);
+        var mine = (await sara.GetFromJsonAsync<Everest.Api.Employees.MyLeave>("/api/me/leave", Json))!;
+        Assert.Equal("سارة الأحمد", mine.FullName);
+        Assert.Equal(2, mine.Balance.Pending);
     }
 }
