@@ -22,4 +22,11 @@ public class University : Entity
     }
 
     public void Rename(string name) => Name = Guard.Required(name, nameof(Name));
+
+    public void Update(string name, string country, string? city)
+    {
+        Rename(name);
+        Country = Guard.Required(country, nameof(Country));
+        City = Guard.Optional(city);
+    }
 }

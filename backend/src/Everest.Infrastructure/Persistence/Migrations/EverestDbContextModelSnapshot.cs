@@ -678,9 +678,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("DueOn")
                         .HasDatabaseName("ix_installments_due_on");
 
-                    b.HasIndex("EnrollmentId", "Number")
-                        .IsUnique()
-                        .HasDatabaseName("ix_installments_enrollment_id_number");
+                    b.HasIndex("EnrollmentId")
+                        .HasDatabaseName("ix_installments_enrollment_id");
 
                     b.ToTable("installments", null, t =>
                         {

@@ -8,6 +8,7 @@ using Everest.Api.Files;
 using Everest.Api.Notifications;
 using Everest.Api.Portal;
 using Everest.Api.Startup;
+using Everest.Api.Students;
 using Everest.Api.Users;
 using Everest.Infrastructure;
 using Everest.Infrastructure.Persistence;
@@ -82,6 +83,7 @@ api.MapMyLeaveEndpoints();
 api.MapNotificationEndpoints();
 api.MapDashboardEndpoints();
 api.MapCalendarEndpoints();
+api.MapStudentEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

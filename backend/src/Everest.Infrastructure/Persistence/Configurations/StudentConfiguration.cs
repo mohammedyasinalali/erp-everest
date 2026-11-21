@@ -30,6 +30,7 @@ internal sealed class EnrollmentConfiguration : IEntityTypeConfiguration<Enrollm
         builder.HasOne(e => e.University).WithMany().HasForeignKey(e => e.UniversityId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(e => e.Installments).WithOne(i => i.Enrollment).HasForeignKey(i => i.EnrollmentId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(e => e.Installments).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Ignore(e => e.CanBeDeleted);
         builder.HasOne(e => e.Commission).WithOne(c => c.Enrollment).HasForeignKey<Commission>(c => c.EnrollmentId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -40,11 +41,14 @@ internal sealed class InstallmentConfiguration : IEntityTypeConfiguration<Instal
     {
         builder.ToTable("installments", t => t.HasCheckConstraint("ck_installments_number", "number > 0"));
         builder.MapMoney(i => i.Amount, "amount");
-        builder.HasIndex(i => new { i.EnrollmentId, i.Number }).IsUnique();
+        // Numbers are unique per enrollment through a DEFERRABLE constraint added in the migration
+        // (AddStudentManagement), so renumbering after a change can't trip over itself mid-save.
+        builder.HasIndex(i => i.EnrollmentId);
         builder.HasIndex(i => i.DueOn);
         builder.HasMany(i => i.Receipts).WithOne(r => r.Installment).HasForeignKey(r => r.InstallmentId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(i => i.Receipts).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Ignore(i => i.LatestReceipt);
+        builder.Ignore(i => i.HasLiveReceipt);
     }
 }
 
