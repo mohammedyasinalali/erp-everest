@@ -139,6 +139,7 @@ public class StudentsTests(ApiFactory factory)
 
         var list = await ReadAsync<List<StudentListItem>>(await staff.GetAsync($"/api/students?agentId={agentId}"));
         var row = Assert.Single(list);
+        Assert.Equal(2, row.Installments);
         Assert.Equal(1, row.MissingReceipts);
         Assert.Equal(new DateOnly(2026, 10, 1), row.NextDueOn);
         Assert.Equal([university.Name], row.Universities);

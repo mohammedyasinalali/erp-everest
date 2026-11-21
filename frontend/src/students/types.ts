@@ -1,0 +1,88 @@
+import type { CommissionStatus, InstallmentStatus, Receipt } from '../agents/types'
+import type { Currency, Money } from '../lib/format'
+
+export type StudentListFilter = 'All' | 'Direct' | 'MissingReceipts' | 'PendingReview'
+
+export interface NamedRef {
+  id: string
+  name: string
+}
+
+export interface StudentListItem {
+  id: string
+  fullName: string
+  nationality: string | null
+  phone: string | null
+  agent: NamedRef | null
+  universities: string[]
+  installments: number
+  missingReceipts: number
+  pendingReview: number
+  nextDueOn: string | null
+}
+
+export interface StudentsSummary {
+  total: number
+  direct: number
+  withMissingReceipts: number
+  receiptsToReview: number
+}
+
+export interface StudentInstallment {
+  id: string
+  number: number
+  amount: Money
+  dueOn: string
+  status: InstallmentStatus
+  daysOverdue: number
+  latestReceipt: Receipt | null
+  canEdit: boolean
+  canDelete: boolean
+}
+
+export interface EnrollmentView {
+  id: string
+  university: NamedRef
+  program: string | null
+  enrolledOn: string
+  commission: { amount: Money; status: CommissionStatus; paidOn: string | null; agent: NamedRef } | null
+  installments: StudentInstallment[]
+  total: Money[]
+  paid: Money[]
+  canDelete: boolean
+}
+
+export interface StudentProfile {
+  id: string
+  fullName: string
+  nationality: string | null
+  passportNumber: string | null
+  phone: string | null
+  email: string | null
+  agent: NamedRef | null
+  createdAt: string
+  enrollments: EnrollmentView[]
+}
+
+export interface SaveStudentRequest {
+  fullName: string
+  nationality: string | null
+  passportNumber: string | null
+  phone: string | null
+  email: string | null
+  agentId: string | null
+}
+
+export interface InstallmentInput {
+  amount: number
+  currency: Currency
+  dueOn: string
+}
+
+export interface University {
+  id: string
+  name: string
+  country: string
+  city: string | null
+  students: number
+}

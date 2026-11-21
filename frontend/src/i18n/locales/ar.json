@@ -16,7 +16,8 @@
     "system": "النظام",
     "settings": "الإعدادات",
     "users": "المستخدمين",
-    "myLeave": "إجازاتي"
+    "myLeave": "إجازاتي",
+    "students": "الطلاب"
   },
   "common": {
     "soon": "قريباً",
@@ -30,7 +31,8 @@
     "retry": "جرّب كمان مرة",
     "saveError": "ما زبط الحفظ. جرّب كمان مرة.",
     "actions": "إجراءات",
-    "breadcrumb": "مسار الصفحة"
+    "breadcrumb": "مسار الصفحة",
+    "delete": "حذف"
   },
   "home": {
     "subtitle": "نظرة سريعة على الشركة اليوم",
@@ -641,6 +643,142 @@
       "Friday": "الجمعة",
       "Saturday": "السبت",
       "Sunday": "الأحد"
+    },
+    "universities": {
+      "title": "الجامعات",
+      "subtitle": "الجامعات يلي منسجّل فيها الطلاب. منختار منها وقت تسجيل طالب.",
+      "add": "إضافة جامعة",
+      "editTitle": "تعديل الجامعة",
+      "editNamed": "تعديل {{name}}",
+      "name": "الجامعة",
+      "country": "البلد",
+      "city": "المدينة (اختياري)",
+      "place": "المكان",
+      "students": "الطلاب",
+      "none": "ما في جامعات لسا.",
+      "duplicate": "في جامعة بنفس الاسم."
     }
+  },
+  "students": {
+    "title": "الطلاب",
+    "subtitle": "كل الطلاب وجامعاتهم وأقساطهم وديكونتاتهم",
+    "add": "إضافة طالب",
+    "stats": {
+      "total": "الطلاب",
+      "direct": "{{count}} إجوا مباشرة",
+      "direct_zero": "ولا حدا إجا مباشرة",
+      "direct_one": "واحد إجا مباشرة",
+      "direct_two": "اتنين إجوا مباشرة",
+      "missing": "ديكونتات ناقصة",
+      "missingNote": "قسط مستحق بلا ديكونت",
+      "toReview": "ديكونتات للمراجعة",
+      "toReviewNote": "رفعها الوكلاء"
+    },
+    "search": "دوّر بالاسم أو الجواز أو الهاتف أو الإيميل…",
+    "filterLabel": "عرض",
+    "filters": {
+      "All": "الكل",
+      "MissingReceipts": "ديكونتات ناقصة",
+      "PendingReview": "للمراجعة",
+      "Direct": "إجوا مباشرة"
+    },
+    "none": "ما في طلاب مطابقين.",
+    "cols": {
+      "student": "الطالب",
+      "university": "الجامعة",
+      "agent": "الوكيل",
+      "installments": "الأقساط",
+      "nextDue": "القسط الجاي"
+    },
+    "notEnrolled": "لسا مو مسجّل",
+    "direct": "مباشر (بلا وكيل)",
+    "pendingCount": "{{count}} للمراجعة",
+    "pendingCount_one": "1 للمراجعة",
+    "missingCount": "{{count}} ناقصين",
+    "missingCount_one": "1 ناقص",
+    "upToDate": "ماشي تمام",
+    "allPaid": "كلو مدفوع",
+    "viaAgent": "عن طريق",
+    "passport": "الجواز",
+    "enroll": "تسجيل بجامعة",
+    "noEnrollments": "لسا مو مسجّل بأي جامعة. اضغط «تسجيل بجامعة» لتضيف التسجيل مع خطة الأقساط.",
+    "enrolledOn": "تسجّل {{date}}",
+    "paidOf": "المدفوع",
+    "form": {
+      "addTitle": "إضافة طالب",
+      "editTitle": "تعديل الطالب",
+      "fullName": "الاسم الكامل",
+      "nationality": "الجنسية",
+      "passport": "رقم الجواز",
+      "phone": "رقم الهاتف",
+      "email": "الإيميل (اختياري)",
+      "agent": "الوكيل",
+      "noAgent": "بلا وكيل: إجا مباشرة",
+      "agentHint": "الوكيل يلي جاب الطالب. العمولة بتكون إلو.",
+      "agentChangeHint": "العمولات المسجّلة قبل بتضل للوكيل القديم.",
+      "invalid": "في بيانات مو صحيحة. تأكد من الحقول وجرّب كمان مرة."
+    },
+    "enrollment": {
+      "addTitle": "تسجيل بجامعة",
+      "editTitle": "تعديل التسجيل",
+      "university": "الجامعة",
+      "chooseUniversity": "اختار الجامعة",
+      "newUniversityRequired": "اكتب اسم الجامعة والبلد.",
+      "program": "الاختصاص (اختياري)",
+      "enrolledOn": "تاريخ التسجيل",
+      "plan": "خطة الأقساط",
+      "count": "عدد الأقساط",
+      "every": "كل",
+      "months": "{{count}} أشهر",
+      "months_one": "شهر",
+      "months_two": "شهرين",
+      "months_many": "{{count}} شهر",
+      "amountEach": "قيمة كل قسط",
+      "firstDue": "تاريخ أول قسط",
+      "planTotal": "المجموع {{total}}. فيك تعدّل أي قسط بعدين.",
+      "countInvalid": "اكتب عدد أقساط من 0 لـ 60.",
+      "invalid": "في بيانات مو صحيحة. تأكد من الحقول وجرّب كمان مرة."
+    },
+    "installment": {
+      "add": "قسط",
+      "addTitle": "إضافة قسط",
+      "editTitle": "تعديل القسط {{number}}",
+      "editNamed": "تعديل القسط {{number}}",
+      "deleteNamed": "حذف القسط {{number}}",
+      "amount": "القيمة",
+      "dueOn": "تاريخ الاستحقاق",
+      "dueRequired": "اختار تاريخ الاستحقاق.",
+      "renumberHint": "الأقساط بتترقّم حسب تاريخ الاستحقاق.",
+      "none": "ما في أقساط لسا.",
+      "locked": "هالقسط عليه ديكونت بانتظار المراجعة أو مأكّد، فما بينعدّل."
+    },
+    "payment": {
+      "record": "تسجيل دفعة",
+      "title": "تسجيل دفعة",
+      "subtitle": "القسط {{number}} · {{university}} · {{amount}} مستحق {{date}}",
+      "submit": "حفظ الدفعة",
+      "hint": "بتنحفظ مأكّدة فوراً. إذا الطالب إلو وكيل، بيوصله إشعار."
+    },
+    "commission": {
+      "short": "العمولة:",
+      "label": "عمولة {{agent}}",
+      "optional": "اختياري، فيك تحطها بعدين",
+      "title": "عمولة الوكيل",
+      "amount": "العمولة",
+      "hint": "فيك تغيّرها لحد ما تندفع. الدفع بيصير من صفحة الوكيل.",
+      "remove": "شيل العمولة",
+      "set": "حطّ عمولة",
+      "none": "مو محددة",
+      "invalid": "اكتب العمولة (أكبر من صفر، وبحد أقصى رقمين بعد الفاصلة).",
+      "locked": "العمولة اندفعت أو تغيّرت هلأ. حدّث الصفحة.",
+      "paidOn": "اندفعت {{date}}"
+    },
+    "confirm": {
+      "student": "حذف {{name}}؟",
+      "enrollment": "حذف التسجيل بـ {{university}}؟",
+      "installment": "حذف القسط {{number}} بـ {{university}}؟",
+      "cannotUndo": "ما فيك ترجع عن هالخطوة."
+    },
+    "noPlan": "بلا أقساط"
   }
 }

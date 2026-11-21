@@ -135,6 +135,23 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 
 A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
 
+## Students API (staff only)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/students?filter=All\|MissingReceipts\|PendingReview\|Direct&search=&agentId=` | Students with their universities, agent, missing / pending receipts and next due date |
+| `GET /api/students/summary` | Totals for the cards (students, came directly, with missing receipts, receipts to review) |
+| `GET /api/students/{id}` | Profile: details, agent, enrollments with installments, paid / total and commission |
+| `POST /api/students` · `PUT /api/students/{id}` · `DELETE /api/students/{id}` | Add, edit (including changing the agent), delete when there are no enrollments |
+| `POST /api/students/{id}/enrollments` | Enroll at a university with an installment plan and optional agent commission |
+| `PUT /api/enrollments/{id}` · `DELETE /api/enrollments/{id}` | Change university, program, date / delete while nothing is paid |
+| `PUT /api/enrollments/{id}/commission` `{amount}` | Set, change or (with `null`) remove the commission until it's paid |
+| `POST /api/enrollments/{id}/installments` · `PUT /api/installments/{id}` · `DELETE /api/installments/{id}` | Add, change (no pending/confirmed receipt), remove (no receipts) |
+| `POST /api/installments/{id}/payment` (multipart: `paidOn`, `amount`, `currency`, `file`) | Staff record a payment with its bank receipt; confirmed at once, the agent is notified |
+| `GET /api/universities` · `POST` · `PUT /api/universities/{id}` | Universities (unique names) with student counts |
+
+Installments are numbered by due date and renumbered after every change. A student who came directly has no agent and no commission. Commissions already recorded stay with the agent they were recorded for, even if the student's agent changes.
+
 ## Employees and leave API
 
 | Endpoint | Who | Purpose |

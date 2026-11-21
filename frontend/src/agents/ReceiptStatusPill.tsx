@@ -3,7 +3,7 @@ import { isToday } from '../lib/format'
 import type { InstallmentRow } from './types'
 
 /** The receipt state of an installment, worded like the mockups. Used by staff screens and the portal. */
-export default function ReceiptStatusPill({ row }: { row: InstallmentRow }) {
+export default function ReceiptStatusPill({ row }: { row: Pick<InstallmentRow, 'status' | 'daysOverdue' | 'latestReceipt'> }) {
   const { t } = useTranslation()
   switch (row.status) {
     case 'PendingReview':

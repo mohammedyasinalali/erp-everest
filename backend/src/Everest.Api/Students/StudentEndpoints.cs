@@ -96,6 +96,7 @@ internal static class StudentEndpoints
                 Agent = s.Agent == null ? null : new NamedRef(s.Agent.Id, s.Agent.FullName),
                 Universities = db.Enrollments.Where(e => e.StudentId == s.Id)
                     .OrderByDescending(e => e.EnrolledOn).Select(e => e.University.Name).ToList(),
+                Installments = db.Installments.Count(i => i.Enrollment.StudentId == s.Id),
                 Missing = db.Installments.Where(i => i.Enrollment.StudentId == s.Id).Count(missing),
                 Pending = db.PaymentReceipts.Count(r =>
                     r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.StudentId == s.Id),
@@ -107,7 +108,7 @@ internal static class StudentEndpoints
             .ToListAsync();
 
         return TypedResults.Ok(rows.Select(r => new StudentListItem(
-            r.Id, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Missing, r.Pending, r.NextDue)).ToList());
+            r.Id, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue)).ToList());
     }
 
     private static async Task<Ok<StudentsSummary>> SummaryAsync(EverestDbContext db, CompanyClock clock)

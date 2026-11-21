@@ -1,0 +1,127 @@
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAgents } from '../../agents/api'
+import Dialog from '../../components/Dialog'
+import { ApiError } from '../../lib/api'
+import { useSaveStudent } from '../../students/api'
+import type { SaveStudentRequest, StudentProfile } from '../../students/types'
+
+type Form = Record<Exclude<keyof SaveStudentRequest, 'agentId'>, string> & { agentId: string }
+
+function emptyForm(student?: StudentProfile): Form {
+  return {
+    fullName: student?.fullName ?? '',
+    nationality: student?.nationality ?? '',
+    passportNumber: student?.passportNumber ?? '',
+    phone: student?.phone ?? '',
+    email: student?.email ?? '',
+    agentId: student?.agent?.id ?? '',
+  }
+}
+
+/** Add a student, or edit one when `student` is given. */
+export default function StudentFormDialog({
+  open,
+  student,
+  onClose,
+  onSaved,
+}: {
+  open: boolean
+  student?: StudentProfile
+  onClose: () => void
+  onSaved: (student: StudentProfile) => void
+}) {
+  const { t } = useTranslation()
+  const save = useSaveStudent(student?.id)
+  const agents = useAgents('All', '')
+  const hintId = useId()
+  const [form, setForm] = useState(() => emptyForm(student))
+  const [wasOpen, setWasOpen] = useState(open)
+  const [error, setError] = useState<string | null>(null)
+
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setForm(emptyForm(student))
+      setError(null)
+    }
+  }
+
+  const set = (key: keyof Form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
+  const agentChanged = student && (student.agent?.id ?? '') !== form.agentId
+
+  function submit() {
+    const orNull = (v: string) => (v.trim() ? v.trim() : null)
+    save.mutate(
+      {
+        fullName: form.fullName.trim(),
+        nationality: orNull(form.nationality),
+        passportNumber: orNull(form.passportNumber),
+        phone: orNull(form.phone),
+        email: orNull(form.email),
+        agentId: form.agentId || null,
+      },
+      {
+        onSuccess: onSaved,
+        onError: (err) =>
+          setError(err instanceof ApiError && err.status === 400 ? t('students.form.invalid') : t('common.saveError')),
+      },
+    )
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title={student ? t('students.form.editTitle') : t('students.form.addTitle')}
+      submitLabel={t('common.save')}
+      submitting={save.isPending}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <label className="field">
+        <span>{t('students.form.fullName')}</span>
+        <input required maxLength={200} value={form.fullName} onChange={set('fullName')} />
+      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('students.form.nationality')}</span>
+          <input maxLength={100} value={form.nationality} onChange={set('nationality')} />
+        </label>
+        <label className="field">
+          <span>{t('students.form.passport')}</span>
+          <input dir="ltr" maxLength={50} value={form.passportNumber} onChange={set('passportNumber')} />
+        </label>
+      </div>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('students.form.phone')}</span>
+          <input dir="ltr" type="tel" maxLength={40} value={form.phone} onChange={set('phone')} />
+        </label>
+        <label className="field">
+          <span>{t('students.form.email')}</span>
+          <input dir="ltr" type="email" maxLength={254} value={form.email} onChange={set('email')} />
+        </label>
+      </div>
+      <label className="field" style={{ marginBottom: 4 }}>
+        <span>{t('students.form.agent')}</span>
+        <select value={form.agentId} onChange={set('agentId')} aria-describedby={hintId}>
+          <option value="">{t('students.form.noAgent')}</option>
+          {(agents.data ?? []).map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.fullName}
+              {a.status === 'Suspended' ? ` (${t('agents.status.Suspended')})` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small id={hintId} className="muted">
+        {agentChanged ? t('students.form.agentChangeHint') : t('students.form.agentHint')}
+      </small>
+    </Dialog>
+  )
+}

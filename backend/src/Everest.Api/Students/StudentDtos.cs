@@ -24,6 +24,7 @@ public record StudentListItem(
     string? Phone,
     NamedRef? Agent,
     List<string> Universities,
+    int Installments,
     int MissingReceipts,
     int PendingReview,
     /// <summary>The next installment still waiting for a receipt, if any.</summary>

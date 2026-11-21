@@ -16,7 +16,8 @@
     "system": "Sistem",
     "settings": "Ayarlar",
     "users": "Kullanıcılar",
-    "myLeave": "İzinlerim"
+    "myLeave": "İzinlerim",
+    "students": "Öğrenciler"
   },
   "common": {
     "soon": "Yakında",
@@ -30,7 +31,8 @@
     "retry": "Tekrar dene",
     "saveError": "Kaydedilemedi. Lütfen tekrar deneyin.",
     "actions": "İşlemler",
-    "breadcrumb": "Sayfa yolu"
+    "breadcrumb": "Sayfa yolu",
+    "delete": "Sil"
   },
   "home": {
     "subtitle": "Bugün şirkete hızlı bir bakış",
@@ -592,6 +594,134 @@
       "Friday": "Cuma",
       "Saturday": "Cumartesi",
       "Sunday": "Pazar"
+    },
+    "universities": {
+      "title": "Üniversiteler",
+      "subtitle": "Öğrencilerin kayıtlı olduğu üniversiteler. Kayıt yaparken bu listeden seçilir.",
+      "add": "Üniversite ekle",
+      "editTitle": "Üniversiteyi düzenle",
+      "editNamed": "{{name}} düzenle",
+      "name": "Üniversite",
+      "country": "Ülke",
+      "city": "Şehir (isteğe bağlı)",
+      "place": "Konum",
+      "students": "Öğrenci",
+      "none": "Henüz üniversite yok.",
+      "duplicate": "Bu isimde bir üniversite zaten var."
     }
+  },
+  "students": {
+    "title": "Öğrenciler",
+    "subtitle": "Tüm öğrenciler, üniversiteleri, taksitleri ve dekontları",
+    "add": "Öğrenci ekle",
+    "stats": {
+      "total": "Öğrenci",
+      "direct": "{{count}} doğrudan geldi",
+      "missing": "Eksik dekontlar",
+      "missingNote": "Vadesi geçmiş, dekont yok",
+      "toReview": "İncelenecek dekontlar",
+      "toReviewNote": "Acentelerin yüklediği"
+    },
+    "search": "Ad, pasaport, telefon veya e-posta ile ara…",
+    "filterLabel": "Göster",
+    "filters": {
+      "All": "Tümü",
+      "MissingReceipts": "Eksik dekont",
+      "PendingReview": "İncelenecek",
+      "Direct": "Doğrudan gelen"
+    },
+    "none": "Eşleşen öğrenci yok.",
+    "cols": {
+      "student": "Öğrenci",
+      "university": "Üniversite",
+      "agent": "Acente",
+      "installments": "Taksitler",
+      "nextDue": "Sonraki vade"
+    },
+    "notEnrolled": "Henüz kayıtlı değil",
+    "direct": "Doğrudan (acentesiz)",
+    "pendingCount": "{{count}} incelenecek",
+    "missingCount": "{{count}} eksik",
+    "upToDate": "Güncel",
+    "allPaid": "Tümü ödendi",
+    "viaAgent": "Acente:",
+    "passport": "Pasaport",
+    "enroll": "Üniversiteye kaydet",
+    "noEnrollments": "Henüz bir üniversiteye kayıtlı değil. Taksit planıyla eklemek için “Üniversiteye kaydet”e basın.",
+    "enrolledOn": "Kayıt {{date}}",
+    "paidOf": "Ödenen",
+    "form": {
+      "addTitle": "Öğrenci ekle",
+      "editTitle": "Öğrenciyi düzenle",
+      "fullName": "Ad soyad",
+      "nationality": "Uyruk",
+      "passport": "Pasaport numarası",
+      "phone": "Telefon",
+      "email": "E-posta (isteğe bağlı)",
+      "agent": "Acente",
+      "noAgent": "Acente yok: doğrudan geldi",
+      "agentHint": "Öğrenciyi getiren acente. Komisyon ona ait olur.",
+      "agentChangeHint": "Önceden kaydedilen komisyonlar eski acentede kalır.",
+      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin."
+    },
+    "enrollment": {
+      "addTitle": "Üniversiteye kaydet",
+      "editTitle": "Kaydı düzenle",
+      "university": "Üniversite",
+      "chooseUniversity": "Üniversite seçin",
+      "newUniversityRequired": "Üniversite adını ve ülkesini girin.",
+      "program": "Bölüm (isteğe bağlı)",
+      "enrolledOn": "Kayıt tarihi",
+      "plan": "Taksit planı",
+      "count": "Taksit sayısı",
+      "every": "Her",
+      "months": "{{count}} ay",
+      "amountEach": "Her taksitin tutarı",
+      "firstDue": "İlk vade tarihi",
+      "planTotal": "Toplam {{total}}. Taksitleri sonradan değiştirebilirsiniz.",
+      "countInvalid": "0 ile 60 arasında taksit girin.",
+      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin."
+    },
+    "installment": {
+      "add": "Taksit",
+      "addTitle": "Taksit ekle",
+      "editTitle": "{{number}}. taksiti düzenle",
+      "editNamed": "{{number}}. taksiti düzenle",
+      "deleteNamed": "{{number}}. taksiti sil",
+      "amount": "Tutar",
+      "dueOn": "Vade tarihi",
+      "dueRequired": "Vade tarihini seçin.",
+      "renumberHint": "Taksitler vade tarihine göre numaralanır.",
+      "none": "Henüz taksit yok.",
+      "locked": "Bu taksitin bekleyen veya onaylanmış dekontu var, değiştirilemez."
+    },
+    "payment": {
+      "record": "Ödeme kaydet",
+      "title": "Ödeme kaydet",
+      "subtitle": "{{number}}. taksit · {{university}} · {{amount}}, vade {{date}}",
+      "submit": "Ödemeyi kaydet",
+      "hint": "Hemen onaylanmış olarak kaydedilir. Öğrencinin acentesi varsa bildirim alır."
+    },
+    "commission": {
+      "short": "Komisyon:",
+      "label": "{{agent}} için komisyon",
+      "optional": "İsteğe bağlı, sonra da girilebilir",
+      "title": "Acente komisyonu",
+      "amount": "Komisyon",
+      "hint": "Ödenene kadar değiştirilebilir. Ödeme acentenin sayfasından yapılır.",
+      "remove": "Komisyonu kaldır",
+      "set": "Belirle",
+      "none": "belirlenmedi",
+      "invalid": "Komisyonu girin (sıfırdan büyük, en fazla iki ondalık).",
+      "locked": "Komisyon az önce ödendi veya değişti. Sayfayı yenileyin.",
+      "paidOn": "{{date}} ödendi"
+    },
+    "confirm": {
+      "student": "{{name}} silinsin mi?",
+      "enrollment": "{{university}} kaydı silinsin mi?",
+      "installment": "{{university}} {{number}}. taksit silinsin mi?",
+      "cannotUndo": "Bu işlem geri alınamaz."
+    },
+    "noPlan": "Taksit yok"
   }
 }
