@@ -78,10 +78,16 @@ key (case-insensitive name).
 
 ## Filters (portal and staff)
 
-Degree, language, university, major (name search), country, city, status (open/closed/all),
+Degree, language, university, major (name search), **keyword**, country, city, status (open/closed/all),
 price range (from–to, **in one chosen currency**; programs in other currencies are left out while a
 range is set), thesis (thesis / non-thesis / both), distance (yes/no/both), evening (yes/no/both),
 plus a free-text search box. Dropdown choices come from the data (only values that exist).
+
+**Keyword** (the reference screenshot's "Key"): words taken automatically from major names
+("Public Relations" → "Public", "Relations"). The list holds every word that appears in at least
+3 program names, ignoring short and common words (and, of, the, in, for, &, ve, ile…), sorted by
+how many programs use it. Picking a keyword shows the programs whose name contains it. Nobody
+maintains this list; it grows with the catalog.
 Results are paged on the server (50 per page) and sorted by university, then major.
 
 Agents see closed programs with a "مسكّر" pill; the filter defaults to "open only".
