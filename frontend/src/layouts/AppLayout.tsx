@@ -18,6 +18,7 @@ export default function AppLayout() {
 
   // HR records are admin-only; staff manage their own leave from "my leave".
   const managementLinks = [
+    { to: '/students', key: 'nav.students' },
     { to: '/agents', key: 'nav.agents' },
     ...(isAdmin ? [{ to: '/employees', key: 'nav.employees' }] : []),
     { to: '/documents', key: 'nav.documents' },

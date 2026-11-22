@@ -87,6 +87,7 @@ export function mockApi(options: {
     if (url.endsWith('/api/notifications')) return json({ unread: 0, items: [] })
     if (url.endsWith('/api/dashboard')) return json(emptyDashboard)
     if (url.endsWith('/api/calendar')) return json({ weekendDays: ['Saturday', 'Sunday'], holidays: [], canEdit: false })
+    if (url.endsWith('/api/universities')) return json([])
     return json({}, 404)
   })
   vi.stubGlobal('fetch', fetchMock)

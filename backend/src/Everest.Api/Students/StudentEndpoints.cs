@@ -1,0 +1,553 @@
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Files;
+using Everest.Api.Agents;
+using Everest.Api.Notifications;
+using Everest.Domain.Common;
+using Everest.Domain.Notifications;
+using Everest.Domain.Students;
+using Everest.Domain.Universities;
+using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Everest.Api.Students;
+
+/// <summary>Staff screens for students, their enrollments, installment plans and commissions.</summary>
+internal static class StudentEndpoints
+{
+    public static void MapStudentEndpoints(this IEndpointRouteBuilder api)
+    {
+        var students = api.MapGroup("/students").WithTags("Students").RequireAuthorization(Policies.Staff);
+        students.MapGet("/", ListAsync);
+        students.MapGet("/summary", SummaryAsync);
+        students.MapGet("/{id:guid}", GetAsync);
+        students.MapPost("/", CreateAsync);
+        students.MapPut("/{id:guid}", UpdateAsync);
+        students.MapDelete("/{id:guid}", DeleteAsync);
+        students.MapPost("/{id:guid}/enrollments", AddEnrollmentAsync);
+
+        var enrollments = api.MapGroup("/enrollments").WithTags("Students").RequireAuthorization(Policies.Staff);
+        enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync);
+        enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync);
+        enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync);
+        enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync);
+
+        var installments = api.MapGroup("/installments").WithTags("Students").RequireAuthorization(Policies.Staff);
+        installments.MapPut("/{id:guid}", ChangeInstallmentAsync);
+        installments.MapDelete("/{id:guid}", DeleteInstallmentAsync);
+        installments.MapPost("/{id:guid}/payment", RecordPaymentAsync).DisableAntiforgery();
+
+        var universities = api.MapGroup("/universities").WithTags("Universities").RequireAuthorization(Policies.Staff);
+        universities.MapGet("/", UniversitiesAsync);
+        universities.MapPost("/", CreateUniversityAsync);
+        universities.MapPut("/{id:guid}", UpdateUniversityAsync);
+    }
+
+    // ---- Students ----
+
+    private static async Task<Ok<List<StudentListItem>>> ListAsync(
+        EverestDbContext db,
+        CompanyClock clock,
+        StudentListFilter filter = StudentListFilter.All,
+        string? search = null,
+        Guid? agentId = null)
+    {
+        var today = clock.Today;
+        var missing = AgentQueries.MissingReceipt(today);
+        var query = db.Students.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = StudentViews.LikePattern(search);
+            query = query.Where(s =>
+                EF.Functions.ILike(s.FullName, pattern)
+                || EF.Functions.ILike(s.PassportNumber!, pattern)
+                || EF.Functions.ILike(s.Phone!, pattern)
+                || EF.Functions.ILike(s.Email!, pattern));
+        }
+
+        if (agentId is { } agent)
+        {
+            query = query.Where(s => s.AgentId == agent);
+        }
+
+        query = filter switch
+        {
+            StudentListFilter.Direct => query.Where(s => s.AgentId == null),
+            StudentListFilter.MissingReceipts => query.Where(s =>
+                db.Installments.Where(i => i.Enrollment.StudentId == s.Id).Any(missing)),
+            StudentListFilter.PendingReview => query.Where(s =>
+                db.PaymentReceipts.Any(r => r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.StudentId == s.Id)),
+            _ => query,
+        };
+
+        var rows = await query
+            .OrderBy(s => s.FullName)
+            .Select(s => new
+            {
+                s.Id,
+                s.FullName,
+                s.Nationality,
+                s.Phone,
+                Agent = s.Agent == null ? null : new NamedRef(s.Agent.Id, s.Agent.FullName),
+                Universities = db.Enrollments.Where(e => e.StudentId == s.Id)
+                    .OrderByDescending(e => e.EnrolledOn).Select(e => e.University.Name).ToList(),
+                Installments = db.Installments.Count(i => i.Enrollment.StudentId == s.Id),
+                Missing = db.Installments.Where(i => i.Enrollment.StudentId == s.Id).Count(missing),
+                Pending = db.PaymentReceipts.Count(r =>
+                    r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.StudentId == s.Id),
+                NextDue = db.Installments
+                    .Where(i => i.Enrollment.StudentId == s.Id
+                                && !i.Receipts.Any(r => r.Status == ReceiptStatus.Pending || r.Status == ReceiptStatus.Confirmed))
+                    .Min(i => (DateOnly?)i.DueOn),
+            })
+            .ToListAsync();
+
+        return TypedResults.Ok(rows.Select(r => new StudentListItem(
+            r.Id, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue)).ToList());
+    }
+
+    private static async Task<Ok<StudentsSummary>> SummaryAsync(EverestDbContext db, CompanyClock clock)
+    {
+        var missing = AgentQueries.MissingReceipt(clock.Today);
+        return TypedResults.Ok(new StudentsSummary(
+            await db.Students.CountAsync(),
+            await db.Students.CountAsync(s => s.AgentId == null),
+            await db.Installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
+            await db.PaymentReceipts.CountAsync(r => r.Status == ReceiptStatus.Pending)));
+    }
+
+    private static async Task<Results<Ok<StudentProfile>, NotFound>> GetAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    {
+        var student = await db.Students.AsNoTracking().Include(s => s.Agent).SingleOrDefaultAsync(s => s.Id == id);
+        return student is null
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today));
+    }
+
+    private static async Task<Results<Created<StudentProfile>, ValidationProblem>> CreateAsync(
+        SaveStudentRequest request, EverestDbContext db, CompanyClock clock)
+    {
+        var agent = request.AgentId is { } agentId ? await db.Agents.SingleOrDefaultAsync(a => a.Id == agentId) : null;
+        if (request.AgentId is not null && agent is null)
+        {
+            return Problems.Validation("agentId", "Agent not found.");
+        }
+
+        Student student;
+        try
+        {
+            student = new Student(request.FullName, agent);
+            student.UpdateDetails(request.FullName, request.Nationality, request.PassportNumber, request.Phone, request.Email);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("student", ex.Message);
+        }
+
+        db.Students.Add(student);
+        await db.SaveChangesAsync();
+        return TypedResults.Created($"/api/students/{student.Id}", await StudentViews.ProfileAsync(db, student, clock.Today));
+    }
+
+    private static async Task<Results<Ok<StudentProfile>, NotFound, ValidationProblem>> UpdateAsync(
+        Guid id, SaveStudentRequest request, EverestDbContext db, CompanyClock clock)
+    {
+        var student = await db.Students.Include(s => s.Agent).SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (request.AgentId != student.AgentId)
+        {
+            var agent = request.AgentId is { } agentId ? await db.Agents.SingleOrDefaultAsync(a => a.Id == agentId) : null;
+            if (request.AgentId is not null && agent is null)
+            {
+                return Problems.Validation("agentId", "Agent not found.");
+            }
+
+            // Commissions already recorded stay with the agent they were recorded for.
+            student.AssignAgent(agent);
+        }
+
+        try
+        {
+            student.UpdateDetails(request.FullName, request.Nationality, request.PassportNumber, request.Phone, request.Email);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("student", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today));
+    }
+
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid id, EverestDbContext db)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (await db.Enrollments.AnyAsync(e => e.StudentId == id))
+        {
+            return Problems.Conflict("has_enrollments", "Remove the student's enrollments first.");
+        }
+
+        db.Students.Remove(student);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
+
+    // ---- Enrollments ----
+
+    private static async Task<Results<Created<EnrollmentView>, NotFound, ValidationProblem>> AddEnrollmentAsync(
+        Guid id, CreateEnrollmentRequest request, EverestDbContext db, CompanyClock clock)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var university = await db.Universities.SingleOrDefaultAsync(u => u.Id == request.UniversityId);
+        if (university is null)
+        {
+            return Problems.Validation("universityId", "University not found.");
+        }
+
+        if (request.Installments is { Count: > 60 })
+        {
+            return Problems.Validation("installments", "At most 60 installments.");
+        }
+
+        var enrollment = new Enrollment(student, university, request.EnrolledOn, request.Program);
+        try
+        {
+            foreach (var i in request.Installments ?? [])
+            {
+                enrollment.AddInstallment(new Money(i.Amount, i.Currency), i.DueOn);
+            }
+
+            if (request.Commission is { } commission)
+            {
+                enrollment.SetCommission(PositiveMoney(commission));
+            }
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("enrollment", ex.Message);
+        }
+
+        db.Enrollments.Add(enrollment);
+        await db.SaveChangesAsync();
+        return TypedResults.Created($"/api/students/{id}", await ViewAsync(db, enrollment.Id, clock.Today));
+    }
+
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem>> UpdateEnrollmentAsync(
+        Guid id, UpdateEnrollmentRequest request, EverestDbContext db, CompanyClock clock)
+    {
+        var enrollment = await db.Enrollments.SingleOrDefaultAsync(e => e.Id == id);
+        if (enrollment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var university = await db.Universities.SingleOrDefaultAsync(u => u.Id == request.UniversityId);
+        if (university is null)
+        {
+            return Problems.Validation("universityId", "University not found.");
+        }
+
+        enrollment.Update(university, request.EnrolledOn, request.Program);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await ViewAsync(db, id, clock.Today));
+    }
+
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteEnrollmentAsync(Guid id, EverestDbContext db)
+    {
+        var enrollment = await db.Enrollments.WithDetails().SingleOrDefaultAsync(e => e.Id == id);
+        if (enrollment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!enrollment.CanBeDeleted)
+        {
+            return Problems.Conflict("enrollment_in_use", "Enrollments with receipts or a paid commission can't be deleted.");
+        }
+
+        db.Enrollments.Remove(enrollment);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem>> SetCommissionAsync(
+        Guid id, SetCommissionRequest request, EverestDbContext db, CompanyClock clock)
+    {
+        var enrollment = await db.Enrollments.Include(e => e.Student).Include(e => e.Commission)
+            .SingleOrDefaultAsync(e => e.Id == id);
+        if (enrollment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            if (request.Amount is { } amount)
+            {
+                enrollment.SetCommission(PositiveMoney(amount));
+            }
+            else
+            {
+                enrollment.ClearCommission();
+            }
+
+            await db.SaveChangesAsync();
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("amount", ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problems.Validation("amount", "The commission was just paid or changed. Reload and try again.");
+        }
+
+        return TypedResults.Ok(await ViewAsync(db, id, clock.Today));
+    }
+
+    // ---- Installments ----
+
+    private static async Task<Results<Created<EnrollmentView>, NotFound, ValidationProblem>> AddInstallmentAsync(
+        Guid id, InstallmentInput request, EverestDbContext db, CompanyClock clock)
+    {
+        var enrollment = await db.Enrollments.Include(e => e.Installments).SingleOrDefaultAsync(e => e.Id == id);
+        if (enrollment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            enrollment.AddInstallment(new Money(request.Amount, request.Currency), request.DueOn);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("amount", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Created($"/api/enrollments/{id}", await ViewAsync(db, id, clock.Today));
+    }
+
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem>> ChangeInstallmentAsync(
+        Guid id, InstallmentInput request, EverestDbContext db, CompanyClock clock)
+    {
+        var enrollment = await EnrollmentOfInstallmentAsync(db, id);
+        if (enrollment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            enrollment.ChangeInstallment(
+                enrollment.Installments.Single(i => i.Id == id), new Money(request.Amount, request.Currency), request.DueOn);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("installment", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await ViewAsync(db, enrollment.Id, clock.Today));
+    }
+
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ProblemHttpResult>> DeleteInstallmentAsync(
+        Guid id, EverestDbContext db, CompanyClock clock)
+    {
+        var enrollment = await EnrollmentOfInstallmentAsync(db, id);
+        if (enrollment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            enrollment.RemoveInstallment(enrollment.Installments.Single(i => i.Id == id));
+        }
+        catch (DomainException)
+        {
+            return Problems.Conflict("installment_has_receipts", "An installment with receipts can't be removed.");
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await ViewAsync(db, enrollment.Id, clock.Today));
+    }
+
+    /// <summary>
+    /// Staff record a payment with its bank receipt themselves (a direct student, or a receipt that
+    /// arrived by other means). It is confirmed at once.
+    /// </summary>
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem, ProblemHttpResult>> RecordPaymentAsync(
+        Guid id,
+        [FromForm] DateOnly paidOn,
+        [FromForm] decimal amount,
+        [FromForm] Currency currency,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        IFileStorage storage,
+        CompanyClock clock,
+        Notifier notifier)
+    {
+        var installment = await db.Installments.WithDetails().SingleOrDefaultAsync(i => i.Id == id);
+        if (installment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (installment.HasLiveReceipt)
+        {
+            return Problems.Conflict("receipt_exists", "This installment already has a receipt waiting for review or confirmed.");
+        }
+
+        if (paidOn > clock.Today)
+        {
+            return Problems.Validation("paidOn", "The payment date can't be in the future.");
+        }
+
+        Money amountPaid;
+        try
+        {
+            amountPaid = PositiveMoney(new MoneyDto(amount, currency));
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("amount", ex.Message);
+        }
+
+        var stored = await FileUploads.SaveAsync(file, $"receipts/student-{installment.Enrollment.StudentId}", storage);
+        if (stored.Error is { } error)
+        {
+            return Problems.Validation("file", error);
+        }
+
+        installment.RecordPayment(paidOn, amountPaid, stored.File!, http.User.UserId(), clock.Now);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+                                           {
+                                               ConstraintName: "ux_payment_receipts_one_live_per_installment",
+                                           })
+        {
+            await storage.DeleteAsync(stored.File!.StorageKey);
+            return Problems.Conflict("receipt_exists", "This installment already has a receipt waiting for review or confirmed.");
+        }
+        catch
+        {
+            await storage.DeleteAsync(stored.File!.StorageKey);
+            throw;
+        }
+
+        // The agent sees the installment as paid in their portal; let them know.
+        if (installment.Enrollment.Student.AgentId is { } agentId)
+        {
+            await notifier.ToAgentAsync(agentId, NotificationType.ReceiptConfirmed, new()
+            {
+                ["student"] = installment.Enrollment.Student.FullName,
+                ["amount"] = Notifier.Amount(amountPaid.Amount),
+                ["currency"] = amountPaid.Currency.ToString(),
+            }, "/portal/installments");
+        }
+
+        return TypedResults.Ok(await ViewAsync(db, installment.EnrollmentId, clock.Today));
+    }
+
+    // ---- Universities ----
+
+    private static async Task<Ok<List<UniversityRow>>> UniversitiesAsync(EverestDbContext db) =>
+        TypedResults.Ok(await db.Universities
+            .OrderBy(u => u.Name)
+            .Select(u => new UniversityRow(
+                u.Id, u.Name, u.Country, u.City,
+                db.Enrollments.Where(e => e.UniversityId == u.Id).Select(e => e.StudentId).Distinct().Count()))
+            .ToListAsync());
+
+    private static async Task<Results<Created<UniversityRow>, ProblemHttpResult>> CreateUniversityAsync(
+        SaveUniversityRequest request, EverestDbContext db)
+    {
+        var university = new University(request.Name, request.Country, request.City);
+        db.Universities.Add(university);
+        if (await SaveUniqueNameAsync(db) is { } conflict)
+        {
+            return conflict;
+        }
+
+        return TypedResults.Created("/api/universities",
+            new UniversityRow(university.Id, university.Name, university.Country, university.City, 0));
+    }
+
+    private static async Task<Results<Ok<UniversityRow>, NotFound, ProblemHttpResult>> UpdateUniversityAsync(
+        Guid id, SaveUniversityRequest request, EverestDbContext db)
+    {
+        var university = await db.Universities.SingleOrDefaultAsync(u => u.Id == id);
+        if (university is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        university.Update(request.Name, request.Country, request.City);
+        if (await SaveUniqueNameAsync(db) is { } conflict)
+        {
+            return conflict;
+        }
+
+        var students = await db.Enrollments.Where(e => e.UniversityId == id).Select(e => e.StudentId).Distinct().CountAsync();
+        return TypedResults.Ok(new UniversityRow(university.Id, university.Name, university.Country, university.City, students));
+    }
+
+    private static async Task<ProblemHttpResult?> SaveUniqueNameAsync(EverestDbContext db)
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+            return null;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Problems.Conflict("duplicate_name", "A university with this name already exists.");
+        }
+    }
+
+    // ---- Helpers ----
+
+    private static Money PositiveMoney(MoneyDto money)
+    {
+        if (money.Amount <= 0)
+        {
+            throw new DomainException("Amount must be greater than zero.");
+        }
+
+        return new Money(money.Amount, money.Currency);
+    }
+
+    private static Task<Enrollment?> EnrollmentOfInstallmentAsync(EverestDbContext db, Guid installmentId) =>
+        db.Enrollments
+            .Include(e => e.Installments).ThenInclude(i => i.Receipts)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(e => e.Installments.Any(i => i.Id == installmentId));
+
+    private static async Task<EnrollmentView> ViewAsync(EverestDbContext db, Guid enrollmentId, DateOnly today) =>
+        StudentViews.ToView(await db.Enrollments.AsNoTracking().WithDetails().SingleAsync(e => e.Id == enrollmentId), today);
+}

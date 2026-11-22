@@ -62,7 +62,7 @@ internal static class AgentViews
             latest is null ? null : ToDto(latest));
     }
 
-    private static ReceiptDto ToDto(PaymentReceipt r) => new(
+    internal static ReceiptDto ToDto(PaymentReceipt r) => new(
         r.Id, r.PaidOn, MoneyDto.From(r.AmountPaid), r.SubmittedAt, r.Status, r.RejectionReason, r.ReviewedAt, ToDto(r.File));
 
     public static FileDto ToDto(StoredFile f) => new(f.Id, f.FileName, f.ContentType, f.SizeBytes);

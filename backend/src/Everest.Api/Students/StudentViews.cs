@@ -1,0 +1,75 @@
+using Everest.Api.Agents;
+using Everest.Api.Common;
+using Everest.Domain.Students;
+using Everest.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Students;
+
+internal static class StudentViews
+{
+    /// <summary>Everything the student profile shows about their enrollments.</summary>
+    public static IQueryable<Enrollment> WithDetails(this IQueryable<Enrollment> query) =>
+        query
+            .Include(e => e.University)
+            .Include(e => e.Student)
+            .Include(e => e.Installments).ThenInclude(i => i.Receipts).ThenInclude(r => r.File)
+            .Include(e => e.Commission).ThenInclude(c => c!.Agent)
+            .AsSplitQuery();
+
+    public static async Task<StudentProfile> ProfileAsync(EverestDbContext db, Student s, DateOnly today)
+    {
+        var enrollments = await db.Enrollments.AsNoTracking().WithDetails()
+            .Where(e => e.StudentId == s.Id)
+            .OrderByDescending(e => e.EnrolledOn)
+            .ToListAsync();
+
+        return new StudentProfile(
+            s.Id,
+            s.FullName,
+            s.Nationality,
+            s.PassportNumber,
+            s.Phone,
+            s.Email,
+            s.Agent is { } agent ? new NamedRef(agent.Id, agent.FullName) : null,
+            s.CreatedAt,
+            enrollments.Select(e => ToView(e, today)).ToList());
+    }
+
+    public static EnrollmentView ToView(Enrollment e, DateOnly today)
+    {
+        var installments = e.Installments.OrderBy(i => i.Number).ToList();
+        return new EnrollmentView(
+            e.Id,
+            new NamedRef(e.University.Id, e.University.Name),
+            e.Program,
+            e.EnrolledOn,
+            e.Commission is { } c
+                ? new EnrollmentCommission(MoneyDto.From(c.Amount), c.Status, c.PaidOn, new NamedRef(c.AgentId, c.Agent.FullName))
+                : null,
+            installments.Select(i => ToRow(i, today)).ToList(),
+            MoneyTotals.Sum(installments.Select(i => i.Amount)),
+            MoneyTotals.Sum(installments.Where(i => i.StatusOn(today) == InstallmentStatus.Confirmed).Select(i => i.Amount)),
+            e.CanBeDeleted);
+    }
+
+    public static StudentInstallmentRow ToRow(Installment i, DateOnly today)
+    {
+        var status = i.StatusOn(today);
+        var missing = status is InstallmentStatus.AwaitingReceipt or InstallmentStatus.Rejected;
+        return new StudentInstallmentRow(
+            i.Id,
+            i.Number,
+            MoneyDto.From(i.Amount),
+            i.DueOn,
+            status,
+            missing ? Math.Max(0, today.DayNumber - i.DueOn.DayNumber) : 0,
+            i.LatestReceipt is { } r ? AgentViews.ToDto(r) : null,
+            !i.HasLiveReceipt,
+            i.Receipts.Count == 0);
+    }
+
+    /// <summary>"%text%" for ILIKE, with the wildcard characters in the text escaped.</summary>
+    public static string LikePattern(string search) =>
+        $"%{search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+}

@@ -114,6 +114,20 @@ public static class DemoDataSeeder
         khaled.Suspend();
         Enroll(db, new Student("علي حسن", khaled), aydin, new DateOnly(2026, 2, 1));
 
+        // ── Students who came to the company directly (no agent, no commission) ─────
+        var lana = new Student("لانا خوري");
+        lana.UpdateDetails("لانا خوري", "سوريا", "N0123456", "+90 555 111 22 33", "lana@example.com");
+        var lanaMed = Enroll(db, lana, medipol, new DateOnly(2026, 9, 15), "طب الأسنان");
+        lanaMed.AddInstallment(Usd(3000), new DateOnly(2026, 9, 15))
+            .RecordPayment(new DateOnly(2026, 9, 14), Usd(3000), await FileAsync("decont-lana.pdf"), reviewer, UploadedAt.AddDays(-60));
+        lanaMed.AddInstallment(Usd(3000), new DateOnly(2026, 11, 15));
+        lanaMed.AddInstallment(Usd(3000), new DateOnly(2027, 2, 15));
+
+        var majd = new Student("مجد العبدالله");
+        majd.UpdateDetails("مجد العبدالله", "الأردن", null, "+962 79 111 2222", null);
+        var majdEng = Enroll(db, majd, ozyegin, new DateOnly(2026, 10, 1), "هندسة البرمجيات");
+        majdEng.AddInstallment(new Money(4500, Currency.EUR), new DateOnly(2026, 12, 1));
+
         await db.SaveChangesAsync();
 
         // A login for Ahmad so the agent portal can be tried too.
@@ -157,9 +171,9 @@ public static class DemoDataSeeder
         return agent;
     }
 
-    private static Enrollment Enroll(EverestDbContext db, Student student, University university, DateOnly on)
+    private static Enrollment Enroll(EverestDbContext db, Student student, University university, DateOnly on, string? program = null)
     {
-        var enrollment = new Enrollment(student, university, on);
+        var enrollment = new Enrollment(student, university, on, program);
         db.Students.Add(student);
         db.Enrollments.Add(enrollment);
         return enrollment;

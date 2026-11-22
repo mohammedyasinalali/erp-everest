@@ -70,3 +70,38 @@ describe('Settings: work calendar', () => {
     expect(screen.queryByRole('button', { name: '+ إضافة' })).not.toBeInTheDocument()
   })
 })
+
+describe('Settings: universities', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists universities and lets staff add one', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = []
+    mockApi({
+      signedIn: staff,
+      routes: [
+        (url, method, init) => {
+          if (method !== 'POST' || !url.endsWith('/api/universities')) return undefined
+          calls.push({ url, method, body: JSON.parse(String(init!.body)) })
+          return json({ id: 'u2', name: 'Özyeğin University', country: 'تركيا', city: null, students: 0 }, 201)
+        },
+        (url) =>
+          url.endsWith('/api/universities')
+            ? json([{ id: 'u1', name: 'Istanbul Medipol University', country: 'تركيا', city: 'إسطنبول', students: 3 }])
+            : undefined,
+      ],
+    })
+    await renderApp('/settings')
+    const card = (await screen.findByRole('heading', { name: 'الجامعات' })).closest('section')!
+    expect(await within(card).findByText('Istanbul Medipol University')).toBeInTheDocument()
+    expect(within(card).getByText('إسطنبول، تركيا')).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: '+ إضافة جامعة' })))
+    const dialog = screen.getByRole('dialog', { name: 'إضافة جامعة' })
+    fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: 'Özyeğin University' } })
+    fireEvent.change(within(dialog).getByLabelText('البلد'), { target: { value: 'تركيا' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(calls).toEqual([
+      { url: '/api/universities', method: 'POST', body: { name: 'Özyeğin University', country: 'تركيا', city: null } },
+    ])
+  })
+})

@@ -26,6 +26,8 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'tasks', element: <PlaceholderPage titleKey="nav.tasks" /> },
+          { path: 'students', lazy: page(() => import('./pages/students/StudentsPage')) },
+          { path: 'students/:id', lazy: page(() => import('./pages/students/StudentProfilePage')) },
           { path: 'agents', lazy: page(() => import('./pages/agents/AgentsPage')) },
           { path: 'agents/:id', lazy: page(() => import('./pages/agents/AgentProfilePage')) },
           { path: 'my-leave', lazy: page(() => import('./pages/employees/MyLeavePage')) },

@@ -16,7 +16,8 @@
     "system": "System",
     "settings": "Settings",
     "users": "Users",
-    "myLeave": "My leave"
+    "myLeave": "My leave",
+    "students": "Students"
   },
   "common": {
     "soon": "Soon",
@@ -30,7 +31,8 @@
     "retry": "Try again",
     "saveError": "Couldn't save. Please try again.",
     "actions": "Actions",
-    "breadcrumb": "Breadcrumb"
+    "breadcrumb": "Breadcrumb",
+    "delete": "Delete"
   },
   "home": {
     "subtitle": "A quick look at the company today",
@@ -623,6 +625,138 @@
       "Friday": "Friday",
       "Saturday": "Saturday",
       "Sunday": "Sunday"
+    },
+    "universities": {
+      "title": "Universities",
+      "subtitle": "Where students are enrolled. Pick from this list when enrolling a student.",
+      "add": "Add university",
+      "editTitle": "Edit university",
+      "editNamed": "Edit {{name}}",
+      "name": "University",
+      "country": "Country",
+      "city": "City (optional)",
+      "place": "Location",
+      "students": "Students",
+      "none": "No universities yet.",
+      "duplicate": "A university with this name already exists."
     }
+  },
+  "students": {
+    "title": "Students",
+    "subtitle": "Every student, their university, installments and receipts",
+    "add": "Add student",
+    "stats": {
+      "total": "Students",
+      "direct": "{{count}} came directly",
+      "direct_one": "1 came directly",
+      "missing": "Missing receipts",
+      "missingNote": "Installment due, no receipt",
+      "toReview": "Receipts to review",
+      "toReviewNote": "Uploaded by agents"
+    },
+    "search": "Search by name, passport, phone or email…",
+    "filterLabel": "Show",
+    "filters": {
+      "All": "All",
+      "MissingReceipts": "Missing receipts",
+      "PendingReview": "To review",
+      "Direct": "Came directly"
+    },
+    "none": "No students match.",
+    "cols": {
+      "student": "Student",
+      "university": "University",
+      "agent": "Agent",
+      "installments": "Installments",
+      "nextDue": "Next due"
+    },
+    "notEnrolled": "Not enrolled yet",
+    "direct": "Direct (no agent)",
+    "pendingCount": "{{count}} to review",
+    "pendingCount_one": "1 to review",
+    "missingCount": "{{count}} missing",
+    "missingCount_one": "1 missing",
+    "upToDate": "Up to date",
+    "allPaid": "All paid",
+    "viaAgent": "Through",
+    "passport": "Passport",
+    "enroll": "Enroll at a university",
+    "noEnrollments": "Not enrolled at any university yet. Use “Enroll at a university” to add one with its installment plan.",
+    "enrolledOn": "Enrolled {{date}}",
+    "paidOf": "Paid",
+    "form": {
+      "addTitle": "Add student",
+      "editTitle": "Edit student",
+      "fullName": "Full name",
+      "nationality": "Nationality",
+      "passport": "Passport number",
+      "phone": "Phone",
+      "email": "Email (optional)",
+      "agent": "Agent",
+      "noAgent": "No agent: came directly",
+      "agentHint": "The agent who brought the student. Commissions go to them.",
+      "agentChangeHint": "Commissions already recorded stay with the previous agent.",
+      "invalid": "Some details are invalid. Check the fields and try again."
+    },
+    "enrollment": {
+      "addTitle": "Enroll at a university",
+      "editTitle": "Edit enrollment",
+      "university": "University",
+      "chooseUniversity": "Choose a university",
+      "newUniversityRequired": "Enter the university name and country.",
+      "program": "Program (optional)",
+      "enrolledOn": "Enrollment date",
+      "plan": "Installment plan",
+      "count": "Number of installments",
+      "every": "Every",
+      "months": "{{count}} months",
+      "months_one": "month",
+      "amountEach": "Amount of each installment",
+      "firstDue": "First due date",
+      "planTotal": "Total {{total}}. You can change any installment afterwards.",
+      "countInvalid": "Enter between 0 and 60 installments.",
+      "invalid": "Some details are invalid. Check the fields and try again."
+    },
+    "installment": {
+      "add": "Installment",
+      "addTitle": "Add installment",
+      "editTitle": "Edit installment {{number}}",
+      "editNamed": "Edit installment {{number}}",
+      "deleteNamed": "Delete installment {{number}}",
+      "amount": "Amount",
+      "dueOn": "Due date",
+      "dueRequired": "Choose the due date.",
+      "renumberHint": "Installments are numbered by due date.",
+      "none": "No installments yet.",
+      "locked": "This installment has a receipt waiting or confirmed, so it can't be changed."
+    },
+    "payment": {
+      "record": "Record payment",
+      "title": "Record payment",
+      "subtitle": "Installment {{number}} · {{university}} · {{amount}} due {{date}}",
+      "submit": "Save payment",
+      "hint": "Saved as confirmed right away. If the student has an agent, they'll be notified."
+    },
+    "commission": {
+      "short": "Commission:",
+      "label": "Commission for {{agent}}",
+      "optional": "Optional, can be set later",
+      "title": "Agent commission",
+      "amount": "Commission",
+      "hint": "Can be changed until it's paid. Paying happens from the agent's page.",
+      "remove": "Remove commission",
+      "set": "Set",
+      "none": "not set",
+      "invalid": "Enter the commission (more than zero, up to two decimals).",
+      "locked": "The commission was just paid or changed. Reload the page.",
+      "paidOn": "Paid {{date}}"
+    },
+    "confirm": {
+      "student": "Delete {{name}}?",
+      "enrollment": "Delete the enrollment at {{university}}?",
+      "installment": "Delete installment {{number}} at {{university}}?",
+      "cannotUndo": "This can't be undone."
+    },
+    "noPlan": "No installments"
   }
 }

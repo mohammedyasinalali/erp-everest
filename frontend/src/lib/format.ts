@@ -70,3 +70,11 @@ export function todayIso(): string {
 export function isToday(timestamp: string): boolean {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(timestamp)) === todayIso()
 }
+
+export const currencies: Currency[] = ['USD', 'EUR', 'TRY']
+
+/** A money amount typed by the user: more than zero with at most two decimals, or null. */
+export function parseAmount(value: string): number | null {
+  const n = Number(value)
+  return n > 0 && Math.round(n * 100) === n * 100 ? n : null
+}

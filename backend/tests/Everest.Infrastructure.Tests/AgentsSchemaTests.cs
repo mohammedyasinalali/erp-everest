@@ -79,6 +79,41 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task Installments_can_swap_numbers_in_one_save()
+    {
+        var (_, enrollmentId, firstId) = await SeedAsync();
+
+        await using (var db = fixture.CreateContext())
+        {
+            var enrollment = await db.Enrollments.Include(e => e.Installments).ThenInclude(i => i.Receipts)
+                .SingleAsync(e => e.Id == enrollmentId);
+            var first = enrollment.Installments.Single(i => i.Id == firstId);
+            // Move the first installment after the second: numbers 1 and 2 swap.
+            enrollment.ChangeInstallment(first, first.Amount, new DateOnly(2027, 1, 5));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = fixture.CreateContext())
+        {
+            var numbers = await db.Installments.Where(i => i.EnrollmentId == enrollmentId)
+                .OrderBy(i => i.DueOn).Select(i => new { i.Id, i.Number }).ToListAsync();
+            Assert.Equal([1, 2], numbers.Select(n => n.Number));
+            Assert.Equal(firstId, numbers[1].Id);
+        }
+    }
+
+    [Fact]
+    public async Task Duplicate_installment_numbers_are_refused_at_commit()
+    {
+        var (_, enrollmentId, _) = await SeedAsync();
+
+        await using var db = fixture.CreateContext();
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
+            $"UPDATE installments SET number = 1 WHERE enrollment_id = {enrollmentId}"));
+        Assert.Equal("ux_installments_enrollment_number", ex.ConstraintName);
+    }
+
+    [Fact]
     public async Task Enums_and_currencies_are_stored_as_readable_text()
     {
         var (agentId, _, _) = await SeedAsync();

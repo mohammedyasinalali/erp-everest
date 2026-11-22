@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAddHoliday, useCalendar, useDeleteHoliday, useSetWeekend, weekDays, type DayOfWeek } from '../calendar/api'
+import Dialog from '../components/Dialog'
 import QueryState from '../components/QueryState'
+import { ApiError } from '../lib/api'
 import { formatDate, todayIso } from '../lib/format'
+import { useSaveUniversity, useUniversities } from '../students/api'
+import type { University } from '../students/types'
 
-/** Company settings. For now: the work calendar (weekly days off and public holidays). */
+/** Company settings: the work calendar (weekly days off and public holidays) and universities. */
 export default function SettingsPage() {
   const { t } = useTranslation()
   const calendar = useCalendar()
@@ -30,6 +34,7 @@ export default function SettingsPage() {
           </>
         )}
       </QueryState>
+      <UniversitiesCard />
     </>
   )
 }
@@ -208,5 +213,134 @@ function HolidaysCard({ holidays, canEdit }: { holidays: { id: string; name: str
         </div>
       )}
     </section>
+  )
+}
+
+/** Universities students are enrolled at. Any staff member can add or rename them. */
+function UniversitiesCard() {
+  const { t } = useTranslation()
+  const universities = useUniversities()
+  const [editing, setEditing] = useState<University | 'new' | null>(null)
+
+  return (
+    <section className="card">
+      <div className="pane-head" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <h2 style={{ margin: 0 }}>{t('settings.universities.title')}</h2>
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            {t('settings.universities.subtitle')}
+          </p>
+        </div>
+        <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+          + {t('settings.universities.add')}
+        </button>
+      </div>
+      <QueryState query={universities}>
+        {(rows) =>
+          rows.length === 0 ? (
+            <p className="empty">{t('settings.universities.none')}</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>{t('settings.universities.name')}</th>
+                    <th>{t('settings.universities.place')}</th>
+                    <th>{t('settings.universities.students')}</th>
+                    <th>
+                      <span className="sr-only">{t('common.actions')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((u) => (
+                    <tr key={u.id}>
+                      <td dir="auto">{u.name}</td>
+                      <td>{[u.city, u.country].filter(Boolean).join('، ')}</td>
+                      <td>{u.students}</td>
+                      <td className="act">
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={t('settings.universities.editNamed', { name: u.name })}
+                          onClick={() => setEditing(u)}
+                        >
+                          {t('common.edit')}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+      </QueryState>
+      <UniversityDialog university={editing} onClose={() => setEditing(null)} />
+    </section>
+  )
+}
+
+function UniversityDialog({ university, onClose }: { university: University | 'new' | null; onClose: () => void }) {
+  const { t } = useTranslation()
+  const existing = university && university !== 'new' ? university : undefined
+  const save = useSaveUniversity(existing?.id)
+  const [name, setName] = useState('')
+  const [country, setCountry] = useState('')
+  const [city, setCity] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [shown, setShown] = useState<University | 'new' | null>(null)
+
+  if (university !== shown) {
+    setShown(university)
+    if (university) {
+      setName(existing?.name ?? '')
+      setCountry(existing?.country ?? '')
+      setCity(existing?.city ?? '')
+      setError(null)
+    }
+  }
+
+  function submit() {
+    if (!name.trim() || !country.trim()) return setError(t('students.enrollment.newUniversityRequired'))
+    save.mutate(
+      { name: name.trim(), country: country.trim(), city: city.trim() || null },
+      {
+        onSuccess: onClose,
+        onError: (err) =>
+          setError(err instanceof ApiError && err.code === 'duplicate_name' ? t('settings.universities.duplicate') : t('common.saveError')),
+      },
+    )
+  }
+
+  return (
+    <Dialog
+      open={university !== null}
+      title={existing ? t('settings.universities.editTitle') : t('settings.universities.add')}
+      submitLabel={t('common.save')}
+      submitting={save.isPending}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <label className="field">
+        <span>{t('settings.universities.name')}</span>
+        <input required dir="auto" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('settings.universities.country')}</span>
+          <input required maxLength={100} value={country} onChange={(e) => setCountry(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{t('settings.universities.city')}</span>
+          <input maxLength={100} value={city} onChange={(e) => setCity(e.target.value)} />
+        </label>
+      </div>
+    </Dialog>
   )
 }

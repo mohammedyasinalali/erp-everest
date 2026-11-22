@@ -1,0 +1,246 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { addMonths, buildPlan } from '../../students/api'
+import type { StudentProfile } from '../../students/types'
+import { json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+type Call = { url: string; method: string; body: unknown }
+
+const summary = { total: 12, direct: 2, withMissingReceipts: 3, receiptsToReview: 4 }
+
+const list = [
+  {
+    id: 's1',
+    fullName: 'عمر الشامي',
+    nationality: 'سوريا',
+    phone: null,
+    agent: { id: 'a1', name: 'أحمد العلي' },
+    universities: ['Bahçeşehir University'],
+    installments: 2,
+    missingReceipts: 0,
+    pendingReview: 1,
+    nextDueOn: '2026-12-05',
+  },
+  {
+    id: 's2',
+    fullName: 'لانا خوري',
+    nationality: 'سوريا',
+    phone: null,
+    agent: null,
+    universities: ['Istanbul Medipol University'],
+    installments: 3,
+    missingReceipts: 1,
+    pendingReview: 0,
+    nextDueOn: '2026-11-15',
+  },
+]
+
+const receipt = {
+  id: 'r1',
+  paidOn: '2026-11-14',
+  amountPaid: { amount: 2100, currency: 'USD' },
+  submittedAt: '2026-11-14T10:00:00Z',
+  status: 'Pending',
+  rejectionReason: null,
+  reviewedAt: null,
+  file: { id: 'f1', fileName: 'decont.pdf', contentType: 'application/pdf', sizeBytes: 100 },
+}
+
+const omar: StudentProfile = {
+  id: 's1',
+  fullName: 'عمر الشامي',
+  nationality: 'سوريا',
+  passportNumber: 'N123',
+  phone: '+90 500',
+  email: null,
+  agent: { id: 'a1', name: 'أحمد العلي' },
+  createdAt: '2026-11-01T10:00:00Z',
+  enrollments: [
+    {
+      id: 'e1',
+      university: { id: 'u1', name: 'Bahçeşehir University' },
+      program: 'هندسة الحاسوب',
+      enrolledOn: '2026-11-02',
+      commission: { amount: { amount: 450, currency: 'USD' }, status: 'Due', paidOn: null, agent: { id: 'a1', name: 'أحمد العلي' } },
+      installments: [
+        { id: 'i1', number: 1, amount: { amount: 2100, currency: 'USD' }, dueOn: '2026-11-05', status: 'PendingReview', daysOverdue: 0, latestReceipt: receipt as never, canEdit: false, canDelete: false },
+        { id: 'i2', number: 2, amount: { amount: 2100, currency: 'USD' }, dueOn: '2026-12-05', status: 'Upcoming', daysOverdue: 0, latestReceipt: null, canEdit: true, canDelete: true },
+      ],
+      total: [{ amount: 4200, currency: 'USD' }],
+      paid: [],
+      canDelete: false,
+    },
+  ],
+}
+
+function routes(calls: Call[], profile: StudentProfile = omar): Route[] {
+  return [
+    (url, method, init) => {
+      if (method === 'GET' || url.includes('/auth/')) return undefined
+      const body = init?.body instanceof FormData ? Object.fromEntries(init.body) : init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ url, method, body })
+      if (url === '/api/students' && method === 'POST') return json({ ...omar, id: 's9', enrollments: [] }, 201)
+      if (url === '/api/universities' && method === 'POST') return json({ id: 'u9', name: body.name, country: body.country, city: null, students: 0 }, 201)
+      if (method === 'DELETE' && url.startsWith('/api/students/')) return new Response(null, { status: 204 })
+      return json(profile.enrollments[0] ?? {}, method === 'POST' ? 201 : 200)
+    },
+    (url) => (url.endsWith('/api/students/summary') ? json(summary) : undefined),
+    (url) => (url.includes('/api/students?') ? json(list) : undefined),
+    (url) => (url.endsWith(`/api/students/${profile.id}`) ? json(profile) : undefined),
+    (url) => (url.includes('/api/agents?') ? json([{ id: 'a1', fullName: 'أحمد العلي', status: 'Active' }]) : undefined),
+    (url) =>
+      url.endsWith('/api/universities')
+        ? json([{ id: 'u1', name: 'Bahçeşehir University', country: 'Turkey', city: 'Istanbul', students: 3 }])
+        : undefined,
+  ]
+}
+
+describe('Students list', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the summary, agent or direct, and the installment state', async () => {
+    mockApi({ signedIn: staff, routes: routes([]) })
+    await renderApp('/students')
+
+    expect(await screen.findByText('عمر الشامي')).toBeInTheDocument()
+    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.getByText('اتنين إجوا مباشرة')).toBeInTheDocument()
+    const lana = screen.getByText('لانا خوري').closest('tr')!
+    expect(within(lana).getByText('مباشر (بلا وكيل)')).toBeInTheDocument()
+    expect(within(lana).getByText('1 ناقص')).toBeInTheDocument()
+    expect(within(screen.getByText('عمر الشامي').closest('tr')!).getByText('1 للمراجعة')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'الطلاب' })).toBeInTheDocument()
+  })
+
+  it('adds a student with an agent and opens their page', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls) })
+    const { router } = await renderApp('/students')
+
+    const add = await screen.findByRole('button', { name: '+ إضافة طالب' })
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog', { name: 'إضافة طالب' })
+    fireEvent.change(within(dialog).getByLabelText('الاسم الكامل'), { target: { value: '  ريم  ' } })
+    const agentSelect = within(dialog).getByLabelText('الوكيل')
+    await within(dialog).findByRole('option', { name: 'أحمد العلي' })
+    fireEvent.change(agentSelect, { target: { value: 'a1' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    expect(calls[0]).toEqual({
+      url: '/api/students',
+      method: 'POST',
+      body: { fullName: 'ريم', nationality: null, passportNumber: null, phone: null, email: null, agentId: 'a1' },
+    })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/students/s9'))
+  })
+})
+
+describe('Student profile', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the enrollment, its installments and the commission', async () => {
+    mockApi({ signedIn: staff, routes: routes([]) })
+    await renderApp('/students/s1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(within(card).getByText(/هندسة الحاسوب/)).toBeInTheDocument()
+    expect(within(card).getByText('$450')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'أحمد العلي' })).toHaveAttribute('href', '/agents/a1')
+    const rows = within(card).getAllByRole('row')
+    // The paid-for-review row can be confirmed but not edited; the upcoming one can be paid, edited or deleted.
+    expect(within(rows[1]).getByRole('button', { name: 'تأكيد' })).toBeInTheDocument()
+    expect(within(rows[1]).queryByRole('button', { name: 'تسجيل دفعة' })).not.toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: 'تسجيل دفعة' })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: 'حذف القسط 2' })).toBeInTheDocument()
+    // Has an enrollment, so the student itself can't be deleted.
+    expect(screen.queryByRole('button', { name: 'حذف' })).not.toBeInTheDocument()
+  })
+
+  it('confirms an agent receipt from the student page', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls) })
+    await renderApp('/students/s1')
+    const confirm = await screen.findByRole('button', { name: 'تأكيد' })
+    await act(async () => fireEvent.click(confirm))
+    expect(calls[0]).toMatchObject({ url: '/api/receipts/r1/confirm', method: 'POST' })
+  })
+
+  it('records a payment with its receipt', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls) })
+    await renderApp('/students/s1')
+    const record = await screen.findByRole('button', { name: 'تسجيل دفعة' })
+    await act(async () => fireEvent.click(record))
+    const dialog = screen.getByRole('dialog', { name: 'تسجيل دفعة' })
+    const file = new File(['%PDF'], 'decont.pdf', { type: 'application/pdf' })
+    fireEvent.change(dialog.querySelector('input[type=file]')!, { target: { files: [file] } })
+    fireEvent.change(within(dialog).getByLabelText('تاريخ الدفع بالبنك'), { target: { value: '2026-11-10' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ الدفعة' })))
+
+    expect(calls[0].url).toBe('/api/installments/i2/payment')
+    expect(calls[0].body).toMatchObject({ paidOn: '2026-11-10', amount: '2100', currency: 'USD' })
+  })
+
+  it('enrolls at a new university with a generated plan', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls) })
+    await renderApp('/students/s1')
+    const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
+    await act(async () => fireEvent.click(enroll))
+    const dialog = screen.getByRole('dialog', { name: 'تسجيل بجامعة' })
+
+    await within(dialog).findByRole('option', { name: 'Bahçeşehir University' })
+    fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: '__new__' } })
+    fireEvent.change(within(dialog).getByLabelText('الجامعة', { selector: 'input' }), { target: { value: 'Özyeğin University' } })
+    fireEvent.change(within(dialog).getByLabelText('البلد'), { target: { value: 'تركيا' } })
+    fireEvent.change(within(dialog).getByLabelText('تاريخ التسجيل'), { target: { value: '2026-09-01' } })
+    fireEvent.change(within(dialog).getByLabelText('عدد الأقساط'), { target: { value: '3' } })
+    fireEvent.change(within(dialog).getByLabelText('كل'), { target: { value: '4' } })
+    fireEvent.change(within(dialog).getByLabelText('قيمة كل قسط'), { target: { value: '1500' } })
+    fireEvent.change(within(dialog).getByLabelText('تاريخ أول قسط'), { target: { value: '2026-09-15' } })
+    fireEvent.change(within(dialog).getByLabelText('عمولة أحمد العلي'), { target: { value: '400' } })
+    expect(within(dialog).getByText(/المجموع \u2066\$4,500\u2069/)).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    expect(calls[0]).toEqual({ url: '/api/universities', method: 'POST', body: { name: 'Özyeğin University', country: 'تركيا', city: null } })
+    expect(calls[1]).toEqual({
+      url: '/api/students/s1/enrollments',
+      method: 'POST',
+      body: {
+        universityId: 'u9',
+        program: null,
+        enrolledOn: '2026-09-01',
+        installments: [
+          { amount: 1500, currency: 'USD', dueOn: '2026-09-15' },
+          { amount: 1500, currency: 'USD', dueOn: '2027-01-15' },
+          { amount: 1500, currency: 'USD', dueOn: '2027-05-15' },
+        ],
+        commission: { amount: 400, currency: 'USD' },
+      },
+    })
+  })
+
+  it('deletes a student with no enrollments and goes back to the list', async () => {
+    const calls: Call[] = []
+    const empty = { ...omar, enrollments: [] }
+    mockApi({ signedIn: staff, routes: routes(calls, empty) })
+    const { router } = await renderApp('/students/s1')
+    const del = await screen.findByRole('button', { name: 'حذف' })
+    await act(async () => fireEvent.click(del))
+    const dialog = screen.getByRole('dialog', { name: 'حذف عمر الشامي؟' })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حذف' })))
+    expect(calls[0]).toMatchObject({ url: '/api/students/s1', method: 'DELETE' })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/students'))
+  })
+})
+
+describe('Installment plan', () => {
+  it('keeps the day of month where it can', () => {
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28')
+    expect(addMonths('2026-11-15', 3)).toBe('2027-02-15')
+    expect(buildPlan(2, 100, 'EUR', '2026-09-01', 6)).toEqual([
+      { amount: 100, currency: 'EUR', dueOn: '2026-09-01' },
+      { amount: 100, currency: 'EUR', dueOn: '2027-03-01' },
+    ])
+  })
+})

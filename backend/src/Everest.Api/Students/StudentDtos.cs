@@ -1,0 +1,103 @@
+using System.ComponentModel.DataAnnotations;
+using Everest.Api.Agents;
+using Everest.Api.Common;
+using Everest.Domain.Common;
+using Everest.Domain.Students;
+
+namespace Everest.Api.Students;
+
+public enum StudentListFilter
+{
+    All,
+    /// <summary>Came to the company directly, without an agent.</summary>
+    Direct,
+    MissingReceipts,
+    PendingReview,
+}
+
+public record NamedRef(Guid Id, string Name);
+
+public record StudentListItem(
+    Guid Id,
+    string FullName,
+    string? Nationality,
+    string? Phone,
+    NamedRef? Agent,
+    List<string> Universities,
+    int Installments,
+    int MissingReceipts,
+    int PendingReview,
+    /// <summary>The next installment still waiting for a receipt, if any.</summary>
+    DateOnly? NextDueOn);
+
+public record StudentsSummary(int Total, int Direct, int WithMissingReceipts, int ReceiptsToReview);
+
+public record StudentInstallmentRow(
+    Guid Id,
+    int Number,
+    MoneyDto Amount,
+    DateOnly DueOn,
+    InstallmentStatus Status,
+    int DaysOverdue,
+    ReceiptDto? LatestReceipt,
+    /// <summary>Amount and due date can change (no pending or confirmed receipt).</summary>
+    bool CanEdit,
+    /// <summary>Can be removed (no receipts at all).</summary>
+    bool CanDelete);
+
+public record EnrollmentCommission(MoneyDto Amount, CommissionStatus Status, DateOnly? PaidOn, NamedRef Agent);
+
+public record EnrollmentView(
+    Guid Id,
+    NamedRef University,
+    string? Program,
+    DateOnly EnrolledOn,
+    EnrollmentCommission? Commission,
+    List<StudentInstallmentRow> Installments,
+    /// <summary>All installments, per currency.</summary>
+    List<MoneyDto> Total,
+    /// <summary>Installments with a confirmed receipt, per currency.</summary>
+    List<MoneyDto> Paid,
+    bool CanDelete);
+
+public record StudentProfile(
+    Guid Id,
+    string FullName,
+    string? Nationality,
+    string? PassportNumber,
+    string? Phone,
+    string? Email,
+    NamedRef? Agent,
+    DateTimeOffset CreatedAt,
+    List<EnrollmentView> Enrollments);
+
+public record SaveStudentRequest(
+    [Required, MaxLength(200)] string FullName,
+    [MaxLength(100)] string? Nationality,
+    [MaxLength(50)] string? PassportNumber,
+    [MaxLength(40)] string? Phone,
+    [EmailAddress, MaxLength(254)] string? Email,
+    /// <summary>The agent who brought the student; null if they came directly.</summary>
+    Guid? AgentId);
+
+public record InstallmentInput(decimal Amount, Currency Currency, DateOnly DueOn);
+
+public record CreateEnrollmentRequest(
+    Guid UniversityId,
+    [MaxLength(200)] string? Program,
+    DateOnly EnrolledOn,
+    List<InstallmentInput>? Installments = null,
+    /// <summary>The agent's commission, for students who came through an agent.</summary>
+    MoneyDto? Commission = null);
+
+public record UpdateEnrollmentRequest(Guid UniversityId, [MaxLength(200)] string? Program, DateOnly EnrolledOn);
+
+/// <summary>Null amount removes a commission that isn't paid yet.</summary>
+public record SetCommissionRequest(MoneyDto? Amount);
+
+public record UniversityRow(Guid Id, string Name, string Country, string? City, int Students);
+
+public record SaveUniversityRequest(
+    [Required, MaxLength(200)] string Name,
+    [Required, MaxLength(100)] string Country,
+    [MaxLength(100)] string? City);
