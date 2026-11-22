@@ -34,7 +34,7 @@ filter, and **download a PDF of the filtered list** to send to the student.
 
 - Agents must never see internal notes. Staff-only fields stay out of the portal API and the PDF.
 - An import must never silently delete or overwrite programs the file doesn't mention.
-- Closed programs must not look open in the PDF a student receives.
+- A "quota full" program must not look available in the PDF a student receives.
 
 ## Approaches considered
 
@@ -53,50 +53,69 @@ filter, and **download a PDF of the filtered list** to send to the student.
 
 ## Data
 
+Reference: the sample PDF the company uses today (another provider's "Programs" export, 2026-11-22).
+
+`universities` gains an optional **logo** (image upload, PNG/JPG/WebP/SVG ≤ 1 MB, stored like other
+files), set from Settings → Universities.
+
 New table `programs` (entity `Program`, in `Everest.Domain/Universities`):
 
 | Field | Notes |
 |---|---|
 | `university_id` | FK → universities (restrict delete) |
-| `name` | major, e.g. "Dentistry" (required, ≤200) |
+| `name` | major, e.g. "Computer Engineering" (required, ≤200) |
+| `faculty` | e.g. "Engineering and Natural Sciences", optional, ≤200 |
 | `degree` | enum: `Associate`, `Bachelor`, `Master`, `PhD` |
-| `language` | enum: `Turkish`, `English`, `Arabic`, `German`, `French`, `Russian`, `Other` |
-| `duration_years` | decimal(3,1), optional (e.g. 4, 1.5) |
-| `annual_fee` amount + currency | required, > 0, USD/EUR/TRY |
-| `discounted_fee` amount | optional, same currency, < annual fee |
+| `language` | enum: `Turkish`, `English`, `Arabic`, `German`, `French`, `Russian`, `TurkishEnglish` (mixed, e.g. 70% TR / 30% EN) |
+| `language_note` | optional, ≤40, e.g. "70%TR-30%EN", shown after the title |
+| `currency` | USD / EUR / TRY, one per program (all its fees) |
+| `annual_fee` | required, > 0 ("Fees … Per Year") |
+| `advance_payment_fee` | optional, ≤ annual fee: price when the year is paid in advance |
+| `prep_school_fee` | optional: preparatory (language) year |
+| `deposit` | optional: deposit to hold the seat |
+| `fees_note` | optional, ≤300, shown to agents and in the PDF |
 | `thesis` | nullable bool: only for Master (thesis / non-thesis); null otherwise |
 | `distance` | bool (online / distance learning) |
 | `evening` | bool (evening classes, "ikinci öğretim") |
-| `is_open` | bool: open for applications now (the screenshot's "Status") |
+| `status` | enum: `Available`, `QuotaFull` |
+| `duration_years` | decimal(3,1), optional |
 | `academic_year` | text, e.g. "2026-2027", optional |
 | `notes` | staff only, ≤2000 |
 
-A program's **identity** for imports is (university, name, degree, language, thesis, distance,
-evening): the same major taught in English and in Turkish are two programs. Unique index on that
-key (case-insensitive name).
+Fees that aren't set show as "N/A". The program **title** is built, not stored:
+"{Degree} in {Major} ({Language or language note})", e.g. "Bachelor in Computer Engineering (English)";
+translated in Arabic/Turkish screens and PDFs.
 
-"Effective fee" = discounted fee if set, else annual fee. Price filters and sorting use it.
+A program's **identity** for imports is (university, name, degree, language, thesis, distance,
+evening): the same major in English and in Turkish are two programs. Unique index on that key
+(case-insensitive name).
+
+"Effective fee" = advance payment fee if set, else annual fee. Price filters and sorting use it.
 
 ## Filters (portal and staff)
 
-Degree, language, university, major (name search), country, city, status (open/closed/all),
+Degree, language, university, major (name search), country, city, status (available / quota full / all),
 price range (from–to, **in one chosen currency**; programs in other currencies are left out while a
 range is set), thesis (thesis / non-thesis / both), distance (yes/no/both), evening (yes/no/both),
 plus a free-text search box. Dropdown choices come from the data (only values that exist).
 
 Results are paged on the server (50 per page) and sorted by university, then major.
 
-Agents see closed programs with a "مسكّر" pill; the filter defaults to "open only".
+Agents see "quota full" programs with a red pill; the status filter starts at "all", like the reference.
 
 ## PDF
 
 `GET /api/programs/pdf?<same filters>&lang=ar|en|tr` returns `application/pdf`
-(`Content-Disposition: attachment; filename="everest-fees-2026-11-22.pdf"`).
+(`Content-Disposition: attachment; filename="everest-programs-2026-11-22.pdf"`). Laid out like the
+reference PDF, A4 portrait:
 
-- Header: Everest Education logo/name, title "University fees", date, and a line listing the
-  filters applied.
-- Table: university (city), major, degree, language, duration, annual fee, discounted fee,
-  open/closed. Arabic is right-to-left.
+- Header: Everest logo and name; company email and phone (from configuration, `Company:Email`,
+  `Company:Phone`); date.
+- One row per program, numbered: university logo, university name, program title with the fee
+  block (fees per year, advance payment, prep school, deposit, fees note; "N/A" when unset),
+  information (language, degree, faculty), location (country, city), status pill
+  (Available / Quota full) with distance and evening.
+- Arabic is right-to-left; English and Turkish left-to-right.
 - At most 1,000 rows; above that the API answers 400 with code `too_many_rows` and the page asks
   the user to narrow the filters.
 - Generated on the server with **QuestPDF** (handles Arabic shaping and RTL). Font bundled in the
@@ -106,9 +125,10 @@ Agents see closed programs with a "مسكّر" pill; the filter defaults to "ope
 
 - `GET /api/programs/template.xlsx`: one sheet, header row with the columns below, one example
   row, and a second sheet listing allowed values. Library: **ClosedXML** (MIT).
-- Columns: University, Country, City, Major, Degree, Language, Duration (years), Annual fee,
-  Discounted fee, Currency, Thesis (Yes/No/empty), Distance (Yes/No), Evening (Yes/No),
-  Open (Yes/No), Academic year. Degree/Language/Yes/No accept English, Arabic and Turkish words.
+- Columns: University, Country, City, Faculty, Major, Degree, Language, Language note,
+  Currency, Fees per year, Advance payment, Prep school fees, Deposit, Fees note,
+  Thesis (Yes/No/empty), Distance (Yes/No), Evening (Yes/No), Status (Available/Quota full),
+  Duration (years), Academic year. Logos aren't imported; they're set per university. Degree/Language/Yes/No accept English, Arabic and Turkish words.
 - `POST /api/programs/import/preview` (multipart xlsx, ≤5 MB, ≤5,000 rows): parses without
   saving; returns per row: `new` / `update` (with the fields that change) / `unchanged` /
   `error` (row number + message). Unknown universities are listed as "will be created".
@@ -128,8 +148,9 @@ Agents see closed programs with a "مسكّر" pill; the filter defaults to "ope
 ## Screens
 
 - **Portal → "أقساط الجامعات"** (new, second item in the agent menu): search box, "Filter"
-  button opening a dialog like the reference screenshot, chips showing active filters, the
-  table, paging, and "Download PDF".
+  button opening a dialog like the reference screenshot (multi-select for degree, language,
+  university, major, country, city, status), chips showing active filters, the list (same
+  blocks as the PDF), paging, and "Download PDF".
 - **Portal → "دفعات طلابي"**: the current installments page, renamed.
 - **Staff → "البرامج والأقساط"** under Management: the same list and filters plus add / edit /
   delete, "Download template", "Import Excel" (upload → preview table with new/updated/errors →
