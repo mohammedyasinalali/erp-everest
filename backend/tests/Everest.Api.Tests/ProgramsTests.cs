@@ -35,11 +35,12 @@ public class ProgramsTests(ApiFactory factory)
         bool distance = false,
         bool evening = false,
         string status = "Available",
-        string? notes = null) => new
+        string? notes = null,
+        decimal? durationYears = 4m) => new
         {
             universityId, name, faculty = "Engineering", degree, language, languageNote = (string?)null, currency,
             annualFee, advancePayment, prepSchool = (decimal?)null, deposit = (decimal?)null, feesNote = (string?)null,
-            thesis, distance, evening, status, durationYears = 4m, academicYear = "2026-2027", notes,
+            thesis, distance, evening, status, durationYears, academicYear = "2026-2027", notes,
         };
 
     internal static async Task<ProgramRow> CreateAsync(HttpClient staff, object body)
