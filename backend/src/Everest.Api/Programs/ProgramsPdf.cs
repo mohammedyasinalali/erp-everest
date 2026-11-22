@@ -48,7 +48,8 @@ public static class ProgramsPdf
 
         // Amounts, phone numbers and Latin notes inside Arabic lines are isolated left-to-right,
         // so "$6,500" doesn't come out as "6,500$".
-        string Ltr(string text) => rtl ? $"\u2066{text}\u2069" : text;
+        // Left-to-right marks on both sides: everything between them (spaces and digits too) reads LTR.
+        string Ltr(string text) => rtl ? $"\u200E{text}\u200E" : text;
         string Cash(decimal? amount, Domain.Common.Currency currency) => Ltr(Money(amount, currency));
 
         return Document.Create(doc => doc.Page(page =>
