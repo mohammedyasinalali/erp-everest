@@ -44,6 +44,8 @@ services:
       Seed__Admin__FullName: ${ADMIN_FULL_NAME:-Administrator}
       AllowedHosts: "${DOMAIN};localhost"
       Company__TimeZone: Europe/Istanbul
+      Company__Email: ${COMPANY_EMAIL:-}
+      Company__Phone: ${COMPANY_PHONE:-}
     volumes:
       - files:/data/files
       - keys:/data/keys

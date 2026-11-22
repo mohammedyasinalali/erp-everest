@@ -16,7 +16,8 @@ agents ─┬─< agent_documents >── stored_files
 |---|---|
 | `agents` | Agent contact details, status (`Active` / `Suspended`), contract start and end dates. |
 | `agent_documents` | Official papers for an agent: agency contract, ID, commercial registration, bank details, payout receipts. |
-| `universities` | Universities students are placed in. Names are unique. |
+| `universities` | Universities students are placed in. Names are unique. Optional logo (shown in the fees catalog and PDF). |
+| `programs` | The fees catalog: a major at a university with degree, language, fees (per year, advance payment, prep school, deposit) in one currency, thesis / distance / evening and status (available or quota full). The same major in two languages is two programs; a unique index keeps each (university, major, degree, language, thesis, distance, evening) once. |
 | `students` | Students. `agent_id` is the agent who brought them, or null if the student came directly. |
 | `enrollments` | A student registered at a university (program, date). Installments and the commission belong to it. |
 | `installments` | Tuition payments owed to the university: number (1, 2, 3…), amount, currency, due date. |

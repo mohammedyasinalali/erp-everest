@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -59,5 +60,20 @@ public class DemoDataTests(DemoApiFactory factory) : IClassFixture<DemoApiFactor
         var calendar = (await hiba.GetFromJsonAsync<Everest.Api.Calendar.CalendarDto>("/api/calendar", Json))!;
         Assert.True(calendar.CanEdit);
         Assert.Contains(calendar.Holidays, h => h.Name == "عيد الجمهورية");
+    }
+
+    [Fact]
+    public async Task Demo_catalog_has_programs()
+    {
+        var agent = await factory.SignInAsync(DemoDataSeeder.DemoAgentEmail, DemoDataSeeder.DemoAgentPassword);
+        var page = (await agent.GetFromJsonAsync<Everest.Api.Programs.ProgramPage>("/api/programs", Json))!;
+        Assert.True(page.Total >= 25);
+        Assert.Contains(page.Items, p => p.Status == Everest.Domain.Universities.ProgramStatus.QuotaFull);
+        Assert.Contains(page.Items, p => p.Language == Everest.Domain.Universities.StudyLanguage.TurkishEnglish && p.LanguageNote == "70%TR-30%EN");
+        Assert.All(page.Items, p => Assert.Null(p.Notes));
+
+        var masters = (await agent.GetFromJsonAsync<Everest.Api.Programs.ProgramPage>("/api/programs?degree=Master&thesis=true", Json))!;
+        Assert.NotEmpty(masters.Items);
+        Assert.Equal(HttpStatusCode.OK, (await agent.GetAsync("/api/programs/pdf?degree=Bachelor&language=English&lang=ar")).StatusCode);
     }
 }

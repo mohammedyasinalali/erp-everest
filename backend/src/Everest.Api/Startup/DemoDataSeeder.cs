@@ -114,6 +114,9 @@ public static class DemoDataSeeder
         khaled.Suspend();
         Enroll(db, new Student("علي حسن", khaled), aydin, new DateOnly(2026, 2, 1));
 
+        // ── The fees catalog agents browse ─────────────────────────────────────────────
+        DemoProgramsSeeder.Seed(db, new[] { bahcesehir, aydin, medipol, ozyegin }.ToDictionary(u => u.Name));
+
         // ── Students who came to the company directly (no agent, no commission) ─────
         var lana = new Student("لانا خوري");
         lana.UpdateDetails("لانا خوري", "سوريا", "N0123456", "+90 555 111 22 33", "lana@example.com");
