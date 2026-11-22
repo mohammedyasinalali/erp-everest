@@ -58,7 +58,7 @@ Reference: the sample PDF the company uses today (another provider's "Programs" 
 `agents` gains an optional **logo** (same rules), set by staff in the add/edit agent form. It
 brands the PDFs that agent downloads (see PDF).
 
-`universities` gains an optional **logo** (image upload, PNG/JPG/WebP/SVG ≤ 1 MB, stored like other
+`universities` gains an optional **logo** (image upload, PNG/JPG/WebP ≤ 1 MB — no SVG: it can carry scripts — stored like other
 files), set from Settings → Universities.
 
 New table `programs` (entity `Program`, in `Everest.Domain/Universities`):
