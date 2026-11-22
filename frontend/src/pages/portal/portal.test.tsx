@@ -107,7 +107,7 @@ describe('Agent portal', () => {
     expect(screen.getByText('$1,150')).toBeInTheDocument()
     expect(screen.getByText('2 بدون ديكونت')).toBeInTheDocument()
     expect(screen.getByText('ورقة ناقصة')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /الأقساط.*أقساط طلابك/ })).toHaveAttribute('href', '/portal/installments')
+    expect(screen.getByRole('link', { name: /دفعات طلابي.*أقساط طلابك/ })).toHaveAttribute('href', '/portal/installments')
     // The sidebar shows how many installments need a receipt.
     expect(screen.getByLabelText('2 بدون ديكونت', { selector: 'span' })).toBeInTheDocument()
   })

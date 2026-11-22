@@ -60,7 +60,7 @@ describe('Authentication', () => {
   it('keeps agents out of staff pages', async () => {
     mockApi({ signedIn: agent })
     const { router } = await renderApp('/agents')
-    await screen.findByRole('link', { name: 'الأقساط' })
+    await screen.findByRole('link', { name: 'دفعات طلابي' })
     expect(router.state.location.pathname).toBe('/portal')
   })
 

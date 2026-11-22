@@ -17,7 +17,8 @@
     "settings": "Settings",
     "users": "Users",
     "myLeave": "My leave",
-    "students": "Students"
+    "students": "Students",
+    "programs": "Programs & fees"
   },
   "common": {
     "soon": "Soon",
@@ -107,12 +108,13 @@
     "title": "Agent portal",
     "nav": {
       "home": "Home",
-      "installments": "Installments",
+      "installments": "My students' payments",
       "documents": "Documents",
       "commissions": "Commissions",
       "report": "Report",
       "badge_one": "{{count}} without a receipt",
-      "badge_other": "{{count}} without a receipt"
+      "badge_other": "{{count}} without a receipt",
+      "programs": "University fees"
     },
     "home": {
       "greeting": "Hello {{name}}",
@@ -758,5 +760,80 @@
       "cannotUndo": "This can't be undone."
     },
     "noPlan": "No installments"
+  },
+  "programs": {
+    "portalSubtitle": "Find and filter programs, then download the fees as a PDF with your logo and number to send to the student.",
+    "staffSubtitle": "The programs and fees agents see. Add and edit them, or import an Excel file.",
+    "search": "Search by major, university or faculty…",
+    "download": "Download PDF",
+    "downloading": "Preparing…",
+    "tooMany": "More than 1000 programs match. Narrow the filters and download again.",
+    "downloadError": "The download didn't work. Try again.",
+    "none": "No programs match.",
+    "count": "{{count}} programs",
+    "count_one": "1 program",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "choose": "Choose…",
+    "remove": "Remove {{name}}",
+    "yes": "Yes",
+    "no": "No",
+    "distance": "Distance",
+    "evening": "Evening",
+    "faculty": "Faculty",
+    "duration": "Duration",
+    "years": "{{count}} years",
+    "years_one": "1 year",
+    "degrees": {
+      "Associate": "Associate",
+      "Bachelor": "Bachelor",
+      "Master": "Master",
+      "PhD": "PhD"
+    },
+    "languages": {
+      "Turkish": "Turkish",
+      "English": "English",
+      "Arabic": "Arabic",
+      "German": "German",
+      "French": "French",
+      "Russian": "Russian",
+      "TurkishEnglish": "Turkish/English"
+    },
+    "status": {
+      "Available": "Available",
+      "QuotaFull": "Quota full"
+    },
+    "fees": {
+      "annual": "Fees",
+      "perYear": "per year",
+      "advance": "Advance payment",
+      "prep": "Prep school fees",
+      "deposit": "Deposit",
+      "note": "Note"
+    },
+    "filter": {
+      "open": "Filter",
+      "title": "Filter programs",
+      "apply": "Filter",
+      "reset": "Clear all filters",
+      "active": "Active filters",
+      "degree": "Degree",
+      "language": "Language",
+      "university": "University",
+      "major": "Major",
+      "country": "Country",
+      "city": "City",
+      "status": "Status",
+      "price": "Price (advance payment price when there is one)",
+      "from": "From",
+      "to": "To",
+      "thesis": "Thesis",
+      "withThesis": "Thesis",
+      "withoutThesis": "Non-thesis",
+      "both": "Both",
+      "priceInvalid": "\"From\" must be lower than \"To\", and not negative."
+    }
   }
 }

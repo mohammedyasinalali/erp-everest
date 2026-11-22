@@ -17,7 +17,8 @@
     "settings": "Ayarlar",
     "users": "Kullanıcılar",
     "myLeave": "İzinlerim",
-    "students": "Öğrenciler"
+    "students": "Öğrenciler",
+    "programs": "Programlar ve ücretler"
   },
   "common": {
     "soon": "Yakında",
@@ -101,11 +102,12 @@
     "title": "Acente portalı",
     "nav": {
       "home": "Ana sayfa",
-      "installments": "Taksitler",
+      "installments": "Öğrenci ödemeleri",
       "documents": "Belgeler",
       "commissions": "Komisyonlar",
       "report": "Rapor",
-      "badge": "{{count}} dekontsuz"
+      "badge": "{{count}} dekontsuz",
+      "programs": "Üniversite ücretleri"
     },
     "home": {
       "greeting": "Merhaba {{name}}",
@@ -723,5 +725,78 @@
       "cannotUndo": "Bu işlem geri alınamaz."
     },
     "noPlan": "Taksit yok"
+  },
+  "programs": {
+    "portalSubtitle": "Programları bulun ve filtreleyin, ücretleri logonuz ve numaranızla PDF olarak indirip öğrenciye gönderin.",
+    "staffSubtitle": "Acentelerin gördüğü programlar ve ücretler. Ekleyin, düzenleyin veya Excel dosyası içe aktarın.",
+    "search": "Bölüm, üniversite veya fakülteye göre ara…",
+    "download": "PDF indir",
+    "downloading": "Hazırlanıyor…",
+    "tooMany": "1000'den fazla program eşleşiyor. Filtreleri daraltıp tekrar indirin.",
+    "downloadError": "İndirme olmadı. Tekrar deneyin.",
+    "none": "Eşleşen program yok.",
+    "count": "{{count}} program",
+    "pages": "Sayfalar",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "range": "{{from}}–{{to}} / {{total}}",
+    "choose": "Seçin…",
+    "remove": "{{name}} kaldır",
+    "yes": "Evet",
+    "no": "Hayır",
+    "distance": "Uzaktan",
+    "evening": "İkinci öğretim",
+    "faculty": "Fakülte",
+    "duration": "Süre",
+    "years": "{{count}} yıl",
+    "degrees": {
+      "Associate": "Önlisans",
+      "Bachelor": "Lisans",
+      "Master": "Yüksek Lisans",
+      "PhD": "Doktora"
+    },
+    "languages": {
+      "Turkish": "Türkçe",
+      "English": "İngilizce",
+      "Arabic": "Arapça",
+      "German": "Almanca",
+      "French": "Fransızca",
+      "Russian": "Rusça",
+      "TurkishEnglish": "Türkçe/İngilizce"
+    },
+    "status": {
+      "Available": "Uygun",
+      "QuotaFull": "Kontenjan dolu"
+    },
+    "fees": {
+      "annual": "Ücret",
+      "perYear": "yıllık",
+      "advance": "Peşin ödeme",
+      "prep": "Hazırlık ücreti",
+      "deposit": "Depozito",
+      "note": "Not"
+    },
+    "filter": {
+      "open": "Filtrele",
+      "title": "Programları filtrele",
+      "apply": "Filtrele",
+      "reset": "Tüm filtreleri temizle",
+      "active": "Seçili filtreler",
+      "degree": "Derece",
+      "language": "Dil",
+      "university": "Üniversite",
+      "major": "Bölüm",
+      "country": "Ülke",
+      "city": "Şehir",
+      "status": "Durum",
+      "price": "Fiyat (varsa peşin ödeme fiyatı)",
+      "from": "En az",
+      "to": "En çok",
+      "thesis": "Tez",
+      "withThesis": "Tezli",
+      "withoutThesis": "Tezsiz",
+      "both": "Hepsi",
+      "priceInvalid": "\"En az\", \"En çok\"tan küçük olmalı ve negatif olmamalı."
+    }
   }
 }

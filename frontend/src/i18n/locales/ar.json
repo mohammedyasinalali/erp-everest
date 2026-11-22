@@ -17,7 +17,8 @@
     "settings": "الإعدادات",
     "users": "المستخدمين",
     "myLeave": "إجازاتي",
-    "students": "الطلاب"
+    "students": "الطلاب",
+    "programs": "البرامج والأقساط"
   },
   "common": {
     "soon": "قريباً",
@@ -113,11 +114,12 @@
     "title": "بوابة الوكيل",
     "nav": {
       "home": "الرئيسية",
-      "installments": "الأقساط",
+      "installments": "دفعات طلابي",
       "documents": "الأوراق",
       "commissions": "العمولات",
       "report": "التقرير",
-      "badge": "{{count}} بدون ديكونت"
+      "badge": "{{count}} بدون ديكونت",
+      "programs": "أقساط الجامعات"
     },
     "home": {
       "greeting": "أهلاً {{name}}",
@@ -780,5 +782,85 @@
       "cannotUndo": "ما فيك ترجع عن هالخطوة."
     },
     "noPlan": "بلا أقساط"
+  },
+  "programs": {
+    "portalSubtitle": "دوّر على البرامج وفلترها، ونزّل الأقساط PDF عليه لوغوك ورقمك لتبعتها للطالب.",
+    "staffSubtitle": "البرامج وأقساطها يلي بيشوفها الوكلاء. ضيف وعدّل، أو استورد ملف Excel.",
+    "search": "دوّر بالاختصاص أو الجامعة أو الكلية…",
+    "download": "تنزيل PDF",
+    "downloading": "عم يتجهّز…",
+    "tooMany": "في أكتر من 1000 برنامج بهالفلاتر. ضيّق الفلاتر ونزّل كمان مرة.",
+    "downloadError": "ما زبط التنزيل. جرّب كمان مرة.",
+    "none": "ما في برامج مطابقة.",
+    "count": "{{count}} برامج",
+    "count_zero": "ولا برنامج",
+    "count_one": "برنامج واحد",
+    "count_two": "برنامجين",
+    "count_many": "{{count}} برنامج",
+    "pages": "الصفحات",
+    "previous": "السابق",
+    "next": "التالي",
+    "range": "{{from}}–{{to}} من {{total}}",
+    "choose": "اختار…",
+    "remove": "شيل {{name}}",
+    "yes": "نعم",
+    "no": "لا",
+    "distance": "عن بُعد",
+    "evening": "مسائي",
+    "faculty": "الكلية",
+    "duration": "المدة",
+    "years": "{{count}} سنوات",
+    "years_one": "سنة",
+    "years_two": "سنتين",
+    "years_many": "{{count}} سنة",
+    "degrees": {
+      "Associate": "دبلوم",
+      "Bachelor": "بكالوريوس",
+      "Master": "ماجستير",
+      "PhD": "دكتوراه"
+    },
+    "languages": {
+      "Turkish": "تركي",
+      "English": "إنكليزي",
+      "Arabic": "عربي",
+      "German": "ألماني",
+      "French": "فرنسي",
+      "Russian": "روسي",
+      "TurkishEnglish": "تركي/إنكليزي"
+    },
+    "status": {
+      "Available": "متاح",
+      "QuotaFull": "المقاعد ممتلئة"
+    },
+    "fees": {
+      "annual": "القسط",
+      "perYear": "بالسنة",
+      "advance": "الدفع المسبق",
+      "prep": "السنة التحضيرية",
+      "deposit": "العربون",
+      "note": "ملاحظة"
+    },
+    "filter": {
+      "open": "فلترة",
+      "title": "فلترة البرامج",
+      "apply": "فلترة",
+      "reset": "مسح كل الفلاتر",
+      "active": "الفلاتر المختارة",
+      "degree": "الدرجة",
+      "language": "اللغة",
+      "university": "الجامعة",
+      "major": "الاختصاص",
+      "country": "البلد",
+      "city": "المدينة",
+      "status": "الحالة",
+      "price": "السعر (القسط بعد الدفع المسبق إذا موجود)",
+      "from": "من",
+      "to": "لحد",
+      "thesis": "الرسالة",
+      "withThesis": "مع رسالة",
+      "withoutThesis": "بدون رسالة",
+      "both": "الكل",
+      "priceInvalid": "السعر \"من\" لازم يكون أصغر من \"لحد\"، وما يكون سالب."
+    }
   }
 }

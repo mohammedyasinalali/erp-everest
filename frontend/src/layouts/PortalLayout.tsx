@@ -9,6 +9,7 @@ export default function PortalLayout() {
 
   const links = [
     { to: '/portal', key: 'portal.nav.home', end: true },
+    { to: '/portal/programs', key: 'portal.nav.programs' },
     { to: '/portal/installments', key: 'portal.nav.installments', badge: summary.data?.missingReceipts },
     { to: '/portal/documents', key: 'portal.nav.documents' },
     { to: '/portal/commissions', key: 'portal.nav.commissions' },
