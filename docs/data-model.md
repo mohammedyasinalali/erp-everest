@@ -56,6 +56,24 @@ Every amount is stored with its currency (`USD`, `EUR`, `TRY`) as `numeric(18,2)
 
 There is no fixed rule: the commission differs from case to case (by agent, university and student). Staff enter the amount for each enrollment, and it can be changed until it's paid.
 
+## Documents
+
+| Table | What it holds |
+|---|---|
+| `documents` | Company documents: category, title, and the other side (an employee, a university, or a name). Archived documents keep who, when and why. |
+| `document_versions` | Every uploaded copy: number, start date, end date (null = doesn't expire), file, uploader. The highest number is the current one. |
+| `document_index` (view) | One row per current document, joining `documents` with `agent_documents`. The documents page searches, sorts and pages over it. |
+
+Agents' papers stay in `agent_documents` (`uploaded_by_id` is null for papers uploaded before it was recorded). An agency contract's dates live only on the agent. For each agent and type the newest paper is the current one, except payout receipts and "other" papers, which stand alone. Payout receipts show under handovers.
+
+The state isn't stored: ended, ending within 30 days, active, or no end date, worked out from the end date.
+
+Employee contracts, and their files, are only for admins and Human Resources. Everyone else gets 404, as if they didn't exist. Documents are never deleted; admins archive and restore them.
+
+`everest_normalize(text)` makes Arabic spelling variants match in search (أ/إ/آ = ا, ة = ه, ى = ي, no diacritics).
+
+Enforced by the database: the party matches the category, a version can't end before it starts, version numbers are unique within a document, a file belongs to one version, and an employee or university with documents can't be deleted.
+
 ## Users and roles
 
 | Table | What it holds |
