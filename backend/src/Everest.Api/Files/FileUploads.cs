@@ -63,7 +63,7 @@ internal static class FileUploads
     }
 
     /// <summary>Validates and stores an upload. Returns the file metadata (not yet saved to the database).</summary>
-    public static async Task<Result> SaveAsync(IFormFile? upload, string folder, IFileStorage storage)
+    public static async Task<Result> SaveAsync(IFormFile? upload, string folder, IFileStorage storage, bool checkContent = false)
     {
         if (upload is null || upload.Length == 0)
         {
@@ -78,6 +78,17 @@ internal static class FileUploads
         if (!AllowedTypes.TryGetValue(upload.ContentType, out var extension))
         {
             return new(null, "Only PDF or image files (JPG, PNG, WEBP, HEIC) are allowed.");
+        }
+
+        if (checkContent)
+        {
+            var header = new byte[FileSignature.HeaderLength];
+            await using var peek = upload.OpenReadStream();
+            var read = await peek.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
+            if (!FileSignature.Matches(upload.ContentType, header.AsSpan(0, read)))
+            {
+                return new(null, "The file's content doesn't match its type.");
+            }
         }
 
         var now = DateTime.UtcNow;
