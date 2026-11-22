@@ -86,7 +86,7 @@ api.MapDashboardEndpoints();
 api.MapCalendarEndpoints();
 api.MapStudentEndpoints();
 api.MapLogoEndpoints();
-api.MapProgramEndpoints().MapProgramImportEndpoints();
+api.MapProgramEndpoints().MapProgramPdfEndpoint().MapProgramImportEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

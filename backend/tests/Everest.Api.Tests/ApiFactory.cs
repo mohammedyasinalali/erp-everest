@@ -48,6 +48,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:DemoData", SeedDemoData ? "true" : "false");
         builder.UseSetting("Storage:Root", _storageRoot);
         builder.UseSetting("Auth:LoginAttemptsPerMinutePerIp", "1000");
+        builder.UseSetting("Company:Email", "info@everest.test");
+        builder.UseSetting("Company:Phone", "+90 212 000 00 00");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider, FixedTimeProvider>();

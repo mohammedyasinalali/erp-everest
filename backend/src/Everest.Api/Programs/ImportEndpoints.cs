@@ -20,7 +20,7 @@ internal static class ImportEndpoints
     public const long MaxFileBytes = 5 * 1024 * 1024;
     public const int MaxRows = 5000;
 
-    public static void MapProgramImportEndpoints(this RouteGroupBuilder programs)
+    public static RouteGroupBuilder MapProgramImportEndpoints(this RouteGroupBuilder programs)
     {
         programs.MapGet("/template.xlsx", () => TypedResults.File(
                 ProgramSheet.Template(),
@@ -29,6 +29,7 @@ internal static class ImportEndpoints
             .RequireAuthorization(Policies.Staff);
         programs.MapPost("/import/preview", PreviewAsync).DisableAntiforgery().RequireAuthorization(Policies.Staff);
         programs.MapPost("/import", ImportAsync).DisableAntiforgery().RequireAuthorization(Policies.Staff);
+        return programs;
     }
 
     private sealed record Plan(List<ImportPreviewRow> Rows, List<(ParsedRow Row, UniversityProgram? Existing)> Writes, List<string> NewUniversities);
