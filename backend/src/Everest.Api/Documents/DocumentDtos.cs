@@ -37,6 +37,7 @@ public record DocumentDetails(
 
 public record PartyOption(Guid Id, string Name);
 
-public record EditDocumentRequest(string? Title, DateOnly? StartsOn, DateOnly? EndsOn);
+/// <param name="FileId">The current file when the form was opened; a newer one means the correction is out of date.</param>
+public record EditDocumentRequest(Guid? FileId, string? Title, DateOnly? StartsOn, DateOnly? EndsOn);
 
 public record ArchiveDocumentRequest(string? Reason);

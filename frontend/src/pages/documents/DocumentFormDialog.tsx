@@ -74,6 +74,8 @@ export default function DocumentFormDialog({
 
   const creating = mode === 'create'
   const isPaper = creating ? form.category === 'Agent' : details?.item.source === 'agent'
+  // An agent's renewed paper is a paper of its own, with its own title.
+  const hasTitle = mode !== 'renew' || isPaper
   const hasDates = !isPaper || form.agentType === 'AgencyContract'
   const linked = form.category === 'Agent' || form.category === 'Employee' || form.category === 'University'
   const hasParty = creating && form.category !== 'CompanyInfo'
@@ -85,7 +87,7 @@ export default function DocumentFormDialog({
   }
 
   function problem(): string | null {
-    if (mode !== 'renew' && !form.title.trim()) return t('library.errors.title')
+    if (hasTitle && !form.title.trim()) return t('library.errors.title')
     if (hasParty && !(linked ? form.partyId : form.partyName.trim())) return t('library.errors.party')
     if (hasDates) {
       if (!form.startsOn) return t('library.errors.startsOn')
@@ -116,7 +118,7 @@ export default function DocumentFormDialog({
     const callbacks = { onSuccess: onSaved, onError: (err: unknown) => setError(errorText(err)) }
     const endsOn = form.open ? null : form.endsOn
     if (mode === 'edit') {
-      edit.mutate({ title: form.title.trim(), startsOn: form.startsOn, endsOn }, callbacks)
+      edit.mutate({ fileId: details!.file.id, title: form.title.trim(), startsOn: form.startsOn, endsOn }, callbacks)
       return
     }
 
@@ -177,7 +179,7 @@ export default function DocumentFormDialog({
           </select>
         </label>
       )}
-      {mode !== 'renew' && (
+      {hasTitle && (
         <label className="field">
           <span>{t('library.form.title')}</span>
           <input maxLength={200} value={form.title} onChange={(e) => set({ title: e.target.value })} />

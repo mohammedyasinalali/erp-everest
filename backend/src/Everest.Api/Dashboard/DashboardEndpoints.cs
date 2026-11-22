@@ -57,6 +57,9 @@ internal static class DashboardEndpoints
 
     private const int MaxReminders = 8;
 
+    /// <summary>Places kept for what ends soon, however much else is waiting.</summary>
+    private const int MinDeadlines = 3;
+
     public static void MapDashboardEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/dashboard", GetAsync).WithTags("Dashboard").RequireAuthorization(Policies.Staff);
@@ -161,13 +164,13 @@ internal static class DashboardEndpoints
                 null,
                 $"/agents/{o.AgentId}",
                 null)));
-        reminders.AddRange(endingContracts.Select(c => new Reminder(
+        var deadlines = endingContracts.Select(c => (c.EndsOn, Reminder: new Reminder(
             ReminderKind.ContractEnding,
             new() { ["agent"] = c.FullName, ["date"] = $"{c.EndsOn:yyyy-MM-dd}", ["daysLeft"] = $"{c.EndsOn.DayNumber - today.DayNumber}" },
             null,
             $"/agents/{c.Id}",
-            null)));
-        reminders.AddRange(endingDocuments.Select(d => new Reminder(
+            null))).ToList();
+        deadlines.AddRange(endingDocuments.Select(d => (d.EndsOn!.Value, new Reminder(
             ReminderKind.DocumentEnding,
             new()
             {
@@ -178,13 +181,16 @@ internal static class DashboardEndpoints
             },
             null,
             $"/documents/{d.Id}",
-            null)));
+            null))));
+
+        var waiting = reminders.Take(MaxReminders - Math.Min(MinDeadlines, deadlines.Count)).ToList();
+        var shown = waiting.Concat(deadlines.OrderBy(d => d.EndsOn).Select(d => d.Reminder)).Take(MaxReminders).ToList();
 
         return TypedResults.Ok(new DashboardResponse(
             new DashboardAgents(activeAgents, overdueByAgent.Sum(o => o.Count), overdueByAgent.Count),
             employees,
             new DashboardDocuments(documents, endingContracts.Count + endingDocuments.Count),
             new DashboardDecisions(toReview.Count, leaveRequests.Count, due.Count, MoneyTotals.Sum(due)),
-            reminders.Take(MaxReminders).ToList()));
+            shown));
     }
 }

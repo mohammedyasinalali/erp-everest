@@ -214,7 +214,7 @@ public class DocumentWritesTests(ApiFactory factory)
         var staff = await factory.NewUserAsync("Staff");
 
         var response = await staff.PutAsJsonAsync(
-            $"/api/documents/{saved.Id}", new { title = "عنوان صحيح", startsOn = Today, endsOn = Today.AddDays(4) });
+            $"/api/documents/{saved.Id}", new { fileId = saved.FileId, title = "عنوان صحيح", startsOn = Today, endsOn = Today.AddDays(4) });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var details = await GetAsync<DocumentDetails>(staff, $"/api/documents/{saved.Id}");
@@ -231,8 +231,23 @@ public class DocumentWritesTests(ApiFactory factory)
     {
         var saved = await DocumentScenario.CompanyContractAsync(factory);
         var response = await (await factory.AdminAsync()).PutAsJsonAsync(
-            $"/api/documents/{saved.Id}", new { title = new string('a', titleLength), startsOn = Today, endsOn = Today.AddDays(endInDays) });
+            $"/api/documents/{saved.Id}", new { fileId = saved.FileId, title = new string('a', titleLength), startsOn = Today, endsOn = Today.AddDays(endInDays) });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_correction_made_on_an_old_version_does_not_touch_the_new_one()
+    {
+        var saved = await DocumentScenario.CompanyContractAsync(factory, endsOn: Today.AddDays(5));
+        await DocumentScenario.AddVersionAsync(factory, saved.Id);
+        var admin = await factory.AdminAsync();
+
+        var response = await admin.PutAsJsonAsync(
+            $"/api/documents/{saved.Id}", new { fileId = saved.FileId, title = "عنوان", startsOn = Today, endsOn = Today.AddDays(5) });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("document_changed", await CodeAsync(response));
+        Assert.Null((await GetAsync<DocumentDetails>(admin, $"/api/documents/{saved.Id}")).Item.EndsOn);
     }
 
     [Fact]
@@ -266,7 +281,7 @@ public class DocumentWritesTests(ApiFactory factory)
         var files = FilesOnDisk();
 
         var version = await admin.PostAsync($"/api/documents/{saved.Id}/versions", Form(("startsOn", Today)));
-        var edit = await admin.PutAsJsonAsync($"/api/documents/{saved.Id}", new { title = "x", startsOn = Today, endsOn = (DateOnly?)null });
+        var edit = await admin.PutAsJsonAsync($"/api/documents/{saved.Id}", new { fileId = saved.FileId, title = "x", startsOn = Today, endsOn = (DateOnly?)null });
         var archive = await admin.PostAsJsonAsync($"/api/documents/{saved.Id}/archive", new { reason = "مرة تانية" });
 
         foreach (var response in new[] { version, edit, archive })
@@ -294,7 +309,7 @@ public class DocumentWritesTests(ApiFactory factory)
             HttpStatusCode.NotFound,
             (await other.PostAsync($"/api/documents/{saved.Id}/versions", Form(("startsOn", Today)))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync(
-            $"/api/documents/{saved.Id}", new { title = "x", startsOn = Today, endsOn = (DateOnly?)null })).StatusCode);
+            $"/api/documents/{saved.Id}", new { fileId = saved.FileId, title = "x", startsOn = Today, endsOn = (DateOnly?)null })).StatusCode);
         Assert.Equal(files, FilesOnDisk());
 
         await CreatedAsync(await hr.PostAsync("/api/documents", Create()));

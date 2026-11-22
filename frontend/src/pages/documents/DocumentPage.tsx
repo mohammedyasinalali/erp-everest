@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { fileUrl } from '../../agents/api'
 import { useAuth } from '../../auth/context'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
-import { useDocument, useRestoreDocument } from '../../documents/api'
+import { documentPath, useDocument, useRestoreDocument } from '../../documents/api'
 import { dateRange, stateText } from '../../documents/text'
 import type { DocumentDetails, DocumentSource } from '../../documents/types'
 import { ApiError } from '../../lib/api'
@@ -36,6 +36,7 @@ function Details({ details }: { details: DocumentDetails }) {
   const lang = i18n.language
   const { state } = useAuth()
   const isAdmin = state.user?.role === 'Admin'
+  const navigate = useNavigate()
   const [dialog, setDialog] = useState<'renew' | 'edit' | 'archive' | null>(null)
   const restore = useRestoreDocument(details.item.id)
   const { item } = details
@@ -154,7 +155,11 @@ function Details({ details }: { details: DocumentDetails }) {
         mode={dialog === 'edit' ? 'edit' : 'renew'}
         details={details}
         onClose={close}
-        onSaved={close}
+        onSaved={(saved) => {
+          close()
+          // A renewed agent paper has a new id.
+          if (saved.item.id !== item.id) void navigate(documentPath(saved.item.source, saved.item.id), { replace: true })
+        }}
       />
       <ArchiveDialog open={dialog === 'archive'} id={item.id} onClose={close} />
     </>

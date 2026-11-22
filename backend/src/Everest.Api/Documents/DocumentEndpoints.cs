@@ -119,20 +119,22 @@ internal static class DocumentEndpoints
 
     public static async Task<DocumentDetails?> FindAgentPaperAsync(Guid id, EverestDbContext db, CompanyClock clock)
     {
-        var row = await db.DocumentIndex.SingleOrDefaultAsync(r => r.Source == DocumentIndexRow.AgentSource && r.Id == id);
-        if (row is null)
+        var asked = await db.AgentDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id);
+        if (asked is null)
         {
             return null;
         }
 
-        var paper = await db.AgentDocuments.AsNoTracking().Include(d => d.File).SingleAsync(d => d.Id == id);
-        var standsAlone = paper.Type is AgentDocumentType.PayoutReceipt or AgentDocumentType.Other;
-        var old = standsAlone
-            ? []
-            : await db.AgentDocuments.AsNoTracking().Include(d => d.File)
-                .Where(d => d.AgentId == paper.AgentId && d.Type == paper.Type && d.Id != id)
-                .OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id)
-                .ToListAsync();
+        // Same order as the index: the newest paper of a type is the current one. An old paper's link
+        // shows the current paper with the old one listed under it.
+        var standsAlone = asked.Type is AgentDocumentType.PayoutReceipt or AgentDocumentType.Other;
+        var papers = await db.AgentDocuments.AsNoTracking().Include(d => d.File)
+            .Where(d => standsAlone ? d.Id == id : d.AgentId == asked.AgentId && d.Type == asked.Type)
+            .OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id)
+            .ToListAsync();
+        var paper = papers[0];
+        var old = papers.Skip(1);
+        var row = await db.DocumentIndex.SingleAsync(r => r.Source == DocumentIndexRow.AgentSource && r.Id == paper.Id);
         return new DocumentDetails(
             row.ToItem(clock.Today),
             paper.AgentId,

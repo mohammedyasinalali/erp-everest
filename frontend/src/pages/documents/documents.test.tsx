@@ -318,7 +318,7 @@ describe('Document page', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toMatchObject({
       method: 'PUT',
-      body: { title: 'عقد المكتب', startsOn: '2026-03-01', endsOn: '2027-03-01' },
+      body: { fileId: 'f1', title: 'عقد المكتب', startsOn: '2026-03-01', endsOn: '2027-03-01' },
     })
   })
 
@@ -362,11 +362,17 @@ describe('Document page', () => {
   it('renews an agent paper through the agent, without edit or archive', async () => {
     const sent: Sent[] = []
     const paper: DocumentDetails = { ...details, item: contract, partyId: 'a1', agentDocumentType: 'AgencyContract' }
-    mockApi({ signedIn: admin, routes: documentRoutes({ sent, doc: paper }) })
-    await renderApp('/documents/agent/ahmad')
+    const renewed: DocumentDetails = { ...paper, item: { ...contract, id: 'ahmad2', title: 'عقد 2027' } }
+    mockApi({
+      signedIn: admin,
+      routes: documentRoutes({ sent, doc: paper, reply: () => json(renewed, 201) }),
+    })
+    const { router } = await renderApp('/documents/agent/ahmad')
     fireEvent.click(await screen.findByRole('button', { name: 'رفع نسخة جديدة' }))
     expect(screen.queryByRole('button', { name: 'تعديل' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'أرشفة' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('اسم المستند')).toHaveValue('عقد وكالة')
+    fireEvent.change(screen.getByLabelText('اسم المستند'), { target: { value: 'عقد 2027' } })
     fireEvent.change(screen.getByLabelText('تاريخ البداية'), { target: { value: '2027-03-02' } })
     fireEvent.click(screen.getByLabelText('ما إله تاريخ نهاية'))
     chooseFile()
@@ -377,15 +383,45 @@ describe('Document page', () => {
     expect(Object.fromEntries([...(sent[0].body as FormData).entries()].filter(([k]) => k !== 'file'))).toEqual({
       category: 'Agent',
       agentDocumentType: 'AgencyContract',
-      title: 'عقد وكالة',
+      title: 'عقد 2027',
       partyId: 'a1',
       startsOn: '2027-03-02',
     })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/documents/agent/ahmad2'))
   })
 
   it('shows a message when the document is not there', async () => {
     mockApi({ signedIn: staff, routes: [(url) => (url.includes('/api/documents/') ? json({}, 404) : undefined)] })
     await renderApp('/documents/nope')
     expect(await screen.findByText('المستند مو موجود')).toBeInTheDocument()
+  })
+})
+
+describe('Signing out', () => {
+  it('forgets what the previous user could see', async () => {
+    let signedOut = false
+    mockApi({
+      signedIn: { ...admin, isHr: true },
+      loginResult: { ...staff, isHr: false },
+      routes: [
+        (url) => {
+          if (url.endsWith('/auth/logout')) signedOut = true
+          return undefined
+        },
+        (url) => (signedOut && url.includes('/api/documents') ? json({}, 500) : undefined),
+        ...documentRoutes({ items: [{ ...rent, category: 'Employee', title: 'عقد موظف سري' }] }),
+      ],
+    })
+    const { router } = await renderApp('/documents')
+    await screen.findByText('عقد موظف سري')
+
+    fireEvent.click(screen.getByRole('button', { name: 'خروج' }))
+    fireEvent.change(await screen.findByLabelText('الإيميل'), { target: { value: 'sara@everest.local' } })
+    fireEvent.change(screen.getByLabelText('كلمة السر'), { target: { value: 'secret-pass-1' } })
+    await act(async () => fireEvent.submit(screen.getByLabelText('كلمة السر').closest('form')!))
+    await act(() => router.navigate('/documents'))
+
+    expect(await screen.findByText(/ما قدرنا نجيب البيانات/)).toBeInTheDocument()
+    expect(screen.queryByText('عقد موظف سري')).not.toBeInTheDocument()
   })
 })

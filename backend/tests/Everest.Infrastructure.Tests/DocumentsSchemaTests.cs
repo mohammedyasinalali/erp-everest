@@ -107,19 +107,58 @@ public class DocumentsSchemaTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task Version_numbers_are_unique_when_two_people_upload_at_once()
+    public async Task Version_numbers_are_unique()
     {
         var id = (await NewDocumentAsync()).Id;
-        await using var first = fixture.CreateContext();
-        await using var second = fixture.CreateContext();
-        var a = await first.Documents.Include(d => d.Versions).SingleAsync(d => d.Id == id);
-        var b = await second.Documents.Include(d => d.Versions).SingleAsync(d => d.Id == id);
-        a.AddVersion(Start, null, NewFile(), a.Current.UploadedById);
-        b.AddVersion(Start, null, NewFile(), b.Current.UploadedById);
-        await first.SaveChangesAsync();
+        var file = NewFile();
+        await using (var db = fixture.CreateContext())
+        {
+            db.Add(file);
+            await db.SaveChangesAsync();
+        }
 
-        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
-        Assert.Equal("ix_document_versions_document_id_number", Assert.IsType<PostgresException>(ex.InnerException).ConstraintName);
+        await AssertViolatesAsync(
+            "ix_document_versions_document_id_number",
+            $"INSERT INTO document_versions (id, document_id, number, starts_on, file_id, uploaded_by_id, created_at, updated_at) SELECT {Guid.NewGuid()}, document_id, number, starts_on, {file.Id}, uploaded_by_id, now(), now() FROM document_versions WHERE document_id = {id}");
+    }
+
+    public static TheoryData<string, string> Races => new()
+    {
+        { "upload", "upload" }, { "archive", "upload" }, { "archive", "edit" }, { "upload", "edit" }, { "edit", "edit" }, { "edit", "archive" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Races))]
+    public async Task Two_changes_at_once_never_both_succeed(string first, string second)
+    {
+        var id = (await NewDocumentAsync()).Id;
+        await using var a = fixture.CreateContext();
+        await using var b = fixture.CreateContext();
+        var one = await a.Documents.Include(d => d.Versions).SingleAsync(d => d.Id == id);
+        var two = await b.Documents.Include(d => d.Versions).SingleAsync(d => d.Id == id);
+
+        static void Change(Document document, string change, int day)
+        {
+            switch (change)
+            {
+                case "upload":
+                    document.AddVersion(Start, null, NewFile(), document.Current.UploadedById);
+                    break;
+                case "archive":
+                    document.Archive(document.Current.UploadedById, "غلط", DateTimeOffset.UtcNow);
+                    break;
+                default:
+                    document.Edit(document.Title, Start, End.AddDays(day));
+                    break;
+            }
+        }
+
+        Change(one, first, 1);
+        Change(two, second, 2);
+        await a.SaveChangesAsync();
+
+        // A stale row version, or the unique version number: whichever the database checks first.
+        await Assert.ThrowsAnyAsync<DbUpdateException>(() => b.SaveChangesAsync());
     }
 
     [Fact]

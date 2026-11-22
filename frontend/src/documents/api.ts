@@ -60,7 +60,7 @@ export function useUploadVersion(id: string) {
 }
 
 export function useEditDocument(id: string) {
-  return useDocumentMutation((body: { title: string; startsOn: string; endsOn: string | null }) =>
+  return useDocumentMutation((body: { fileId: string; title: string; startsOn: string; endsOn: string | null }) =>
     api.put<DocumentDetails>(`/documents/${id}`, body),
   )
 }

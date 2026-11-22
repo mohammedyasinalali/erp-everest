@@ -222,7 +222,7 @@ public class DocumentsTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task An_old_agent_paper_is_not_a_document_of_its_own()
+    public async Task A_link_to_an_old_agent_paper_shows_the_current_one()
     {
         var scenario = await AgentScenario.CreateAsync(factory);
         var old = await factory.WithDbAsync(async db =>
@@ -232,10 +232,15 @@ public class DocumentsTests(ApiFactory factory)
             db.Add(new AgentDocument(
                 agent, AgentDocumentType.AgencyContract, "عقد جديد", new StoredFile("new.pdf", "application/pdf", 10, $"test/{Guid.NewGuid()}")));
             await db.SaveChangesAsync();
-            return first.Id;
+            return first;
         });
+        var admin = await factory.AdminAsync();
 
-        Assert.Equal(HttpStatusCode.NotFound, (await (await factory.AdminAsync()).GetAsync($"/api/documents/agent/{old}")).StatusCode);
+        var details = await GetAsync<DocumentDetails>(admin, $"/api/documents/agent/{old.Id}");
+
+        Assert.Equal("عقد جديد", details.Item.Title);
+        Assert.Equal(old.FileId, Assert.Single(details.OldVersions).File.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/documents/agent/{Guid.NewGuid()}")).StatusCode);
     }
 
     [Fact]

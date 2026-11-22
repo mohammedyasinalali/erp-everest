@@ -22,6 +22,9 @@ internal static class DocumentWrites
 
     private static ProblemHttpResult ArchivedConflict => Problems.Conflict("document_archived", "The document is archived.");
 
+    private static ProblemHttpResult ChangedConflict =>
+        Problems.Conflict("document_changed", "The document was just changed by someone else.");
+
     public static void MapDocumentWrites(this RouteGroupBuilder documents)
     {
         documents.MapPost("/", CreateAsync).DisableAntiforgery();
@@ -178,9 +181,13 @@ internal static class DocumentWrites
         {
             await SaveOrDeleteFileAsync(db, storage, stored.File.StorageKey);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (
+            ex is DbUpdateConcurrencyException
+            || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return Problems.Conflict("version_exists", "Someone else just uploaded a new version.");
+            return await db.Documents.AsNoTracking().AnyAsync(d => d.Id == id && d.ArchivedAt != null)
+                ? ArchivedConflict
+                : Problems.Conflict("version_exists", "Someone else just changed this document.");
         }
 
         return TypedResults.Created($"/api/documents/{id}", await DocumentEndpoints.FindAsync(id, http, db, clock));
@@ -205,10 +212,15 @@ internal static class DocumentWrites
             return problem;
         }
 
+        if (request.FileId != document.Current.FileId)
+        {
+            return ChangedConflict;
+        }
+
         document.Edit(request.Title!, request.StartsOn!.Value, request.EndsOn);
         if (!await TrySaveAsync(db))
         {
-            return Problems.Conflict("document_changed", "The document was just changed by someone else.");
+            return ChangedConflict;
         }
 
         return TypedResults.Ok(await DocumentEndpoints.FindAsync(id, http, db, clock));
@@ -236,7 +248,7 @@ internal static class DocumentWrites
         document.Archive(http.User.UserId(), request.Reason!, clock.Now);
         return await TrySaveAsync(db)
             ? TypedResults.NoContent()
-            : Problems.Conflict("document_changed", "The document was just changed by someone else.");
+            : ChangedConflict;
     }
 
     private static async Task<IResult> RestoreAsync(Guid id, HttpContext http, EverestDbContext db)
@@ -250,7 +262,7 @@ internal static class DocumentWrites
         document.Restore();
         return await TrySaveAsync(db)
             ? TypedResults.NoContent()
-            : Problems.Conflict("document_changed", "The document was just changed by someone else.");
+            : ChangedConflict;
     }
 
     /// <summary>The document with its versions, or null when this user may not know it exists.</summary>

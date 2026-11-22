@@ -94,8 +94,27 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    /// <summary>
+    /// A new or corrected version counts as a change to its document, so the document's row version
+    /// catches two people changing it at once (e.g. uploading while someone archives it).
+    /// </summary>
+    private void TouchDocumentsWithChangedVersions()
+    {
+        var documentIds = ChangeTracker.Entries<DocumentVersion>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .Select(e => e.Entity.DocumentId)
+            .ToHashSet();
+        foreach (var entry in ChangeTracker.Entries<Document>()
+                     .Where(e => e.State == EntityState.Unchanged && documentIds.Contains(e.Entity.Id)))
+        {
+            entry.Property(d => d.UpdatedAt).IsModified = true;
+        }
+    }
+
     private void StampTimestamps()
     {
+        ChangeTracker.DetectChanges();
+        TouchDocumentsWithChangedVersions();
         var now = DateTimeOffset.UtcNow;
         foreach (var entry in ChangeTracker.Entries<ApplicationUser>().Where(e => e.State == EntityState.Added))
         {

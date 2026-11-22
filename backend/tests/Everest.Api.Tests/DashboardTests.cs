@@ -140,4 +140,21 @@ public class DashboardTests(DashboardApiFactory factory) : IClassFixture<Dashboa
             .Where(r => r.Data.GetValueOrDefault("agent") == scenario.AgentName || r.Data.GetValueOrDefault("party") == scenario.AgentName);
         Assert.Equal(ReminderKind.ContractEnding, Assert.Single(mine).Kind);
     }
+
+    [Fact]
+    public async Task A_busy_dashboard_still_shows_what_ends_first()
+    {
+        for (var i = 0; i < 9; i++)
+        {
+            await AgentScenario.CreateAsync(factory);
+        }
+
+        var today = await DocumentScenario.CompanyContractAsync(factory, "ينتهي اليوم", endsOn: DocumentScenario.Today);
+
+        var reminders = (await GetAsync(await factory.AdminAsync())).Reminders;
+
+        Assert.Equal(8, reminders.Count);
+        Assert.Contains(reminders, r => r.Link == $"/documents/{today.Id}");
+        Assert.Contains(reminders, r => r.Kind == ReminderKind.ReceiptToReview);
+    }
 }
