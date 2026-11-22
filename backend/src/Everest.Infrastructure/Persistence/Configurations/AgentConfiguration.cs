@@ -1,4 +1,5 @@
 using Everest.Domain.Agents;
+using Everest.Domain.Files;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -20,6 +21,7 @@ internal sealed class AgentConfiguration : IEntityTypeConfiguration<Agent>
         builder.Property(a => a.Status).HasEnumAsString();
         builder.HasIndex(a => a.Status);
         builder.HasIndex(a => a.FullName);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(a => a.LogoFileId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
