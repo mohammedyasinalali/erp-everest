@@ -27,6 +27,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private readonly string _storageRoot = Path.Combine(Path.GetTempPath(), "everest-tests", Guid.NewGuid().ToString("N"));
 
+    public string StorageRoot => _storageRoot;
+
     /// <summary>Each factory gets its own database: test projects and fixtures run in parallel.</summary>
     protected virtual string DatabaseName => "everest_api_test";
 

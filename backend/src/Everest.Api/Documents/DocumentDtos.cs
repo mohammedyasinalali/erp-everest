@@ -36,3 +36,7 @@ public record DocumentDetails(
     string? ArchiveReason);
 
 public record PartyOption(Guid Id, string Name);
+
+public record EditDocumentRequest(string? Title, DateOnly? StartsOn, DateOnly? EndsOn);
+
+public record ArchiveDocumentRequest(string? Reason);

@@ -23,6 +23,7 @@ internal static class DocumentEndpoints
         documents.MapGet("/parties", PartiesAsync);
         documents.MapGet("/{id:guid}", GetAsync);
         documents.MapGet("/agent/{id:guid}", GetAgentPaperAsync);
+        documents.MapDocumentWrites();
     }
 
     private static async Task<Ok<DocumentPage>> ListAsync(
@@ -82,7 +83,7 @@ internal static class DocumentEndpoints
         return details is null ? TypedResults.NotFound() : TypedResults.Ok(details);
     }
 
-    private static async Task<DocumentDetails?> FindAsync(Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    public static async Task<DocumentDetails?> FindAsync(Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var row = await db.DocumentIndex
             .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
@@ -112,10 +113,16 @@ internal static class DocumentEndpoints
     private static async Task<Results<Ok<DocumentDetails>, NotFound>> GetAgentPaperAsync(
         Guid id, EverestDbContext db, CompanyClock clock)
     {
+        var details = await FindAgentPaperAsync(id, db, clock);
+        return details is null ? TypedResults.NotFound() : TypedResults.Ok(details);
+    }
+
+    public static async Task<DocumentDetails?> FindAgentPaperAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    {
         var row = await db.DocumentIndex.SingleOrDefaultAsync(r => r.Source == DocumentIndexRow.AgentSource && r.Id == id);
         if (row is null)
         {
-            return TypedResults.NotFound();
+            return null;
         }
 
         var paper = await db.AgentDocuments.AsNoTracking().Include(d => d.File).SingleAsync(d => d.Id == id);
@@ -126,7 +133,7 @@ internal static class DocumentEndpoints
                 .Where(d => d.AgentId == paper.AgentId && d.Type == paper.Type && d.Id != id)
                 .OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id)
                 .ToListAsync();
-        return TypedResults.Ok(new DocumentDetails(
+        return new DocumentDetails(
             row.ToItem(clock.Today),
             paper.AgentId,
             paper.Type,
@@ -135,7 +142,7 @@ internal static class DocumentEndpoints
             paper.CreatedAt,
             old.Select(d => new DocumentVersionRow(AgentViews.ToDto(d.File), null, null, d.CreatedAt)).ToList(),
             false,
-            null));
+            null);
     }
 
     private static async Task<string?> NameAsync(EverestDbContext db, Guid? userId) =>
