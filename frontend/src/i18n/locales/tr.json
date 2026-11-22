@@ -51,8 +51,8 @@
       "subtitle": "Her departmanın temel rakamları",
       "missing": "{{count}} gecikmiş taksit",
       "away": "Bugün {{count}} kişi izinli",
-      "contracts": "{{count}} sözleşme bitmek üzere",
-      "agentPapers": "Acente belgeleri"
+      "ending": "{{count}} belge bitmek üzere",
+      "noneEnding": "Bitmek üzere olan yok"
     },
     "reminders": {
       "title": "Bildirimler ve hatırlatmalar",
@@ -63,7 +63,8 @@
         "LeaveRequest": "Çalışanlar",
         "ReceiptToReview": "Acenteler",
         "OverdueReceipts": "Acenteler",
-        "ContractEnding": "Belgeler"
+        "ContractEnding": "Belgeler",
+        "DocumentEnding": "Belgeler"
       }
     },
     "decisions": {
@@ -564,7 +565,8 @@
       "LeaveRequest": "{{employee}} {{count}} gün izin istedi ({{dates}})",
       "ReceiptToReview": "{{agent}} incelemenizi bekleyen {{count}} dekont yükledi",
       "OverdueReceipts": "{{agent}} (acente): {{count}} gecikmiş taksit",
-      "ContractEnding": "{{agent}} sözleşmesi {{daysLeft}} gün içinde bitiyor ({{date}})"
+      "ContractEnding": "{{agent}} sözleşmesi {{daysLeft}} gün içinde bitiyor ({{date}})",
+      "DocumentEnding": "{{document}}, {{date}} tarihinde bitiyor"
     }
   },
   "settings": {

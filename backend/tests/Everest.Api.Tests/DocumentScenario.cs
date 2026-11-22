@@ -20,9 +20,9 @@ internal static class DocumentScenario
 
     public sealed record StaffMember(HttpClient Client, Guid EmployeeId, Guid UserId);
 
-    public static Task<Saved> EmployeeContractAsync(ApiFactory factory, string? title = null) =>
+    public static Task<Saved> EmployeeContractAsync(ApiFactory factory, string? title = null, DateOnly? endsOn = null) =>
         SaveAsync(factory, title, (name, suffix) => Document.ForEmployee(
-            name, new Employee($"موظف {suffix}", "محاسب", Department.Finance, "+90", new DateOnly(2025, 1, 1))));
+            name, new Employee($"موظف {suffix}", "محاسب", Department.Finance, "+90", new DateOnly(2025, 1, 1))), endsOn);
 
     public static Task<Saved> CompanyContractAsync(
         ApiFactory factory, string? title = null, string party = "شركة", DateOnly? endsOn = null, bool archived = false) =>

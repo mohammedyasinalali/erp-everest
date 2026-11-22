@@ -56,9 +56,9 @@
       "missing_other": "{{count}} overdue installments",
       "away_one": "{{count}} away today",
       "away_other": "{{count}} away today",
-      "contracts_one": "{{count}} contract ending soon",
-      "contracts_other": "{{count}} contracts ending soon",
-      "agentPapers": "Agent papers"
+      "ending_one": "{{count}} document ending soon",
+      "ending_other": "{{count}} documents ending soon",
+      "noneEnding": "Nothing ending soon"
     },
     "reminders": {
       "title": "Notifications and reminders",
@@ -69,7 +69,8 @@
         "LeaveRequest": "Employees",
         "ReceiptToReview": "Agents",
         "OverdueReceipts": "Agents",
-        "ContractEnding": "Documents"
+        "ContractEnding": "Documents",
+        "DocumentEnding": "Documents"
       }
     },
     "decisions": {
@@ -595,7 +596,8 @@
       "ReceiptToReview_other": "{{agent}} uploaded {{count}} receipts waiting for your review",
       "OverdueReceipts_one": "{{agent}} (agent) has {{count}} overdue installment ({{oldestDays}} days)",
       "OverdueReceipts_other": "{{agent}} (agent) has {{count}} overdue installments",
-      "ContractEnding": "{{agent}}'s contract ends in {{daysLeft}} days ({{date}})"
+      "ContractEnding": "{{agent}}'s contract ends in {{daysLeft}} days ({{date}})",
+      "DocumentEnding": "{{document}} ends on {{date}}"
     }
   },
   "settings": {

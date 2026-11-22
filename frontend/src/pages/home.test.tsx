@@ -5,7 +5,7 @@ import { admin, agent, json, mockApi, renderApp, staff, type Route } from '../te
 const dashboard = {
   agents: { active: 42, missingReceipts: 7, agentsWithMissingReceipts: 5 },
   employees: { active: 36, awayToday: 4 },
-  documents: { agentDocuments: 318, contractsEndingSoon: 3 },
+  documents: { total: 318, endingSoon: 3 },
   decisions: { receiptsToReview: 4, leaveRequests: 1, dueCommissions: 9, commissionsDue: [{ amount: 6250, currency: 'USD' }] },
   reminders: [
     {
@@ -21,6 +21,20 @@ const dashboard = {
       data: { agent: 'مراد يلماز', date: '2026-12-02', daysLeft: '14' },
       at: null,
       link: '/agents/murat',
+      actionId: null,
+    },
+    {
+      kind: 'DocumentEnding',
+      data: { title: 'عقد إيجار', party: 'شركة العقارات', date: '2026-12-06', daysLeft: '14' },
+      at: null,
+      link: '/documents/rent',
+      actionId: null,
+    },
+    {
+      kind: 'DocumentEnding',
+      data: { title: 'ملف الشركة', party: '', date: '2026-12-07', daysLeft: '15' },
+      at: null,
+      link: '/documents/info',
       actionId: null,
     },
   ],
@@ -73,6 +87,15 @@ const bell = {
 describe('Dashboard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('reminds about documents that end soon', async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/')
+
+    const rent = (await screen.findByText('عقد إيجار · شركة العقارات بينتهي بتاريخ 6 كانون الأول 2026')).closest('li')!
+    expect(within(rent).getByRole('link', { name: 'فتح' })).toHaveAttribute('href', '/documents/rent')
+    expect(screen.getByText('ملف الشركة بينتهي بتاريخ 7 كانون الأول 2026')).toBeInTheDocument()
+  })
+
   it('shows the banner, department numbers and decisions like the mockup', async () => {
     mockApi({ signedIn: admin, routes: routes([]) })
     await renderApp('/')
@@ -84,7 +107,8 @@ describe('Dashboard', () => {
     expect(within(departments).getByText('42')).toBeInTheDocument()
     expect(within(departments).getByText('7 أقساط متأخرة')).toBeInTheDocument()
     expect(within(departments).getByText('4 غايبين اليوم')).toBeInTheDocument()
-    expect(within(departments).getByText('3 عقود قربت تنتهي')).toBeInTheDocument()
+    expect(within(departments).getByText('3 مستندات قربت تنتهي')).toBeInTheDocument()
+    expect(within(departments).getByRole('link', { name: /المستندات/ })).toHaveAttribute('href', '/documents')
     expect(within(departments).getByRole('link', { name: /الموظفين/ })).toHaveAttribute('href', '/employees')
 
     const decisions = screen.getByRole('heading', { name: 'بتحتاج قرارك' }).closest('section')!

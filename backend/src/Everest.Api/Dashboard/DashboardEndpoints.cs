@@ -1,7 +1,9 @@
 using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Documents;
 using Everest.Domain.Agents;
+using Everest.Domain.Documents;
 using Everest.Domain.Employees;
 using Everest.Domain.Students;
 using Everest.Infrastructure.Persistence;
@@ -14,7 +16,8 @@ public record DashboardAgents(int Active, int MissingReceipts, int AgentsWithMis
 
 public record DashboardEmployees(int Active, int AwayToday);
 
-public record DashboardDocuments(int AgentDocuments, int ContractsEndingSoon);
+/// <param name="EndingSoon">Documents and agents' contracts that end within the warning period.</param>
+public record DashboardDocuments(int Total, int EndingSoon);
 
 public record DashboardDecisions(int ReceiptsToReview, int LeaveRequests, int DueCommissions, List<MoneyDto> CommissionsDue);
 
@@ -31,6 +34,9 @@ public enum ReminderKind
 
     /// <summary>An agent's contract ends soon.</summary>
     ContractEnding,
+
+    /// <summary>A company document ends soon (agents' contracts have their own reminder).</summary>
+    DocumentEnding,
 }
 
 /// <summary>One line in "notifications and reminders": what needs attention now, with where to act.</summary>
@@ -47,7 +53,7 @@ public record DashboardResponse(
 internal static class DashboardEndpoints
 {
     /// <summary>How far ahead an agent's contract end counts as "ending soon".</summary>
-    public const int ContractWarningDays = 30;
+    public const int ContractWarningDays = DocumentStates.WarningDays;
 
     private const int MaxReminders = 8;
 
@@ -86,7 +92,16 @@ internal static class DashboardEndpoints
         var due = await db.Commissions.Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
 
         // ── Documents / contracts ─────────────────────────────────────────────
-        var documents = await db.AgentDocuments.CountAsync();
+        var visible = db.DocumentIndex
+            .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
+            .Where(r => r.ArchivedAt == null);
+        var documents = await visible.CountAsync();
+        // Agents' contracts come from the agent's record: they count even before the paper is uploaded.
+        var endingDocuments = await visible
+            .Where(r => r.Source == DocumentIndexRow.DocumentSource)
+            .InState(DocumentState.EndingSoon, today)
+            .MostUrgentFirst(today)
+            .ToListAsync();
         var endingContracts = await db.Agents
             .Where(a => a.Status == AgentStatus.Active && a.ContractEndsOn != null
                         && a.ContractEndsOn >= today && a.ContractEndsOn <= contractLimit)
@@ -152,11 +167,23 @@ internal static class DashboardEndpoints
             null,
             $"/agents/{c.Id}",
             null)));
+        reminders.AddRange(endingDocuments.Select(d => new Reminder(
+            ReminderKind.DocumentEnding,
+            new()
+            {
+                ["title"] = d.Title,
+                ["party"] = d.Party ?? "",
+                ["date"] = $"{d.EndsOn:yyyy-MM-dd}",
+                ["daysLeft"] = $"{d.EndsOn!.Value.DayNumber - today.DayNumber}",
+            },
+            null,
+            $"/documents/{d.Id}",
+            null)));
 
         return TypedResults.Ok(new DashboardResponse(
             new DashboardAgents(activeAgents, overdueByAgent.Sum(o => o.Count), overdueByAgent.Count),
             employees,
-            new DashboardDocuments(documents, endingContracts.Count),
+            new DashboardDocuments(documents, endingContracts.Count + endingDocuments.Count),
             new DashboardDecisions(toReview.Count, leaveRequests.Count, due.Count, MoneyTotals.Sum(due)),
             reminders.Take(MaxReminders).ToList()));
     }

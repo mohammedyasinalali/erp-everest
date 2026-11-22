@@ -7,6 +7,7 @@ using Everest.Api.Dashboard;
 using Everest.Api.Employees;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
+using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Tests;
 
@@ -97,5 +98,46 @@ public class DashboardTests(DashboardApiFactory factory) : IClassFixture<Dashboa
         Assert.Equal(0, dashboard.Decisions.LeaveRequests);
         Assert.DoesNotContain(dashboard.Reminders, r => r.Kind == ReminderKind.LeaveRequest);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/dashboard")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Documents_ending_soon_are_counted_and_reminded_within_what_each_user_may_see()
+    {
+        var before = await GetAsync(await factory.AdminAsync());
+        var soon = await DocumentScenario.CompanyContractAsync(
+            factory, "عقد إيجار المكتب", "شركة العقارات", DocumentScenario.Today.AddDays(1));
+        await DocumentScenario.CompanyContractAsync(factory, endsOn: DocumentScenario.Today.AddDays(31));
+        await DocumentScenario.CompanyContractAsync(factory, endsOn: DocumentScenario.Today.AddDays(2), archived: true);
+        await DocumentScenario.EmployeeContractAsync(factory, endsOn: DocumentScenario.Today.AddDays(1));
+
+        var admin = await GetAsync(await factory.AdminAsync());
+        var staff = await GetAsync(await factory.NewUserAsync("Staff"));
+
+        Assert.Equal(before.Documents.Total + 3, admin.Documents.Total);
+        Assert.Equal(before.Documents.EndingSoon + 2, admin.Documents.EndingSoon);
+        Assert.Equal(admin.Documents.Total - 1, staff.Documents.Total);
+        Assert.Equal(admin.Documents.EndingSoon - 1, staff.Documents.EndingSoon);
+        Assert.Equal(2, admin.Reminders.Count(r => r.Kind == ReminderKind.DocumentEnding));
+        var reminder = Assert.Single(staff.Reminders, r => r.Kind == ReminderKind.DocumentEnding);
+        Assert.Equal($"/documents/{soon.Id}", reminder.Link);
+        Assert.Equal(("عقد إيجار المكتب", "شركة العقارات", "1"), (reminder.Data["title"], reminder.Data["party"], reminder.Data["daysLeft"]));
+    }
+
+    [Fact]
+    public async Task An_agency_contract_is_reminded_once()
+    {
+        var scenario = await AgentScenario.CreateAsync(factory);
+        await factory.WithDbAsync(async db =>
+        {
+            var agent = await db.Agents.SingleAsync(a => a.Id == scenario.AgentId);
+            agent.SetContract(new DateOnly(2026, 1, 1), DocumentScenario.Today);
+            return await db.SaveChangesAsync();
+        });
+
+        var reminders = (await GetAsync(await factory.AdminAsync())).Reminders;
+
+        var mine = reminders.Where(r => r.Kind is ReminderKind.ContractEnding or ReminderKind.DocumentEnding)
+            .Where(r => r.Data.GetValueOrDefault("agent") == scenario.AgentName || r.Data.GetValueOrDefault("party") == scenario.AgentName);
+        Assert.Equal(ReminderKind.ContractEnding, Assert.Single(mine).Kind);
     }
 }

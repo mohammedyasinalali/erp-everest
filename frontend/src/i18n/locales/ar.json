@@ -61,10 +61,10 @@
       "away": "{{count}} غايبين اليوم",
       "away_zero": "كلهم بالدوام",
       "away_one": "واحد غايب اليوم",
-      "contracts": "{{count}} عقود قربت تنتهي",
-      "contracts_one": "عقد قرب ينتهي",
-      "contracts_two": "عقدين قربوا ينتهوا",
-      "agentPapers": "أوراق الوكلاء"
+      "ending": "{{count}} مستندات قربت تنتهي",
+      "ending_one": "مستند قرب ينتهي",
+      "ending_two": "مستندين قربوا ينتهوا",
+      "noneEnding": "ما في شي قرب ينتهي"
     },
     "reminders": {
       "title": "إشعارات وتذكيرات",
@@ -75,7 +75,8 @@
         "LeaveRequest": "الموظفين",
         "ReceiptToReview": "الوكلاء",
         "OverdueReceipts": "الوكلاء",
-        "ContractEnding": "المستندات"
+        "ContractEnding": "المستندات",
+        "DocumentEnding": "المستندات"
       }
     },
     "decisions": {
@@ -613,7 +614,8 @@
       "OverdueReceipts": "{{agent}} (وكيل): {{count}} أقساط متأخرة",
       "OverdueReceipts_one": "{{agent}} (وكيل): قسط متأخر من {{oldestDays}} يوم",
       "OverdueReceipts_two": "{{agent}} (وكيل): قسطين متأخرين",
-      "ContractEnding": "عقد {{agent}} بينتهي بعد {{daysLeft}} يوم ({{date}})"
+      "ContractEnding": "عقد {{agent}} بينتهي بعد {{daysLeft}} يوم ({{date}})",
+      "DocumentEnding": "{{document}} بينتهي بتاريخ {{date}}"
     }
   },
   "settings": {

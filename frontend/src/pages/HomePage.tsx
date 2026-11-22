@@ -11,12 +11,12 @@ import { formatMoneyList, type Money } from '../lib/format'
 import { iconFor, messageText, timeAgo } from '../notifications/text'
 import styles from './HomePage.module.css'
 
-type ReminderKind = 'LeaveRequest' | 'ReceiptToReview' | 'OverdueReceipts' | 'ContractEnding'
+type ReminderKind = 'LeaveRequest' | 'ReceiptToReview' | 'OverdueReceipts' | 'ContractEnding' | 'DocumentEnding'
 
 interface Dashboard {
   agents: { active: number; missingReceipts: number; agentsWithMissingReceipts: number }
   employees: { active: number; awayToday: number } | null
-  documents: { agentDocuments: number; contractsEndingSoon: number }
+  documents: { total: number; endingSoon: number }
   decisions: { receiptsToReview: number; leaveRequests: number; dueCommissions: number; commissionsDue: Money[] }
   reminders: { kind: ReminderKind; data: Record<string, string>; at: string | null; link: string; actionId: string | null }[]
 }
@@ -112,15 +112,15 @@ function Departments({ dashboard: d }: { dashboard: Dashboard }) {
           />
         )}
         <DeptBox
-          to="/agents"
+          to="/documents"
           icon="folder"
           label={t('nav.documents')}
-          value={d.documents.agentDocuments}
+          value={d.documents.total}
           note={
-            d.documents.contractsEndingSoon > 0 ? (
-              <span className="pill warn">{t('home.departments.contracts', { count: d.documents.contractsEndingSoon })}</span>
+            d.documents.endingSoon > 0 ? (
+              <span className="pill warn">{t('home.departments.ending', { count: d.documents.endingSoon })}</span>
             ) : (
-              <span className="pill muted">{t('home.departments.agentPapers')}</span>
+              <span className="pill muted">{t('home.departments.noneEnding')}</span>
             )
           }
         />
@@ -203,7 +203,7 @@ function Reminders({ dashboard: d }: { dashboard: Dashboard }) {
                   </button>
                 ) : (
                   <Link to={r.link} className="btn sm">
-                    {r.kind === 'ContractEnding' ? t('home.reminders.open') : t('receipts.view')}
+                    {r.kind === 'ContractEnding' || r.kind === 'DocumentEnding' ? t('home.reminders.open') : t('receipts.view')}
                   </Link>
                 )}
               </li>
