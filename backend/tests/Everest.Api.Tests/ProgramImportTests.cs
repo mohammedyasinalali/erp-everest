@@ -199,4 +199,28 @@ public class ProgramImportTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/programs/template.xlsx")).StatusCode);
     }
+
+    [Fact]
+    public async Task Import_works_when_two_universities_differ_only_by_case()
+    {
+        var staff = await factory.NewUserAsync("Staff");
+        var name = NewName();
+        Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/universities", new { name, country = "Turkey" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/universities", new { name = name.ToUpperInvariant(), country = "Turkey" })).StatusCode);
+
+        var response = await staff.PostAsync("/api/programs/import", Workbook(Row(name)));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = (await response.Content.ReadFromJsonAsync<ImportResult>(ProgramsTests.Json))!;
+        Assert.Equal(1, result.Created);
+    }
+
+    [Fact]
+    public async Task Logos_are_served_with_nosniff()
+    {
+        var staff = await factory.NewUserAsync("Staff");
+        var universityId = await ProgramsTests.UniversityAsync(staff);
+        await staff.PutAsync($"/api/universities/{universityId}/logo", LogoTests.Image(LogoTests.Png));
+        var logo = await staff.GetAsync($"/api/universities/{universityId}/logo");
+        Assert.Equal("nosniff", logo.Headers.GetValues("X-Content-Type-Options").Single());
+    }
 }

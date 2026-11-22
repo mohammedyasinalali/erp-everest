@@ -15,8 +15,8 @@ internal static class LogoEndpoints
     public static void MapLogoEndpoints(this IEndpointRouteBuilder api)
     {
         var agents = api.MapGroup("/agents/{id:guid}/logo").WithTags("Logos").RequireAuthorization(Policies.Staff);
-        agents.MapGet("/", async (Guid id, EverestDbContext db, IFileStorage storage) =>
-            await ServeAsync(await db.Agents.Where(a => a.Id == id).Select(a => a.LogoFileId).SingleOrDefaultAsync(), db, storage));
+        agents.MapGet("/", async (Guid id, EverestDbContext db, IFileStorage storage, HttpContext http) =>
+            await ServeAsync(await db.Agents.Where(a => a.Id == id).Select(a => a.LogoFileId).SingleOrDefaultAsync(), db, storage, http));
         agents.MapPut("/", (Guid id, IFormFile? file, EverestDbContext db, IFileStorage storage) =>
             SetAgentLogoAsync(id, file, db, storage)).DisableAntiforgery();
         agents.MapDelete("/", (Guid id, EverestDbContext db, IFileStorage storage) => SetAgentLogoAsync(id, null, db, storage, remove: true));
@@ -24,13 +24,13 @@ internal static class LogoEndpoints
         api.MapGet("/portal/logo", async (HttpContext http, EverestDbContext db, IFileStorage storage) =>
         {
             var agentId = http.User.AgentId();
-            return await ServeAsync(await db.Agents.Where(a => a.Id == agentId).Select(a => a.LogoFileId).SingleOrDefaultAsync(), db, storage);
+            return await ServeAsync(await db.Agents.Where(a => a.Id == agentId).Select(a => a.LogoFileId).SingleOrDefaultAsync(), db, storage, http);
         }).WithTags("Logos").RequireAuthorization(Policies.Agent);
 
         var universities = api.MapGroup("/universities/{id:guid}/logo").WithTags("Logos");
         // Any signed-in user: agents see university logos in the catalog.
-        universities.MapGet("/", async (Guid id, EverestDbContext db, IFileStorage storage) =>
-            await ServeAsync(await db.Universities.Where(u => u.Id == id).Select(u => u.LogoFileId).SingleOrDefaultAsync(), db, storage));
+        universities.MapGet("/", async (Guid id, EverestDbContext db, IFileStorage storage, HttpContext http) =>
+            await ServeAsync(await db.Universities.Where(u => u.Id == id).Select(u => u.LogoFileId).SingleOrDefaultAsync(), db, storage, http));
         universities.MapPut("/", (Guid id, IFormFile? file, EverestDbContext db, IFileStorage storage) =>
             SetUniversityLogoAsync(id, file, db, storage)).DisableAntiforgery().RequireAuthorization(Policies.Staff);
         universities.MapDelete("/", (Guid id, EverestDbContext db, IFileStorage storage) =>
@@ -57,8 +57,10 @@ internal static class LogoEndpoints
         return copy.ToArray();
     }
 
-    private static async Task<Results<FileStreamHttpResult, NotFound>> ServeAsync(Guid? fileId, EverestDbContext db, IFileStorage storage)
+    private static async Task<Results<FileStreamHttpResult, NotFound>> ServeAsync(
+        Guid? fileId, EverestDbContext db, IFileStorage storage, HttpContext http)
     {
+        http.Response.Headers.XContentTypeOptions = "nosniff";
         var file = fileId is null ? null : await db.StoredFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Id == fileId);
         var stream = file is null ? null : await storage.OpenReadAsync(file.StorageKey);
         return stream is null ? TypedResults.NotFound() : TypedResults.File(stream, file!.ContentType);

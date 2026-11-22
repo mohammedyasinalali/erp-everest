@@ -57,13 +57,16 @@ internal static class ImportEndpoints
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var universities = await db.Universities.ToDictionaryAsync(u => u.Name.ToLower());
+        // Names are unique only case-sensitively, so "Uni" and "UNI" can both exist: prefer an exact match.
+        var all = await db.Universities.ToListAsync();
+        var universities = all.GroupBy(u => u.Name.ToLowerInvariant()).ToDictionary(g => g.Key, g => g.First());
         var created = 0;
         var updated = 0;
         foreach (var (row, existing) in plan!.Writes)
         {
             var key = row.University.ToLowerInvariant();
-            if (!universities.TryGetValue(key, out var university))
+            var university = all.FirstOrDefault(u => u.Name == row.University) ?? universities.GetValueOrDefault(key);
+            if (university is null)
             {
                 university = new University(row.University, row.Country!, row.City);
                 db.Universities.Add(university);
@@ -143,7 +146,8 @@ internal static class ImportEndpoints
             }
 
             seen[key] = row.RowNumber;
-            var university = universities.FirstOrDefault(u => string.Equals(u.Name, row.University, StringComparison.OrdinalIgnoreCase));
+            var university = universities.FirstOrDefault(u => u.Name == row.University)
+                ?? universities.FirstOrDefault(u => string.Equals(u.Name, row.University, StringComparison.OrdinalIgnoreCase));
             if (university is null)
             {
                 if (row.Country is null)
