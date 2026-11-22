@@ -82,7 +82,7 @@ internal static class AgentViews
 
     /// <summary>Stores the file and records the document. Returns an error message instead when the upload is invalid.</summary>
     public static async Task<(AgentDocumentRow? Row, string? Error)> UploadDocumentAsync(
-        EverestDbContext db, IFileStorage storage, Agent agent, AgentDocumentType type, string? title, IFormFile? file)
+        EverestDbContext db, IFileStorage storage, Agent agent, AgentDocumentType type, string? title, IFormFile? file, Guid uploadedById)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -95,7 +95,7 @@ internal static class AgentViews
             return (null, error);
         }
 
-        var document = new AgentDocument(agent, type, title, stored.File!);
+        var document = new AgentDocument(agent, type, title, stored.File!, uploadedById);
         db.AgentDocuments.Add(document);
         try
         {

@@ -158,7 +158,7 @@ internal static class PortalEndpoints
         }
 
         var agent = await db.Agents.SingleAsync(a => a.Id == http.User.AgentId());
-        var (row, error) = await AgentViews.UploadDocumentAsync(db, storage, agent, type, title, file);
+        var (row, error) = await AgentViews.UploadDocumentAsync(db, storage, agent, type, title, file, http.User.UserId());
         return row is null
             ? Problems.Validation(error!.StartsWith("Title") ? "title" : "file", error)
             : TypedResults.Created("/api/portal/documents", row);
