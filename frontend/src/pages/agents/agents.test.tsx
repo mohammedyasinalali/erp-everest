@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentListItem, AgentProfile, AgentsSummary, InstallmentRow } from '../../agents/types'
 import { admin, json, mockApi, renderApp, type Route } from '../../test/utils'
@@ -283,5 +283,59 @@ describe('Agent profile', () => {
     mockApi({ signedIn: admin, routes: agentRoutes([]) })
     await renderApp('/agents/missing')
     expect(await screen.findByRole('heading', { name: 'الصفحة مو موجودة' })).toBeInTheDocument()
+  })
+})
+
+describe('Agent logo', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function logoRoutes(calls: { url: string; method: string; file?: unknown }[]): Route {
+    return (url, method, init) => {
+      if (!url.endsWith('/logo') || method === 'GET') return undefined
+      calls.push({ url, method, file: init?.body instanceof FormData ? init.body.get('file') : undefined })
+      return new Response(null, { status: 204 })
+    }
+  }
+
+  it('agent form uploads a logo after saving', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:logo')
+    const calls: { url: string; method: string; file?: unknown }[] = []
+    mockApi({ signedIn: admin, routes: agentRoutes([], [logoRoutes(calls)]) })
+    await renderApp('/agents/ahmad')
+    const edit = await screen.findByRole('button', { name: 'تعديل' })
+    await act(async () => fireEvent.click(edit))
+    const dialog = screen.getByRole('dialog', { name: 'تعديل بيانات الوكيل' })
+    const png = new File(['png'], 'logo.png', { type: 'image/png' })
+    fireEvent.change(within(dialog).getByLabelText('اللوغو'), { target: { files: [png] } })
+    expect(within(dialog).getByRole('img', { name: 'اللوغو' })).toHaveAttribute('src', 'blob:logo')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    await waitFor(() => expect(calls).toEqual([{ url: '/api/agents/ahmad/logo', method: 'PUT', file: png }]))
+  })
+
+  it('refuses a logo that is too big or not an image', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents/ahmad')
+    const edit = await screen.findByRole('button', { name: 'تعديل' })
+    await act(async () => fireEvent.click(edit))
+    const dialog = screen.getByRole('dialog', { name: 'تعديل بيانات الوكيل' })
+    fireEvent.change(within(dialog).getByLabelText('اللوغو'), { target: { files: [new File(['%PDF'], 'x.pdf', { type: 'application/pdf' })] } })
+    expect(within(dialog).getByText(/PNG أو JPG أو WebP/)).toBeInTheDocument()
+  })
+
+  it('removes the logo', async () => {
+    const calls: { url: string; method: string; file?: unknown }[] = []
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes([], [logoRoutes(calls), (url) => (url.endsWith('/agents/ahmad') ? json({ ...profile, hasLogo: true }) : undefined)]),
+    })
+    await renderApp('/agents/ahmad')
+    const edit = await screen.findByRole('button', { name: 'تعديل' })
+    await act(async () => fireEvent.click(edit))
+    const dialog = screen.getByRole('dialog', { name: 'تعديل بيانات الوكيل' })
+    expect(within(dialog).getByRole('img', { name: 'اللوغو' })).toHaveAttribute('src', '/api/agents/ahmad/logo')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'شيل اللوغو' }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls).toEqual([{ url: '/api/agents/ahmad/logo', method: 'DELETE', file: undefined }]))
   })
 })

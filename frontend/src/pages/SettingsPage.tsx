@@ -1,7 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAddHoliday, useCalendar, useDeleteHoliday, useSetWeekend, weekDays, type DayOfWeek } from '../calendar/api'
 import Dialog from '../components/Dialog'
+import LogoField from '../components/LogoField'
+import { saveLogo, type LogoChange } from '../lib/logos'
 import QueryState from '../components/QueryState'
 import { ApiError } from '../lib/api'
 import { formatDate, todayIso } from '../lib/format'
@@ -290,6 +293,9 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
   const [city, setCity] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [shown, setShown] = useState<University | 'new' | null>(null)
+  const [logo, setLogo] = useState<LogoChange>({ kind: 'keep' })
+  const [savingLogo, setSavingLogo] = useState(false)
+  const client = useQueryClient()
 
   if (university !== shown) {
     setShown(university)
@@ -298,6 +304,7 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
       setCountry(existing?.country ?? '')
       setCity(existing?.city ?? '')
       setError(null)
+      setLogo({ kind: 'keep' })
     }
   }
 
@@ -306,7 +313,18 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
     save.mutate(
       { name: name.trim(), country: country.trim(), city: city.trim() || null },
       {
-        onSuccess: onClose,
+        onSuccess: async (saved) => {
+          setSavingLogo(true)
+          try {
+            await saveLogo(`/universities/${saved.id}/logo`, logo)
+            if (logo.kind !== 'keep') await client.invalidateQueries({ queryKey: ['universities'] })
+            onClose()
+          } catch {
+            setError(t('logo.saveError'))
+          } finally {
+            setSavingLogo(false)
+          }
+        },
         onError: (err) =>
           setError(err instanceof ApiError && err.code === 'duplicate_name' ? t('settings.universities.duplicate') : t('common.saveError')),
       },
@@ -318,7 +336,7 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
       open={university !== null}
       title={existing ? t('settings.universities.editTitle') : t('settings.universities.add')}
       submitLabel={t('common.save')}
-      submitting={save.isPending}
+      submitting={save.isPending || savingLogo}
       onSubmit={submit}
       onClose={onClose}
     >
@@ -341,6 +359,7 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
           <input maxLength={100} value={city} onChange={(e) => setCity(e.target.value)} />
         </label>
       </div>
+      <LogoField currentUrl={existing?.hasLogo ? `/api/universities/${existing.id}/logo` : null} change={logo} onChange={setLogo} />
     </Dialog>
   )
 }

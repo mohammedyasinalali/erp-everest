@@ -1,8 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSaveAgent } from '../../agents/api'
+import { agentKeys, useSaveAgent } from '../../agents/api'
 import type { AgentProfile, SaveAgentRequest } from '../../agents/types'
 import Dialog from '../../components/Dialog'
+import LogoField from '../../components/LogoField'
+import { saveLogo, type LogoChange } from '../../lib/logos'
 import { ApiError } from '../../lib/api'
 
 function emptyForm(agent?: AgentProfile): Record<keyof SaveAgentRequest, string> {
@@ -35,6 +38,9 @@ export default function AgentFormDialog({
   const [form, setForm] = useState(() => emptyForm(agent))
   const [wasOpen, setWasOpen] = useState(open)
   const [error, setError] = useState<string | null>(null)
+  const [logo, setLogo] = useState<LogoChange>({ kind: 'keep' })
+  const [savingLogo, setSavingLogo] = useState(false)
+  const client = useQueryClient()
 
   // Reset the form each time the dialog opens.
   if (open !== wasOpen) {
@@ -42,6 +48,7 @@ export default function AgentFormDialog({
     if (open) {
       setForm(emptyForm(agent))
       setError(null)
+      setLogo({ kind: 'keep' })
     }
   }
 
@@ -66,7 +73,19 @@ export default function AgentFormDialog({
         notes: orNull(form.notes),
       },
       {
-        onSuccess: onSaved,
+        // The logo needs the agent's id, so it's saved once the agent is.
+        onSuccess: async (saved) => {
+          setSavingLogo(true)
+          try {
+            await saveLogo(`/agents/${saved.id}/logo`, logo)
+            if (logo.kind !== 'keep') await client.invalidateQueries({ queryKey: agentKeys.all })
+            onSaved(saved)
+          } catch {
+            setError(t('logo.saveError'))
+          } finally {
+            setSavingLogo(false)
+          }
+        },
         onError: (err) =>
           setError(err instanceof ApiError && err.status === 400 ? t('agents.form.invalid') : t('common.saveError')),
       },
@@ -78,7 +97,7 @@ export default function AgentFormDialog({
       open={open}
       title={agent ? t('agents.form.editTitle') : t('agents.form.addTitle')}
       submitLabel={t('common.save')}
-      submitting={save.isPending}
+      submitting={save.isPending || savingLogo}
       onSubmit={submit}
       onClose={onClose}
     >
@@ -121,6 +140,7 @@ export default function AgentFormDialog({
           <input type="date" value={form.contractEndsOn} onChange={set('contractEndsOn')} />
         </label>
       </div>
+      <LogoField currentUrl={agent?.hasLogo ? `/api/agents/${agent.id}/logo` : null} change={logo} onChange={setLogo} />
       <label className="field">
         <span>{t('agents.form.notes')}</span>
         <textarea maxLength={4000} value={form.notes} onChange={set('notes')} />

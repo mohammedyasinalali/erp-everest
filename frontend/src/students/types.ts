@@ -85,4 +85,5 @@ export interface University {
   country: string
   city: string | null
   students: number
+  hasLogo?: boolean
 }

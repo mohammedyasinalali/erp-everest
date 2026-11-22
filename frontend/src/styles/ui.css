@@ -874,3 +874,66 @@ dialog.modal footer {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.program-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.field.checks {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding-top: 26px;
+}
+
+.field.checks label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.field.checks input {
+  width: auto;
+  min-height: 0;
+}
+
+.danger-text {
+  color: #b5400c;
+}
+
+.import-preview {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.logo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.logo-row img {
+  height: 48px;
+  max-width: 160px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px;
+  background: var(--white);
+}
+
+.logo-empty {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.logo-field input[type='file'] {
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  width: auto;
+  max-width: 100%;
+}

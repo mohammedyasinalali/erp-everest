@@ -797,6 +797,60 @@
       "withoutThesis": "Tezsiz",
       "both": "Hepsi",
       "priceInvalid": "\"En az\", \"En çok\"tan küçük olmalı ve negatif olmamalı."
+    },
+    "editNamed": "{{name}} düzenle",
+    "deleteNamed": "{{name}} sil",
+    "deleteTitle": "{{name}} silinsin mi?",
+    "form": {
+      "addTitle": "Program ekle",
+      "editTitle": "Programı düzenle",
+      "languageNote": "Dil notu (isteğe bağlı)",
+      "feesSection": "Ücretler",
+      "detailsSection": "Ayrıntılar",
+      "annualFee": "Yıllık ücret",
+      "feesNote": "Ücret notu (isteğe bağlı)",
+      "duration": "Süre, yıl (isteğe bağlı)",
+      "academicYear": "Akademik yıl (isteğe bağlı)",
+      "notes": "İç notlar (acenteler görmez)",
+      "feeRequired": "Yıllık ücreti girin (sıfırdan büyük).",
+      "feeInvalid": "Bir ücret geçerli bir sayı değil (en fazla iki ondalık).",
+      "advanceTooHigh": "Peşin ödeme fiyatı ücretten fazla olamaz.",
+      "durationInvalid": "Süre 0,5 ile 10 yıl arasında olmalı.",
+      "duplicate": "Bu program bu üniversite, derece ve dilde zaten var."
+    },
+    "import": {
+      "open": "Excel içe aktar",
+      "title": "Excel'den içe aktar",
+      "explain": "Ücretleri şablona girip yükleyin. Yeni programlar eklenir, mevcutlar güncellenir; hiçbir şey silinmez.",
+      "template": "Şablonu indir",
+      "file": "Excel dosyası",
+      "summary": "Yeni: {{new}} · Güncellenecek: {{updated}} · Değişmeyen: {{unchanged}} · Hata: {{errors}}",
+      "newUniversities": "Yeni üniversiteler eklenecek: {{names}}",
+      "row": "Satır",
+      "what": "Ne olacak",
+      "details": "Ayrıntılar",
+      "apply": "Uygula ({{count}})",
+      "done": "İçe aktarma bitti: {{created}} eklendi, {{updated}} güncellendi, hatalı {{skipped}} satır atlandı.",
+      "actions": {
+        "new": "Yeni",
+        "update": "Güncelleme",
+        "unchanged": "Değişmedi",
+        "error": "Hata"
+      },
+      "errors": {
+        "bad_file": "Dosya şablondaki gibi bir Excel dosyası değil. Şablonu indirip doldurun.",
+        "too_big": "Dosya 5 MB'tan büyük.",
+        "too_many_rows": "Dosyada 5000'den fazla satır var. İkiye bölün."
+      }
     }
+  },
+  "logo": {
+    "label": "Logo",
+    "none": "Logo yok",
+    "remove": "Logoyu kaldır",
+    "hint": "PNG, JPG veya WebP, en fazla 1 MB. PDF'lerde görünür.",
+    "type": "Logo PNG, JPG veya WebP olmalı.",
+    "tooBig": "Logo 1 MB'tan büyük.",
+    "saveError": "Bilgiler kaydedildi ama logo kaydedilemedi. Tekrar deneyin."
   }
 }

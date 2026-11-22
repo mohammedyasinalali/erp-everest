@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import Dialog from '../../components/Dialog'
+import { useDeleteProgram } from '../../programs/api'
+import ProgramsCatalog from '../../programs/ProgramsCatalog'
+import type { ProgramRow } from '../../programs/types'
+import type { ImportResult } from '../../programs/api'
+import ImportDialog from './ImportDialog'
+import ProgramFormDialog from './ProgramFormDialog'
+
+/** Staff keep the fees catalog: add, edit, delete, import from Excel; and download PDFs like agents. */
+export default function ProgramsPage() {
+  const { t } = useTranslation()
+  const [editing, setEditing] = useState<ProgramRow | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<ProgramRow | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [done, setDone] = useState<ImportResult | null>(null)
+  const remove = useDeleteProgram()
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{t('nav.programs')}</h1>
+          <p>{t('programs.staffSubtitle')}</p>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => setImporting(true)}>
+            {t('programs.import.open')}
+          </button>
+          <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+            + {t('programs.form.addTitle')}
+          </button>
+        </div>
+      </div>
+
+      {done && (
+        <p className="notice" role="status">
+          {t('programs.import.done', { created: done.created, updated: done.updated, skipped: done.skipped })}
+        </p>
+      )}
+
+      <ProgramsCatalog
+        rowActions={(row) => (
+          <span className="program-actions">
+            <button type="button" className="btn sm" aria-label={t('programs.editNamed', { name: row.name })} onClick={() => setEditing(row)}>
+              {t('common.edit')}
+            </button>
+            <button type="button" className="btn sm danger" aria-label={t('programs.deleteNamed', { name: row.name })} onClick={() => setDeleting(row)}>
+              {t('common.delete')}
+            </button>
+          </span>
+        )}
+      />
+
+      <ProgramFormDialog open={editing !== null} program={editing === 'new' || editing === null ? undefined : editing} onClose={() => setEditing(null)} />
+      <ImportDialog
+        open={importing}
+        onClose={() => setImporting(false)}
+        onDone={(result) => {
+          setImporting(false)
+          setDone(result)
+        }}
+      />
+      <Dialog
+        open={deleting !== null}
+        title={t('programs.deleteTitle', { name: deleting?.name ?? '' })}
+        subtitle={t('students.confirm.cannotUndo')}
+        submitLabel={t('common.delete')}
+        submitting={remove.isPending}
+        danger
+        onClose={() => setDeleting(null)}
+        onSubmit={() => deleting && remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })}
+      />
+    </>
+  )
+}

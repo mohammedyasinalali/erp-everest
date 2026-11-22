@@ -834,6 +834,60 @@
       "withoutThesis": "Non-thesis",
       "both": "Both",
       "priceInvalid": "\"From\" must be lower than \"To\", and not negative."
+    },
+    "editNamed": "Edit {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "deleteTitle": "Delete {{name}}?",
+    "form": {
+      "addTitle": "Add program",
+      "editTitle": "Edit program",
+      "languageNote": "Language note (optional)",
+      "feesSection": "Fees",
+      "detailsSection": "Details",
+      "annualFee": "Fees per year",
+      "feesNote": "Fees note (optional)",
+      "duration": "Duration in years (optional)",
+      "academicYear": "Academic year (optional)",
+      "notes": "Internal notes (agents never see them)",
+      "feeRequired": "Enter the fees per year (more than zero).",
+      "feeInvalid": "A fee is not a valid number (at most two decimals).",
+      "advanceTooHigh": "The advance payment price can't be more than the fees.",
+      "durationInvalid": "Duration must be between 0.5 and 10 years.",
+      "duplicate": "This program is already in the catalog for this university, degree and language."
+    },
+    "import": {
+      "open": "Import Excel",
+      "title": "Import from Excel",
+      "explain": "Fill in the fees in the template and upload it. New programs are added and existing ones updated; nothing is deleted.",
+      "template": "Download the template",
+      "file": "Excel file",
+      "summary": "New: {{new}} · Updated: {{updated}} · Unchanged: {{unchanged}} · Errors: {{errors}}",
+      "newUniversities": "New universities will be added: {{names}}",
+      "row": "Row",
+      "what": "What happens",
+      "details": "Details",
+      "apply": "Apply ({{count}})",
+      "done": "Import finished: {{created}} added, {{updated}} updated, {{skipped}} rows with errors skipped.",
+      "actions": {
+        "new": "New",
+        "update": "Update",
+        "unchanged": "Unchanged",
+        "error": "Error"
+      },
+      "errors": {
+        "bad_file": "The file isn't an Excel file in the template. Download the template and fill it in.",
+        "too_big": "The file is larger than 5 MB.",
+        "too_many_rows": "The file has more than 5000 rows. Split it in two."
+      }
     }
+  },
+  "logo": {
+    "label": "Logo",
+    "none": "No logo",
+    "remove": "Remove logo",
+    "hint": "PNG, JPG or WebP, up to 1 MB. Shown on the PDFs.",
+    "type": "The logo must be a PNG, JPG or WebP image.",
+    "tooBig": "The logo is larger than 1 MB.",
+    "saveError": "The details were saved but the logo wasn't. Try again."
   }
 }
