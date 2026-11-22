@@ -1,6 +1,6 @@
 # University fees catalog — design
 
-Status: draft for approval · 2026-11-22
+Status: for approval · 2026-11-22
 
 ## Why
 
@@ -54,6 +54,9 @@ filter, and **download a PDF of the filtered list** to send to the student.
 ## Data
 
 Reference: the sample PDF the company uses today (another provider's "Programs" export, 2026-11-22).
+
+`agents` gains an optional **logo** (same rules), set by staff in the add/edit agent form. It
+brands the PDFs that agent downloads (see PDF).
 
 `universities` gains an optional **logo** (image upload, PNG/JPG/WebP/SVG ≤ 1 MB, stored like other
 files), set from Settings → Universities.
@@ -109,8 +112,12 @@ Agents see "quota full" programs with a red pill; the status filter starts at "a
 (`Content-Disposition: attachment; filename="everest-programs-2026-11-22.pdf"`). Laid out like the
 reference PDF, A4 portrait:
 
-- Header: Everest logo and name; company email and phone (from configuration, `Company:Email`,
-  `Company:Phone`); date.
+- Header, depending on who downloads:
+  - **An agent:** the agent's logo (or the Everest logo if the agent has none), the agent's name,
+    phone and email, and the date. Students receive the file from the agent, so it carries the
+    agent's contact details.
+  - **Staff:** the Everest logo and name, company email and phone (from configuration,
+    `Company:Email`, `Company:Phone`), and the date.
 - One row per program, numbered: university logo, university name, program title with the fee
   block (fees per year, advance payment, prep school, deposit, fees note; "N/A" when unset),
   information (language, degree, faculty), location (country, city), status pill
@@ -118,7 +125,8 @@ reference PDF, A4 portrait:
 - Arabic is right-to-left; English and Turkish left-to-right.
 - At most 1,000 rows; above that the API answers 400 with code `too_many_rows` and the page asks
   the user to narrow the filters.
-- Generated on the server with **QuestPDF** (handles Arabic shaping and RTL). Font bundled in the
+- Generated on the server with **QuestPDF** under its free Community licence (the company's
+  yearly revenue is under $1M; confirmed 2026-11-22). It handles Arabic shaping and RTL. Font bundled in the
   repo (IBM Plex Sans Arabic, OFL licence), so output is the same in Docker.
 
 ## Excel import
@@ -152,10 +160,22 @@ reference PDF, A4 portrait:
   university, major, country, city, status), chips showing active filters, the list (same
   blocks as the PDF), paging, and "Download PDF".
 - **Portal → "دفعات طلابي"**: the current installments page, renamed.
+- **Staff → agent form**: logo upload with preview and "remove".
 - **Staff → "البرامج والأقساط"** under Management: the same list and filters plus add / edit /
   delete, "Download template", "Import Excel" (upload → preview table with new/updated/errors →
   "Apply").
 - Arabic, English, Turkish translations; works on a 375 px phone.
+
+## Calls made without asking (check these)
+
+- Every row is a program; the same major in two languages is two programs.
+- The price filter works in one chosen currency at a time.
+- Import never deletes; it adds and updates, shows errors before saving, and creates unknown
+  universities.
+- The PDF is capped at 1,000 rows.
+- The portal page that exists today becomes "دفعات طلابي"; the new one is "أقساط الجامعات".
+- Agent logos are set by staff; agents can't change their own logo yet.
+- PDF language follows the language the user has the app in.
 
 ## Left to the builder
 
