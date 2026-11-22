@@ -62,7 +62,7 @@ internal static class DocumentScenario
         {
             var db = services.GetRequiredService<EverestDbContext>();
             var suffix = Guid.NewGuid().ToString("N")[..8];
-            var user = await db.Users.Select(u => u.Id).FirstAsync();
+            var user = await db.Users.Where(u => u.Email == ApiFactory.AdminEmail).Select(u => u.Id).SingleAsync();
             var document = create(title ?? $"عقد {suffix}", suffix);
             var version = document.AddVersion(new DateOnly(2025, 1, 1), endsOn, await FileAsync(services), user);
             if (archived)

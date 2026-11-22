@@ -1,0 +1,143 @@
+using Everest.Api.Agents;
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Domain.Agents;
+using Everest.Domain.Documents;
+using Everest.Infrastructure.Identity;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Documents;
+
+/// <summary>All company documents: its own, and the agents' papers.</summary>
+internal static class DocumentEndpoints
+{
+    private const int PageSize = 24;
+    private const int MaxPage = 100_000;
+
+    public static void MapDocumentEndpoints(this IEndpointRouteBuilder api)
+    {
+        var documents = api.MapGroup("/documents").WithTags("Documents").RequireAuthorization(Policies.Staff);
+        documents.MapGet("/", ListAsync);
+        documents.MapGet("/parties", PartiesAsync);
+        documents.MapGet("/{id:guid}", GetAsync);
+        documents.MapGet("/agent/{id:guid}", GetAgentPaperAsync);
+    }
+
+    private static async Task<Ok<DocumentPage>> ListAsync(
+        HttpContext http, EverestDbContext db, CompanyClock clock, DocumentCategory? category = null,
+        DocumentState? state = null, string? search = null, bool archived = false, int page = 1)
+    {
+        var today = clock.Today;
+        page = Math.Clamp(page, 1, MaxPage);
+        var showArchived = archived && http.User.IsInRole(Roles.Admin);
+
+        var rows = db.DocumentIndex
+            .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
+            .Where(r => showArchived ? r.ArchivedAt != null : r.ArchivedAt == null)
+            .Matching(search)
+            .InState(state, today);
+        if (category is { } wanted)
+        {
+            rows = rows.Where(r => r.Category == wanted);
+        }
+
+        // Asking for archived documents without being an admin finds nothing, rather than the normal list.
+        if (archived && !showArchived)
+        {
+            return TypedResults.Ok(new DocumentPage([], 0, page, PageSize));
+        }
+
+        var total = await rows.CountAsync();
+        var items = await rows.MostUrgentFirst(today).Skip((page - 1) * PageSize).Take(PageSize).ToListAsync();
+        return TypedResults.Ok(new DocumentPage(items.Select(r => r.ToItem(today)).ToList(), total, page, PageSize));
+    }
+
+    private static async Task<Results<Ok<List<PartyOption>>, NotFound>> PartiesAsync(
+        DocumentCategory category, HttpContext http, EverestDbContext db)
+    {
+        switch (category)
+        {
+            case DocumentCategory.Agent:
+                return TypedResults.Ok(await db.Agents.OrderBy(a => a.FullName)
+                    .Select(a => new PartyOption(a.Id, a.FullName)).ToListAsync());
+            case DocumentCategory.University:
+                return TypedResults.Ok(await db.Universities.OrderBy(u => u.Name)
+                    .Select(u => new PartyOption(u.Id, u.Name)).ToListAsync());
+            case DocumentCategory.Employee:
+                return await HrHandler.IsHrAsync(db, http.User)
+                    ? TypedResults.Ok(await db.Employees.OrderBy(e => e.FullName)
+                        .Select(e => new PartyOption(e.Id, e.FullName)).ToListAsync())
+                    : TypedResults.NotFound();
+            default:
+                return TypedResults.Ok(new List<PartyOption>());
+        }
+    }
+
+    private static async Task<Results<Ok<DocumentDetails>, NotFound>> GetAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var details = await FindAsync(id, http, db, clock);
+        return details is null ? TypedResults.NotFound() : TypedResults.Ok(details);
+    }
+
+    private static async Task<DocumentDetails?> FindAsync(Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var row = await db.DocumentIndex
+            .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
+            .SingleOrDefaultAsync(r => r.Source == DocumentIndexRow.DocumentSource && r.Id == id);
+        if (row is null || (row.ArchivedAt is not null && !http.User.IsInRole(Roles.Admin)))
+        {
+            return null;
+        }
+
+        var document = await db.Documents.AsNoTracking()
+            .Include(d => d.Versions).ThenInclude(v => v.File)
+            .SingleAsync(d => d.Id == id);
+        var current = document.Current;
+        return new DocumentDetails(
+            row.ToItem(clock.Today),
+            document.EmployeeId ?? document.UniversityId,
+            null,
+            AgentViews.ToDto(current.File),
+            await NameAsync(db, current.UploadedById),
+            current.CreatedAt,
+            document.Versions.Where(v => v != current).OrderByDescending(v => v.Number)
+                .Select(v => new DocumentVersionRow(AgentViews.ToDto(v.File), v.StartsOn, v.EndsOn, v.CreatedAt)).ToList(),
+            document.IsArchived,
+            document.ArchiveReason);
+    }
+
+    private static async Task<Results<Ok<DocumentDetails>, NotFound>> GetAgentPaperAsync(
+        Guid id, EverestDbContext db, CompanyClock clock)
+    {
+        var row = await db.DocumentIndex.SingleOrDefaultAsync(r => r.Source == DocumentIndexRow.AgentSource && r.Id == id);
+        if (row is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var paper = await db.AgentDocuments.AsNoTracking().Include(d => d.File).SingleAsync(d => d.Id == id);
+        var standsAlone = paper.Type is AgentDocumentType.PayoutReceipt or AgentDocumentType.Other;
+        var old = standsAlone
+            ? []
+            : await db.AgentDocuments.AsNoTracking().Include(d => d.File)
+                .Where(d => d.AgentId == paper.AgentId && d.Type == paper.Type && d.Id != id)
+                .OrderByDescending(d => d.CreatedAt).ThenByDescending(d => d.Id)
+                .ToListAsync();
+        return TypedResults.Ok(new DocumentDetails(
+            row.ToItem(clock.Today),
+            paper.AgentId,
+            paper.Type,
+            AgentViews.ToDto(paper.File),
+            await NameAsync(db, paper.UploadedById),
+            paper.CreatedAt,
+            old.Select(d => new DocumentVersionRow(AgentViews.ToDto(d.File), null, null, d.CreatedAt)).ToList(),
+            false,
+            null));
+    }
+
+    private static async Task<string?> NameAsync(EverestDbContext db, Guid? userId) =>
+        userId is null ? null : await db.Users.Where(u => u.Id == userId).Select(u => u.FullName).SingleOrDefaultAsync();
+}
