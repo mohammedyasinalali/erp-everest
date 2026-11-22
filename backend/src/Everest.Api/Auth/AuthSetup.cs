@@ -65,6 +65,9 @@ internal static class AuthSetup
             .AddPolicy(Policies.Admin, p => p.RequireRole(Roles.Admin))
             .AddPolicy(Policies.Staff, p => p.RequireRole(Roles.Admin, Roles.Staff))
             .AddPolicy(Policies.Agent, p => p.RequireRole(Roles.Agent).RequireClaim(EverestClaims.AgentId))
+            .AddPolicy(Policies.StaffOrAgent, p => p.RequireAssertion(c =>
+                c.User.IsInRole(Roles.Admin) || c.User.IsInRole(Roles.Staff)
+                || (c.User.IsInRole(Roles.Agent) && c.User.HasClaim(x => x.Type == EverestClaims.AgentId))))
             .AddPolicy(Policies.Hr, p => p.AddRequirements(new HrRequirement()))
             // Every endpoint needs a signed-in user unless it opts out with AllowAnonymous.
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

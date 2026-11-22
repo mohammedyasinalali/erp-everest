@@ -11,6 +11,9 @@ public static class Policies
 
     public const string Agent = "agent";
 
+    /// <summary>Company staff or an agent (e.g. the fees catalog).</summary>
+    public const string StaffOrAgent = "staff-or-agent";
+
     /// <summary>Admins and Human Resources staff (see <see cref="HrRequirement"/>).</summary>
     public const string Hr = "hr";
 }
