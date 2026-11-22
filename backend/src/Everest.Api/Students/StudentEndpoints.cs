@@ -481,7 +481,8 @@ internal static class StudentEndpoints
             .OrderBy(u => u.Name)
             .Select(u => new UniversityRow(
                 u.Id, u.Name, u.Country, u.City,
-                db.Enrollments.Where(e => e.UniversityId == u.Id).Select(e => e.StudentId).Distinct().Count()))
+                db.Enrollments.Where(e => e.UniversityId == u.Id).Select(e => e.StudentId).Distinct().Count(),
+                u.LogoFileId != null))
             .ToListAsync());
 
     private static async Task<Results<Created<UniversityRow>, ProblemHttpResult>> CreateUniversityAsync(
@@ -514,7 +515,8 @@ internal static class StudentEndpoints
         }
 
         var students = await db.Enrollments.Where(e => e.UniversityId == id).Select(e => e.StudentId).Distinct().CountAsync();
-        return TypedResults.Ok(new UniversityRow(university.Id, university.Name, university.Country, university.City, students));
+        return TypedResults.Ok(new UniversityRow(
+            university.Id, university.Name, university.Country, university.City, students, university.LogoFileId is not null));
     }
 
     private static async Task<ProblemHttpResult?> SaveUniqueNameAsync(EverestDbContext db)
