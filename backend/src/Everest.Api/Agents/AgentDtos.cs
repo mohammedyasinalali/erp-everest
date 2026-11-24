@@ -52,7 +52,8 @@ public record AgentProfile(
     List<MoneyDto> CommissionsDue,
     int InstallmentCount,
     int DocumentCount,
-    int CommissionCount);
+    int CommissionCount,
+    bool HasLogo = false);
 
 public record SaveAgentRequest(
     [Required, MaxLength(200)] string FullName,

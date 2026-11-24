@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../test/utils'
 
@@ -103,5 +103,33 @@ describe('Settings: universities', () => {
     expect(calls).toEqual([
       { url: '/api/universities', method: 'POST', body: { name: 'Özyeğin University', country: 'تركيا', city: null } },
     ])
+  })
+})
+
+describe('Settings: university logo', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('university dialog uploads a logo', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:logo')
+    const calls: { url: string; method: string }[] = []
+    mockApi({
+      signedIn: staff,
+      routes: [
+        (url, method) => {
+          if (method === 'GET') return undefined
+          calls.push({ url, method })
+          return url.endsWith('/logo') ? new Response(null, { status: 204 }) : json({ id: 'u1', name: 'Medipol', country: 'تركيا', city: null, students: 3, hasLogo: false })
+        },
+        (url) => (url.endsWith('/api/universities') ? json([{ id: 'u1', name: 'Medipol', country: 'تركيا', city: null, students: 3, hasLogo: false }]) : undefined),
+      ],
+    })
+    await renderApp('/settings')
+    const card = (await screen.findByRole('heading', { name: 'الجامعات' })).closest('section')!
+    const edit = await within(card).findByRole('button', { name: 'تعديل Medipol' })
+    await act(async () => fireEvent.click(edit))
+    const dialog = screen.getByRole('dialog', { name: 'تعديل الجامعة' })
+    fireEvent.change(within(dialog).getByLabelText('اللوغو'), { target: { files: [new File(['png'], 'u.png', { type: 'image/png' })] } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['PUT /api/universities/u1', 'PUT /api/universities/u1/logo']))
   })
 })

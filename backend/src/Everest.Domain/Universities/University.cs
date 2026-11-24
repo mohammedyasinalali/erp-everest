@@ -1,4 +1,5 @@
 using Everest.Domain.Common;
+using Everest.Domain.Files;
 
 namespace Everest.Domain.Universities;
 
@@ -9,6 +10,11 @@ public class University : Entity
     public string Country { get; private set; } = null!;
 
     public string? City { get; private set; }
+
+    /// <summary>Logo shown on the fee PDFs; null for none.</summary>
+    public Guid? LogoFileId { get; private set; }
+
+    public void SetLogo(StoredFile? file) => LogoFileId = file?.Id;
 
     private University()
     {

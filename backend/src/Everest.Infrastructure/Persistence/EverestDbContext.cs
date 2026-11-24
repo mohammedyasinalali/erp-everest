@@ -21,6 +21,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<University> Universities => Set<University>();
 
+    public DbSet<UniversityProgram> Programs => Set<UniversityProgram>();
+
     public DbSet<Student> Students => Set<Student>();
 
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();

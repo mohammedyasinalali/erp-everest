@@ -7,6 +7,7 @@ using Everest.Api.Employees;
 using Everest.Api.Files;
 using Everest.Api.Notifications;
 using Everest.Api.Portal;
+using Everest.Api.Programs;
 using Everest.Api.Startup;
 using Everest.Api.Students;
 using Everest.Api.Users;
@@ -84,6 +85,8 @@ api.MapNotificationEndpoints();
 api.MapDashboardEndpoints();
 api.MapCalendarEndpoints();
 api.MapStudentEndpoints();
+api.MapLogoEndpoints();
+api.MapProgramEndpoints().MapProgramPdfEndpoint().MapProgramImportEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

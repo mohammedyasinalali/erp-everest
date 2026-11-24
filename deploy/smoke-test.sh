@@ -33,6 +33,18 @@ code=$(curl_ -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code}' -H 'Content-Type
 [ "$code" = "204" ] || fail "password change failed ($code)"
 [ "$(curl_ -b "$JAR" "$BASE/api/agents")" = "[]" ] || fail "expected an empty agents list (no demo data in production)"; ok "password changed, no demo data"
 
+# The fees PDF needs QuestPDF's native library and the bundled fonts inside the image.
+uni=$(curl_ -b "$JAR" -H 'Content-Type: application/json' -d '{"name":"Smoke University","country":"Turkey","city":"Istanbul"}' "$BASE/api/universities")
+uni_id=$(echo "$uni" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+[ -n "$uni_id" ] || fail "could not add a university ($uni)"
+code=$(curl_ -b "$JAR" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d "{\"universityId\":\"$uni_id\",\"name\":\"Computer Engineering\",\"degree\":\"Bachelor\",\"language\":\"English\",\"currency\":\"USD\",\"annualFee\":6500,\"distance\":false,\"evening\":false,\"status\":\"Available\"}" \
+  "$BASE/api/programs")
+[ "$code" = "201" ] || fail "could not add a program ($code)"
+PDF="$(mktemp)"
+curl_ -b "$JAR" -o "$PDF" "$BASE/api/programs/pdf?lang=ar"
+[ "$(head -c 4 "$PDF")" = "%PDF" ] || fail "fees PDF not generated"; rm -f "$PDF"; ok "fees PDF (Arabic)"
+
 docker compose run --rm -T backup now > /dev/null || fail "backup failed"
 # Backups are root-only on the host, so check them from inside the backup container.
 latest=$(docker compose run --rm -T --entrypoint sh backup -c 'ls -t /backups/db-*.dump | head -1')

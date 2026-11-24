@@ -17,7 +17,8 @@
     "settings": "Ayarlar",
     "users": "Kullanıcılar",
     "myLeave": "İzinlerim",
-    "students": "Öğrenciler"
+    "students": "Öğrenciler",
+    "programs": "Programlar ve ücretler"
   },
   "common": {
     "soon": "Yakında",
@@ -101,11 +102,12 @@
     "title": "Acente portalı",
     "nav": {
       "home": "Ana sayfa",
-      "installments": "Taksitler",
+      "installments": "Öğrenci ödemeleri",
       "documents": "Belgeler",
       "commissions": "Komisyonlar",
       "report": "Rapor",
-      "badge": "{{count}} dekontsuz"
+      "badge": "{{count}} dekontsuz",
+      "programs": "Üniversite ücretleri"
     },
     "home": {
       "greeting": "Merhaba {{name}}",
@@ -723,5 +725,132 @@
       "cannotUndo": "Bu işlem geri alınamaz."
     },
     "noPlan": "Taksit yok"
+  },
+  "programs": {
+    "portalSubtitle": "Programları bulun ve filtreleyin, ücretleri logonuz ve numaranızla PDF olarak indirip öğrenciye gönderin.",
+    "staffSubtitle": "Acentelerin gördüğü programlar ve ücretler. Ekleyin, düzenleyin veya Excel dosyası içe aktarın.",
+    "search": "Bölüm, üniversite veya fakülteye göre ara…",
+    "download": "PDF indir",
+    "downloading": "Hazırlanıyor…",
+    "tooMany": "1000'den fazla program eşleşiyor. Filtreleri daraltıp tekrar indirin.",
+    "downloadError": "İndirme olmadı. Tekrar deneyin.",
+    "none": "Eşleşen program yok.",
+    "count": "{{count}} program",
+    "pages": "Sayfalar",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "range": "{{from}}–{{to}} / {{total}}",
+    "choose": "Seçin…",
+    "remove": "{{name}} kaldır",
+    "yes": "Evet",
+    "no": "Hayır",
+    "distance": "Uzaktan",
+    "evening": "İkinci öğretim",
+    "faculty": "Fakülte",
+    "duration": "Süre",
+    "years": "{{count}} yıl",
+    "degrees": {
+      "Associate": "Önlisans",
+      "Bachelor": "Lisans",
+      "Master": "Yüksek Lisans",
+      "PhD": "Doktora"
+    },
+    "languages": {
+      "Turkish": "Türkçe",
+      "English": "İngilizce",
+      "Arabic": "Arapça",
+      "German": "Almanca",
+      "French": "Fransızca",
+      "Russian": "Rusça",
+      "TurkishEnglish": "Türkçe/İngilizce"
+    },
+    "status": {
+      "Available": "Uygun",
+      "QuotaFull": "Kontenjan dolu"
+    },
+    "fees": {
+      "annual": "Ücret",
+      "perYear": "yıllık",
+      "advance": "Peşin ödeme",
+      "prep": "Hazırlık ücreti",
+      "deposit": "Depozito",
+      "note": "Not"
+    },
+    "filter": {
+      "open": "Filtrele",
+      "title": "Programları filtrele",
+      "apply": "Filtrele",
+      "reset": "Tüm filtreleri temizle",
+      "active": "Seçili filtreler",
+      "degree": "Derece",
+      "language": "Dil",
+      "university": "Üniversite",
+      "major": "Bölüm",
+      "country": "Ülke",
+      "city": "Şehir",
+      "status": "Durum",
+      "price": "Fiyat (varsa peşin ödeme fiyatı)",
+      "from": "En az",
+      "to": "En çok",
+      "thesis": "Tez",
+      "withThesis": "Tezli",
+      "withoutThesis": "Tezsiz",
+      "both": "Hepsi",
+      "priceInvalid": "\"En az\", \"En çok\"tan küçük olmalı ve negatif olmamalı."
+    },
+    "editNamed": "{{name}} düzenle",
+    "deleteNamed": "{{name}} sil",
+    "deleteTitle": "{{name}} silinsin mi?",
+    "form": {
+      "addTitle": "Program ekle",
+      "editTitle": "Programı düzenle",
+      "languageNote": "Dil notu (isteğe bağlı)",
+      "feesSection": "Ücretler",
+      "detailsSection": "Ayrıntılar",
+      "annualFee": "Yıllık ücret",
+      "feesNote": "Ücret notu (isteğe bağlı)",
+      "duration": "Süre, yıl (isteğe bağlı)",
+      "academicYear": "Akademik yıl (isteğe bağlı)",
+      "notes": "İç notlar (acenteler görmez)",
+      "feeRequired": "Yıllık ücreti girin (sıfırdan büyük).",
+      "feeInvalid": "Bir ücret geçerli bir sayı değil (en fazla iki ondalık).",
+      "advanceTooHigh": "Peşin ödeme fiyatı ücretten fazla olamaz.",
+      "durationInvalid": "Süre 0,5 ile 10 yıl arasında olmalı.",
+      "duplicate": "Bu program bu üniversite, derece ve dilde zaten var."
+    },
+    "import": {
+      "open": "Excel içe aktar",
+      "title": "Excel'den içe aktar",
+      "explain": "Ücretleri şablona girip yükleyin. Yeni programlar eklenir, mevcutlar güncellenir; hiçbir şey silinmez.",
+      "template": "Şablonu indir",
+      "file": "Excel dosyası",
+      "summary": "Yeni: {{new}} · Güncellenecek: {{updated}} · Değişmeyen: {{unchanged}} · Hata: {{errors}}",
+      "newUniversities": "Yeni üniversiteler eklenecek: {{names}}",
+      "row": "Satır",
+      "what": "Ne olacak",
+      "details": "Ayrıntılar",
+      "apply": "Uygula ({{count}})",
+      "done": "İçe aktarma bitti: {{created}} eklendi, {{updated}} güncellendi, hatalı {{skipped}} satır atlandı.",
+      "actions": {
+        "new": "Yeni",
+        "update": "Güncelleme",
+        "unchanged": "Değişmedi",
+        "error": "Hata"
+      },
+      "errors": {
+        "bad_file": "Dosya şablondaki gibi bir Excel dosyası değil. Şablonu indirip doldurun.",
+        "too_big": "Dosya 5 MB'tan büyük.",
+        "too_many_rows": "Dosyada 5000'den fazla satır var. İkiye bölün."
+      }
+    }
+  },
+  "logo": {
+    "label": "Logo",
+    "none": "Logo yok",
+    "remove": "Logoyu kaldır",
+    "hint": "PNG, JPG veya WebP, en fazla 1 MB. PDF'lerde görünür.",
+    "type": "Logo PNG, JPG veya WebP olmalı.",
+    "tooBig": "Logo 1 MB'tan büyük.",
+    "saveError": "Bilgiler kaydedildi ama logo kaydedilemedi. Tekrar deneyin."
   }
 }

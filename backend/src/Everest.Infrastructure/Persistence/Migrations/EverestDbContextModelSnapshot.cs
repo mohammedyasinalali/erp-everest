@@ -64,6 +64,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("full_name");
 
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_file_id");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -90,6 +94,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FullName")
                         .HasDatabaseName("ix_agents_full_name");
+
+                    b.HasIndex("LogoFileId")
+                        .HasDatabaseName("ix_agents_logo_file_id");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_agents_status");
@@ -864,6 +871,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_file_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -877,11 +888,149 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_universities");
 
+                    b.HasIndex("LogoFileId")
+                        .HasDatabaseName("ix_universities_logo_file_id");
+
                     b.HasIndex("Name")
                         .IsUnique()
                         .HasDatabaseName("ix_universities_name");
 
                     b.ToTable("universities", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Universities.UniversityProgram", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AcademicYear")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("academic_year");
+
+                    b.Property<decimal?>("AdvancePaymentFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("advance_payment_fee");
+
+                    b.Property<decimal>("AnnualFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("annual_fee");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Degree")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("degree");
+
+                    b.Property<decimal?>("Deposit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("deposit");
+
+                    b.Property<bool>("Distance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("distance");
+
+                    b.Property<decimal?>("DurationYears")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("numeric(3,1)")
+                        .HasColumnName("duration_years");
+
+                    b.Property<bool>("Evening")
+                        .HasColumnType("boolean")
+                        .HasColumnName("evening");
+
+                    b.Property<string>("Faculty")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("faculty");
+
+                    b.Property<string>("FeesNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("fees_note");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("LanguageNote")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("language_note");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal?>("PrepSchoolFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("prep_school_fee");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<bool?>("Thesis")
+                        .HasColumnType("boolean")
+                        .HasColumnName("thesis");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_programs");
+
+                    b.HasIndex("Degree")
+                        .HasDatabaseName("ix_programs_degree");
+
+                    b.HasIndex("Language")
+                        .HasDatabaseName("ix_programs_language");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_programs_status");
+
+                    b.HasIndex("UniversityId")
+                        .HasDatabaseName("ix_programs_university_id");
+
+                    b.ToTable("programs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_programs_advance", "advance_payment_fee IS NULL OR advance_payment_fee <= annual_fee");
+
+                            t.HasCheckConstraint("ck_programs_annual_fee", "annual_fee > 0");
+
+                            t.HasCheckConstraint("ck_programs_thesis", "thesis IS NULL OR degree = 'Master'");
+                        });
                 });
 
             modelBuilder.Entity("Everest.Infrastructure.Identity.ApplicationUser", b =>
@@ -1162,6 +1311,15 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("Everest.Domain.Agents.Agent", b =>
+                {
+                    b.HasOne("Everest.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("LogoFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agents_stored_files_logo_file_id");
+                });
+
             modelBuilder.Entity("Everest.Domain.Agents.AgentDocument", b =>
                 {
                     b.HasOne("Everest.Domain.Agents.Agent", "Agent")
@@ -1316,6 +1474,27 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_students_agents_agent_id");
 
                     b.Navigation("Agent");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Universities.University", b =>
+                {
+                    b.HasOne("Everest.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("LogoFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_universities_stored_files_logo_file_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Universities.UniversityProgram", b =>
+                {
+                    b.HasOne("Everest.Domain.Universities.University", "University")
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_programs_universities_university_id");
+
+                    b.Navigation("University");
                 });
 
             modelBuilder.Entity("Everest.Infrastructure.Identity.ApplicationUser", b =>

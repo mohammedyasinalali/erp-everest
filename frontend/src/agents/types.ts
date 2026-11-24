@@ -72,6 +72,7 @@ export interface AgentProfile {
   installmentCount: number
   documentCount: number
   commissionCount: number
+  hasLogo?: boolean
 }
 
 export interface SaveAgentRequest {

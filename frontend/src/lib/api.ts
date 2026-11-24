@@ -15,6 +15,14 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const res = await send(method, path, body, init)
+  if (res.status === 204) return undefined as T
+  const type = res.headers.get('Content-Type') ?? ''
+  return (type.includes('json') ? await res.json() : await res.text()) as T
+}
+
+/** Sends the request; throws ApiError (with the ProblemDetails code) when it fails. */
+async function send(method: string, path: string, body?: unknown, init?: RequestInit): Promise<Response> {
   const isForm = body instanceof FormData
   const res = await fetch(`/api${path}`, {
     method,
@@ -39,9 +47,7 @@ async function request<T>(method: string, path: string, body?: unknown, init?: R
     throw new ApiError(res.status, code, title, errors)
   }
 
-  if (res.status === 204) return undefined as T
-  const type = res.headers.get('Content-Type') ?? ''
-  return (type.includes('json') ? await res.json() : await res.text()) as T
+  return res
 }
 
 export const api = {
@@ -50,4 +56,6 @@ export const api = {
   put: <T>(path: string, body: unknown, init?: RequestInit) => request<T>('PUT', path, body, init),
   delete: <T>(path: string, init?: RequestInit) => request<T>('DELETE', path, undefined, init),
   upload: <T>(path: string, form: FormData, init?: RequestInit) => request<T>('POST', path, form, init),
+  /** A file (e.g. a PDF) as a Blob. */
+  blob: async (path: string, init?: RequestInit) => (await send('GET', path, undefined, init)).blob(),
 }

@@ -1,4 +1,5 @@
 using Everest.Domain.Common;
+using Everest.Domain.Files;
 
 namespace Everest.Domain.Agents;
 
@@ -22,6 +23,11 @@ public class Agent : Entity
     public DateOnly? ContractEndsOn { get; private set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>The agent's logo on the fee PDFs they download (Everest's when null); null for none.</summary>
+    public Guid? LogoFileId { get; private set; }
+
+    public void SetLogo(StoredFile? file) => LogoFileId = file?.Id;
 
     private Agent()
     {

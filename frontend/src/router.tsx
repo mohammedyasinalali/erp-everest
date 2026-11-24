@@ -26,6 +26,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'tasks', element: <PlaceholderPage titleKey="nav.tasks" /> },
+          { path: 'programs', lazy: page(() => import('./pages/programs/ProgramsPage')) },
           { path: 'students', lazy: page(() => import('./pages/students/StudentsPage')) },
           { path: 'students/:id', lazy: page(() => import('./pages/students/StudentProfilePage')) },
           { path: 'agents', lazy: page(() => import('./pages/agents/AgentsPage')) },
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <PortalHomePage /> },
           { path: 'installments', lazy: page(() => import('./pages/portal/PortalInstallmentsPage')) },
+          { path: 'programs', lazy: page(() => import('./pages/portal/PortalProgramsPage')) },
           { path: 'documents', lazy: page(() => import('./pages/portal/PortalDocumentsPage')) },
           { path: 'commissions', lazy: page(() => import('./pages/portal/PortalCommissionsPage')) },
           { path: 'report', lazy: page(() => import('./pages/portal/PortalReportPage')) },

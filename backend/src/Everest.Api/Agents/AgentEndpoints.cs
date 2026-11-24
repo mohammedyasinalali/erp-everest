@@ -144,7 +144,8 @@ internal static class AgentEndpoints
             MoneyTotals.Sum(due),
             await installments.CountAsync(),
             await db.AgentDocuments.CountAsync(d => d.AgentId == agent.Id),
-            commissions.Count);
+            commissions.Count,
+            agent.LogoFileId is not null);
     }
 
     private static async Task<Results<Created<AgentProfile>, ValidationProblem>> CreateAsync(

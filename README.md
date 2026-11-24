@@ -69,7 +69,7 @@ On first start in Development, the API applies migrations and creates an admin a
 |---|---|
 | `admin@everest.local` | `everest-dev-admin1` |
 
-It also loads demo data matching the approved mockups (6 agents, students, installments, receipts and documents; 8 employees with leave), an agent login `ahmad@agent.local` / `agent-dev-pass1`, a staff login `sara@everest.local` / `staff-dev-pass1`, and an HR staff login `hiba@everest.local` / `hr-dev-pass1`. To start over, drop the `everest` database and restart the API.
+It also loads demo data matching the approved mockups (6 agents, students, installments, receipts and documents; 8 employees with leave; about 30 programs in the fees catalog), an agent login `ahmad@agent.local` / `agent-dev-pass1`, a staff login `sara@everest.local` / `staff-dev-pass1`, and an HR staff login `hiba@everest.local` / `hr-dev-pass1`. To start over, drop the `everest` database and restart the API.
 
 These are development-only values from `appsettings.Development.json`. In production, set `Seed__Admin__Email`, `Seed__Admin__Password` and `Seed__Admin__FullName` as environment variables for the first start, then change the password after signing in.
 
@@ -134,6 +134,23 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
 
 A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
+
+## Fees catalog API
+
+Agents and staff browse the catalog and download it as a PDF; staff maintain it.
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/programs?degree=&language=&university=&major=&country=&city=&status=&currency=&priceFrom=&priceTo=&thesis=&distance=&evening=&search=&page=` | Staff, Agent | Programs, 50 per page. List filters repeat the key (`degree=Bachelor&degree=Master`). A price range needs `currency` and compares the advance-payment price when there is one. Agents never get `notes`. |
+| `GET /api/programs/filters` | Staff, Agent | Values for the filter dropdowns (only values in use) |
+| `GET /api/programs/pdf?<same filters>&lang=ar\|en\|tr` | Staff, Agent | The filtered list as a PDF (at most 1,000 programs, else 400 `too_many_rows`). An agent's PDF shows their logo (Everest's when they have none), name, phone and email; staff get the company's (`Company:Name`, `Company:Email`, `Company:Phone`). |
+| `POST /api/programs` · `PUT /api/programs/{id}` · `DELETE /api/programs/{id}` | Staff | Add, edit, delete. The same program twice → 409 `duplicate_program`. |
+| `GET /api/programs/template.xlsx` | Staff | The Excel template (with an "Allowed values" sheet) |
+| `POST /api/programs/import/preview` · `POST /api/programs/import` (multipart `file`) | Staff | Preview what an Excel file would add, update or reject; then apply it. Never deletes. Unknown universities are created. ≤ 5 MB, ≤ 5,000 rows. |
+| `PUT\|DELETE /api/agents/{id}/logo`, `PUT\|DELETE /api/universities/{id}/logo` | Staff | Logos: PNG, JPG or WebP up to 1 MB |
+| `GET /api/agents/{id}/logo` (staff), `GET /api/portal/logo` (agent), `GET /api/universities/{id}/logo` (anyone signed in) | | The logo image, or 404 |
+
+PDFs are made with [QuestPDF](https://www.questpdf.com/) under its Community licence (free for companies with under $1M yearly revenue) and the IBM Plex Sans Arabic font (OFL, in `backend/src/Everest.Api/Assets/Fonts`).
 
 ## Students API (staff only)
 
