@@ -18,7 +18,12 @@
     "users": "Kullanıcılar",
     "myLeave": "İzinlerim",
     "students": "Öğrenciler",
-    "programs": "Programlar ve ücretler"
+    "programs": "Programlar ve ücretler",
+    "badges": {
+      "review": "{{count}} dekont incelenecek",
+      "missing": "{{count}} öğrencinin dekontu eksik",
+      "leave": "{{count}} izin talebi bekliyor"
+    }
   },
   "common": {
     "soon": "Yakında",
@@ -852,5 +857,20 @@
     "type": "Logo PNG, JPG veya WebP olmalı.",
     "tooBig": "Logo 1 MB'tan büyük.",
     "saveError": "Bilgiler kaydedildi ama logo kaydedilemedi. Tekrar deneyin."
+  },
+  "search": {
+    "placeholder": "Öğrenci, acente, program ara…",
+    "title": "Hızlı arama",
+    "typeMore": "En az iki harf yazın",
+    "none": "Sonuç yok.",
+    "keys": "↑ ↓ gezin · Enter aç · Esc kapat",
+    "groups": {
+      "students": "Öğrenciler",
+      "agents": "Acenteler",
+      "programs": "Programlar",
+      "universities": "Üniversiteler",
+      "employees": "Çalışanlar"
+    },
+    "short": "Ara…"
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import QueryState from '../components/QueryState'
 import { ApiError } from '../lib/api'
@@ -11,8 +12,14 @@ import { emptyFilter, type ProgramFilter, type ProgramRow } from './types'
 /** Search, filters, the list and the PDF download. Shared by the agent portal and the staff page. */
 export default function ProgramsCatalog({ actions, rowActions }: { actions?: ReactNode; rowActions?: (row: ProgramRow) => ReactNode }) {
   const { t, i18n } = useTranslation()
-  const [filter, setFilter] = useState<ProgramFilter>(emptyFilter)
-  const [search, setSearch] = useState('')
+  // The quick search links here with ?search= or ?university=.
+  const [params] = useSearchParams()
+  const [filter, setFilter] = useState<ProgramFilter>(() => ({
+    ...emptyFilter,
+    search: params.get('search') ?? '',
+    university: params.getAll('university'),
+  }))
+  const [search, setSearch] = useState(() => params.get('search') ?? '')
   const [page, setPage] = useState(1)
   const [filtering, setFiltering] = useState(false)
   const [downloading, setDownloading] = useState(false)
