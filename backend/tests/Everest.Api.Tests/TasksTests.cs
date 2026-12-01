@@ -177,6 +177,11 @@ public class TasksTests(ApiFactory factory)
 
         var counts = (await boss.GetFromJsonAsync<NavCounts>("/api/nav/counts", Json))!;
         Assert.Equal(2, counts.MyTasks);
+
+        // Finished and waiting for approval: no longer overdue.
+        var lateApproval = await CreateAsync(boss, Body($"Late approval {tag}", bossId, dueOn: "2026-11-10", approval: true));
+        await boss.PostAsync($"/api/tasks/{lateApproval.Id}/complete", null);
+        Assert.DoesNotContain(await ListAsync(boss, $"view=All&filter=Overdue&search={tag}"), t => t.Id == lateApproval.Id);
     }
 
     [Fact]

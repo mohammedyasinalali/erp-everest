@@ -79,7 +79,8 @@ public class WorkTask : Entity
         AgentId = agentId;
     }
 
-    public bool IsOverdueOn(DateOnly today) => Status != WorkTaskStatus.Done && DueOn < today;
+    /// <summary>Still open after its due date. Finished work waiting for approval isn't the assignee's delay.</summary>
+    public bool IsOverdueOn(DateOnly today) => Status == WorkTaskStatus.Open && DueOn < today;
 
     public void Complete(Guid byUserId, DateTimeOffset at)
     {

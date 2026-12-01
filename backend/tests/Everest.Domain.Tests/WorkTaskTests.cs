@@ -86,6 +86,15 @@ public class WorkTaskTests
     }
 
     [Fact]
+    public void Finished_work_waiting_for_approval_is_not_overdue()
+    {
+        var task = New(approval: true, due: Today.AddDays(-3));
+        task.Complete(Sara, TestData.Now);
+        Assert.Equal(WorkTaskStatus.AwaitingApproval, task.Status);
+        Assert.False(task.IsOverdueOn(Today));
+    }
+
+    [Fact]
     public void A_task_links_to_a_student_or_an_agent_not_both()
     {
         var task = New();

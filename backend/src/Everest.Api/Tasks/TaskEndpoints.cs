@@ -74,7 +74,7 @@ internal static class TaskEndpoints
         query = filter switch
         {
             TaskFilter.Open => query.Where(t => t.Status != WorkTaskStatus.Done),
-            TaskFilter.Overdue => query.Where(t => t.Status != WorkTaskStatus.Done && t.DueOn < today),
+            TaskFilter.Overdue => query.Where(t => t.Status == WorkTaskStatus.Open && t.DueOn < today),
             TaskFilter.Awaiting => query.Where(t => t.Status == WorkTaskStatus.AwaitingApproval),
             TaskFilter.Done => query.Where(t => t.Status == WorkTaskStatus.Done),
             _ => query,
@@ -93,7 +93,7 @@ internal static class TaskEndpoints
         // What needs doing first: overdue, then by due date (none last), urgent first; finished ones newest first.
         var tasks = await query
             .OrderBy(t => t.Status == WorkTaskStatus.Done)
-            .ThenByDescending(t => t.Status != WorkTaskStatus.Done && t.DueOn < today)
+            .ThenByDescending(t => t.Status == WorkTaskStatus.Open && t.DueOn < today)
             .ThenBy(t => t.DueOn == null)
             .ThenBy(t => t.DueOn)
             .ThenByDescending(t => t.Priority)
@@ -146,7 +146,7 @@ internal static class TaskEndpoints
 
         return TypedResults.Ok(new TasksSummary(
             await open.CountAsync(),
-            await open.CountAsync(t => t.DueOn < today),
+            await open.CountAsync(t => t.Status == WorkTaskStatus.Open && t.DueOn < today),
             await awaiting.CountAsync(),
             await open.CountAsync(t => t.AssigneeId == me && t.Status == WorkTaskStatus.Open),
             byDepartment.OrderByDescending(d => d.Total).ToList()));
