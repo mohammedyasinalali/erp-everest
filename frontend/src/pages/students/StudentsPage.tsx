@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import ContactButtons from '../../components/ContactButtons'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { formatDate } from '../../lib/format'
@@ -129,6 +130,7 @@ function StudentRow({ student: s, onOpen }: { student: StudentListItem; onOpen: 
             </a>
             {s.nationality && <small>{s.nationality}</small>}
           </div>
+          <ContactButtons phone={s.phone} name={s.fullName} />
         </div>
       </td>
       <td>{s.universities.length > 0 ? s.universities.join('، ') : <span className="muted">{t('students.notEnrolled')}</span>}</td>

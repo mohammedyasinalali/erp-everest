@@ -339,3 +339,39 @@ describe('Agent logo', () => {
     await waitFor(() => expect(calls).toEqual([{ url: '/api/agents/ahmad/logo', method: 'DELETE', file: undefined }]))
   })
 })
+
+describe('Contact buttons', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('agents list and profile offer WhatsApp and a call', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents')
+    const row = (await screen.findByText('أحمد العلي')).closest('tr')!
+    expect(within(row).getByRole('link', { name: 'واتساب أحمد العلي' })).toHaveAttribute('href', 'https://wa.me/905320001234')
+    expect(within(row).getByRole('link', { name: 'اتصال بـ أحمد العلي' })).toHaveAttribute('href', 'tel:+905320001234')
+  })
+
+  it('adds a task about the agent from their profile', async () => {
+    const calls: { url: string; body: unknown }[] = []
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes(calls, [
+        (url) => (url.endsWith('/api/tasks/assignees') ? json([{ id: '1', name: 'محمد' }]) : undefined),
+        (url, method, init) => {
+          if (url !== '/api/tasks' || method !== 'POST') return undefined
+          calls.push({ url, body: JSON.parse(String(init!.body)) })
+          return json({}, 201)
+        },
+      ]),
+    })
+    await renderApp('/agents/ahmad')
+    const add = await screen.findByRole('button', { name: '+ مهمة' })
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog', { name: 'مهمة جديدة' })
+    expect(within(dialog).getByLabelText('مربوطة بـ')).toHaveValue('agent')
+    fireEvent.change(within(dialog).getByLabelText('المهمة'), { target: { value: 'تابع العقد' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/tasks')).toBe(true))
+    expect(calls.find((c) => c.url === '/api/tasks')!.body).toMatchObject({ agentId: 'ahmad', studentId: null, department: 'Agents' })
+  })
+})

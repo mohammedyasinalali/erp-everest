@@ -942,6 +942,11 @@
       "subjectAgent": "Acente",
       "titleRequired": "Görevi yazın.",
       "subjectRequired": "Öğrenciyi veya acenteyi seçin."
-    }
+    },
+    "short": "Görev"
+  },
+  "contact": {
+    "whatsapp": "WhatsApp: {{name}}",
+    "call": "Ara: {{name}}"
   }
 }

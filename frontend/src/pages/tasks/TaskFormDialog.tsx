@@ -10,7 +10,18 @@ import { departmentList, type Department, type TaskRow } from '../../tasks/types
 type Subject = 'none' | 'student' | 'agent'
 
 /** Add a task, or edit one when `task` is given. */
-export default function TaskFormDialog({ open, task, onClose }: { open: boolean; task?: TaskRow; onClose: () => void }) {
+export default function TaskFormDialog({
+  open,
+  task,
+  about,
+  onClose,
+}: {
+  open: boolean
+  task?: TaskRow
+  /** A new task about this student or agent (from their page). */
+  about?: { kind: 'student' | 'agent'; id: string; name: string }
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   const save = useSaveTask(task?.id)
   const assignees = useAssignees()
@@ -34,12 +45,12 @@ export default function TaskFormDialog({ open, task, onClose }: { open: boolean;
       setTitle(task?.title ?? '')
       setDescription(task?.description ?? '')
       setAssigneeId(task?.assignee?.id ?? '')
-      setDepartment(task?.department ?? 'Agents')
+      setDepartment(task?.department ?? (about?.kind === 'student' ? 'Admissions' : 'Agents'))
       setDueOn(task?.dueOn ?? '')
       setUrgent(task?.priority === 'High')
       setApproval(task?.requiresApproval ?? false)
-      setSubject(task?.student ? 'student' : task?.agent ? 'agent' : 'none')
-      setSubjectId(task?.student?.id ?? task?.agent?.id ?? '')
+      setSubject(task?.student ? 'student' : task?.agent ? 'agent' : (about?.kind ?? 'none'))
+      setSubjectId(task?.student?.id ?? task?.agent?.id ?? about?.id ?? '')
       setError(null)
     }
   }
@@ -66,10 +77,11 @@ export default function TaskFormDialog({ open, task, onClose }: { open: boolean;
     )
   }
 
-  const subjects =
+  const loaded =
     subject === 'agent'
       ? (agents.data ?? []).map((a) => ({ id: a.id, name: a.fullName }))
       : (students.data ?? []).map((s) => ({ id: s.id, name: s.fullName }))
+  const subjects = about && about.kind === subject && !loaded.some((s) => s.id === about.id) ? [about, ...loaded] : loaded
 
   return (
     <Dialog

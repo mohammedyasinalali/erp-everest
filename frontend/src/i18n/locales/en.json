@@ -984,6 +984,11 @@
       "subjectAgent": "Agent",
       "titleRequired": "Write what the task is.",
       "subjectRequired": "Choose the student or agent."
-    }
+    },
+    "short": "Task"
+  },
+  "contact": {
+    "whatsapp": "WhatsApp {{name}}",
+    "call": "Call {{name}}"
   }
 }
