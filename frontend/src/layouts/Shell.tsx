@@ -6,7 +6,7 @@ import NotificationBell from '../components/NotificationBell'
 import UserCard from '../components/UserCard'
 import styles from './Shell.module.css'
 
-export type NavItem = { to: string; key: string; end?: boolean; badge?: number }
+export type NavItem = { to: string; key: string; end?: boolean; badge?: number; badgeLabel?: string }
 
 export function NavGroup({ title, items }: { title?: string; items: NavItem[] }) {
   const { t } = useTranslation()
@@ -22,7 +22,7 @@ export function NavGroup({ title, items }: { title?: string; items: NavItem[] })
         >
           {t(item.key)}
           {!!item.badge && (
-            <span className={styles.badge} aria-label={t('portal.nav.badge', { count: item.badge })}>
+            <span className={styles.badge} aria-label={item.badgeLabel ?? t('portal.nav.badge', { count: item.badge })}>
               {item.badge}
             </span>
           )}
@@ -47,7 +47,18 @@ export function NavHeading({ children }: { children: ReactNode }) {
 }
 
 /** Sidebar + top bar + page content. Used by both the staff app and the agent portal. */
-export default function Shell({ tag, nav, userSubtitle }: { tag?: string; nav: ReactNode; userSubtitle?: string }) {
+export default function Shell({
+  tag,
+  nav,
+  search,
+  userSubtitle,
+}: {
+  tag?: string
+  nav: ReactNode
+  /** Shown above the menu (the staff quick search). */
+  search?: ReactNode
+  userSubtitle?: string
+}) {
   return (
     <div className={styles.shell}>
       <aside className={styles.side}>
@@ -58,6 +69,7 @@ export default function Shell({ tag, nav, userSubtitle }: { tag?: string; nav: R
           </div>
           <NotificationBell />
         </div>
+        {search}
         <nav className={styles.scroll}>{nav}</nav>
         <UserCard subtitle={userSubtitle} />
       </aside>

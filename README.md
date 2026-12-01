@@ -135,6 +135,13 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 
 A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
 
+## Quick search and menu counts (staff only)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/search?q=` | Up to 5 students (name, passport, phone, email), agents, programs, universities and, for admins, employees. Fewer than 2 letters returns nothing. Opened with Ctrl+K / ⌘K. |
+| `GET /api/nav/counts` | Numbers next to the menu: receipts to review, students missing a receipt, pending leave requests (admins only, else null) |
+
 ## Fees catalog API
 
 Agents and staff browse the catalog and download it as a PDF; staff maintain it.

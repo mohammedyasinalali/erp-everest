@@ -1,5 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
+import QuickSearch from '../components/QuickSearch'
+import { api } from '../lib/api'
 import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
 
 const workLinks = [
@@ -15,13 +18,40 @@ export default function AppLayout() {
   const { t } = useTranslation()
   const { state } = useAuth()
   const isAdmin = state.user?.role === 'Admin'
+  // What needs attention, next to the menu items; refreshed every minute.
+  const counts = useQuery({
+    queryKey: ['nav-counts'],
+    queryFn: ({ signal }) =>
+      api.get<{ receiptsToReview: number; studentsMissingReceipts: number; leaveRequests: number | null }>('/nav/counts', { signal }),
+    refetchInterval: 60_000,
+  })
+  const c = counts.data
 
   // HR records are admin-only; staff manage their own leave from "my leave".
   const managementLinks = [
-    { to: '/students', key: 'nav.students' },
+    {
+      to: '/students',
+      key: 'nav.students',
+      badge: c?.studentsMissingReceipts,
+      badgeLabel: t('nav.badges.missing', { count: c?.studentsMissingReceipts ?? 0 }),
+    },
     { to: '/programs', key: 'nav.programs' },
-    { to: '/agents', key: 'nav.agents' },
-    ...(isAdmin ? [{ to: '/employees', key: 'nav.employees' }] : []),
+    {
+      to: '/agents',
+      key: 'nav.agents',
+      badge: c?.receiptsToReview,
+      badgeLabel: t('nav.badges.review', { count: c?.receiptsToReview ?? 0 }),
+    },
+    ...(isAdmin
+      ? [
+          {
+            to: '/employees',
+            key: 'nav.employees',
+            badge: c?.leaveRequests ?? undefined,
+            badgeLabel: t('nav.badges.leave', { count: c?.leaveRequests ?? 0 }),
+          },
+        ]
+      : []),
     { to: '/documents', key: 'nav.documents' },
   ]
 
@@ -32,6 +62,7 @@ export default function AppLayout() {
 
   return (
     <Shell
+      search={<QuickSearch />}
       nav={
         <>
           <NavGroup title={t('nav.work')} items={workLinks} />
