@@ -24,7 +24,8 @@ public record SearchResults(
     List<SearchHit>? Employees);
 
 /// <summary>Numbers shown next to the staff menu items. <see cref="LeaveRequests"/> is null for non-admins.</summary>
-public record NavCounts(int ReceiptsToReview, int StudentsMissingReceipts, int? LeaveRequests);
+/// <param name="MyTasks">Open tasks given to me, plus finished ones waiting for my approval.</param>
+public record NavCounts(int ReceiptsToReview, int StudentsMissingReceipts, int? LeaveRequests, int MyTasks = 0);
 
 internal static class SearchEndpoints
 {
@@ -85,9 +86,14 @@ internal static class SearchEndpoints
     private static async Task<Ok<NavCounts>> CountsAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var missing = AgentQueries.MissingReceipt(clock.Today);
+        var me = http.User.UserId();
+        var myTasks = await db.Tasks.CountAsync(t =>
+            (t.AssigneeId == me && t.Status == Domain.Tasks.WorkTaskStatus.Open)
+            || (t.CreatedById == me && t.Status == Domain.Tasks.WorkTaskStatus.AwaitingApproval));
         return TypedResults.Ok(new NavCounts(
             await db.PaymentReceipts.CountAsync(r => r.Status == ReceiptStatus.Pending),
             await db.Installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
-            http.User.IsInRole(Roles.Admin) ? await db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.Pending) : null));
+            http.User.IsInRole(Roles.Admin) ? await db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.Pending) : null,
+            myTasks));
     }
 }

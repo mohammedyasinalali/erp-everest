@@ -11,6 +11,7 @@ using Everest.Api.Programs;
 using Everest.Api.Search;
 using Everest.Api.Startup;
 using Everest.Api.Students;
+using Everest.Api.Tasks;
 using Everest.Api.Users;
 using Everest.Infrastructure;
 using Everest.Infrastructure.Persistence;
@@ -88,6 +89,7 @@ api.MapCalendarEndpoints();
 api.MapStudentEndpoints();
 api.MapLogoEndpoints();
 api.MapSearchEndpoints();
+api.MapTaskEndpoints();
 api.MapProgramEndpoints().MapProgramPdfEndpoint().MapProgramImportEndpoints();
 
 await app.InitializeDatabaseAsync();

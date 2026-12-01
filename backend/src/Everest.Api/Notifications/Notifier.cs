@@ -37,6 +37,10 @@ public sealed class Notifier(EverestDbContext db, ILogger<Notifier> logger)
         await SendAsync(userIds, type, data, link);
     }
 
+    /// <summary>Specific users (e.g. a task's assignee).</summary>
+    public Task ToUsersAsync(List<Guid> userIds, NotificationType type, Dictionary<string, string> data, string? link) =>
+        SendAsync(userIds, type, data, link);
+
     /// <summary>The login linked to an employee record, if any.</summary>
     public async Task ToEmployeeAsync(Guid employeeId, NotificationType type, Dictionary<string, string> data, string? link)
     {
