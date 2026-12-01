@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import ContactButtons from '../../components/ContactButtons'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
@@ -77,7 +78,10 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
               <span>
                 {e.jobTitle} · {t(`departments.${e.department}`)}
               </span>
-              <span dir="ltr">{e.phone}</span>
+              <span className="phone-line">
+                <span dir="ltr">{e.phone}</span>
+                <ContactButtons phone={e.phone} name={e.fullName} />
+              </span>
               <span>{t('employees.hiredOn', { date: formatDate(e.hiredOn, lang, { withYear: true }) })}</span>
               {e.monthlySalary && <span>{t('employees.salaryLine', { amount: formatMoney(e.monthlySalary, lang) })}</span>}
               {left && e.leftOn && <span>{t('employees.leftOn', { date: formatDate(e.leftOn, lang, { withYear: true }) })}</span>}

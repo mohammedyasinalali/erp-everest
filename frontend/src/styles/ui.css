@@ -1081,3 +1081,41 @@ button.task-check:hover {
   background: var(--blue);
   border-radius: 6px;
 }
+
+/* WhatsApp / call links */
+.contact-buttons {
+  display: inline-flex;
+  gap: 6px;
+  vertical-align: middle;
+}
+
+.contact {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--blue);
+  background: var(--white);
+}
+
+.contact:hover {
+  border-color: var(--blue-line);
+  background: var(--blue-soft);
+}
+
+.contact.whatsapp {
+  color: #128c4a;
+}
+
+.contact.whatsapp:hover {
+  background: #e8f5ee;
+  border-color: #b9e2c9;
+}
+
+.phone-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

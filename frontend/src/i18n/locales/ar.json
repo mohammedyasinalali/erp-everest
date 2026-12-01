@@ -1015,6 +1015,11 @@
       "subjectAgent": "الوكيل",
       "titleRequired": "اكتب شو المهمة.",
       "subjectRequired": "اختار الطالب أو الوكيل."
-    }
+    },
+    "short": "مهمة"
+  },
+  "contact": {
+    "whatsapp": "واتساب {{name}}",
+    "call": "اتصال بـ {{name}}"
   }
 }

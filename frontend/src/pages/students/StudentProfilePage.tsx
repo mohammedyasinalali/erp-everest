@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import ContactButtons from '../../components/ContactButtons'
 import { fileUrl } from '../../agents/api'
 import ReceiptStatusPill from '../../agents/ReceiptStatusPill'
 import Dialog from '../../components/Dialog'
@@ -19,6 +20,7 @@ import NotFoundPage from '../NotFoundPage'
 import EnrollmentFormDialog from './EnrollmentFormDialog'
 import { CommissionDialog, InstallmentDialog, RecordPaymentDialog } from './InstallmentDialogs'
 import StudentFormDialog from './StudentFormDialog'
+import TaskFormDialog from '../tasks/TaskFormDialog'
 
 export default function StudentProfilePage() {
   const { id = '' } = useParams()
@@ -37,6 +39,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const lang = i18n.language
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
+  const [addingTask, setAddingTask] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
   const [editingEnrollment, setEditingEnrollment] = useState<EnrollmentView | null>(null)
   const [installmentFor, setInstallmentFor] = useState<{ enrollment: EnrollmentView; installment: StudentInstallment | null } | null>(null)
@@ -98,12 +101,20 @@ function Profile({ student: s }: { student: StudentProfile }) {
                   {t('students.passport')}: <span dir="ltr">{s.passportNumber}</span>
                 </span>
               )}
-              {s.phone && <span dir="ltr">{s.phone}</span>}
+              {s.phone && (
+                <span className="phone-line">
+                  <span dir="ltr">{s.phone}</span>
+                  <ContactButtons phone={s.phone} name={s.fullName} />
+                </span>
+              )}
               {s.email && <span dir="ltr">{s.email}</span>}
             </p>
           </div>
         </div>
         <div className="actions">
+          <button type="button" className="btn" onClick={() => setAddingTask(true)}>
+            + {t('tasks.short')}
+          </button>
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>
@@ -280,6 +291,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
         </section>
       ))}
 
+      <TaskFormDialog open={addingTask} about={{ kind: 'student', id: s.id, name: s.fullName }} onClose={() => setAddingTask(false)} />
       <StudentFormDialog open={editing} student={s} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       <EnrollmentFormDialog open={enrolling} student={s} onClose={() => setEnrolling(false)} />
       <EnrollmentFormDialog

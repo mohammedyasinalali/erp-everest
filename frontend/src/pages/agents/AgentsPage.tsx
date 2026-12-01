@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import ContactButtons from '../../components/ContactButtons'
 import { useAgents, useAgentsSummary } from '../../agents/api'
 import type { AgentListFilter, AgentListItem } from '../../agents/types'
 import QueryState from '../../components/QueryState'
@@ -140,6 +141,7 @@ function AgentRow({ agent, onOpen }: { agent: AgentListItem; onOpen: () => void 
             </a>
             <small>{agent.city}</small>
           </div>
+          <ContactButtons phone={agent.phone} name={agent.fullName} />
         </div>
       </td>
       <td>{agent.studentCount}</td>
