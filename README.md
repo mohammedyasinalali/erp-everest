@@ -135,6 +135,20 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 
 A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
 
+## Tasks API (staff only)
+
+Any staff member can give a task to a colleague (or themselves), for a department, optionally about one student or agent. A task can need approval: when the assignee finishes it, it waits for the creator (or an admin) to approve it or send it back with a note.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/tasks?view=Mine\|Created\|All&filter=Open\|Overdue\|Awaiting\|Done\|All&department=&search=` | Tasks, overdue first. Each row says what the signed-in user may do (`canEdit`, `canComplete`, `canApprove`). Overdue = still open after the due date. |
+| `GET /api/tasks/summary` | For the home card: open, overdue, awaiting my approval, mine open, and per department done / total (open + finished in the last 30 days) |
+| `GET /api/tasks/assignees` | Active admins and staff |
+| `POST /api/tasks` · `PUT /api/tasks/{id}` · `DELETE /api/tasks/{id}` | Add; edit and delete (creator or admin) |
+| `POST /api/tasks/{id}/complete` · `/approve` · `/return {note}` · `/reopen` | Finish (assignee, creator, admin); approve or send back (creator or admin, not the person who finished it unless they asked for it); reopen. A step someone else just took → 409 `task_changed`. |
+
+Notifications: task given to you, finished and waiting for your approval, finished, approved, sent back.
+
 ## Quick search and menu counts (staff only)
 
 | Endpoint | Purpose |

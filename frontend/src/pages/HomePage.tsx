@@ -6,6 +6,7 @@ import { useAuth } from '../auth/context'
 import Icon, { type IconName } from '../components/Icon'
 import QueryState from '../components/QueryState'
 import { useReviewLeave } from '../employees/api'
+import { useTasksSummary } from '../tasks/api'
 import { api, ApiError } from '../lib/api'
 import { formatMoneyList, type Money } from '../lib/format'
 import { iconFor, messageText, timeAgo } from '../notifications/text'
@@ -53,6 +54,7 @@ export default function HomePage() {
           </div>
           <Departments dashboard={d} />
           <div className={styles.grid}>
+            <TasksCard />
             <Reminders dashboard={d} />
             <Decisions dashboard={d} />
           </div>
@@ -254,6 +256,60 @@ function Decisions({ dashboard: d }: { dashboard: Dashboard }) {
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+/** "Task distribution", after the mockup: open count, overdue and awaiting approval, progress per department. */
+function TasksCard() {
+  const { t } = useTranslation()
+  const summary = useTasksSummary()
+  const s = summary.data
+  return (
+    <section className="card">
+      <div className={styles.cardHead}>
+        <div>
+          <h2>{t('home.tasks.title')}</h2>
+          <p>{t('home.tasks.open', { count: s?.open ?? 0 })}</p>
+        </div>
+        <Link to="/tasks?view=All" className="link-btn" style={{ marginInlineStart: 'auto' }}>
+          {t('home.tasks.all')}
+        </Link>
+      </div>
+      {s && (s.overdue > 0 || s.awaitingMyApproval > 0) && (
+        <div className="filters" style={{ marginBottom: 18 }}>
+          {s.overdue > 0 && (
+            <Link to="/tasks?view=All&filter=Overdue" className="pill warn">
+              {t('home.tasks.overdue', { count: s.overdue })}
+            </Link>
+          )}
+          {s.awaitingMyApproval > 0 && (
+            <Link to="/tasks?view=Created&filter=Awaiting" className="pill info">
+              {t('home.tasks.awaiting', { count: s.awaitingMyApproval })}
+            </Link>
+          )}
+        </div>
+      )}
+      {s && s.departments.length > 0 ? (
+        <ul className="task-bars">
+          {s.departments.map((d) => (
+            <li key={d.department}>
+              <div className="t">
+                {t(`departments.${d.department}`)}
+                <span>{t('home.tasks.progress', { done: d.done, total: d.total })}</span>
+              </div>
+              <div className="task-bar" role="progressbar" aria-valuemin={0} aria-valuemax={d.total} aria-valuenow={d.done} aria-label={t(`departments.${d.department}`)}>
+                <i style={{ width: `${d.total ? Math.round((d.done / d.total) * 100) : 0}%` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        s && <p className="empty">{t('home.tasks.none')}</p>
+      )}
+      <Link to="/tasks?new=1" className="btn primary">
+        + {t('tasks.add')}
+      </Link>
     </section>
   )
 }

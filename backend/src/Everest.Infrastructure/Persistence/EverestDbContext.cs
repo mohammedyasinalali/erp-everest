@@ -23,6 +23,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<UniversityProgram> Programs => Set<UniversityProgram>();
 
+    public DbSet<Everest.Domain.Tasks.WorkTask> Tasks => Set<Everest.Domain.Tasks.WorkTask>();
+
     public DbSet<Student> Students => Set<Student>();
 
     public DbSet<Enrollment> Enrollments => Set<Enrollment>();
