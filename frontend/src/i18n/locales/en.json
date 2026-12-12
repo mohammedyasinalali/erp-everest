@@ -28,7 +28,8 @@
       "leave_one": "1 leave request waiting",
       "tasks": "{{count}} open tasks for you",
       "tasks_one": "1 open task for you"
-    }
+    },
+    "menu": "Menu"
   },
   "common": {
     "soon": "Soon",
@@ -43,7 +44,8 @@
     "saveError": "Couldn't save. Please try again.",
     "actions": "Actions",
     "breadcrumb": "Breadcrumb",
-    "delete": "Delete"
+    "delete": "Delete",
+    "language": "Language"
   },
   "home": {
     "subtitle": "A quick look at the company today",

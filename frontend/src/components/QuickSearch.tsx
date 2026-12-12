@@ -75,11 +75,19 @@ function Palette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  // Enter pressed before the results for what's typed arrived: open the first of those once they do.
+  const [enterPending, setEnterPending] = useState(false)
 
-  useEffect(() => input.current?.focus(), [])
+  // Focus the box, and give focus back to whatever had it (the trigger, a field…) when the palette closes.
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    input.current?.focus()
+    return () => previous?.focus()
+  }, [])
   useEffect(() => {
     const timer = setTimeout(() => setQuery(text.trim()), 250)
     return () => clearTimeout(timer)
@@ -94,11 +102,24 @@ function Palette({ onClose }: { onClose: () => void }) {
 
   const flat = groups.flatMap((g) => (results.data?.[g] ?? []).map((hit) => ({ group: g, hit, to: link(g, hit) })))
   const current = Math.min(active, Math.max(0, flat.length - 1))
+  // The results on screen belong to what's typed (not to the text from before the debounce).
+  const upToDate = query === text.trim() && results.isSuccess && !results.isFetching
 
   function go(to: string) {
     onClose()
     void navigate(to)
   }
+
+  const pendingTarget = enterPending && upToDate ? (flat[current]?.to ?? null) : undefined
+  useEffect(() => {
+    if (pendingTarget === undefined) return
+    setEnterPending(false)
+    if (pendingTarget) {
+      onClose()
+      void navigate(pendingTarget)
+    }
+  }, [pendingTarget, onClose, navigate])
+  if (enterPending && results.isError) setEnterPending(false)
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -110,9 +131,25 @@ function Palette({ onClose }: { onClose: () => void }) {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((current - 1 + flat.length) % Math.max(1, flat.length))
-    } else if (e.key === 'Enter' && flat[current]) {
+    } else if (e.key === 'Enter') {
       e.preventDefault()
-      go(flat[current].to)
+      if (upToDate) {
+        if (flat[current]) go(flat[current].to)
+      } else if (text.trim().length >= 2) {
+        // Still waiting for the debounce or the request: search now and open the first hit when it's in.
+        setQuery(text.trim())
+        setEnterPending(true)
+      }
+    } else if (e.key === 'Tab') {
+      // Keep focus inside the open palette (it's modal).
+      const focusable = Array.from(
+        panel.current?.querySelectorAll<HTMLElement>('input, button, a[href], [tabindex]:not([tabindex="-1"])') ?? [],
+      )
+      if (focusable.length === 0) return
+      const index = focusable.indexOf(document.activeElement as HTMLElement)
+      const next = e.shiftKey ? (index <= 0 ? focusable.length - 1 : index - 1) : (index + 1) % focusable.length
+      e.preventDefault()
+      focusable[next].focus()
     }
   }
 
@@ -123,7 +160,7 @@ function Palette({ onClose }: { onClose: () => void }) {
 
   return (
     <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={styles.panel} role="dialog" aria-modal="true" aria-label={t('search.title')}>
+      <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label={t('search.title')} onKeyDown={onKeyDown}>
         <input
           ref={input}
           className={styles.input}
@@ -137,8 +174,8 @@ function Palette({ onClose }: { onClose: () => void }) {
           onChange={(e) => {
             setText(e.target.value)
             setActive(0)
+            setEnterPending(false)
           }}
-          onKeyDown={onKeyDown}
         />
         <div id={listId} role="listbox" aria-label={t('search.title')} className={styles.results}>
           {text.trim().length < 2 ? (

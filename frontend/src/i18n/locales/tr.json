@@ -24,7 +24,8 @@
       "missing": "{{count}} öğrencinin dekontu eksik",
       "leave": "{{count}} izin talebi bekliyor",
       "tasks": "Size açık {{count}} görev"
-    }
+    },
+    "menu": "Menü"
   },
   "common": {
     "soon": "Yakında",
@@ -39,7 +40,8 @@
     "saveError": "Kaydedilemedi. Lütfen tekrar deneyin.",
     "actions": "İşlemler",
     "breadcrumb": "Sayfa yolu",
-    "delete": "Sil"
+    "delete": "Sil",
+    "language": "Dil"
   },
   "home": {
     "subtitle": "Bugün şirkete hızlı bir bakış",
