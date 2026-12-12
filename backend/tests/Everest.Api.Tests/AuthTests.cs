@@ -232,6 +232,39 @@ public class AuthTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Unknown_emails_lock_like_real_accounts_so_lockout_reveals_nothing()
+    {
+        var email = NewEmail("ghost");
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal("invalid_credentials", await ErrorCodeAsync(await LoginAsync(NewClient(), email, "wrong-password-1")));
+        }
+
+        var response = await LoginAsync(NewClient(), email, "wrong-password-1");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("locked_out", await ErrorCodeAsync(response));
+
+        // Case and spaces don't give a fresh set of attempts.
+        Assert.Equal("locked_out", await ErrorCodeAsync(await LoginAsync(NewClient(), $" {email.ToUpperInvariant()} ", "x-password-1")));
+    }
+
+    [Fact]
+    public async Task Remember_me_keeps_the_session_for_14_days()
+    {
+        var remembered = await NewClient().PostAsJsonAsync("/api/auth/login",
+            new { email = ApiFactory.AdminEmail, password = ApiFactory.AdminPassword, rememberMe = true });
+        var cookie = Assert.Single(remembered.Headers.GetValues("Set-Cookie"), c => c.StartsWith("everest.auth="));
+        var expires = DateTimeOffset.Parse(cookie.Split(';').Select(p => p.Trim())
+            .Single(p => p.StartsWith("expires=", StringComparison.OrdinalIgnoreCase))["expires=".Length..]);
+        Assert.InRange(expires - FixedTimeProvider.Now, TimeSpan.FromDays(13.9), TimeSpan.FromDays(60));
+
+        // Without it, the cookie ends with the browser (and the 8-hour session).
+        var session = await LoginAsync(NewClient(), ApiFactory.AdminEmail, ApiFactory.AdminPassword);
+        var sessionCookie = Assert.Single(session.Headers.GetValues("Set-Cookie"), c => c.StartsWith("everest.auth="));
+        Assert.DoesNotContain("expires=", sessionCookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task User_can_change_their_password_and_stay_signed_in()
     {
         var admin = await AdminAsync();

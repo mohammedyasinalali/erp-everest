@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Everest.Domain.Agents;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -32,26 +33,29 @@ internal static class AuthEndpoints
         LoginRequest request,
         SignInManager<ApplicationUser> signInManager,
         EverestDbContext db,
-        TimeProvider clock)
+        TimeProvider clock,
+        UnknownEmailLockout unknownEmails)
     {
         // Same answer for unknown email, wrong password and inactive account, so the response
         // doesn't reveal which emails have accounts.
         var invalid = TypedResults.Problem(
             title: "Invalid email or password.", statusCode: StatusCodes.Status401Unauthorized,
             extensions: new Dictionary<string, object?> { ["code"] = "invalid_credentials" });
+        var lockedOut = TypedResults.Problem(
+            title: "Too many failed attempts. Try again later.", statusCode: StatusCodes.Status401Unauthorized,
+            extensions: new Dictionary<string, object?> { ["code"] = "locked_out" });
 
-        var user = await signInManager.UserManager.FindByEmailAsync(request.Email);
+        var user = await signInManager.UserManager.FindByEmailAsync(request.Email.Trim());
         if (user is null)
         {
-            return invalid;
+            // Unknown emails lock like real accounts, so "locked out" doesn't reveal that an account exists.
+            return unknownEmails.Fail(request.Email, request.Password) ? lockedOut : invalid;
         }
 
         var check = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
         if (check.IsLockedOut)
         {
-            return TypedResults.Problem(
-                title: "Too many failed attempts. Try again later.", statusCode: StatusCodes.Status401Unauthorized,
-                extensions: new Dictionary<string, object?> { ["code"] = "locked_out" });
+            return lockedOut;
         }
 
         if (!check.Succeeded || !user.IsActive || !await AgentIsActiveAsync(db, user))
@@ -61,7 +65,18 @@ internal static class AuthEndpoints
 
         user.LastSignInAt = clock.GetUtcNow();
         await signInManager.UserManager.UpdateAsync(user);
-        await signInManager.SignInAsync(user, isPersistent: request.RememberMe);
+        if (request.RememberMe)
+        {
+            await signInManager.SignInAsync(user, new AuthenticationProperties
+            {
+                IsPersistent = true,
+                ExpiresUtc = clock.GetUtcNow() + AuthSetup.RememberMeFor,
+            });
+        }
+        else
+        {
+            await signInManager.SignInAsync(user, isPersistent: false);
+        }
 
         var me = await ToCurrentUserAsync(signInManager.UserManager, user);
         return TypedResults.Ok(me with { IsHr = await IsHrAsync(db, user, me.Role) });
