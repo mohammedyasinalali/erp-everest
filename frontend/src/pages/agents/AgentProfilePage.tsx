@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import ContactButtons from '../../components/ContactButtons'
 import { useAgent, useSetAgentStatus } from '../../agents/api'
 import { useAuth } from '../../auth/context'
 import type { AgentProfile } from '../../agents/types'
@@ -11,6 +12,7 @@ import { ApiError } from '../../lib/api'
 import { formatDate, formatMoneyList } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
 import AgentFormDialog from './AgentFormDialog'
+import TaskFormDialog from '../tasks/TaskFormDialog'
 import CommissionsTab from './tabs/CommissionsTab'
 import DocumentsTab from './tabs/DocumentsTab'
 import InstallmentsTab from './tabs/InstallmentsTab'
@@ -31,6 +33,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const lang = i18n.language
   const [tab, setTab] = useState<Tab>('installments')
   const [editing, setEditing] = useState(false)
+  const [addingTask, setAddingTask] = useState(false)
   const [confirmSuspend, setConfirmSuspend] = useState(false)
   const setStatus = useSetAgentStatus(agent.id)
   const suspended = agent.status === 'Suspended'
@@ -67,7 +70,10 @@ function Profile({ agent }: { agent: AgentProfile }) {
             </h1>
             <p style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: 14 }}>
               <span>{t('agents.location', { city: agent.city, country: agent.country })}</span>
-              <span dir="ltr">{agent.phone}</span>
+              <span className="phone-line">
+                <span dir="ltr">{agent.phone}</span>
+                <ContactButtons phone={agent.phone} name={agent.fullName} />
+              </span>
               {agent.contractEndsOn && (
                 <span>{t('agents.contractUntil', { date: formatDate(agent.contractEndsOn, lang, { withYear: true }) })}</span>
               )}
@@ -87,6 +93,9 @@ function Profile({ agent }: { agent: AgentProfile }) {
               {t('agents.createLogin')}
             </button>
           )}
+          <button type="button" className="btn" onClick={() => setAddingTask(true)}>
+            + {t('tasks.short')}
+          </button>
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>
@@ -159,6 +168,11 @@ function Profile({ agent }: { agent: AgentProfile }) {
         </div>
       </section>
 
+      <TaskFormDialog
+        open={addingTask}
+        about={{ kind: 'agent', id: agent.id, name: agent.fullName }}
+        onClose={() => setAddingTask(false)}
+      />
       <AgentFormDialog open={editing} agent={agent} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
 
       <Dialog

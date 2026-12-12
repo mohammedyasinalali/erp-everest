@@ -18,7 +18,18 @@
     "users": "المستخدمين",
     "myLeave": "إجازاتي",
     "students": "الطلاب",
-    "programs": "البرامج والأقساط"
+    "programs": "البرامج والأقساط",
+    "badges": {
+      "review": "{{count}} ديكونتات بتستنى مراجعة",
+      "review_one": "ديكونت واحد بيستنى مراجعة",
+      "missing": "{{count}} طلاب ناقصهم ديكونت",
+      "missing_one": "طالب واحد ناقصه ديكونت",
+      "leave": "{{count}} طلبات إجازة بتستنى",
+      "leave_one": "طلب إجازة واحد بيستنى",
+      "tasks": "{{count}} مهام إلك مفتوحة",
+      "tasks_one": "مهمة وحدة إلك مفتوحة",
+      "tasks_two": "مهمتين إلك مفتوحين"
+    }
   },
   "common": {
     "soon": "قريباً",
@@ -85,6 +96,19 @@
       "receipts": "ديكونتات للمراجعة",
       "leave": "طلبات إجازة",
       "commissions": "عمولات مستحقة للوكلاء"
+    },
+    "tasks": {
+      "title": "توزيع المهام",
+      "open": "{{count}} مهمة مفتوحة",
+      "open_zero": "ما في مهام مفتوحة",
+      "open_one": "مهمة وحدة مفتوحة",
+      "open_two": "مهمتين مفتوحين",
+      "all": "كل المهام",
+      "overdue": "{{count}} متأخرة",
+      "awaiting": "{{count}} بانتظار موافقتك",
+      "progress": "{{done}} من {{total}} خلصت",
+      "none": "ما في مهام آخر 30 يوم.",
+      "open_few": "{{count}} مهام مفتوحة"
     }
   },
   "placeholder": {
@@ -710,7 +734,12 @@
       "OverdueReceipts_one": "{{agent}} (وكيل): قسط متأخر من {{oldestDays}} يوم",
       "OverdueReceipts_two": "{{agent}} (وكيل): قسطين متأخرين",
       "ContractEnding": "عقد {{agent}} بينتهي بعد {{daysLeft}} يوم ({{date}})",
-      "DocumentEnding": "{{document}} بينتهي بتاريخ {{date}}"
+      "DocumentEnding": "{{document}} بينتهي بتاريخ {{date}}",
+      "TaskAssigned": "{{by}} عطاك مهمة: {{title}}",
+      "TaskAwaitingApproval": "{{by}} خلّص «{{title}}» وبيستنى موافقتك",
+      "TaskCompleted": "{{by}} خلّص «{{title}}»",
+      "TaskApproved": "{{by}} وافق على «{{title}}»",
+      "TaskReturned": "{{by}} رجّعلك «{{title}}»: {{note}}"
     }
   },
   "settings": {
@@ -1013,5 +1042,81 @@
     "type": "اللوغو لازم يكون صورة PNG أو JPG أو WebP.",
     "tooBig": "اللوغو أكبر من 1 ميغا.",
     "saveError": "انحفظت البيانات بس اللوغو ما انحفظ. جرّب كمان مرة."
+  },
+  "search": {
+    "placeholder": "ابحث عن طالب، وكيل، برنامج…",
+    "title": "بحث سريع",
+    "typeMore": "اكتب حرفين أو أكتر",
+    "none": "ما في نتائج.",
+    "keys": "↑ ↓ للتنقّل · Enter للفتح · Esc للإغلاق",
+    "groups": {
+      "students": "الطلاب",
+      "agents": "الوكلاء",
+      "programs": "البرامج",
+      "universities": "الجامعات",
+      "employees": "الموظفين"
+    },
+    "short": "ابحث…"
+  },
+  "tasks": {
+    "subtitle": "الشغل يلي لازم ينعمل، لمين، وإيمتى",
+    "add": "أضف مهمة",
+    "search": "دوّر بالمهام…",
+    "filterLabel": "الحالة",
+    "none": "ما في مهام هون.",
+    "views": {
+      "Mine": "مهامي",
+      "Created": "يلي عطيتها",
+      "All": "الكل"
+    },
+    "filters": {
+      "Open": "مفتوحة",
+      "Overdue": "متأخرة",
+      "Awaiting": "بانتظار الموافقة",
+      "Done": "خلصت",
+      "All": "الكل"
+    },
+    "urgent": "مستعجلة",
+    "awaiting": "بانتظار الموافقة",
+    "awaitingYou": "بانتظار موافقتك",
+    "returned": "رجعتلك: {{note}}",
+    "for": "لـ {{name}}",
+    "unassigned": "لسا لحدا",
+    "by": "من {{name}}",
+    "due": "لـ {{date}}",
+    "dueToday": "اليوم",
+    "overdueSince": "متأخرة من {{date}}",
+    "complete": "خلّصت: {{title}}",
+    "approve": "موافقة",
+    "return": "رجّعها",
+    "reopen": "افتحها من جديد",
+    "returnTitle": "رجّع المهمة",
+    "returnNote": "شو ناقص؟",
+    "editNamed": "تعديل {{title}}",
+    "deleteNamed": "حذف {{title}}",
+    "deleteTitle": "حذف «{{title}}»؟",
+    "changed": "حدا تاني غيّر هالمهمة هلأ. حدّثنا القائمة.",
+    "form": {
+      "addTitle": "مهمة جديدة",
+      "editTitle": "تعديل المهمة",
+      "title": "المهمة",
+      "description": "التفاصيل (اختياري)",
+      "assignee": "لمين؟",
+      "nobody": "لسا لحدا",
+      "department": "القسم",
+      "dueOn": "الموعد",
+      "approval": "بدها موافقتي لما تخلص",
+      "subject": "مربوطة بـ",
+      "subjectNone": "ولا شي",
+      "subjectStudent": "الطالب",
+      "subjectAgent": "الوكيل",
+      "titleRequired": "اكتب شو المهمة.",
+      "subjectRequired": "اختار الطالب أو الوكيل."
+    },
+    "short": "مهمة"
+  },
+  "contact": {
+    "whatsapp": "واتساب {{name}}",
+    "call": "اتصال بـ {{name}}"
   }
 }

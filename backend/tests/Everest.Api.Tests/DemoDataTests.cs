@@ -93,4 +93,17 @@ public class DemoDataTests(DemoApiFactory factory) : IClassFixture<DemoApiFactor
         Assert.Single(details.OldVersions);
         Assert.True((await admin.GetAsync($"/api/files/{details.File.Id}")).IsSuccessStatusCode);
     }
+
+    [Fact]
+    public async Task Demo_tasks_show_on_the_summary()
+    {
+        var sara = await factory.SignInAsync(DemoEmployeesSeeder.DemoStaffEmail, DemoEmployeesSeeder.DemoStaffPassword);
+        var mine = (await sara.GetFromJsonAsync<List<Everest.Api.Tasks.TaskRow>>("/api/tasks", Json))!;
+        Assert.True(mine.Count >= 4);
+        Assert.Contains(mine, t => t.Overdue && t.Agent is not null);
+        var admin = await factory.AdminAsync();
+        var summary = (await admin.GetFromJsonAsync<Everest.Api.Tasks.TasksSummary>("/api/tasks/summary", Json))!;
+        Assert.True(summary.Overdue >= 2);
+        Assert.True(summary.AwaitingMyApproval >= 1);
+    }
 }

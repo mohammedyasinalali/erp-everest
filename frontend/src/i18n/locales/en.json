@@ -18,7 +18,17 @@
     "users": "Users",
     "myLeave": "My leave",
     "students": "Students",
-    "programs": "Programs & fees"
+    "programs": "Programs & fees",
+    "badges": {
+      "review": "{{count}} receipts to review",
+      "review_one": "1 receipt to review",
+      "missing": "{{count}} students missing a receipt",
+      "missing_one": "1 student missing a receipt",
+      "leave": "{{count}} leave requests waiting",
+      "leave_one": "1 leave request waiting",
+      "tasks": "{{count}} open tasks for you",
+      "tasks_one": "1 open task for you"
+    }
   },
   "common": {
     "soon": "Soon",
@@ -79,6 +89,16 @@
       "receipts": "Receipts to review",
       "leave": "Leave requests",
       "commissions": "Commissions due to agents"
+    },
+    "tasks": {
+      "title": "Task distribution",
+      "open": "{{count}} open tasks",
+      "open_one": "1 open task",
+      "all": "All tasks",
+      "overdue": "{{count}} overdue",
+      "awaiting": "{{count}} awaiting your approval",
+      "progress": "{{done}} of {{total}} done",
+      "none": "No tasks in the last 30 days."
     }
   },
   "placeholder": {
@@ -686,7 +706,12 @@
       "OverdueReceipts_one": "{{agent}} (agent) has {{count}} overdue installment ({{oldestDays}} days)",
       "OverdueReceipts_other": "{{agent}} (agent) has {{count}} overdue installments",
       "ContractEnding": "{{agent}}'s contract ends in {{daysLeft}} days ({{date}})",
-      "DocumentEnding": "{{document}} ends on {{date}}"
+      "DocumentEnding": "{{document}} ends on {{date}}",
+      "TaskAssigned": "{{by}} gave you a task: {{title}}",
+      "TaskAwaitingApproval": "{{by}} finished “{{title}}” and it needs your approval",
+      "TaskCompleted": "{{by}} finished “{{title}}”",
+      "TaskApproved": "{{by}} approved “{{title}}”",
+      "TaskReturned": "{{by}} sent back “{{title}}”: {{note}}"
     }
   },
   "settings": {
@@ -980,5 +1005,81 @@
     "type": "The logo must be a PNG, JPG or WebP image.",
     "tooBig": "The logo is larger than 1 MB.",
     "saveError": "The details were saved but the logo wasn't. Try again."
+  },
+  "search": {
+    "placeholder": "Search students, agents, programs…",
+    "title": "Quick search",
+    "typeMore": "Type two letters or more",
+    "none": "No results.",
+    "keys": "↑ ↓ to move · Enter to open · Esc to close",
+    "groups": {
+      "students": "Students",
+      "agents": "Agents",
+      "programs": "Programs",
+      "universities": "Universities",
+      "employees": "Employees"
+    },
+    "short": "Search…"
+  },
+  "tasks": {
+    "subtitle": "What needs doing, by whom, and when",
+    "add": "Add task",
+    "search": "Search tasks…",
+    "filterLabel": "Status",
+    "none": "No tasks here.",
+    "views": {
+      "Mine": "My tasks",
+      "Created": "Given by me",
+      "All": "All"
+    },
+    "filters": {
+      "Open": "Open",
+      "Overdue": "Overdue",
+      "Awaiting": "Awaiting approval",
+      "Done": "Done",
+      "All": "All"
+    },
+    "urgent": "Urgent",
+    "awaiting": "Awaiting approval",
+    "awaitingYou": "Awaiting your approval",
+    "returned": "Sent back: {{note}}",
+    "for": "For {{name}}",
+    "unassigned": "Not assigned",
+    "by": "From {{name}}",
+    "due": "Due {{date}}",
+    "dueToday": "Due today",
+    "overdueSince": "Overdue since {{date}}",
+    "complete": "Done: {{title}}",
+    "approve": "Approve",
+    "return": "Send back",
+    "reopen": "Reopen",
+    "returnTitle": "Send the task back",
+    "returnNote": "What's missing?",
+    "editNamed": "Edit {{title}}",
+    "deleteNamed": "Delete {{title}}",
+    "deleteTitle": "Delete “{{title}}”?",
+    "changed": "Someone else just changed this task. The list has been refreshed.",
+    "form": {
+      "addTitle": "New task",
+      "editTitle": "Edit task",
+      "title": "Task",
+      "description": "Details (optional)",
+      "assignee": "For whom?",
+      "nobody": "Not assigned yet",
+      "department": "Department",
+      "dueOn": "Due date",
+      "approval": "Needs my approval when done",
+      "subject": "About",
+      "subjectNone": "Nothing",
+      "subjectStudent": "Student",
+      "subjectAgent": "Agent",
+      "titleRequired": "Write what the task is.",
+      "subjectRequired": "Choose the student or agent."
+    },
+    "short": "Task"
+  },
+  "contact": {
+    "whatsapp": "WhatsApp {{name}}",
+    "call": "Call {{name}}"
   }
 }

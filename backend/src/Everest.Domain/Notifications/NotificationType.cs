@@ -23,4 +23,19 @@ public enum NotificationType
 
     /// <summary>To the employee: their leave was rejected (with the reason).</summary>
     LeaveRejected,
+
+    /// <summary>To a staff member: someone gave them a task.</summary>
+    TaskAssigned,
+
+    /// <summary>To the task's creator: it was finished and needs their approval.</summary>
+    TaskAwaitingApproval,
+
+    /// <summary>To the task's creator: someone else finished it (no approval needed).</summary>
+    TaskCompleted,
+
+    /// <summary>To the assignee: their finished task was approved.</summary>
+    TaskApproved,
+
+    /// <summary>To the assignee: their task was sent back (with the note).</summary>
+    TaskReturned,
 }

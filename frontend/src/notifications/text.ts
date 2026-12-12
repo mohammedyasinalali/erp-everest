@@ -54,6 +54,11 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   OverdueReceipts: { icon: 'alert', tone: 'warn' },
   ContractEnding: { icon: 'file', tone: 'warn' },
   DocumentEnding: { icon: 'file', tone: 'warn' },
+  TaskAssigned: { icon: 'check', tone: 'info' },
+  TaskAwaitingApproval: { icon: 'check', tone: 'warn' },
+  TaskCompleted: { icon: 'check', tone: 'ok' },
+  TaskApproved: { icon: 'check', tone: 'ok' },
+  TaskReturned: { icon: 'alert', tone: 'warn' },
 }
 
 export function iconFor(kind: string) {
