@@ -159,7 +159,8 @@
       "banner_other": "You have {{count}} due installments without an accepted receipt yet.",
       "upload": "Upload receipt",
       "reupload": "Upload again",
-      "none": "Your students have no installments yet."
+      "none": "Your students have no installments yet.",
+      "uploadEarly": "Paid early? Upload receipt"
     },
     "documents": {
       "subtitle": "All the papers between you and the company in one place",
@@ -833,7 +834,8 @@
       "firstDue": "First due date",
       "planTotal": "Total {{total}}. You can change any installment afterwards.",
       "countInvalid": "Enter between 0 and 60 installments.",
-      "invalid": "Some details are invalid. Check the fields and try again."
+      "invalid": "Some details are invalid. Check the fields and try again.",
+      "firstDueRequired": "Choose the first due date."
     },
     "installment": {
       "add": "Installment",

@@ -144,7 +144,8 @@
       "banner": "Henüz kabul edilmiş dekontu olmayan {{count}} vadesi gelmiş taksitiniz var.",
       "upload": "Dekont yükle",
       "reupload": "Yeniden yükle",
-      "none": "Öğrencilerinizin henüz taksiti yok."
+      "none": "Öğrencilerinizin henüz taksiti yok.",
+      "uploadEarly": "Erken mi ödediniz? Dekont yükle"
     },
     "documents": {
       "subtitle": "Sizinle şirket arasındaki tüm belgeler tek yerde",
@@ -793,7 +794,8 @@
       "firstDue": "İlk vade tarihi",
       "planTotal": "Toplam {{total}}. Taksitleri sonradan değiştirebilirsiniz.",
       "countInvalid": "0 ile 60 arasında taksit girin.",
-      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin."
+      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin.",
+      "firstDueRequired": "İlk taksit tarihini seçin."
     },
     "installment": {
       "add": "Taksit",
