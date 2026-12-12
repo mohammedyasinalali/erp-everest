@@ -220,10 +220,52 @@ describe('Student profile', () => {
     })
   })
 
+  it('says the commission is locked only when the API says so', async () => {
+    let answer = json({ title: 'x' }, 500)
+    const commission: Route = (url, method) => (method === 'PUT' && url.endsWith('/commission') ? answer : undefined)
+    mockApi({ signedIn: staff, routes: [commission, ...routes([])] })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    const edit = within(card).getAllByRole('button', { name: 'تعديل' }).find((b) => b.classList.contains('link-btn'))!
+    await act(async () => fireEvent.click(edit))
+    const dialog = screen.getByRole('dialog', { name: 'عمولة الوكيل' })
+    const save = within(dialog).getByRole('button', { name: 'حفظ' })
+
+    await act(async () => fireEvent.click(save))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('ما زبط الحفظ')
+
+    answer = json({ title: 'x', errors: { amount: ['The commission was just paid or changed.'] } }, 400)
+    await act(async () => fireEvent.click(save))
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('العمولة اندفعت أو تغيّرت هلأ'))
+  })
+
+  it('does not save an installment plan without a first due date', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls) })
+    await renderApp('/students/s1')
+    const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
+    await act(async () => fireEvent.click(enroll))
+    const dialog = screen.getByRole('dialog', { name: 'تسجيل بجامعة' })
+    await within(dialog).findByRole('option', { name: 'Bahçeşehir University' })
+    fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: 'u1' } })
+    fireEvent.change(within(dialog).getByLabelText('قيمة كل قسط'), { target: { value: '1500' } })
+    fireEvent.change(within(dialog).getByLabelText('تاريخ أول قسط'), { target: { value: '' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار تاريخ أول قسط.')
+    expect(calls).toHaveLength(0)
+  })
+
   it('deletes a student with no enrollments and goes back to the list', async () => {
     const calls: Call[] = []
     const empty = { ...omar, enrollments: [] }
-    mockApi({ signedIn: staff, routes: routes(calls, empty) })
+    let deleted = false
+    // Once deleted, the profile 404s like the real API.
+    const gone: Route = (url, method) => {
+      if (method === 'DELETE') deleted = true
+      return deleted && method === 'GET' && url.endsWith('/api/students/s1') ? json({ title: 'Not Found' }, 404) : undefined
+    }
+    mockApi({ signedIn: staff, routes: [gone, ...routes(calls, empty)] })
     const { router } = await renderApp('/students/s1')
     const del = await screen.findByRole('button', { name: 'حذف' })
     await act(async () => fireEvent.click(del))

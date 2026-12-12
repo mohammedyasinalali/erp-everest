@@ -110,6 +110,18 @@ describe('Staff: programs and fees', () => {
     expect(calls[2]).toMatchObject({ url: '/api/programs/p1', method: 'DELETE' })
   })
 
+  it('keeps the delete dialog open and shows the error when deleting fails', async () => {
+    const failing: Route = (_url, method) => (method === 'DELETE' ? json({ title: 'x' }, 500) : undefined)
+    mockApi({ signedIn: staff, routes: [failing, ...routes([])] })
+    await renderApp('/programs')
+    const del = await screen.findByRole('button', { name: 'حذف Computer Engineering' })
+    await act(async () => fireEvent.click(del))
+    const dialog = screen.getByRole('dialog', { name: /حذف/ })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حذف' })))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('ما زبط الحفظ')
+    expect(screen.getByRole('dialog', { name: /حذف/ })).toBe(dialog)
+  })
+
   it('thesis only shows for masters', async () => {
     mockApi({ signedIn: staff, routes: routes([]) })
     await renderApp('/programs')
