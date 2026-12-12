@@ -73,8 +73,13 @@ export function isToday(timestamp: string): boolean {
 
 export const currencies: Currency[] = ['USD', 'EUR', 'TRY']
 
-/** A money amount typed by the user: more than zero with at most two decimals, or null. */
+/**
+ * A money amount typed by the user: more than zero with at most two decimals, or null.
+ * The decimals are checked on the text, not with `n * 100`, which floating point gets wrong (19.99 * 100 ≠ 1999).
+ */
 export function parseAmount(value: string): number | null {
-  const n = Number(value)
-  return n > 0 && Math.round(n * 100) === n * 100 ? n : null
+  const text = value.trim()
+  if (!/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(text)) return null
+  const n = Number(text)
+  return n > 0 ? n : null
 }

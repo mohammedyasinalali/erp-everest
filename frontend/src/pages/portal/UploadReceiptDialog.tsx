@@ -5,7 +5,7 @@ import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
 import { ApiError } from '../../lib/api'
 import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
-import { formatDate, formatMoney, todayIso, type Currency } from '../../lib/format'
+import { formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
 import { useSubmitReceipt } from '../../portal/api'
 
 const currencies: Currency[] = ['USD', 'EUR', 'TRY']
@@ -60,10 +60,10 @@ export default function UploadReceiptDialog({
     `${row.studentName} · ${row.universityName} · ${formatMoney(row.amount, lang)} · ${formatDate(row.dueOn, lang)}`
 
   function send() {
-    const value = Number(amount)
+    const value = parseAmount(amount)
     if (!selected) return
     if (!paidOn || paidOn > todayIso()) return setError(t('upload.errors.date'))
-    if (!(value > 0) || Math.round(value * 100) !== value * 100) return setError(t('upload.errors.amount'))
+    if (value === null) return setError(t('upload.errors.amount'))
     if (!file) return setError(t('upload.errors.noFile'))
     if (file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
     if (!isAcceptedFile(file)) return setError(t('upload.errors.type'))
