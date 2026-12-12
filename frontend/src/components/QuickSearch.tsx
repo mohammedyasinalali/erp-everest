@@ -110,16 +110,15 @@ function Palette({ onClose }: { onClose: () => void }) {
     void navigate(to)
   }
 
-  const pendingTarget = enterPending && upToDate ? (flat[current]?.to ?? null) : undefined
+  // Enter was pressed early and the results for the typed text are in: open the selected one, or
+  // stop waiting if there are none (or the search failed).
+  const pendingTarget = enterPending && upToDate ? flat[current]?.to : undefined
+  if (enterPending && ((upToDate && !pendingTarget) || results.isError)) setEnterPending(false)
   useEffect(() => {
-    if (pendingTarget === undefined) return
-    setEnterPending(false)
-    if (pendingTarget) {
-      onClose()
-      void navigate(pendingTarget)
-    }
+    if (!pendingTarget) return
+    onClose()
+    void navigate(pendingTarget)
   }, [pendingTarget, onClose, navigate])
-  if (enterPending && results.isError) setEnterPending(false)
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') {
