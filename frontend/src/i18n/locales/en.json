@@ -672,7 +672,9 @@
       "past": "You can't ask for leave in the past.",
       "order": "The end date must be after the start.",
       "weekend": "These dates have no working days (weekly days off or public holidays).",
-      "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed."
+      "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed.",
+      "noStart": "Choose a start date.",
+      "noEnd": "Choose an end date."
     }
   },
   "myLeave": {

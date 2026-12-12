@@ -642,7 +642,9 @@
       "past": "Geçmiş tarihli izin talep edemezsiniz.",
       "order": "Bitiş tarihi başlangıçtan sonra olmalı.",
       "weekend": "Bu tarihlerde iş günü yok (haftalık tatil veya resmi tatil).",
-      "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi."
+      "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi.",
+      "noStart": "Başlangıç tarihini seçin.",
+      "noEnd": "Bitiş tarihini seçin."
     }
   },
   "myLeave": {
