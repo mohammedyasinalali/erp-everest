@@ -11,9 +11,9 @@ namespace Everest.Api.Tests;
 [Collection(ApiCollection.Name)]
 public class InputValidationTests(ApiFactory factory)
 {
-    private static MultipartFormDataContent Receipt(string currency, string paidOn = "2026-11-14")
+    private static MultipartFormDataContent Receipt(string currency, string paidOn = "2026-11-14", byte[]? bytes = null)
     {
-        var file = new ByteArrayContent("%PDF-1.4 bank receipt"u8.ToArray());
+        var file = new ByteArrayContent(bytes ?? "%PDF-1.4 bank receipt"u8.ToArray());
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         return new MultipartFormDataContent
         {
@@ -71,5 +71,15 @@ public class InputValidationTests(ApiFactory factory)
         var form = Receipt("USD", paidOn: "2026-11-14\0");
         Assert.Equal(HttpStatusCode.BadRequest,
             (await agent.PostAsync($"/api/portal/installments/{installment}/receipt", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_receipt_whose_content_is_not_a_pdf_is_refused()
+    {
+        var (agent, installment) = await AgentWithOpenInstallmentAsync();
+        var fake = Receipt("USD", bytes: "<html><script>alert(1)</script></html>"u8.ToArray());
+        var response = await agent.PostAsync($"/api/portal/installments/{installment}/receipt", fake);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("doesn't match its type", await response.Content.ReadAsStringAsync());
     }
 }

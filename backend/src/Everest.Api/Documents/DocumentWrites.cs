@@ -97,7 +97,7 @@ internal static class DocumentWrites
             return Problems.Validation("partyId", "Choose who the document is with.");
         }
 
-        var stored = await FileUploads.SaveAsync(file, "documents", storage, checkContent: true);
+        var stored = await FileUploads.SaveAsync(file, "documents", storage);
         if (stored.File is null)
         {
             return Problems.Validation("file", stored.Error!);
@@ -138,7 +138,7 @@ internal static class DocumentWrites
         }
 
         var (row, error) = await AgentViews.UploadDocumentAsync(
-            db, storage, agent, paperType, title, file, http.User.UserId(), checkContent: true);
+            db, storage, agent, paperType, title, file, http.User.UserId());
         return row is null
             ? Problems.Validation("file", error!)
             : TypedResults.Created($"/api/documents/agent/{row.Id}", await DocumentEndpoints.FindAgentPaperAsync(row.Id, db, clock));
@@ -170,7 +170,7 @@ internal static class DocumentWrites
             return datesProblem;
         }
 
-        var stored = await FileUploads.SaveAsync(file, "documents", storage, checkContent: true);
+        var stored = await FileUploads.SaveAsync(file, "documents", storage);
         if (stored.File is null)
         {
             return Problems.Validation("file", stored.Error!);

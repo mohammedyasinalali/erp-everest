@@ -62,8 +62,11 @@ internal static class FileUploads
         return new(new StoredFile("logo" + extension, upload.ContentType, upload.Length, key), null);
     }
 
-    /// <summary>Validates and stores an upload. Returns the file metadata (not yet saved to the database).</summary>
-    public static async Task<Result> SaveAsync(IFormFile? upload, string folder, IFileStorage storage, bool checkContent = false)
+    /// <summary>
+    /// Validates and stores an upload. Returns the file metadata (not yet saved to the database).
+    /// The first bytes must match the declared type, so a renamed file can't be served as a PDF or image.
+    /// </summary>
+    public static async Task<Result> SaveAsync(IFormFile? upload, string folder, IFileStorage storage)
     {
         if (upload is null || upload.Length == 0)
         {
@@ -80,10 +83,9 @@ internal static class FileUploads
             return new(null, "Only PDF or image files (JPG, PNG, WEBP, HEIC) are allowed.");
         }
 
-        if (checkContent)
+        var header = new byte[FileSignature.HeaderLength];
+        await using (var peek = upload.OpenReadStream())
         {
-            var header = new byte[FileSignature.HeaderLength];
-            await using var peek = upload.OpenReadStream();
             var read = await peek.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
             if (!FileSignature.Matches(upload.ContentType, header.AsSpan(0, read)))
             {
