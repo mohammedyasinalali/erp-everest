@@ -7,7 +7,6 @@ import HomePage from './pages/HomePage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import PortalHomePage from './pages/portal/PortalHomePage'
 
 /** Load a page's code only when it's first opened (keeps the first download small). */
