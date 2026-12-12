@@ -186,6 +186,7 @@ internal static class UserEndpoints
 
         var currentRole = (await userManager.GetRolesAsync(user)).SingleOrDefault();
         var roleChanges = request.Role != currentRole;
+        await using var tx = await db.Database.BeginTransactionAsync();
         if (roleChanges)
         {
             // Agent accounts belong to an agent; company accounts can't become agents.
@@ -199,9 +200,13 @@ internal static class UserEndpoints
                 return Problems.Validation("role", "You cannot change your own role.");
             }
 
-            if (currentRole == Roles.Admin && await IsLastActiveAdminAsync(userManager, user))
+            if (currentRole == Roles.Admin)
             {
-                return Problems.Validation("role", "There must always be at least one active admin.");
+                await LockAdminsAsync(db);
+                if (await IsLastActiveAdminAsync(userManager, user))
+                {
+                    return Problems.Validation("role", "There must always be at least one active admin.");
+                }
             }
         }
 
@@ -214,7 +219,6 @@ internal static class UserEndpoints
             user.UserName = email;
         }
 
-        await using var tx = await db.Database.BeginTransactionAsync();
         var result = await userManager.UpdateAsync(user);
         if (result.Succeeded && roleChanges)
         {
@@ -301,6 +305,7 @@ internal static class UserEndpoints
             return TypedResults.NotFound();
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync();
         if (!active)
         {
             if (IsSelf(http, user))
@@ -308,9 +313,13 @@ internal static class UserEndpoints
                 return Problems.Validation("id", "You cannot deactivate your own account.");
             }
 
-            if (await userManager.IsInRoleAsync(user, Roles.Admin) && await IsLastActiveAdminAsync(userManager, user))
+            if (await userManager.IsInRoleAsync(user, Roles.Admin))
             {
-                return Problems.Validation("id", "There must always be at least one active admin.");
+                await LockAdminsAsync(db);
+                if (await IsLastActiveAdminAsync(userManager, user))
+                {
+                    return Problems.Validation("id", "There must always be at least one active admin.");
+                }
             }
         }
 
@@ -318,6 +327,7 @@ internal static class UserEndpoints
         await userManager.UpdateAsync(user);
         // Invalidates the user's existing sessions.
         await userManager.UpdateSecurityStampAsync(user);
+        await tx.CommitAsync();
         return TypedResults.NoContent();
     }
 
@@ -328,6 +338,11 @@ internal static class UserEndpoints
     /// admin is always another active admin, so this mostly guards against sessions that outlive
     /// a deactivation (up to the security-stamp check interval).
     /// </summary>
+    private static Task LockAdminsAsync(EverestDbContext db) =>
+        // Held until the transaction ends: two admins deactivating (or demoting) each other at the same moment
+        // take turns, so the second one sees the first change and the last active admin always stays.
+        db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtext('everest.admins'))");
+
     private static async Task<bool> IsLastActiveAdminAsync(UserManager<ApplicationUser> userManager, ApplicationUser user) =>
         !(await userManager.GetUsersInRoleAsync(Roles.Admin)).Any(a => a.Id != user.Id && a.IsActive);
 }
