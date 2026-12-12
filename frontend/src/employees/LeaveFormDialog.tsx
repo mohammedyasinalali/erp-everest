@@ -60,6 +60,8 @@ export default function LeaveFormDialog({
   }
 
   function submit() {
+    if (!from) return setError(t('leave.errors.noStart'))
+    if (!to) return setError(t('leave.errors.noEnd'))
     if (!allowPast && from < todayIso()) return setError(t('leave.errors.past'))
     if (to < from) return setError(t('leave.errors.order'))
     if (days === 0) return setError(t('leave.errors.weekend'))

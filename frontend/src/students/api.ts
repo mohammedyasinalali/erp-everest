@@ -21,13 +21,15 @@ export const studentKeys = {
   universities: ['universities'] as const,
 }
 
-export function useStudents(filter: StudentListFilter, search: string) {
+/** `enabled: false` holds the request back (e.g. until a dialog that picks a student opens). */
+export function useStudents(filter: StudentListFilter, search: string, { enabled = true }: { enabled?: boolean } = {}) {
   const params = new URLSearchParams({ filter })
   if (search.trim()) params.set('search', search.trim())
   return useQuery({
     queryKey: studentKeys.list(filter, search.trim()),
     queryFn: ({ signal }) => api.get<StudentListItem[]>(`/students?${params}`, { signal }),
     placeholderData: (previous) => previous,
+    enabled,
   })
 }
 
@@ -53,8 +55,9 @@ export function useUniversities() {
 }
 
 /**
- * Students, agents (their counts and installments include these students), the dashboard and
- * universities (student counts) all change together.
+ * Students, agents (their counts and installments include these students), the dashboard, the
+ * sidebar badges (missing receipts, receipts to review) and universities (student counts) all
+ * change together.
  */
 function useRefresh() {
   const client = useQueryClient()
@@ -64,6 +67,7 @@ function useRefresh() {
       client.invalidateQueries({ queryKey: agentKeys.all }),
       client.invalidateQueries({ queryKey: studentKeys.universities }),
       client.invalidateQueries({ queryKey: ['dashboard'] }),
+      client.invalidateQueries({ queryKey: ['nav-counts'] }),
     ])
 }
 
@@ -77,10 +81,16 @@ export function useSaveStudent(id?: string) {
 }
 
 export function useDeleteStudent() {
+  const client = useQueryClient()
   const refresh = useRefresh()
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/students/${id}`),
-    onSuccess: refresh,
+    // Drop the deleted student's profile rather than refetch it: the refetch would 404 and swap
+    // the page for "not found" before the caller gets to navigate away.
+    onSuccess: (_, id) => {
+      client.removeQueries({ queryKey: studentKeys.detail(id), exact: true })
+      return refresh()
+    },
   })
 }
 

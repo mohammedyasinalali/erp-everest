@@ -21,13 +21,15 @@ export const agentKeys = {
   tab: (id: string, tab: string) => ['agents', id, tab] as const,
 }
 
-export function useAgents(filter: AgentListFilter, search: string) {
+/** `enabled: false` holds the request back (e.g. until a dialog that picks an agent opens). */
+export function useAgents(filter: AgentListFilter, search: string, { enabled = true }: { enabled?: boolean } = {}) {
   const params = new URLSearchParams({ filter })
   if (search.trim()) params.set('search', search.trim())
   return useQuery({
     queryKey: agentKeys.list(filter, search.trim()),
     queryFn: ({ signal }) => api.get<AgentListItem[]>(`/agents?${params}`, { signal }),
     placeholderData: (previous) => previous,
+    enabled,
   })
 }
 
@@ -79,6 +81,22 @@ function useInvalidateAgents() {
   return () => client.invalidateQueries({ queryKey: agentKeys.all })
 }
 
+/**
+ * Receipt reviews and commission payments also show on the student's page (receipt and commission
+ * status), the dashboard's decisions and the sidebar badges, so refresh those with the agents.
+ * (Plain keys rather than studentKeys: students/api imports this module.)
+ */
+function useInvalidateMoney() {
+  const client = useQueryClient()
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: agentKeys.all }),
+      client.invalidateQueries({ queryKey: ['students'] }),
+      client.invalidateQueries({ queryKey: ['dashboard'] }),
+      client.invalidateQueries({ queryKey: ['nav-counts'] }),
+    ])
+}
+
 export function useSaveAgent(id?: string) {
   const invalidate = useInvalidateAgents()
   return useMutation({
@@ -97,7 +115,7 @@ export function useSetAgentStatus(id: string) {
 }
 
 export function useReviewReceipt() {
-  const invalidate = useInvalidateAgents()
+  const invalidate = useInvalidateMoney()
   return useMutation({
     mutationFn: (input: { receiptId: string; action: 'confirm' } | { receiptId: string; action: 'reject'; reason: string }) =>
       input.action === 'confirm'
@@ -108,7 +126,7 @@ export function useReviewReceipt() {
 }
 
 export function usePayDueCommissions(id: string) {
-  const invalidate = useInvalidateAgents()
+  const invalidate = useInvalidateMoney()
   return useMutation({
     mutationFn: () => api.post<{ paid: number }>(`/agents/${id}/commissions/pay-due`, {}),
     onSuccess: invalidate,

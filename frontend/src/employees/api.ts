@@ -14,10 +14,11 @@ import type {
   SaveEmployee,
 } from './types'
 
-const keys = {
+export const employeeKeys = {
   all: ['employees'] as const,
   mine: ['my-leave'] as const,
 }
+const keys = employeeKeys
 
 export function useEmployees(filters: { department: Department | ''; status: EmployeeStatus; search: string }) {
   const params = new URLSearchParams({ status: filters.status })
@@ -67,12 +68,17 @@ export function useMyLeave() {
   })
 }
 
-/** Leave changes show up in the employee screens and in "my leave": refresh both. */
+/**
+ * Leave changes show up in the employee screens and in "my leave", and pending requests are counted
+ * on the dashboard and in the sidebar badge: refresh them all.
+ */
 function useRefresh() {
   const client = useQueryClient()
   return () => {
     void client.invalidateQueries({ queryKey: keys.all })
     void client.invalidateQueries({ queryKey: keys.mine })
+    void client.invalidateQueries({ queryKey: ['dashboard'] })
+    void client.invalidateQueries({ queryKey: ['nav-counts'] })
   }
 }
 

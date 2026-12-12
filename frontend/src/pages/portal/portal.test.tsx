@@ -202,6 +202,32 @@ describe('Agent portal', () => {
     expect(uploads[0].fields.currency).toBe('EUR')
   })
 
+  it('lets the agent upload a receipt early for an installment not due yet', async () => {
+    const uploads: Upload[] = []
+    const upcoming: InstallmentRow = {
+      ...rows[0],
+      id: 'lana',
+      studentName: 'لانا خوري',
+      dueOn: '2027-03-01',
+      status: 'Upcoming',
+      daysOverdue: 0,
+    }
+    const upcomingOnly: Route = (url, method) =>
+      method === 'GET' && url.endsWith('/portal/installments') ? json([upcoming]) : undefined
+    mockApi({ signedIn: agent, routes: [upcomingOnly, ...portalRoutes(uploads)] })
+    await renderApp('/portal/installments')
+
+    const row = (await screen.findByText('لانا خوري')).closest('tr')!
+    // Nothing is missing, so there's no banner: the row itself offers the upload.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(within(row).getByRole('button', { name: 'دفعت بكّير؟ ارفع الديكونت' })))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/لانا خوري/)).toBeInTheDocument()
+    fireEvent.change(dialog.querySelector('input[type=file]')!, { target: { files: [pdf()] } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفع الديكونت' })))
+    expect(uploads[0].url).toBe('/api/portal/installments/lana/receipt')
+  })
+
   it('rejects wrong files and future dates before sending', async () => {
     const uploads: Upload[] = []
     mockApi({ signedIn: agent, routes: portalRoutes(uploads) })

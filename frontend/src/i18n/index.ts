@@ -55,4 +55,9 @@ void i18n.use(initReactI18next).init({
 
 applyDocumentLanguage(i18n.language)
 
+/** Switch to a signed-in user's preferred language, if it's one the app has and isn't already showing. */
+export function applyPreferredLanguage(preferred: string | null | undefined) {
+  if (isLanguage(preferred) && i18n.language !== preferred) void i18n.changeLanguage(preferred)
+}
+
 export default i18n

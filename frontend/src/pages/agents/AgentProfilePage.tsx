@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
@@ -35,7 +35,10 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [confirmSuspend, setConfirmSuspend] = useState(false)
+  const [statusError, setStatusError] = useState<string | null>(null)
   const setStatus = useSetAgentStatus(agent.id)
+  const tabIds = useId()
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const suspended = agent.status === 'Suspended'
   const { state } = useAuth()
   const navigate = useNavigate()
@@ -47,6 +50,30 @@ function Profile({ agent }: { agent: AgentProfile }) {
     { key: 'commissions', count: agent.commissionCount },
     { key: 'report' },
   ]
+
+  function changeStatus(action: 'suspend' | 'activate') {
+    setStatusError(null)
+    setStatus.mutate(action, {
+      onSuccess: () => setConfirmSuspend(false),
+      onError: () => setStatusError(t('common.saveError')),
+    })
+  }
+
+  /** WAI-ARIA tabs: arrows move between tabs (mirrored in RTL), Home/End jump to the ends. */
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
+    const index = tabs.findIndex((x) => x.key === tab)
+    const step = i18n.dir(lang) === 'rtl' ? -1 : 1
+    let next: number
+    if (e.key === 'ArrowRight') next = index + step
+    else if (e.key === 'ArrowLeft') next = index - step
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = tabs.length - 1
+    else return
+    e.preventDefault()
+    const key = tabs[(next + tabs.length) % tabs.length].key
+    setTab(key)
+    tabRefs.current[key]?.focus()
+  }
 
   return (
     <>
@@ -104,17 +131,30 @@ function Profile({ agent }: { agent: AgentProfile }) {
               type="button"
               className="btn primary"
               disabled={setStatus.isPending}
-              onClick={() => setStatus.mutate('activate')}
+              onClick={() => changeStatus('activate')}
             >
               {t('agents.activate')}
             </button>
           ) : (
-            <button type="button" className="btn danger" onClick={() => setConfirmSuspend(true)}>
+            <button
+              type="button"
+              className="btn danger"
+              onClick={() => {
+                setStatusError(null)
+                setConfirmSuspend(true)
+              }}
+            >
               {t('agents.suspend')}
             </button>
           )}
         </div>
       </div>
+
+      {statusError && !confirmSuspend && (
+        <p className="notice" role="alert">
+          {statusError}
+        </p>
+      )}
 
       <div className="boxes three">
         <StatBox
@@ -150,22 +190,36 @@ function Profile({ agent }: { agent: AgentProfile }) {
               key={key}
               type="button"
               role="tab"
-              id={`tab-${key}`}
+              ref={(el) => {
+                tabRefs.current[key] = el
+              }}
+              id={`${tabIds}-tab-${key}`}
               aria-selected={tab === key}
-              aria-controls={`pane-${key}`}
+              aria-controls={`${tabIds}-pane-${key}`}
+              tabIndex={tab === key ? 0 : -1}
               onClick={() => setTab(key)}
+              onKeyDown={onTabKey}
             >
               {t(`agents.tabs.${key}`)}
               {count !== undefined && <span className="n">{count}</span>}
             </button>
           ))}
         </div>
-        <div role="tabpanel" id={`pane-${tab}`} aria-labelledby={`tab-${tab}`}>
-          {tab === 'installments' && <InstallmentsTab agentId={agent.id} />}
-          {tab === 'documents' && <DocumentsTab agentId={agent.id} />}
-          {tab === 'commissions' && <CommissionsTab agentId={agent.id} />}
-          {tab === 'report' && <ReportTab agentId={agent.id} />}
-        </div>
+        {/* One panel per tab so every tab's aria-controls names a real element; only the open one has content. */}
+        {tabs.map(({ key }) => (
+          <div
+            key={key}
+            role="tabpanel"
+            id={`${tabIds}-pane-${key}`}
+            aria-labelledby={`${tabIds}-tab-${key}`}
+            hidden={tab !== key}
+          >
+            {tab === key && key === 'installments' && <InstallmentsTab agentId={agent.id} />}
+            {tab === key && key === 'documents' && <DocumentsTab agentId={agent.id} />}
+            {tab === key && key === 'commissions' && <CommissionsTab agentId={agent.id} />}
+            {tab === key && key === 'report' && <ReportTab agentId={agent.id} />}
+          </div>
+        ))}
       </section>
 
       <TaskFormDialog
@@ -182,9 +236,18 @@ function Profile({ agent }: { agent: AgentProfile }) {
         submitLabel={t('agents.suspend')}
         submitting={setStatus.isPending}
         danger
-        onClose={() => setConfirmSuspend(false)}
-        onSubmit={() => setStatus.mutate('suspend', { onSuccess: () => setConfirmSuspend(false) })}
-      />
+        onClose={() => {
+          setStatusError(null)
+          setConfirmSuspend(false)
+        }}
+        onSubmit={() => changeStatus('suspend')}
+      >
+        {statusError && (
+          <p className="notice" role="alert">
+            {statusError}
+          </p>
+        )}
+      </Dialog>
     </>
   )
 }

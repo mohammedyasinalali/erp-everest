@@ -86,6 +86,7 @@ export default function EnrollmentFormDialog({
       if (!(installmentCount >= 0 && installmentCount <= 60 && Number.isInteger(installmentCount)))
         return setError(t('students.enrollment.countInvalid'))
       if (installmentCount > 0 && !installmentAmount) return setError(t('upload.errors.amount'))
+      if (installmentCount > 0 && !firstDueOn) return setError(t('students.enrollment.firstDueRequired'))
       if (commission.trim() && !parseAmount(commission)) return setError(t('students.commission.invalid'))
     }
 

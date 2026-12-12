@@ -21,11 +21,6 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
           {t('commissions.payDue')}
         </button>
       </div>
-      {pay.isError && (
-        <p className="notice" role="alert">
-          {t('common.saveError')}
-        </p>
-      )}
 
       <QueryState query={commissions}>
         {(rows) =>
@@ -75,9 +70,19 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
         })}
         submitLabel={t('commissions.payConfirm')}
         submitting={pay.isPending}
-        onClose={() => setConfirming(false)}
-        onSubmit={() => pay.mutate(undefined, { onSettled: () => setConfirming(false) })}
-      />
+        onClose={() => {
+          pay.reset()
+          setConfirming(false)
+        }}
+        // Keep the dialog open on failure so the error is seen and the payment can be retried.
+        onSubmit={() => pay.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+      >
+        {pay.isError && (
+          <p className="notice" role="alert">
+            {t('common.saveError')}
+          </p>
+        )}
+      </Dialog>
     </>
   )
 }

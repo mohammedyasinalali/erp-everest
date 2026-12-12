@@ -279,6 +279,78 @@ describe('Agent profile', () => {
     expect(posts.map((p) => p.url)).toContain('/api/agents/ahmad/commissions/pay-due')
   })
 
+  it('refreshes the badges, dashboard and students after a receipt is confirmed', async () => {
+    const fetchMock = mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    const { queryClient } = await renderApp('/agents/ahmad')
+    const button = await screen.findByRole('button', { name: 'تأكيد' })
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/nav/counts'))).toBe(true))
+    queryClient.setQueryData(['students', 's1'], { id: 's1' })
+    queryClient.setQueryData(['dashboard'], {})
+    const navCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/nav/counts')).length
+    const before = navCalls()
+
+    await act(async () => fireEvent.click(button))
+    await waitFor(() => expect(navCalls()).toBeGreaterThan(before))
+    expect(queryClient.getQueryState(['students', 's1'])?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(['dashboard'])?.isInvalidated).toBe(true)
+  })
+
+  it('keeps the pay dialog open and shows the error when paying fails', async () => {
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes([], [(url) => (url.includes('pay-due') ? json({ title: 'x' }, 500) : undefined)]),
+    })
+    await renderApp('/agents/ahmad')
+    const tab = await screen.findByRole('tab', { name: /العمولات/ })
+    await act(async () => fireEvent.click(tab))
+    const pay = await screen.findByRole('button', { name: 'دفع العمولات المستحقة' })
+    await act(async () => fireEvent.click(pay))
+    const dialog = await screen.findByRole('dialog')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('ما زبط الحفظ')
+    expect(screen.getByRole('dialog')).toBe(dialog)
+  })
+
+  it('shows an error when suspending fails and keeps the dialog open', async () => {
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes([], [(url) => (url.endsWith('/agents/ahmad/suspend') ? json({ title: 'x' }, 500) : undefined)]),
+    })
+    await renderApp('/agents/ahmad')
+    const suspend = await screen.findByRole('button', { name: 'إيقاف الوكيل' })
+    await act(async () => fireEvent.click(suspend))
+    const dialog = await screen.findByRole('dialog')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إيقاف الوكيل' })))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('ما زبط الحفظ')
+  })
+
+  it('moves between tabs with the arrow keys, mirrored in Arabic', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents/ahmad')
+    const first = await screen.findByRole('tab', { name: /الأقساط/ })
+    const tabs = screen.getAllByRole('tab')
+    for (const tab of tabs) {
+      // Each tab controls a panel that exists.
+      expect(document.getElementById(tab.getAttribute('aria-controls')!)).toHaveAttribute('role', 'tabpanel')
+    }
+    expect(first).toHaveAttribute('tabindex', '0')
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1')
+
+    first.focus()
+    // RTL: the next tab is to the left.
+    await act(async () => fireEvent.keyDown(first, { key: 'ArrowLeft' }))
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true')
+    expect(tabs[1]).toHaveFocus()
+    await act(async () => fireEvent.keyDown(tabs[1], { key: 'ArrowRight' }))
+    expect(first).toHaveFocus()
+    await act(async () => fireEvent.keyDown(first, { key: 'End' }))
+    expect(tabs[tabs.length - 1]).toHaveFocus()
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[tabs.length - 1].id)
+    await act(async () => fireEvent.keyDown(tabs[tabs.length - 1], { key: 'Home' }))
+    expect(first).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('shows not found for an unknown agent', async () => {
     mockApi({ signedIn: admin, routes: agentRoutes([]) })
     await renderApp('/agents/missing')
@@ -349,6 +421,30 @@ describe('Contact buttons', () => {
     const row = (await screen.findByText('أحمد العلي')).closest('tr')!
     expect(within(row).getByRole('link', { name: 'واتساب أحمد العلي' })).toHaveAttribute('href', 'https://wa.me/905320001234')
     expect(within(row).getByRole('link', { name: 'اتصال بـ أحمد العلي' })).toHaveAttribute('href', 'tel:+905320001234')
+  })
+
+  it('loads the task form lists only when the task dialog opens', async () => {
+    const fetchMock = mockApi({
+      signedIn: admin,
+      routes: agentRoutes(
+        [],
+        [
+          (url) => (url.endsWith('/api/tasks/assignees') ? json([{ id: '1', name: 'محمد' }]) : undefined),
+          (url) => (url.includes('/api/students?') ? json([]) : undefined),
+        ],
+      ),
+    })
+    await renderApp('/agents/ahmad')
+    const add = await screen.findByRole('button', { name: '+ مهمة' })
+    await screen.findByText('عمر الشامي') // the installments tab has loaded
+    const asked = (part: string) => fetchMock.mock.calls.some(([u]) => String(u).includes(part))
+    expect(asked('/api/tasks/assignees')).toBe(false)
+    expect(asked('/api/students?')).toBe(false)
+    expect(asked('/api/agents?')).toBe(false)
+
+    await act(async () => fireEvent.click(add))
+    await waitFor(() => expect(asked('/api/tasks/assignees')).toBe(true))
+    expect(asked('/api/agents?')).toBe(true)
   })
 
   it('adds a task about the agent from their profile', async () => {

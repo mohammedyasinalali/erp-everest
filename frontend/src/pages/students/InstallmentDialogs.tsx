@@ -255,7 +255,17 @@ export function CommissionDialog({
     if (!remove && !value) return setError(t('students.commission.invalid'))
     set.mutate(
       { enrollmentId: enrollment.id, amount: remove ? null : { amount: value!, currency } },
-      { onSuccess: onClose, onError: () => setError(t('students.commission.locked')) },
+      {
+        onSuccess: onClose,
+        // The API answers a commission that was just paid or changed with a validation problem on
+        // "amount" (or a conflict); anything else (network, server) is a plain save error.
+        onError: (err) =>
+          setError(
+            err instanceof ApiError && (err.status === 409 || (err.status === 400 && 'amount' in err.errors))
+              ? t('students.commission.locked')
+              : t('common.saveError'),
+          ),
+      },
     )
   }
 
