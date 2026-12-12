@@ -4,7 +4,7 @@ import Dialog from '../../components/Dialog'
 import { useAvailableUsers, useSaveEmployee } from '../../employees/api'
 import { departments, type Department, type EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
-import { todayIso, type Currency } from '../../lib/format'
+import { parseAmount, todayIso, type Currency } from '../../lib/format'
 
 /** Add an employee, or edit one when `employee` is given. */
 export default function EmployeeFormDialog({
@@ -63,9 +63,8 @@ export default function EmployeeFormDialog({
   function submit() {
     const allowance = Number(form.annualLeaveDays)
     if (!Number.isInteger(allowance) || allowance < 0 || allowance > 60) return setError(t('employees.errors.allowance'))
-    const salary = form.salary.trim() ? Number(form.salary) : null
-    if (salary !== null && (!(salary > 0) || Math.round(salary * 100) !== salary * 100))
-      return setError(t('employees.errors.salary'))
+    const salary = form.salary.trim() ? parseAmount(form.salary) : null
+    if (form.salary.trim() && salary === null) return setError(t('employees.errors.salary'))
     setError(null)
     save.mutate(
       {
