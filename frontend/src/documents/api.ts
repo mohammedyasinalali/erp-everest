@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import type { DocumentCategory, DocumentDetails, DocumentFilters, DocumentPageResult, DocumentSource, PartyOption } from './types'
 
 const keys = { all: ['documents'] as const }
@@ -35,6 +35,14 @@ export function useParties(category: DocumentCategory, enabled: boolean) {
     queryFn: ({ signal }) => api.get<PartyOption[]>(`/documents/parties?category=${category}`, { signal }),
     enabled,
   })
+}
+
+/**
+ * A change to a document that someone else archived meanwhile: admins get 409 document_archived,
+ * everyone else 404 (archived documents are hidden from them).
+ */
+export function isGoneError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || (err.status === 409 && err.code === 'document_archived'))
 }
 
 /** Any change can move a document in the list, the dashboard and (for contracts) the agent's record. */

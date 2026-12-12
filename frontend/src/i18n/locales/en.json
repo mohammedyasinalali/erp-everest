@@ -378,8 +378,10 @@
       "versionExists": "Someone else uploaded a version at the same time. Check it before uploading again.",
       "archived": "The document is archived and can't be changed.",
       "changed": "Someone else just changed the document. Refresh and try again.",
-      "reason": "Enter the reason."
-    }
+      "reason": "Enter the reason.",
+      "gone": "Someone else archived or removed this document while you had it open, so it can't be changed."
+    },
+    "backToList": "Back to documents"
   },
   "documents": {
     "explainer": "The agent's official papers",

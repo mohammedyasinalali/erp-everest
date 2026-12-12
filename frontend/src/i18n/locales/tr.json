@@ -355,8 +355,10 @@
       "versionExists": "Aynı anda başka biri sürüm yükledi. Tekrar yüklemeden önce kontrol edin.",
       "archived": "Belge arşivde, değiştirilemez.",
       "changed": "Belge az önce başkası tarafından değiştirildi. Yenileyip tekrar deneyin.",
-      "reason": "Arşivleme nedenini yazın."
-    }
+      "reason": "Arşivleme nedenini yazın.",
+      "gone": "Siz açıkken bu belge başka biri tarafından arşivlendi veya kaldırıldı; artık değiştirilemez."
+    },
+    "backToList": "Belgelere dön"
   },
   "documents": {
     "explainer": "Acentenin resmi belgeleri",

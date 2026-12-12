@@ -4,11 +4,12 @@ import { documentTypes, type AgentDocumentType } from '../../agents/types'
 import { useAuth } from '../../auth/context'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
-import { useEditDocument, useParties, useUploadDocument, useUploadVersion } from '../../documents/api'
+import { isGoneError, useEditDocument, useParties, useUploadDocument, useUploadVersion } from '../../documents/api'
 import { categories, type DocumentCategory, type DocumentDetails } from '../../documents/types'
 import { ApiError } from '../../lib/api'
 import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import styles from './DocumentsPage.module.css'
+import GoneNotice from './GoneNotice'
 
 type Mode = 'create' | 'renew' | 'edit'
 
@@ -61,6 +62,8 @@ export default function DocumentFormDialog({
   const [form, setForm] = useState(() => initialForm(mode, category, details))
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The document was archived by someone else meanwhile: nothing more can be done with it here.
+  const [gone, setGone] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
@@ -69,6 +72,7 @@ export default function DocumentFormDialog({
       setForm(initialForm(mode, category, details))
       setFile(null)
       setError(null)
+      setGone(false)
     }
   }
 
@@ -115,7 +119,11 @@ export default function DocumentFormDialog({
     setError(message)
     if (message) return
 
-    const callbacks = { onSuccess: onSaved, onError: (err: unknown) => setError(errorText(err)) }
+    const callbacks = {
+      onSuccess: onSaved,
+      // Renewing or editing one that was archived meanwhile gets its own message and a way back.
+      onError: (err: unknown) => (!creating && isGoneError(err) ? setGone(true) : setError(errorText(err))),
+    }
     const endsOn = form.open ? null : form.endsOn
     if (mode === 'edit') {
       edit.mutate({ fileId: details!.file.id, title: form.title.trim(), startsOn: form.startsOn, endsOn }, callbacks)
@@ -147,10 +155,14 @@ export default function DocumentFormDialog({
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
+      {gone ? (
+        <GoneNotice />
+      ) : (
+        error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )
       )}
       {creating && (
         <label className="field">
