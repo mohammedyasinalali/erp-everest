@@ -245,7 +245,7 @@ public static partial class ProgramSheet
             return Fail(ex.Message);
         }
 
-        if (TooLong(input) is { } tooLong)
+        if (TooLong(university, country, city, input) is { } tooLong)
         {
             return Fail(tooLong);
         }
@@ -253,11 +253,17 @@ public static partial class ProgramSheet
         return new ParsedRow(number, university, country, city, input, null);
     }
 
-    private static string? TooLong(SaveProgramInput i) =>
-        i.Name.Length > 200 ? "Major is at most 200 characters."
+    /// <summary>The column sizes in the database, so a row that previews fine never fails the whole import.</summary>
+    private static string? TooLong(string university, string? country, string? city, SaveProgramInput i) =>
+        university.Length > 200 ? "University is at most 200 characters."
+        : country?.Length > 100 ? "Country is at most 100 characters."
+        : city?.Length > 100 ? "City is at most 100 characters."
+        : i.Name.Length > 200 ? "Major is at most 200 characters."
         : i.Faculty?.Length > 200 ? "Faculty is at most 200 characters."
         : i.LanguageNote?.Length > 40 ? "Language note is at most 40 characters."
         : i.AcademicYear?.Length > 20 ? "Academic year is at most 20 characters."
+        : i.FeesNote?.Length > 300 ? "Fees note is at most 300 characters."
+        : i.Notes?.Length > 2000 ? "Notes are at most 2000 characters."
         : null;
 
     private static bool TryWord<T>(string? text, Dictionary<string, T> words, string column, out T value, out string? error)
