@@ -181,6 +181,23 @@ describe('Student profile', () => {
     expect(calls[0].body).toMatchObject({ paidOn: '2026-11-10', amount: '2100', currency: 'USD' })
   })
 
+  it('refreshes the menu badges after a payment is recorded', async () => {
+    const fetchMock = mockApi({ signedIn: staff, routes: routes([]) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    const navCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/nav/counts')).length
+    await waitFor(() => expect(navCalls()).toBeGreaterThan(0))
+    const before = navCalls()
+
+    const rows = within(card).getAllByRole('row')
+    await act(async () => fireEvent.click(within(rows[2]).getByRole('button', { name: 'تسجيل دفعة' })))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(dialog.querySelector('input[type=file]')!, { target: { files: [new File(['%PDF'], 'd.pdf', { type: 'application/pdf' })] } })
+    fireEvent.change(within(dialog).getByLabelText('تاريخ الدفع بالبنك'), { target: { value: '2026-11-10' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ الدفعة' })))
+    await waitFor(() => expect(navCalls()).toBeGreaterThan(before))
+  })
+
   it('enrolls at a new university with a generated plan', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: staff, routes: routes(calls) })
