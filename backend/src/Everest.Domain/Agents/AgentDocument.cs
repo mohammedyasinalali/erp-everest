@@ -18,11 +18,14 @@ public class AgentDocument : Entity
 
     public StoredFile File { get; private set; } = null!;
 
+    /// <summary>Unknown for papers uploaded before this was recorded.</summary>
+    public Guid? UploadedById { get; private set; }
+
     private AgentDocument()
     {
     }
 
-    public AgentDocument(Agent agent, AgentDocumentType type, string title, StoredFile file)
+    public AgentDocument(Agent agent, AgentDocumentType type, string title, StoredFile file, Guid? uploadedById = null)
     {
         Agent = agent;
         AgentId = agent.Id;
@@ -30,5 +33,6 @@ public class AgentDocument : Entity
         Title = Guard.Required(title, nameof(Title));
         File = file;
         FileId = file.Id;
+        UploadedById = uploadedById;
     }
 }

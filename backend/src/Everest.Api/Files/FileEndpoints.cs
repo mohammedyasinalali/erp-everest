@@ -1,5 +1,7 @@
 using Everest.Api.Auth;
+using Everest.Domain.Documents;
 using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +15,10 @@ internal static class FileEndpoints
         api.MapGet("/files/{id:guid}", DownloadAsync).WithTags("Files");
     }
 
-    /// <summary>Staff can open any file; an agent only files on their own receipts and documents.</summary>
+    /// <summary>
+    /// Staff can open any file except employee contracts (Human Resources) and archived documents (admins);
+    /// an agent only files on their own receipts and documents.
+    /// </summary>
     private static async Task<Results<FileStreamHttpResult, NotFound>> DownloadAsync(
         Guid id, bool? download, HttpContext http, EverestDbContext db, IFileStorage storage)
     {
@@ -37,6 +42,10 @@ internal static class FileEndpoints
                 return TypedResults.NotFound();
             }
         }
+        else if (!await StaffMayOpenAsync(id, http, db))
+        {
+            return TypedResults.NotFound();
+        }
 
         var stream = await storage.OpenReadAsync(file.StorageKey);
         if (stream is null)
@@ -48,5 +57,21 @@ internal static class FileEndpoints
         return download == true
             ? TypedResults.File(stream, file.ContentType, file.FileName)
             : TypedResults.File(stream, file.ContentType, enableRangeProcessing: true);
+    }
+
+    private static async Task<bool> StaffMayOpenAsync(Guid fileId, HttpContext http, EverestDbContext db)
+    {
+        if (http.User.IsInRole(Roles.Admin))
+        {
+            return true;
+        }
+
+        var document = await db.DocumentVersions
+            .Where(v => v.FileId == fileId)
+            .Select(v => new { v.Document.Category, Archived = v.Document.ArchivedAt != null })
+            .SingleOrDefaultAsync();
+        return document is null
+            || (!document.Archived
+                && (document.Category != DocumentCategory.Employee || await HrHandler.IsHrAsync(db, http.User)));
     }
 }

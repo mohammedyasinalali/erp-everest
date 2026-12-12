@@ -1,5 +1,6 @@
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
+using Everest.Domain.Documents;
 using Everest.Domain.Employees;
 using Everest.Domain.Files;
 using Everest.Domain.Notifications;
@@ -47,6 +48,15 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
 
+    public DbSet<Document> Documents => Set<Document>();
+
+    public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
+
+    public DbSet<DocumentIndexRow> DocumentIndex => Set<DocumentIndexRow>();
+
+    /// <summary>Lower case, without Arabic diacritics or spelling variants. Runs in the database only.</summary>
+    public static string Normalize(string value) => throw new NotSupportedException("Only usable inside a query.");
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // PostgreSQL timestamptz only accepts UTC values; store every DateTimeOffset as UTC,
@@ -62,6 +72,7 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EverestDbContext).Assembly);
+        modelBuilder.HasDbFunction(() => Normalize(default!)).HasName("everest_normalize");
 
         // Ids are created in the domain (Guid v7), never by the database. Telling EF this lets it
         // mark new children reached through a navigation (e.g. a receipt added to an installment)
@@ -85,8 +96,27 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    /// <summary>
+    /// A new or corrected version counts as a change to its document, so the document's row version
+    /// catches two people changing it at once (e.g. uploading while someone archives it).
+    /// </summary>
+    private void TouchDocumentsWithChangedVersions()
+    {
+        var documentIds = ChangeTracker.Entries<DocumentVersion>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .Select(e => e.Entity.DocumentId)
+            .ToHashSet();
+        foreach (var entry in ChangeTracker.Entries<Document>()
+                     .Where(e => e.State == EntityState.Unchanged && documentIds.Contains(e.Entity.Id)))
+        {
+            entry.Property(d => d.UpdatedAt).IsModified = true;
+        }
+    }
+
     private void StampTimestamps()
     {
+        ChangeTracker.DetectChanges();
+        TouchDocumentsWithChangedVersions();
         var now = DateTimeOffset.UtcNow;
         foreach (var entry in ChangeTracker.Entries<ApplicationUser>().Where(e => e.State == EntityState.Added))
         {

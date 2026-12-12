@@ -1,5 +1,6 @@
 using Everest.Domain.Agents;
 using Everest.Domain.Files;
+using Everest.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -34,6 +35,7 @@ internal sealed class AgentDocumentConfiguration : IEntityTypeConfiguration<Agen
         builder.Property(d => d.Type).HasEnumAsString();
         builder.HasOne(d => d.Agent).WithMany().HasForeignKey(d => d.AgentId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(d => d.File).WithMany().HasForeignKey(d => d.FileId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.UploadedById).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(d => d.FileId).IsUnique();
     }
 }

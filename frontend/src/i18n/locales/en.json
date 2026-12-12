@@ -66,9 +66,9 @@
       "missing_other": "{{count}} overdue installments",
       "away_one": "{{count}} away today",
       "away_other": "{{count}} away today",
-      "contracts_one": "{{count}} contract ending soon",
-      "contracts_other": "{{count}} contracts ending soon",
-      "agentPapers": "Agent papers"
+      "ending_one": "{{count}} document ending soon",
+      "ending_other": "{{count}} documents ending soon",
+      "noneEnding": "Nothing ending soon"
     },
     "reminders": {
       "title": "Notifications and reminders",
@@ -79,7 +79,8 @@
         "LeaveRequest": "Employees",
         "ReceiptToReview": "Agents",
         "OverdueReceipts": "Agents",
-        "ContractEnding": "Documents"
+        "ContractEnding": "Documents",
+        "DocumentEnding": "Documents"
       }
     },
     "decisions": {
@@ -286,6 +287,95 @@
       "rejected": "Rejected: {{reason}}",
       "Confirmed": "Confirmed",
       "Upcoming": "Upcoming"
+    }
+  },
+  "library": {
+    "title": "Documents",
+    "subtitle": "All company contracts and papers in one place",
+    "upload": "Upload document",
+    "search": "Search by document or party",
+    "typeLabel": "Document type",
+    "stateLabel": "Document state",
+    "allStates": "All states",
+    "archived": "Archived",
+    "type": "Type",
+    "all": "All",
+    "none": "No documents match.",
+    "clear": "Clear search and filters",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "count_zero": "No documents",
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documents",
+    "endsIn_zero": "Ends today",
+    "endsIn_one": "Ends tomorrow",
+    "endsIn_other": "Ends in {{count}} days",
+    "from": "From {{date}}",
+    "until": "Until {{date}}",
+    "party": "Party",
+    "startsOn": "Start date",
+    "endsOn": "End date",
+    "state": "State",
+    "details": "Details",
+    "file": "File",
+    "uploadedBy": "Uploaded by",
+    "uploadedOn": "Uploaded on",
+    "uploadedAt": "Uploaded {{date}}",
+    "unknown": "Unknown",
+    "oldVersions": "Old versions",
+    "noOldVersions": "No old versions",
+    "download": "Download",
+    "renew": "Upload new version",
+    "restore": "Restore",
+    "archivedNote": "This document is archived: {{reason}}",
+    "notFound": "Document not found",
+    "categories": {
+      "Agent": "Agent contracts and papers",
+      "Employee": "Employee contracts",
+      "University": "University contracts",
+      "Company": "Company contracts",
+      "Handover": "Handovers and receipts",
+      "CompanyInfo": "Company information"
+    },
+    "states": {
+      "EndingSoon": "Ending soon",
+      "Ended": "Ended",
+      "Active": "Active",
+      "Open": "No end date"
+    },
+    "form": {
+      "create": "Upload document",
+      "renew": "Upload new version",
+      "edit": "Edit document",
+      "submit": "Upload",
+      "title": "Document name",
+      "paperType": "Paper type",
+      "choose": "Choose…",
+      "noEnd": "No end date"
+    },
+    "archive": {
+      "title": "Archive document",
+      "text": "The document leaves the list but isn't deleted. An admin can restore it.",
+      "submit": "Archive",
+      "reason": "Reason"
+    },
+    "errors": {
+      "title": "Enter the document name.",
+      "party": "Choose the party.",
+      "startsOn": "Enter the start date.",
+      "endsOn": "Enter the end date, or tick “No end date”.",
+      "order": "The end date must be after the start date.",
+      "file": "Choose a file.",
+      "tooBig": "The file is larger than 10 MB.",
+      "type": "The file must be a PDF or an image.",
+      "content": "The file's content doesn't match its type, or it is empty.",
+      "invalid": "Something is wrong. Check the fields and try again.",
+      "versionExists": "Someone else uploaded a version at the same time. Check it before uploading again.",
+      "archived": "The document is archived and can't be changed.",
+      "changed": "Someone else just changed the document. Refresh and try again.",
+      "reason": "Enter the reason."
     }
   },
   "documents": {
@@ -616,6 +706,7 @@
       "OverdueReceipts_one": "{{agent}} (agent) has {{count}} overdue installment ({{oldestDays}} days)",
       "OverdueReceipts_other": "{{agent}} (agent) has {{count}} overdue installments",
       "ContractEnding": "{{agent}}'s contract ends in {{daysLeft}} days ({{date}})",
+      "DocumentEnding": "{{document}} ends on {{date}}",
       "TaskAssigned": "{{by}} gave you a task: {{title}}",
       "TaskAwaitingApproval": "{{by}} finished “{{title}}” and it needs your approval",
       "TaskCompleted": "{{by}} finished “{{title}}”",

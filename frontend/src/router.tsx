@@ -7,7 +7,6 @@ import HomePage from './pages/HomePage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import PortalHomePage from './pages/portal/PortalHomePage'
 
 /** Load a page's code only when it's first opened (keeps the first download small). */
@@ -32,7 +31,9 @@ export const routes: RouteObject[] = [
           { path: 'agents', lazy: page(() => import('./pages/agents/AgentsPage')) },
           { path: 'agents/:id', lazy: page(() => import('./pages/agents/AgentProfilePage')) },
           { path: 'my-leave', lazy: page(() => import('./pages/employees/MyLeavePage')) },
-          { path: 'documents', element: <PlaceholderPage titleKey="nav.documents" /> },
+          { path: 'documents', lazy: page(() => import('./pages/documents/DocumentsPage')) },
+          { path: 'documents/agent/:id', lazy: page(() => import('./pages/documents/AgentPaperPage')) },
+          { path: 'documents/:id', lazy: page(() => import('./pages/documents/DocumentPage')) },
           { path: 'settings', lazy: page(() => import('./pages/SettingsPage')) },
           {
             element: <RequireRole roles={['Admin']} />,

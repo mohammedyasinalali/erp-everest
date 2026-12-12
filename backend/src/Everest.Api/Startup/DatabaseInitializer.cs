@@ -45,6 +45,7 @@ internal static class DatabaseInitializer
         {
             await DemoDataSeeder.SeedAsync(services, logger);
             await DemoEmployeesSeeder.SeedAsync(services, logger);
+            await DemoDocumentsSeeder.SeedAsync(services, logger);
             await DemoTasksSeeder.SeedAsync(services, logger);
         }
     }

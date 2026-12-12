@@ -78,6 +78,23 @@ public class DemoDataTests(DemoApiFactory factory) : IClassFixture<DemoApiFactor
     }
 
     [Fact]
+    public async Task Demo_documents_cover_every_category_and_state()
+    {
+        var admin = await factory.AdminAsync();
+        var page = (await admin.GetFromJsonAsync<Everest.Api.Documents.DocumentPage>("/api/documents", Json))!;
+
+        Assert.Equal(
+            Enum.GetValues<Everest.Domain.Documents.DocumentCategory>().Order(), page.Items.Select(i => i.Category).Distinct().Order());
+        Assert.Equal(
+            Enum.GetValues<Everest.Domain.Documents.DocumentState>().Order(), page.Items.Select(i => i.State).Distinct().Order());
+        var rent = Assert.Single(page.Items, i => i.Title == "عقد إيجار المكتب");
+        Assert.Equal(8, rent.DaysLeft);
+        var details = (await admin.GetFromJsonAsync<Everest.Api.Documents.DocumentDetails>($"/api/documents/{rent.Id}", Json))!;
+        Assert.Single(details.OldVersions);
+        Assert.True((await admin.GetAsync($"/api/files/{details.File.Id}")).IsSuccessStatusCode);
+    }
+
+    [Fact]
     public async Task Demo_tasks_show_on_the_summary()
     {
         var sara = await factory.SignInAsync(DemoEmployeesSeeder.DemoStaffEmail, DemoEmployeesSeeder.DemoStaffPassword);

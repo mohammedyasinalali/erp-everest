@@ -183,7 +183,7 @@ public static class DemoDataSeeder
     }
 
     /// <summary>A one-page PDF with the file name printed on it.</summary>
-    private static byte[] DemoPdf(string title)
+    internal static byte[] DemoPdf(string title)
     {
         var text = $"Everest demo file: {title}".Replace("(", "").Replace(")", "");
         var stream = $"BT /F1 18 Tf 60 760 Td ({text}) Tj ET";

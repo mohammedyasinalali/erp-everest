@@ -57,8 +57,8 @@
       "subtitle": "Her departmanın temel rakamları",
       "missing": "{{count}} gecikmiş taksit",
       "away": "Bugün {{count}} kişi izinli",
-      "contracts": "{{count}} sözleşme bitmek üzere",
-      "agentPapers": "Acente belgeleri"
+      "ending": "{{count}} belge bitmek üzere",
+      "noneEnding": "Bitmek üzere olan yok"
     },
     "reminders": {
       "title": "Bildirimler ve hatırlatmalar",
@@ -69,7 +69,8 @@
         "LeaveRequest": "Çalışanlar",
         "ReceiptToReview": "Acenteler",
         "OverdueReceipts": "Acenteler",
-        "ContractEnding": "Belgeler"
+        "ContractEnding": "Belgeler",
+        "DocumentEnding": "Belgeler"
       }
     },
     "decisions": {
@@ -263,6 +264,95 @@
       "rejected": "Reddedildi: {{reason}}",
       "Confirmed": "Onaylandı",
       "Upcoming": "Yaklaşan"
+    }
+  },
+  "library": {
+    "title": "Belgeler",
+    "subtitle": "Şirketin tüm sözleşme ve belgeleri tek yerde",
+    "upload": "Belge yükle",
+    "search": "Belge veya taraf adına göre ara",
+    "typeLabel": "Belge türü",
+    "stateLabel": "Belge durumu",
+    "allStates": "Tüm durumlar",
+    "archived": "Arşivlenenler",
+    "type": "Tür",
+    "all": "Tümü",
+    "none": "Eşleşen belge yok.",
+    "clear": "Aramayı ve filtreleri temizle",
+    "pages": "Sayfalar",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "pageOf": "Sayfa {{page}} / {{pages}}",
+    "count_zero": "Belge yok",
+    "count_one": "{{count}} belge",
+    "count_other": "{{count}} belge",
+    "endsIn_zero": "Bugün bitiyor",
+    "endsIn_one": "Yarın bitiyor",
+    "endsIn_other": "{{count}} gün içinde bitiyor",
+    "from": "{{date}} tarihinden itibaren",
+    "until": "{{date}} tarihine kadar",
+    "party": "Taraf",
+    "startsOn": "Başlangıç tarihi",
+    "endsOn": "Bitiş tarihi",
+    "state": "Durum",
+    "details": "Ayrıntılar",
+    "file": "Dosya",
+    "uploadedBy": "Yükleyen",
+    "uploadedOn": "Yükleme tarihi",
+    "uploadedAt": "{{date}} tarihinde yüklendi",
+    "unknown": "Bilinmiyor",
+    "oldVersions": "Eski sürümler",
+    "noOldVersions": "Eski sürüm yok",
+    "download": "İndir",
+    "renew": "Yeni sürüm yükle",
+    "restore": "Geri yükle",
+    "archivedNote": "Bu belge arşivlendi: {{reason}}",
+    "notFound": "Belge bulunamadı",
+    "categories": {
+      "Agent": "Acente sözleşme ve belgeleri",
+      "Employee": "Çalışan sözleşmeleri",
+      "University": "Üniversite sözleşmeleri",
+      "Company": "Şirket sözleşmeleri",
+      "Handover": "Teslim ve tesellüm",
+      "CompanyInfo": "Şirket bilgileri"
+    },
+    "states": {
+      "EndingSoon": "Bitmek üzere",
+      "Ended": "Bitti",
+      "Active": "Geçerli",
+      "Open": "Bitiş tarihi yok"
+    },
+    "form": {
+      "create": "Belge yükle",
+      "renew": "Yeni sürüm yükle",
+      "edit": "Belgeyi düzenle",
+      "submit": "Yükle",
+      "title": "Belge adı",
+      "paperType": "Evrak türü",
+      "choose": "Seçin…",
+      "noEnd": "Bitiş tarihi yok"
+    },
+    "archive": {
+      "title": "Belgeyi arşivle",
+      "text": "Belge listeden kalkar ama silinmez. Yönetici geri yükleyebilir.",
+      "submit": "Arşivle",
+      "reason": "Neden"
+    },
+    "errors": {
+      "title": "Belge adını yazın.",
+      "party": "Tarafı seçin.",
+      "startsOn": "Başlangıç tarihini girin.",
+      "endsOn": "Bitiş tarihini girin veya “Bitiş tarihi yok”u işaretleyin.",
+      "order": "Bitiş tarihi başlangıçtan sonra olmalı.",
+      "file": "Dosya seçin.",
+      "tooBig": "Dosya 10 MB'tan büyük.",
+      "type": "Dosya PDF veya görsel olmalı.",
+      "content": "Dosyanın içeriği türüyle uyuşmuyor ya da dosya boş.",
+      "invalid": "Bilgilerde hata var. Alanları kontrol edip tekrar deneyin.",
+      "versionExists": "Aynı anda başka biri sürüm yükledi. Tekrar yüklemeden önce kontrol edin.",
+      "archived": "Belge arşivde, değiştirilemez.",
+      "changed": "Belge az önce başkası tarafından değiştirildi. Yenileyip tekrar deneyin.",
+      "reason": "Arşivleme nedenini yazın."
     }
   },
   "documents": {
@@ -580,6 +670,7 @@
       "ReceiptToReview": "{{agent}} incelemenizi bekleyen {{count}} dekont yükledi",
       "OverdueReceipts": "{{agent}} (acente): {{count}} gecikmiş taksit",
       "ContractEnding": "{{agent}} sözleşmesi {{daysLeft}} gün içinde bitiyor ({{date}})",
+      "DocumentEnding": "{{document}}, {{date}} tarihinde bitiyor",
       "TaskAssigned": "{{by}} size görev verdi: {{title}}",
       "TaskAwaitingApproval": "{{by}} “{{title}}” görevini bitirdi, onayınızı bekliyor",
       "TaskCompleted": "{{by}} “{{title}}” görevini bitirdi",

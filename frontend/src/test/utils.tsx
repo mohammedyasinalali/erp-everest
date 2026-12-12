@@ -36,7 +36,7 @@ export const portalSummary = {
 export const emptyDashboard = {
   agents: { active: 0, missingReceipts: 0, agentsWithMissingReceipts: 0 },
   employees: null,
-  documents: { agentDocuments: 0, contractsEndingSoon: 0 },
+  documents: { total: 0, endingSoon: 0 },
   decisions: { receiptsToReview: 0, leaveRequests: 0, dueCommissions: 0, commissionsDue: [] },
   reminders: [],
 }
