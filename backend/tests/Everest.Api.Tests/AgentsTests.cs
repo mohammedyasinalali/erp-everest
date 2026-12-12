@@ -378,6 +378,18 @@ public class AgentsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Commissions_cannot_be_paid_on_a_future_date()
+    {
+        var scenario = await AgentScenario.CreateAsync(factory);
+        var admin = await factory.AdminAsync();
+        var url = $"/api/agents/{scenario.AgentId}/commissions";
+
+        var pay = await admin.PostAsJsonAsync($"{url}/pay-due", new { paidOn = "2026-11-17" });
+        Assert.Equal(HttpStatusCode.BadRequest, pay.StatusCode);
+        Assert.Equal(3, (await GetAsync<List<AgentCommissionRow>>(admin, url)).Count(c => c.Status == CommissionStatus.Due));
+    }
+
+    [Fact]
     public async Task Report_totals_and_monthly_rows()
     {
         var scenario = await AgentScenario.CreateAsync(factory);

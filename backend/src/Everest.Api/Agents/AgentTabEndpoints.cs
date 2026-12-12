@@ -72,7 +72,7 @@ internal static class AgentTabEndpoints
             ? TypedResults.Ok(await AgentViews.ReportAsync(db, id, clock.Today))
             : TypedResults.NotFound();
 
-    private static async Task<Results<Ok<PayDueCommissionsResult>, NotFound>> PayDueCommissionsAsync(
+    private static async Task<Results<Ok<PayDueCommissionsResult>, NotFound, ValidationProblem, ProblemHttpResult>> PayDueCommissionsAsync(
         Guid id, PayDueCommissionsRequest request, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         if (!await db.Agents.AnyAsync(a => a.Id == id))
@@ -80,14 +80,28 @@ internal static class AgentTabEndpoints
             return TypedResults.NotFound();
         }
 
-        var due = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.Due).ToListAsync();
         var paidOn = request.PaidOn ?? clock.Today;
+        if (paidOn > clock.Today)
+        {
+            return Problems.Validation("paidOn", "The payment date can't be in the future.");
+        }
+
+        var due = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.Due).ToListAsync();
         foreach (var commission in due)
         {
             commission.MarkPaid(paidOn);
         }
 
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone paid them or changed an amount at the same moment: nothing was saved.
+            return Problems.Conflict("commissions_changed", "The commissions changed meanwhile. Reload and try again.");
+        }
+
         var total = MoneyTotals.Sum(due.Select(c => c.Amount));
         if (due.Count > 0)
         {
