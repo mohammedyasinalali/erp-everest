@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -148,7 +148,6 @@ function Reminders({ dashboard: d }: { dashboard: Dashboard }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const review = useReviewLeave()
-  const client = useQueryClient()
   const [error, setError] = useState<string | null>(null)
 
   return (
@@ -192,7 +191,6 @@ function Reminders({ dashboard: d }: { dashboard: Dashboard }) {
                       review.mutate(
                         { id: r.actionId!, action: 'approve' },
                         {
-                          onSuccess: () => void client.invalidateQueries({ queryKey: ['dashboard'] }),
                           onError: (err) =>
                             setError(
                               err instanceof ApiError && err.status === 409 ? t('leave.errors.alreadyReviewed') : t('common.saveError'),
