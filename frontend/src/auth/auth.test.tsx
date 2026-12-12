@@ -1,5 +1,6 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import i18n from '../i18n'
 import { admin, agent, json, mockApi, renderApp } from '../test/utils'
 
 async function submitLogin(email = 'someone@everest.local', password = 'password-123') {
@@ -31,6 +32,20 @@ describe('Authentication', () => {
       password: 'secret-pass-1',
       rememberMe: false,
     })
+  })
+
+  it('switches to the language the user prefers when they sign in', async () => {
+    mockApi({ signedIn: null, loginResult: { ...admin, preferredLanguage: 'en' } })
+    await renderApp('/agents')
+    await submitLogin()
+    expect(await screen.findByRole('link', { name: 'Agents' })).toBeInTheDocument()
+    expect(document.documentElement).toHaveAttribute('dir', 'ltr')
+  })
+
+  it('uses the preferred language of a user who is already signed in', async () => {
+    mockApi({ signedIn: { ...admin, preferredLanguage: 'tr' } })
+    await renderApp('/')
+    await waitFor(() => expect(i18n.language).toBe('tr'))
   })
 
   it('shows a clear message for a wrong password', async () => {
