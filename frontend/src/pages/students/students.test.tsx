@@ -277,10 +277,13 @@ describe('Student profile', () => {
     const calls: Call[] = []
     const empty = { ...omar, enrollments: [] }
     let deleted = false
+    let askedAfterDelete = 0
     // Once deleted, the profile 404s like the real API.
     const gone: Route = (url, method) => {
       if (method === 'DELETE') deleted = true
-      return deleted && method === 'GET' && url.endsWith('/api/students/s1') ? json({ title: 'Not Found' }, 404) : undefined
+      if (!deleted || method !== 'GET' || !url.endsWith('/api/students/s1')) return undefined
+      askedAfterDelete++
+      return json({ title: 'Not Found' }, 404)
     }
     mockApi({ signedIn: staff, routes: [gone, ...routes(calls, empty)] })
     const { router } = await renderApp('/students/s1')
@@ -290,6 +293,9 @@ describe('Student profile', () => {
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حذف' })))
     expect(calls[0]).toMatchObject({ url: '/api/students/s1', method: 'DELETE' })
     await waitFor(() => expect(router.state.location.pathname).toBe('/students'))
+    // The deleted student's page isn't reloaded (it would 404 and show "not found" on the way out).
+    expect(askedAfterDelete).toBe(0)
+    expect(screen.queryByRole('heading', { name: 'الصفحة مو موجودة' })).not.toBeInTheDocument()
   })
 })
 
