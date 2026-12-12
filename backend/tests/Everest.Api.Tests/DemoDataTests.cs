@@ -33,7 +33,7 @@ public class DemoDataTests(DemoApiFactory factory) : IClassFixture<DemoApiFactor
         var installments = (await admin.GetFromJsonAsync<List<AgentInstallmentRow>>(
             $"/api/agents/{ahmad.Id}/installments", Json))!;
         Assert.Contains(installments, i => i.Status == InstallmentStatus.Rejected && i.LatestReceipt!.RejectionReason == "الصورة مو واضحة");
-        foreach (var file in installments.Where(i => i.LatestReceipt is not null).Select(i => i.LatestReceipt!.File))
+        foreach (var file in installments.Where(i => i.LatestReceipt is not null).Select(i => i.LatestReceipt!.File!))
         {
             Assert.True((await admin.GetAsync($"/api/files/{file.Id}")).IsSuccessStatusCode);
         }

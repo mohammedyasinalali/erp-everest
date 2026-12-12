@@ -28,7 +28,7 @@ internal static class PortalEndpoints
 
         portal.MapGet("/summary", SummaryAsync);
         portal.MapGet("/installments", (HttpContext http, EverestDbContext db, CompanyClock clock) =>
-            AgentViews.InstallmentsAsync(db, http.User.AgentId()!.Value, clock.Today));
+            AgentViews.InstallmentsAsync(db, http.User.AgentId()!.Value, clock.Today, forAgent: true));
         portal.MapPost("/installments/{id:guid}/receipt", SubmitReceiptAsync).DisableAntiforgery();
         portal.MapGet("/documents", (HttpContext http, EverestDbContext db) =>
             AgentViews.DocumentsAsync(db, http.User.AgentId()!.Value));
@@ -141,7 +141,7 @@ internal static class PortalEndpoints
             ["currency"] = amountPaid.Currency.ToString(),
         }, $"/agents/{agentId}");
 
-        return TypedResults.Created("/api/portal/installments", AgentViews.ToRow(installment, clock.Today));
+        return TypedResults.Created("/api/portal/installments", AgentViews.ToRow(installment, clock.Today, agentId));
     }
 
     private static async Task<Results<Created<AgentDocumentRow>, ValidationProblem>> UploadDocumentAsync(

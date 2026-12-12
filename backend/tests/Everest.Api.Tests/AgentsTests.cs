@@ -221,7 +221,7 @@ public class AgentsTests(ApiFactory factory)
         Assert.Equal([0, 46, 15, 0, 0], rows.Select(r => r.DaysOverdue));
         Assert.Equal("عمر الشامي", rows[0].StudentName);
         Assert.Equal(Usd(2100), rows[0].Amount);
-        Assert.Equal(scenario.PendingReceiptFileId, rows[0].LatestReceipt!.File.Id);
+        Assert.Equal(scenario.PendingReceiptFileId, rows[0].LatestReceipt!.File!.Id);
         Assert.Null(rows[1].LatestReceipt);
         Assert.Equal("الصورة مو واضحة", rows[2].LatestReceipt!.RejectionReason);
     }

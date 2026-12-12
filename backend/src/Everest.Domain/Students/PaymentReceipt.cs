@@ -8,6 +8,12 @@ public class PaymentReceipt : Entity
 {
     public Guid InstallmentId { get; private set; }
 
+    /// <summary>
+    /// The agent the student was with when the receipt was submitted (null for a direct student). Stays with the
+    /// receipt when the student moves to another agent: each agent sees only the receipt files from their time.
+    /// </summary>
+    public Guid? AgentId { get; private set; }
+
     public Installment Installment { get; private set; } = null!;
 
     public DateOnly PaidOn { get; private set; }
@@ -43,6 +49,9 @@ public class PaymentReceipt : Entity
 
         Installment = installment;
         InstallmentId = installment.Id;
+        var student = installment.Enrollment?.Student
+            ?? throw new InvalidOperationException("Load the installment's enrollment and student before adding a receipt.");
+        AgentId = student.AgentId;
         PaidOn = paidOn;
         AmountPaid = amountPaid;
         File = file;

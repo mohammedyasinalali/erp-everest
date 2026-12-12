@@ -17,7 +17,7 @@ internal static class FileEndpoints
 
     /// <summary>
     /// Staff can open any file except employee contracts (Human Resources) and archived documents (admins);
-    /// an agent only files on their own receipts and documents.
+    /// an agent only the receipts they sent and their own documents.
     /// </summary>
     private static async Task<Results<FileStreamHttpResult, NotFound>> DownloadAsync(
         Guid id, bool? download, HttpContext http, EverestDbContext db, IFileStorage storage)
@@ -32,8 +32,8 @@ internal static class FileEndpoints
         {
             var agentId = http.User.AgentId();
             var allowed = agentId is not null && (
-                await db.PaymentReceipts.AnyAsync(r =>
-                    r.FileId == id && r.Installment.Enrollment.Student.AgentId == agentId)
+                // Receipts by who sent them, not the student's agent now: after a move each agent keeps their own.
+                await db.PaymentReceipts.AnyAsync(r => r.FileId == id && r.AgentId == agentId)
                 || await db.AgentDocuments.AnyAsync(d => d.FileId == id && d.AgentId == agentId));
 
             // 404 rather than 403, so agents can't probe which file ids exist.

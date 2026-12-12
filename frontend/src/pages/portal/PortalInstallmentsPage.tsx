@@ -76,11 +76,15 @@ export default function PortalInstallmentsPage() {
                               {t('portal.installments.reupload')}
                             </button>
                           )}
-                          {(row.status === 'PendingReview' || row.status === 'Confirmed') && row.latestReceipt && (
-                            <a className="btn sm" href={fileUrl(row.latestReceipt.file.id)} target="_blank" rel="noreferrer">
-                              {t('receipts.view')}
-                            </a>
-                          )}
+                          {(row.status === 'PendingReview' || row.status === 'Confirmed') &&
+                            row.latestReceipt &&
+                            (row.latestReceipt.file ? (
+                              <a className="btn sm" href={fileUrl(row.latestReceipt.file.id)} target="_blank" rel="noreferrer">
+                                {t('receipts.view')}
+                              </a>
+                            ) : (
+                              <span className="muted">{t('portal.installments.previousAgent')}</span>
+                            ))}
                         </td>
                       </tr>
                     ))}

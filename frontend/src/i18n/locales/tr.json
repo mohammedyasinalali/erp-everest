@@ -144,7 +144,8 @@
       "banner": "Henüz kabul edilmiş dekontu olmayan {{count}} vadesi gelmiş taksitiniz var.",
       "upload": "Dekont yükle",
       "reupload": "Yeniden yükle",
-      "none": "Öğrencilerinizin henüz taksiti yok."
+      "none": "Öğrencilerinizin henüz taksiti yok.",
+      "previousAgent": "Önceki acente gönderdi"
     },
     "documents": {
       "subtitle": "Sizinle şirket arasındaki tüm belgeler tek yerde",

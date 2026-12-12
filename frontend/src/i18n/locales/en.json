@@ -159,7 +159,8 @@
       "banner_other": "You have {{count}} due installments without an accepted receipt yet.",
       "upload": "Upload receipt",
       "reupload": "Upload again",
-      "none": "Your students have no installments yet."
+      "none": "Your students have no installments yet.",
+      "previousAgent": "Sent by the previous agent"
     },
     "documents": {
       "subtitle": "All the papers between you and the company in one place",

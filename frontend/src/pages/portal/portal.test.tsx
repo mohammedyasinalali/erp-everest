@@ -58,6 +58,27 @@ const rows: InstallmentRow[] = [
       file,
     },
   },
+  {
+    // Came from another agent: the receipt was theirs, so its file isn't shown here.
+    id: 'lana',
+    studentName: 'لانا حداد',
+    universityName: 'بهتشه شهير',
+    number: 1,
+    amount: { amount: 3000, currency: 'USD' },
+    dueOn: '2026-09-01',
+    status: 'Confirmed',
+    daysOverdue: 0,
+    latestReceipt: {
+      id: 'r9',
+      paidOn: '2026-08-30',
+      amountPaid: { amount: 3000, currency: 'USD' },
+      submittedAt: '2026-08-30T10:00:00Z',
+      status: 'Confirmed',
+      rejectionReason: null,
+      reviewedAt: '2026-08-31T10:00:00Z',
+      file: null,
+    },
+  },
 ]
 
 type Upload = { url: string; fields: Record<string, string>; fileName?: string }
@@ -125,6 +146,9 @@ describe('Agent portal', () => {
     const omar = screen.getByText('عمر الشامي').closest('tr')!
     expect(within(omar).queryByRole('button')).not.toBeInTheDocument()
     expect(within(omar).getByRole('link', { name: 'عرض' })).toBeInTheDocument()
+    const lana = screen.getByText('لانا حداد').closest('tr')!
+    expect(within(lana).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(lana).getByText('أرسله الوكيل السابق')).toBeInTheDocument()
   })
 
   it('uploads a receipt with the installment amount filled in', async () => {
