@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { admin, agent, mockApi, renderApp } from '../test/utils'
+import { admin, agent, json, mockApi, renderApp } from '../test/utils'
 
 async function submitLogin(email = 'someone@everest.local', password = 'password-123') {
   fireEvent.change(await screen.findByLabelText('الإيميل'), { target: { value: email } })
@@ -78,5 +78,37 @@ describe('Authentication', () => {
     await act(async () => fireEvent.click(target))
     expect(await screen.findByRole('heading', { name: 'تسجيل الدخول' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('forgets everything loaded for the user who signs out', async () => {
+    mockApi({ signedIn: admin })
+    const { queryClient } = await renderApp('/')
+    const target = await screen.findByRole('button', { name: 'خروج' })
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0)
+    await act(async () => fireEvent.click(target))
+    await screen.findByRole('heading', { name: 'تسجيل الدخول' })
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it('goes to the login page when the session has expired', async () => {
+    mockApi({
+      signedIn: admin,
+      routes: [(url) => (url.endsWith('/api/dashboard') ? json({ title: 'Unauthorized' }, 401) : undefined)],
+    })
+    const { router } = await renderApp('/')
+    expect(await screen.findByRole('heading', { name: 'تسجيل الدخول' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('goes to change the password when the server asks for it', async () => {
+    mockApi({
+      signedIn: admin,
+      routes: [
+        (url) =>
+          url.endsWith('/api/dashboard') ? json({ title: 'Forbidden', code: 'password_change_required' }, 403) : undefined,
+      ],
+    })
+    const { router } = await renderApp('/')
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/change-password'))
   })
 })

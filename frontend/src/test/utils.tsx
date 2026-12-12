@@ -107,5 +107,5 @@ export async function renderApp(path: string) {
       </AuthProvider>
     </QueryClientProvider>,
   )
-  return { ...view, router }
+  return { ...view, router, queryClient }
 }
