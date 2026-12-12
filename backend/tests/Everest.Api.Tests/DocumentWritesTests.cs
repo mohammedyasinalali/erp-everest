@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Everest.Api.Documents;
+using Everest.Domain.Agents;
 using Everest.Domain.Documents;
 using Everest.Domain.Employees;
 using Microsoft.EntityFrameworkCore;
@@ -120,6 +121,37 @@ public class DocumentWritesTests(ApiFactory factory)
         Assert.Equal((Today, Today.AddYears(1)), (agent.ContractStartsOn, agent.ContractEndsOn));
         Assert.Equal(userId, await factory.WithDbAsync(db =>
             db.AgentDocuments.Where(d => d.Id == created.Item.Id).Select(d => d.UploadedById).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task Two_contracts_sent_at_once_leave_the_agents_dates_matching_the_newest_paper()
+    {
+        var scenario = await AgentScenario.CreateAsync(factory);
+        var admin = await factory.AdminAsync();
+        var other = await factory.NewUserAsync("Admin");
+        var ends = new Dictionary<string, DateOnly>();
+
+        for (var round = 0; round < 5; round++)
+        {
+            Task<HttpResponseMessage> Send(HttpClient client, string title, DateOnly endsOn)
+            {
+                ends[title] = endsOn;
+                return client.PostAsync("/api/documents", Form(
+                    ("category", "Agent"), ("agentDocumentType", "AgencyContract"), ("title", title),
+                    ("partyId", scenario.AgentId), ("startsOn", Today), ("endsOn", endsOn)));
+            }
+
+            var sent = await Task.WhenAll(
+                Send(admin, $"A{round}", Today.AddYears(1).AddDays(round)),
+                Send(other, $"B{round}", Today.AddYears(2).AddDays(round)));
+            Assert.All(sent, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
+
+            var (newest, agentEnds) = await factory.WithDbAsync(async db => (
+                await db.AgentDocuments.Where(d => d.AgentId == scenario.AgentId && d.Type == AgentDocumentType.AgencyContract)
+                    .OrderByDescending(d => d.CreatedAt).Select(d => d.Title).FirstAsync(),
+                await db.Agents.Where(a => a.Id == scenario.AgentId).Select(a => a.ContractEndsOn).SingleAsync()));
+            Assert.Equal(ends[newest], agentEnds);
+        }
     }
 
     [Fact]
