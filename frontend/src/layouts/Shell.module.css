@@ -24,6 +24,34 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Only on narrow screens (see the media query below). */
+.menuButton {
+  display: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--white);
+}
+
+.menuButton:hover,
+.menuButton[aria-expanded='true'] {
+  background: var(--side-hover);
+}
+
+/* On wide screens the drawer's children lay out as if it weren't there. */
+.drawer {
+  display: contents;
+}
+
 .logo {
   padding: 18px 24px 14px;
   font-size: 19px;
@@ -127,6 +155,20 @@
     width: 100%;
     height: auto;
     position: static;
+  }
+
+  .menuButton {
+    display: grid;
+  }
+
+  /* The search, menu and user card fold behind the menu button so the page shows first. */
+  .drawer {
+    display: none;
+  }
+
+  .drawerOpen {
+    display: flex;
+    flex-direction: column;
   }
 
   .topbar,

@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { useId, useState, type ReactNode } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import Icon from '../components/Icon'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import NotificationBell from '../components/NotificationBell'
 import UserCard from '../components/UserCard'
@@ -59,6 +60,18 @@ export default function Shell({
   search?: ReactNode
   userSubtitle?: string
 }) {
+  const { t } = useTranslation()
+  const drawerId = useId()
+  // On phones the menu folds away behind a button (CSS only shows the button there); desktop is unchanged.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+  const [seenPath, setSeenPath] = useState(pathname)
+  if (pathname !== seenPath) {
+    // Picking a page folds the menu back so the page is what's on screen.
+    setSeenPath(pathname)
+    setMenuOpen(false)
+  }
+
   return (
     <div className={styles.shell}>
       <aside className={styles.side}>
@@ -67,11 +80,25 @@ export default function Shell({
             EVEREST <span>EDU</span>
             {tag && <small className={styles.tag}>{tag}</small>}
           </div>
-          <NotificationBell />
+          <div className={styles.topActions}>
+            <NotificationBell />
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label={t('nav.menu')}
+              aria-expanded={menuOpen}
+              aria-controls={drawerId}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <Icon name={menuOpen ? 'close' : 'menu'} size={22} />
+            </button>
+          </div>
         </div>
-        {search}
-        <nav className={styles.scroll}>{nav}</nav>
-        <UserCard subtitle={userSubtitle} />
+        <div id={drawerId} className={menuOpen ? `${styles.drawer} ${styles.drawerOpen}` : styles.drawer}>
+          {search}
+          <nav className={styles.scroll}>{nav}</nav>
+          <UserCard subtitle={userSubtitle} />
+        </div>
       </aside>
 
       <div className={styles.main}>
