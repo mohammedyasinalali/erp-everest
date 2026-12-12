@@ -623,6 +623,7 @@
       "note": "Not"
     },
     "days": "{{count}} gün",
+    "overBalance": "⚠ Yıllık izin hakkını {{count}} gün aşıyor",
     "none": "Henüz izin yok.",
     "from": "Başlangıç",
     "to": "Bitiş",

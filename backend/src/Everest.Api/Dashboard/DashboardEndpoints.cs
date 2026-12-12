@@ -65,7 +65,8 @@ internal static class DashboardEndpoints
         api.MapGet("/dashboard", GetAsync).WithTags("Dashboard").RequireAuthorization(Policies.Staff);
     }
 
-    private static async Task<Ok<DashboardResponse>> GetAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
+    private static async Task<Ok<DashboardResponse>> GetAsync(
+        HttpContext http, EverestDbContext db, CompanyClock clock, Everest.Api.Calendar.CalendarService calendars)
     {
         var today = clock.Today;
         var isAdmin = http.User.IsInRole(Infrastructure.Identity.Roles.Admin);
@@ -114,7 +115,7 @@ internal static class DashboardEndpoints
 
         // ── Employees and leave (admins) ──────────────────────────────────────
         DashboardEmployees? employees = null;
-        var leaveRequests = new List<(Guid Id, Guid EmployeeId, string Name, int Days, DateOnly From, DateOnly To, DateTimeOffset At)>();
+        var leaveRequests = new List<(Guid Id, Guid EmployeeId, string Name, int Days, DateOnly From, DateOnly To, DateTimeOffset At, int OverBy)>();
         if (isAdmin)
         {
             employees = new DashboardEmployees(
@@ -122,12 +123,15 @@ internal static class DashboardEndpoints
                 await db.LeaveRequests.CountAsync(r =>
                     r.Status == LeaveStatus.Approved && r.StartsOn <= today && r.EndsOn >= today
                     && r.Employee.Status == EmployeeStatus.Active));
-            leaveRequests = (await db.LeaveRequests
-                    .Where(r => r.Status == LeaveStatus.Pending)
-                    .OrderByDescending(r => r.RequestedAt)
-                    .Select(r => new { r.Id, r.EmployeeId, r.Employee.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt })
-                    .ToListAsync())
-                .Select(r => (r.Id, r.EmployeeId, r.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt))
+            // Requests over the annual allowance are allowed; the admin deciding sees by how much.
+            var calendar = await calendars.GetAsync();
+            var asking = await db.LeaveRequests.Where(r => r.Status == LeaveStatus.Pending).Select(r => r.EmployeeId).Distinct().ToListAsync();
+            var employeesAsking = await db.Employees.AsNoTracking().Include(e => e.LeaveRequests)
+                .Where(e => asking.Contains(e.Id)).ToListAsync();
+            leaveRequests = employeesAsking
+                .SelectMany(e => e.LeaveRequests.Where(r => r.Status == LeaveStatus.Pending)
+                    .Select(r => (r.Id, e.Id, e.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt, e.AnnualLeaveOverBy(r, calendar))))
+                .OrderByDescending(r => r.RequestedAt)
                 .ToList();
         }
 
@@ -138,7 +142,7 @@ internal static class DashboardEndpoints
         var reminders = new List<Reminder>();
         reminders.AddRange(leaveRequests.Select(r => new Reminder(
             ReminderKind.LeaveRequest,
-            new() { ["employee"] = r.Name, ["days"] = $"{r.Days}", ["from"] = $"{r.From:yyyy-MM-dd}", ["to"] = $"{r.To:yyyy-MM-dd}" },
+            LeaveData(r.Name, r.Days, r.From, r.To, r.OverBy),
             r.At,
             $"/employees/{r.EmployeeId}",
             r.Id)));
@@ -192,5 +196,19 @@ internal static class DashboardEndpoints
             new DashboardDocuments(documents, endingContracts.Count + endingDocuments.Count),
             new DashboardDecisions(toReview.Count, leaveRequests.Count, due.Count, MoneyTotals.Sum(due)),
             shown));
+    }
+
+    private static Dictionary<string, string> LeaveData(string name, int days, DateOnly from, DateOnly to, int overBy)
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["employee"] = name, ["days"] = $"{days}", ["from"] = $"{from:yyyy-MM-dd}", ["to"] = $"{to:yyyy-MM-dd}",
+        };
+        if (overBy > 0)
+        {
+            data["overBy"] = $"{overBy}";
+        }
+
+        return data;
     }
 }

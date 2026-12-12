@@ -652,6 +652,8 @@
     },
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
+    "overBalance_one": "⚠ {{count}} day over the allowance",
+    "overBalance_other": "⚠ {{count}} days over the allowance",
     "none": "No leave yet.",
     "from": "From",
     "to": "To",

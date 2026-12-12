@@ -87,6 +87,32 @@ public class NotificationsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Leave_over_the_annual_allowance_is_allowed_and_admins_are_told_by_how_much()
+    {
+        var admin = await factory.AdminAsync();
+        var staff = await factory.NewUserAsync("Staff");
+        var me = (await staff.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!;
+        var name = $"موظف {Guid.NewGuid():N}"[..14];
+        (await admin.PostAsJsonAsync("/api/employees", new
+        {
+            fullName = name, jobTitle = "x", department = "Sales", phone = "1", email = (string?)null,
+            hiredOn = "2025-01-01", annualLeaveDays = 3, notes = (string?)null, userId = me.Id,
+        })).EnsureSuccessStatusCode();
+
+        // Mon 23 – Fri 27 Nov: 5 working days, 2 more than the 3 allowed.
+        var asked = await staff.PostAsJsonAsync("/api/me/leave", new { type = "Annual", startsOn = "2026-11-23", endsOn = "2026-11-27" });
+        Assert.Equal(HttpStatusCode.Created, asked.StatusCode);
+        var over = Assert.Single((await BellAsync(admin)).Items, n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name);
+        Assert.Equal("2", over.Data["overBy"]);
+
+        // Within the allowance there's nothing to warn about.
+        await staff.PostAsJsonAsync("/api/me/leave", new { type = "Sick", startsOn = "2026-11-30", endsOn = "2026-12-04" });
+        var sick = Assert.Single((await BellAsync(admin)).Items,
+            n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name && n.Data["type"] == "Sick");
+        Assert.False(sick.Data.ContainsKey("overBy"));
+    }
+
+    [Fact]
     public async Task Leave_requests_go_to_admins_and_decisions_back_to_the_employee()
     {
         var admin = await factory.AdminAsync();
