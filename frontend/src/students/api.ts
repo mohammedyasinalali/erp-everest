@@ -21,13 +21,15 @@ export const studentKeys = {
   universities: ['universities'] as const,
 }
 
-export function useStudents(filter: StudentListFilter, search: string) {
+/** `enabled: false` holds the request back (e.g. until a dialog that picks a student opens). */
+export function useStudents(filter: StudentListFilter, search: string, { enabled = true }: { enabled?: boolean } = {}) {
   const params = new URLSearchParams({ filter })
   if (search.trim()) params.set('search', search.trim())
   return useQuery({
     queryKey: studentKeys.list(filter, search.trim()),
     queryFn: ({ signal }) => api.get<StudentListItem[]>(`/students?${params}`, { signal }),
     placeholderData: (previous) => previous,
+    enabled,
   })
 }
 

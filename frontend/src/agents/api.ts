@@ -21,13 +21,15 @@ export const agentKeys = {
   tab: (id: string, tab: string) => ['agents', id, tab] as const,
 }
 
-export function useAgents(filter: AgentListFilter, search: string) {
+/** `enabled: false` holds the request back (e.g. until a dialog that picks an agent opens). */
+export function useAgents(filter: AgentListFilter, search: string, { enabled = true }: { enabled?: boolean } = {}) {
   const params = new URLSearchParams({ filter })
   if (search.trim()) params.set('search', search.trim())
   return useQuery({
     queryKey: agentKeys.list(filter, search.trim()),
     queryFn: ({ signal }) => api.get<AgentListItem[]>(`/agents?${params}`, { signal }),
     placeholderData: (previous) => previous,
+    enabled,
   })
 }
 

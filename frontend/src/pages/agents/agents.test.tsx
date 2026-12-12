@@ -423,6 +423,30 @@ describe('Contact buttons', () => {
     expect(within(row).getByRole('link', { name: 'اتصال بـ أحمد العلي' })).toHaveAttribute('href', 'tel:+905320001234')
   })
 
+  it('loads the task form lists only when the task dialog opens', async () => {
+    const fetchMock = mockApi({
+      signedIn: admin,
+      routes: agentRoutes(
+        [],
+        [
+          (url) => (url.endsWith('/api/tasks/assignees') ? json([{ id: '1', name: 'محمد' }]) : undefined),
+          (url) => (url.includes('/api/students?') ? json([]) : undefined),
+        ],
+      ),
+    })
+    await renderApp('/agents/ahmad')
+    const add = await screen.findByRole('button', { name: '+ مهمة' })
+    await screen.findByText('عمر الشامي') // the installments tab has loaded
+    const asked = (part: string) => fetchMock.mock.calls.some(([u]) => String(u).includes(part))
+    expect(asked('/api/tasks/assignees')).toBe(false)
+    expect(asked('/api/students?')).toBe(false)
+    expect(asked('/api/agents?')).toBe(false)
+
+    await act(async () => fireEvent.click(add))
+    await waitFor(() => expect(asked('/api/tasks/assignees')).toBe(true))
+    expect(asked('/api/agents?')).toBe(true)
+  })
+
   it('adds a task about the agent from their profile', async () => {
     const calls: { url: string; body: unknown }[] = []
     mockApi({

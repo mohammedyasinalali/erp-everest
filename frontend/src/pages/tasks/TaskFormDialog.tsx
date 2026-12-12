@@ -24,7 +24,8 @@ export default function TaskFormDialog({
 }) {
   const { t } = useTranslation()
   const save = useSaveTask(task?.id)
-  const assignees = useAssignees()
+  // The pickers' lists only load once the dialog opens: it sits closed on every student and agent page.
+  const assignees = useAssignees({ enabled: open })
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [assigneeId, setAssigneeId] = useState('')
@@ -36,8 +37,8 @@ export default function TaskFormDialog({
   const [subjectId, setSubjectId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
-  const agents = useAgents('All', '')
-  const students = useStudents('All', '')
+  const agents = useAgents('All', '', { enabled: open })
+  const students = useStudents('All', '', { enabled: open })
 
   if (open !== wasOpen) {
     setWasOpen(open)
