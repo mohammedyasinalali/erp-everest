@@ -144,14 +144,16 @@ internal static class DocumentWrites
 
         var (row, error) = await AgentViews.UploadDocumentAsync(
             db, storage, agent, paperType, title, file, http.User.UserId());
-        if (row is not null)
+        if (row is null)
         {
-            await tx.CommitAsync();
+            return Problems.Validation("file", error!);
         }
 
-        return row is null
-            ? Problems.Validation("file", error!)
-            : TypedResults.Created($"/api/documents/agent/{row.Id}", await DocumentEndpoints.FindAgentPaperAsync(row.Id, db, clock));
+        // Read back before letting go of the lock: a contract sent right after would otherwise become the
+        // newest between the reads, and this one would no longer be in the index.
+        var created = await DocumentEndpoints.FindAgentPaperAsync(row.Id, db, clock);
+        await tx.CommitAsync();
+        return TypedResults.Created($"/api/documents/agent/{row.Id}", created);
     }
 
     private static async Task<IResult> AddVersionAsync(
