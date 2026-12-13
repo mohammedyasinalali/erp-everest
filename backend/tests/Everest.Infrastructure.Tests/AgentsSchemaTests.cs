@@ -149,7 +149,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
 
         await using (var db = fixture.CreateContext())
         {
-            var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+            var installment = await db.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
             var first = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now);
             await db.SaveChangesAsync();
 
@@ -160,7 +160,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
 
         await using (var db = fixture.CreateContext())
         {
-            var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+            var installment = await db.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
             Assert.Equal(2, installment.Receipts.Count);
             Assert.Equal(InstallmentStatus.PendingReview, installment.StatusOn(new DateOnly(2026, 11, 16)));
             Assert.Equal("الصورة مو واضحة", installment.Receipts.Single(r => r.Status == ReceiptStatus.Rejected).RejectionReason);
@@ -171,7 +171,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
 
         await using (var db = fixture.CreateContext())
         {
-            var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+            var installment = await db.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
             Assert.Equal(InstallmentStatus.Confirmed, installment.StatusOn(new DateOnly(2026, 11, 16)));
             Assert.All(installment.Receipts, r => Assert.Equal(reviewer, r.ReviewedById));
         }
@@ -185,8 +185,8 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
         // Two requests racing: each loads the installment before the other's receipt is saved.
         await using var first = fixture.CreateContext();
         await using var second = fixture.CreateContext();
-        var a = await first.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
-        var b = await second.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+        var a = await first.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
+        var b = await second.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
 
         a.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now);
         b.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now);
@@ -225,7 +225,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
         var (_, _, installmentId) = await SeedAsync();
 
         await using var db = fixture.CreateContext();
-        var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+        var installment = await db.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
         var receipt = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now);
         await db.SaveChangesAsync();
 
@@ -258,7 +258,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
         Guid receiptId;
         await using (var db = fixture.CreateContext())
         {
-            var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+            var installment = await db.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
             receiptId = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), Now).Id;
             await db.SaveChangesAsync();
         }
@@ -283,7 +283,7 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
         Guid receiptId;
         await using (var db = fixture.CreateContext())
         {
-            var installment = await db.Installments.Include(i => i.Receipts).SingleAsync(i => i.Id == installmentId);
+            var installment = await db.Installments.Include(i => i.Receipts).Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleAsync(i => i.Id == installmentId);
             receiptId = installment.SubmitReceipt(new DateOnly(2026, 11, 4), new Money(2100, Currency.USD), NewFile(), istanbul).Id;
             await db.SaveChangesAsync();
         }
