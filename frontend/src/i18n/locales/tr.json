@@ -25,7 +25,8 @@
       "leave": "{{count}} izin talebi bekliyor",
       "tasks": "Size açık {{count}} görev"
     },
-    "menu": "Menü"
+    "menu": "Menü",
+    "audit": "Etkinlik kaydı"
   },
   "common": {
     "soon": "Yakında",
@@ -41,7 +42,8 @@
     "actions": "İşlemler",
     "breadcrumb": "Sayfa yolu",
     "delete": "Sil",
-    "language": "Dil"
+    "language": "Dil",
+    "back": "Geri"
   },
   "home": {
     "subtitle": "Bugün şirkete hızlı bir bakış",
@@ -462,7 +464,8 @@
       "active": "Aktif",
       "inactive": "Pasif",
       "locked": "Kilitli",
-      "mustChange": "Şifre değiştirmeli"
+      "mustChange": "Şifre değiştirmeli",
+      "twoFactor": "İki adımlı giriş"
     },
     "unlock": "Kilidi aç",
     "resetPassword": "Yeni şifre",
@@ -485,7 +488,9 @@
       "generate": "Oluştur",
       "tempHint": "İlk girişte değiştirecek.",
       "ownRole": "Kendi rolünüzü değiştiremezsiniz.",
-      "agentRole": "Acente hesabı acentesine bağlıdır; rolü değişmez."
+      "agentRole": "Acente hesabı acentesine bağlıdır; rolü değişmez.",
+      "position": "Pozisyon",
+      "agentAccount": "Acente hesabı"
     },
     "temp": {
       "title": "Hesap hazır",
@@ -505,8 +510,13 @@
       "agent": "Bu acentenin zaten hesabı var veya acente mevcut değil.",
       "pickAgent": "Acenteyi seçin.",
       "invalid": "Bazı bilgiler eksik veya hatalı.",
-      "lastAdmin": "Olmadı: en az bir aktif yönetici kalmalı."
-    }
+      "lastAdmin": "Olmadı: en az bir aktif yönetici kalmalı.",
+      "ceoOnly": "Müdür ve yönetim hesaplarını yalnızca Genel Müdür değiştirir."
+    },
+    "ceoOnlyShort": "Yalnızca Genel Müdür",
+    "resetTwoFactor": "İki adımlıyı sıfırla",
+    "resetTwoFactorTitle": "{{name}} için iki adımlı giriş sıfırlansın mı?",
+    "resetTwoFactorBody": "Telefon kaybolduğunda: iki adımlı giriş kapanır, kurtarma kodları geçersiz olur ve tüm cihazlardan çıkış yapılır. Pozisyonu gerektiriyorsa bir sonraki girişte yeniden kurar."
   },
   "password": {
     "title": "Şifre değiştir",
@@ -1049,5 +1059,117 @@
   "contact": {
     "whatsapp": "WhatsApp: {{name}}",
     "call": "Ara: {{name}}"
+  },
+  "positions": {
+    "Ceo": "Genel Müdür",
+    "Deputy": "Genel Müdür Yardımcısı ve Mali Denetçi",
+    "ArabMarketManager": "Arap Pazarı Müdürü",
+    "IranianMarketManager": "İran Pazarı Müdürü",
+    "AdmissionsManager": "Kabul ve Kayıt Müdürü",
+    "AdmissionsOfficer": "Kabul ve Kayıt Görevlisi",
+    "SalesManager": "Doğrudan Satış Müdürü",
+    "SalesConsultant": "Satış Danışmanı",
+    "FollowUpOfficer": "Kesinleştirme ve Takip",
+    "UniversityRelationsManager": "Üniversite İlişkileri Müdürü",
+    "FinanceOfficer": "Mali Veri Girişi",
+    "Marketing": "Pazarlama",
+    "Hospitality": "Ağırlama",
+    "Employee": "Çalışan"
+  },
+  "twoFactor": {
+    "loginTitle": "İki adımlı giriş",
+    "codeHint": "Telefonunuzdaki doğrulama uygulamasındaki 6 haneli kodu girin.",
+    "recoveryHint": "Kaydettiğiniz kurtarma kodlarından birini girin. Her kod bir kez çalışır.",
+    "code": "Kod",
+    "recoveryCode": "Kurtarma kodu",
+    "verify": "Doğrula",
+    "useRecovery": "Telefonunuz yanınızda değil mi? Kurtarma kodu kullanın",
+    "useApp": "Doğrulama uygulamasını kullan",
+    "errors": {
+      "invalid_code": "Kod doğru değil. Tekrar deneyin.",
+      "expired": "Süre doldu. Yeniden giriş yapın.",
+      "locked_out": "Çok fazla hatalı deneme. Daha sonra tekrar deneyin.",
+      "rate_limited": "Çok fazla deneme. Bir dakika bekleyin.",
+      "network": "Sunucuya ulaşılamadı."
+    },
+    "setupTitle": "İki adımlı girişi açın",
+    "setupForced": "Merhaba {{name}}. Pozisyonunuz sistemi kullanmadan önce iki adımlı giriş gerektiriyor.",
+    "setupIntro": "Her girişte şifrenizin yanında telefonunuzdan bir kod isteyeceğiz.",
+    "step1": "Telefonunuza bir doğrulama uygulaması kurun (Google Authenticator veya Microsoft Authenticator), sonra Başla’ya basın.",
+    "start": "Başla",
+    "step2": "Telefondan düğmeye basarak uygulamayı doğrudan açın veya uygulamada hesap ekleyip anahtarı yazın.",
+    "openApp": "Doğrulama uygulamasında aç",
+    "keyLabel": "Anahtar",
+    "step3": "Uygulamanın gösterdiği kodu girin",
+    "enable": "Aç",
+    "codesTitle": "Kurtarma kodları",
+    "codesBody": "Bunları güvenli bir yerde saklayın. Telefonunuzu kaybederseniz her biri bir kez giriş sağlar. Tekrar gösterilmeyecek.",
+    "codesDone": "Kaydettim, devam et",
+    "settingsTitle": "İki adımlı giriş",
+    "isOn": "Açık. {{count}} kurtarma kodunuz kaldı.",
+    "isOn_one": "Açık. 1 kurtarma kodunuz kaldı.",
+    "isOff": "Kapalı. Yalnızca şifreyle giriş yapılıyor.",
+    "requiredForPosition": "Pozisyonunuz bunu gerektiriyor.",
+    "turnOn": "İki adımlı girişi aç",
+    "turnOff": "İki adımlı girişi kapat",
+    "newCodes": "Yeni kurtarma kodları",
+    "confirmWithCode": "Doğrulama uygulamasındaki kodla onaylayın."
+  },
+  "audit": {
+    "title": "Etkinlik kaydı",
+    "subtitle": "Kim neyi ekledi, değiştirdi, açtı veya indirdi ve kim giriş yaptı. Kayıt kimse tarafından değiştirilemez veya silinemez.",
+    "action": "İşlem",
+    "allActions": "Tüm işlemler",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "none": "Bu filtre için etkinlik yok.",
+    "system": "Sistem",
+    "open": "Aç",
+    "newer": "Daha yeni",
+    "older": "Daha eski",
+    "cols": {
+      "when": "Zaman",
+      "who": "Kim",
+      "what": "İşlem",
+      "record": "Kayıt",
+      "details": "Ayrıntılar"
+    },
+    "actions": {
+      "create": "Ekledi",
+      "update": "Değiştirdi",
+      "delete": "Sildi",
+      "view": "Açtı",
+      "download": "İndirdi",
+      "export": "Dışa aktardı",
+      "sign_in": "Giriş yaptı",
+      "sign_in_failed": "Başarısız giriş",
+      "sign_out": "Çıkış yaptı",
+      "two_factor_enabled": "İki adımlı girişi açtı",
+      "two_factor_disabled": "İki adımlı girişi kapattı",
+      "two_factor_reset": "İki adımlı giriş sıfırlandı",
+      "recovery_codes_renewed": "Yeni kurtarma kodları"
+    },
+    "types": {
+      "Agent": "Acente",
+      "Student": "Öğrenci",
+      "Employee": "Çalışan",
+      "Document": "Belge",
+      "User": "Hesap",
+      "UserRole": "Hesap rolü",
+      "File": "Dosya",
+      "StoredFile": "Dosya",
+      "Enrollment": "Kayıt",
+      "Installment": "Taksit",
+      "PaymentReceipt": "Dekont",
+      "Commission": "Komisyon",
+      "LeaveRequest": "İzin talebi",
+      "WorkTask": "Görev",
+      "UniversityProgram": "Program",
+      "University": "Üniversite",
+      "DocumentVersion": "Belge sürümü",
+      "AgentDocument": "Acente belgesi",
+      "PublicHoliday": "Resmi tatil",
+      "WorkWeek": "Tatil günleri"
+    }
   }
 }

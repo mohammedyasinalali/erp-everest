@@ -1,3 +1,5 @@
+using Everest.Api.Audit;
+using Everest.Infrastructure.Audit;
 using Everest.Api.Auth;
 using Everest.Domain.Documents;
 using Everest.Infrastructure.Files;
@@ -12,7 +14,7 @@ internal static class FileEndpoints
 {
     public static void MapFileEndpoints(this IEndpointRouteBuilder api)
     {
-        api.MapGet("/files/{id:guid}", DownloadAsync).WithTags("Files");
+        api.MapGet("/files/{id:guid}", DownloadAsync).WithTags("Files").AuditView("File", AuditActions.Download);
     }
 
     /// <summary>

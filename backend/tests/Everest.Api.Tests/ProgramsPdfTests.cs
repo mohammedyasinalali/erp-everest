@@ -29,7 +29,7 @@ public class ProgramsPdfTests(ApiFactory factory)
 
     private async Task<(HttpClient Staff, Guid UniversityId)> CatalogAsync()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await ProgramsTests.UniversityAsync(staff);
         await ProgramsTests.CreateAsync(staff, ProgramsTests.Body(universityId, advancePayment: 5850, notes: "SECRET-NOTE"));
         return (staff, universityId);

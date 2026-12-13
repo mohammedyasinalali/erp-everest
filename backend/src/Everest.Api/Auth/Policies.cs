@@ -16,6 +16,15 @@ public static class Policies
 
     /// <summary>Admins and Human Resources staff (see <see cref="HrRequirement"/>).</summary>
     public const string Hr = "hr";
+
+    /// <summary>The policy for one of <see cref="Permissions"/>: allowed when the user's position has it.</summary>
+    public static string For(string permission) => "permission:" + permission;
+
+    public static readonly string[] AllPermissions =
+    [
+        Permissions.ManageUsers, Permissions.ManageManagerAccounts, Permissions.CreateAgents, Permissions.Export,
+        Permissions.ViewAudit,
+    ];
 }
 
 public static class EverestClaims
@@ -23,6 +32,10 @@ public static class EverestClaims
     public const string AgentId = "everest:agent_id";
     public const string FullName = "everest:full_name";
     public const string MustChangePassword = "everest:must_change_password";
+    public const string Position = "everest:position";
+
+    /// <summary>The position requires two-step sign-in and the user hasn't turned it on yet.</summary>
+    public const string MustSetUpTwoFactor = "everest:must_set_up_2fa";
 }
 
 internal static class ClaimsPrincipalExtensions
@@ -35,4 +48,10 @@ internal static class ClaimsPrincipalExtensions
 
     public static bool IsStaff(this System.Security.Claims.ClaimsPrincipal user) =>
         user.IsInRole(Roles.Admin) || user.IsInRole(Roles.Staff);
+
+    public static string? Position(this System.Security.Claims.ClaimsPrincipal user) =>
+        user.FindFirst(EverestClaims.Position)?.Value;
+
+    public static bool Can(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
+        Permissions.Has(user.Position(), permission);
 }

@@ -1,5 +1,42 @@
 export type Role = 'Admin' | 'Staff' | 'Agent'
 
+/** A company account's job in the organisation chart; decides its role and permissions (the API checks them). */
+export const positions = [
+  'Ceo',
+  'Deputy',
+  'ArabMarketManager',
+  'IranianMarketManager',
+  'AdmissionsManager',
+  'AdmissionsOfficer',
+  'SalesManager',
+  'SalesConsultant',
+  'FollowUpOfficer',
+  'UniversityRelationsManager',
+  'FinanceOfficer',
+  'Marketing',
+  'Hospitality',
+  'Employee',
+] as const
+export type Position = (typeof positions)[number]
+
+/** Management positions are admins; the rest are staff. */
+export function roleOf(position: Position): Role {
+  return position === 'Ceo' || position === 'Deputy' ? 'Admin' : 'Staff'
+}
+
+/** Accounts of these positions are changed by the CEO only. */
+export const managerPositions: Position[] = [
+  'Ceo',
+  'Deputy',
+  'ArabMarketManager',
+  'IranianMarketManager',
+  'AdmissionsManager',
+  'SalesManager',
+  'UniversityRelationsManager',
+]
+
+export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'data.export' | 'audit.view'
+
 export interface CurrentUser {
   id: string
   fullName: string
@@ -11,9 +48,23 @@ export interface CurrentUser {
   mustChangePassword: boolean
   /** Admins, and staff working in Human Resources (they manage the work calendar). */
   isHr?: boolean
+  position?: Position | null
+  permissions?: Permission[]
+  twoFactorEnabled?: boolean
+  /** Their position needs two-step sign-in and it isn't on yet: the app waits until it is. */
+  mustSetUpTwoFactor?: boolean
+}
+
+export function can(user: CurrentUser | null | undefined, permission: Permission): boolean {
+  return user?.permissions?.includes(permission) ?? false
 }
 
 export type LoginError = 'invalid_credentials' | 'locked_out' | 'rate_limited' | 'network'
+
+/** What the first sign-in step can lead to: signed in, an error, or asking for the authenticator code. */
+export type LoginResult = LoginError | 'two_factor' | null
+
+export type TwoFactorError = 'invalid_code' | 'expired' | 'locked_out' | 'rate_limited' | 'network'
 
 export type AuthState =
   | { status: 'loading'; user: null }
@@ -22,10 +73,14 @@ export type AuthState =
 
 export interface AuthContextValue {
   state: AuthState
-  login: (email: string, password: string, rememberMe: boolean) => Promise<LoginError | null>
+  login: (email: string, password: string, rememberMe: boolean) => Promise<LoginResult>
+  /** The second step, after login answered 'two_factor'. */
+  loginTwoFactor: (code: string, isRecoveryCode: boolean) => Promise<TwoFactorError | null>
   logout: () => Promise<void>
   /** Call after the user changed their own password. */
   passwordChanged: () => void
+  /** Call after the user turned two-step sign-in on or off. */
+  twoFactorChanged: (enabled: boolean) => void
 }
 
 /** Where each role lands after signing in. */

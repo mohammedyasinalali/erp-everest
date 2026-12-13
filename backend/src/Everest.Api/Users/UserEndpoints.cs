@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
+using Everest.Infrastructure.Audit;
 using Everest.Api.Common;
 using Everest.Domain.Agents;
 using Everest.Infrastructure.Identity;
@@ -10,19 +12,26 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Users;
 
+/// <summary>
+/// A company account gives its <see cref="Positions">position</see> (its role follows from it); an
+/// agent account gives Role "Agent" and the agent. Role alone (Admin or Staff) is still accepted and
+/// means CEO or Employee.
+/// </summary>
 public record CreateUserRequest(
     [Required, MaxLength(200)] string FullName,
     [Required, EmailAddress, MaxLength(254)] string Email,
     [Required] string Password,
-    [Required] string Role,
+    string? Role = null,
     Guid? AgentId = null,
-    [RegularExpression("^(ar|en|tr)$")] string PreferredLanguage = "ar");
+    [RegularExpression("^(ar|en|tr)$")] string PreferredLanguage = "ar",
+    [MaxLength(40)] string? Position = null);
 
 public record UpdateUserRequest(
     [Required, MaxLength(200)] string FullName,
     [Required, EmailAddress, MaxLength(254)] string Email,
-    [Required] string Role,
-    [RegularExpression("^(ar|en|tr)$")] string PreferredLanguage = "ar");
+    string? Role = null,
+    [RegularExpression("^(ar|en|tr)$")] string PreferredLanguage = "ar",
+    [MaxLength(40)] string? Position = null);
 
 public record ResetPasswordRequest([Required] string NewPassword);
 
@@ -38,16 +47,21 @@ public record UserSummary(
     bool MustChangePassword,
     string PreferredLanguage,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? LastSignInAt);
+    DateTimeOffset? LastSignInAt,
+    string? Position = null,
+    bool TwoFactorEnabled = false);
 
 public record AvailableAgent(Guid Id, string FullName, string City, AgentStatus Status);
 
-/// <summary>Account management. Admin only.</summary>
+/// <summary>
+/// Account management: the CEO and the deputy (R11-01). Accounts of managers and management, and
+/// anyone's move to or from such a position, are the CEO's alone.
+/// </summary>
 internal static class UserEndpoints
 {
     public static void MapUserEndpoints(this IEndpointRouteBuilder api)
     {
-        var users = api.MapGroup("/users").WithTags("Users").RequireAuthorization(Policies.Admin);
+        var users = api.MapGroup("/users").WithTags("Users").RequireAuthorization(Policies.For(Permissions.ManageUsers));
 
         users.MapGet("/", ListAsync);
         users.MapGet("/available-agents", AvailableAgentsAsync);
@@ -55,6 +69,7 @@ internal static class UserEndpoints
         users.MapPut("/{id:guid}", UpdateAsync);
         users.MapPost("/{id:guid}/reset-password", ResetPasswordAsync);
         users.MapPost("/{id:guid}/unlock", UnlockAsync);
+        users.MapPost("/{id:guid}/reset-two-factor", ResetTwoFactorAsync);
         users.MapPost("/{id:guid}/deactivate", (Guid id, HttpContext http, UserManager<ApplicationUser> um, EverestDbContext db) =>
             SetActiveAsync(id, false, http, um, db));
         users.MapPost("/{id:guid}/activate", (Guid id, HttpContext http, UserManager<ApplicationUser> um, EverestDbContext db) =>
@@ -79,6 +94,8 @@ internal static class UserEndpoints
                 u.PreferredLanguage,
                 u.CreatedAt,
                 u.LastSignInAt,
+                u.Position,
+                u.TwoFactorEnabled,
             })
             .OrderBy(u => u.FullName)
             .ToListAsync();
@@ -103,7 +120,9 @@ internal static class UserEndpoints
             u.MustChangePassword,
             u.PreferredLanguage,
             u.CreatedAt,
-            u.LastSignInAt)).ToList();
+            u.LastSignInAt,
+            u.Position,
+            u.TwoFactorEnabled)).ToList();
     }
 
     private static async Task<Ok<List<UserSummary>>> ListAsync(EverestDbContext db, CompanyClock clock) =>
@@ -117,15 +136,23 @@ internal static class UserEndpoints
             .Select(a => new AvailableAgent(a.Id, a.FullName, a.City, a.Status))
             .ToListAsync());
 
-    private static async Task<Results<Created<UserSummary>, ValidationProblem>> CreateAsync(
-        CreateUserRequest request, UserManager<ApplicationUser> userManager, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Created<UserSummary>, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        CreateUserRequest request, HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db,
+        CompanyClock clock)
     {
         var errors = new Dictionary<string, string[]>();
-        if (!Roles.All.Contains(request.Role))
+        var (role, position) = ResolveRole(request.Role, request.Position, errors);
+        if (errors.Count > 0)
         {
-            errors["role"] = [$"Role must be one of: {string.Join(", ", Roles.All)}."];
+            return TypedResults.ValidationProblem(errors);
         }
-        else if (request.Role == Roles.Agent)
+
+        if (!MayManage(http, position))
+        {
+            return CeoOnly;
+        }
+
+        if (role == Roles.Agent)
         {
             if (request.AgentId is not { } agentId || !await db.Agents.AnyAsync(a => a.Id == agentId))
             {
@@ -152,6 +179,7 @@ internal static class UserEndpoints
             Email = request.Email.Trim(),
             UserName = request.Email.Trim(),
             AgentId = request.AgentId,
+            Position = position,
             PreferredLanguage = request.PreferredLanguage,
             // The admin knows this password; the user replaces it on first sign-in.
             MustChangePassword = true,
@@ -161,7 +189,7 @@ internal static class UserEndpoints
         var result = await userManager.CreateAsync(user, request.Password);
         if (result.Succeeded)
         {
-            result = await userManager.AddToRoleAsync(user, request.Role);
+            result = await userManager.AddToRoleAsync(user, role!);
         }
 
         if (!result.Succeeded)
@@ -174,7 +202,7 @@ internal static class UserEndpoints
         return TypedResults.Created($"/api/users/{user.Id}", summary);
     }
 
-    private static async Task<Results<Ok<UserSummary>, NotFound, ValidationProblem>> UpdateAsync(
+    private static async Task<Results<Ok<UserSummary>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
         Guid id, UpdateUserRequest request, HttpContext http, UserManager<ApplicationUser> userManager,
         EverestDbContext db, CompanyClock clock)
     {
@@ -185,20 +213,53 @@ internal static class UserEndpoints
         }
 
         var currentRole = (await userManager.GetRolesAsync(user)).SingleOrDefault();
-        var roleChanges = request.Role != currentRole;
-        await using var tx = await db.Database.BeginTransactionAsync();
-        if (roleChanges)
+        string? newRole;
+        string? newPosition;
+        if (currentRole == Roles.Agent)
         {
-            // Agent accounts belong to an agent; company accounts can't become agents.
-            if (currentRole == Roles.Agent || request.Role == Roles.Agent || !Roles.All.Contains(request.Role))
+            // Agent accounts belong to an agent; they have no position and stay agent accounts.
+            if ((request.Role ?? Roles.Agent) != Roles.Agent || request.Position is not null)
             {
-                return Problems.Validation("role", "Only Admin and Staff can be switched with each other.");
+                return Problems.Validation("role", "Agent accounts stay agent accounts.");
             }
 
-            if (IsSelf(http, user))
+            (newRole, newPosition) = (Roles.Agent, null);
+        }
+        else
+        {
+            var errors = new Dictionary<string, string[]>();
+            // Role alone, as before positions: keep the position when the role it gives doesn't change.
+            var keepPosition = request.Position is null && request.Role is not null
+                && Positions.Find(user.Position)?.Role == request.Role;
+            (newRole, newPosition) = keepPosition
+                ? (request.Role, user.Position)
+                : ResolveRole(request.Role, request.Position, errors);
+            if (errors.Count > 0)
             {
-                return Problems.Validation("role", "You cannot change your own role.");
+                return TypedResults.ValidationProblem(errors);
             }
+
+            if (newRole == Roles.Agent)
+            {
+                return Problems.Validation("role", "Company accounts can't become agent accounts.");
+            }
+        }
+
+        if (!MayManage(http, user.Position) || !MayManage(http, newPosition))
+        {
+            return CeoOnly;
+        }
+
+        var roleChanges = newRole != currentRole;
+        var positionChanges = newPosition != user.Position;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if ((roleChanges || positionChanges) && IsSelf(http, user))
+        {
+            return Problems.Validation("position", "You cannot change your own position.");
+        }
+
+        if (roleChanges)
+        {
 
             if (currentRole == Roles.Admin)
             {
@@ -212,6 +273,7 @@ internal static class UserEndpoints
 
         user.FullName = request.FullName.Trim();
         user.PreferredLanguage = request.PreferredLanguage;
+        user.Position = newPosition;
         var email = request.Email.Trim();
         if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
         {
@@ -225,14 +287,14 @@ internal static class UserEndpoints
             result = await userManager.RemoveFromRoleAsync(user, currentRole!);
             if (result.Succeeded)
             {
-                result = await userManager.AddToRoleAsync(user, request.Role);
+                result = await userManager.AddToRoleAsync(user, newRole!);
             }
+        }
 
-            // Their cookie still carries the old role; make them sign in again.
-            if (result.Succeeded)
-            {
-                result = await userManager.UpdateSecurityStampAsync(user);
-            }
+        // Their cookie still carries the old role and position; make them sign in again.
+        if (result.Succeeded && (roleChanges || positionChanges))
+        {
+            result = await userManager.UpdateSecurityStampAsync(user);
         }
 
         if (!result.Succeeded)
@@ -248,13 +310,18 @@ internal static class UserEndpoints
     /// Sets a new temporary password chosen by the admin (no email provider yet). Ends the user's
     /// sessions, clears any lockout, and makes them choose their own password on next sign-in.
     /// </summary>
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> ResetPasswordAsync(
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ResetPasswordAsync(
         Guid id, ResetPasswordRequest request, HttpContext http, UserManager<ApplicationUser> userManager)
     {
         var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (!MayManage(http, user.Position))
+        {
+            return CeoOnly;
         }
 
         if (IsSelf(http, user))
@@ -283,7 +350,8 @@ internal static class UserEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, NotFound>> UnlockAsync(Guid id, UserManager<ApplicationUser> userManager)
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> UnlockAsync(
+        Guid id, HttpContext http, UserManager<ApplicationUser> userManager)
     {
         var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null)
@@ -291,18 +359,28 @@ internal static class UserEndpoints
             return TypedResults.NotFound();
         }
 
+        if (!MayManage(http, user.Position))
+        {
+            return CeoOnly;
+        }
+
         await userManager.SetLockoutEndDateAsync(user, null);
         await userManager.ResetAccessFailedCountAsync(user);
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> SetActiveAsync(
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> SetActiveAsync(
         Guid id, bool active, HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db)
     {
         var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (!MayManage(http, user.Position))
+        {
+            return CeoOnly;
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -329,6 +407,94 @@ internal static class UserEndpoints
         await userManager.UpdateSecurityStampAsync(user);
         await tx.CommitAsync();
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// For someone who lost their phone: turns two-step sign-in off and drops the old key and recovery
+    /// codes. If their position requires it, they must set it up again at their next sign-in.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ResetTwoFactorAsync(
+        Guid id, HttpContext http, UserManager<ApplicationUser> userManager, AuditLog audit)
+    {
+        var user = await userManager.FindByIdAsync(id.ToString());
+        if (user is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (IsSelf(http, user))
+        {
+            return Problems.Validation("id", "Another admin must reset your two-step sign-in.");
+        }
+
+        if (!MayManage(http, user.Position))
+        {
+            return CeoOnly;
+        }
+
+        await userManager.SetTwoFactorEnabledAsync(user, false);
+        await userManager.ResetAuthenticatorKeyAsync(user);
+        await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
+        // Ends their sessions everywhere.
+        await userManager.UpdateSecurityStampAsync(user);
+        await audit.WriteAsync(AuditActions.TwoFactorReset, "User", user.Id);
+        return TypedResults.NoContent();
+    }
+
+    private static readonly ProblemHttpResult CeoOnly = TypedResults.Problem(
+        title: "Only the CEO can change accounts of managers and management.",
+        statusCode: StatusCodes.Status403Forbidden,
+        extensions: new Dictionary<string, object?> { ["code"] = "ceo_only" });
+
+    /// <summary>R11-01: the deputy manages staff accounts; manager and management accounts need the CEO.</summary>
+    private static bool MayManage(HttpContext http, string? position) =>
+        !Positions.IsManager(position) || http.User.Can(Permissions.ManageManagerAccounts);
+
+    /// <summary>
+    /// The role and position a request asks for. A position decides the role; an agent account has
+    /// none. Role alone (as before positions existed) means CEO for Admin, Employee for Staff.
+    /// </summary>
+    private static (string? Role, string? Position) ResolveRole(
+        string? role, string? position, Dictionary<string, string[]> errors)
+    {
+        if (role == Roles.Agent)
+        {
+            if (position is not null)
+            {
+                errors["position"] = ["Agent accounts have no position."];
+            }
+
+            return (Roles.Agent, null);
+        }
+
+        if (position is not null)
+        {
+            if (Positions.Find(position) is not { } info)
+            {
+                errors["position"] = [$"Position must be one of: {string.Join(", ", Positions.All.Select(p => p.Name))}."];
+                return (null, null);
+            }
+
+            if (role is not null && role != info.Role)
+            {
+                errors["role"] = [$"The position {position} has the role {info.Role}."];
+            }
+
+            return (info.Role, position);
+        }
+
+        return role switch
+        {
+            Roles.Admin => (Roles.Admin, Positions.Ceo),
+            Roles.Staff => (Roles.Staff, Positions.Employee),
+            _ => Fail(),
+        };
+
+        (string?, string?) Fail()
+        {
+            errors["position"] = ["Choose a position (or the Agent role for an agent account)."];
+            return (null, null);
+        }
     }
 
     private static bool IsSelf(HttpContext http, ApplicationUser user) => http.User.UserId() == user.Id;

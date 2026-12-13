@@ -31,6 +31,21 @@ NEW_PASSWORD="smoke-$(date +%s)-pass1"
 code=$(curl_ -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
   -d "{\"currentPassword\":\"$ADMIN_PASSWORD\",\"newPassword\":\"$NEW_PASSWORD\"}" "$BASE/api/auth/change-password")
 [ "$code" = "204" ] || fail "password change failed ($code)"
+
+# Management must turn on two-step sign-in before anything else (R11). Do what an authenticator app does.
+body=$(curl_ -b "$JAR" "$BASE/api/agents")
+echo "$body" | grep -q '"two_factor_setup_required"' || fail "the CEO should have to set up two-step sign-in ($body)"
+setup=$(curl_ -b "$JAR" -c "$JAR" -X POST "$BASE/api/auth/two-factor/setup")
+key=$(echo "$setup" | sed -n 's/.*"sharedKey":"\([^"]*\)".*/\1/p')
+[ -n "$key" ] || fail "no authenticator key ($setup)"
+totp=$(perl -MDigest::SHA=hmac_sha1 -e '
+  ($k = uc shift) =~ s/[^A-Z2-7]//g;
+  $b = join "", map { sprintf "%05b", index("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", $_) } split //, $k;
+  $h = hmac_sha1(pack("NN", 0, int(time / 30)), pack("B*", substr($b, 0, length($b) - length($b) % 8)));
+  printf "%06d", (unpack("N", substr($h, ord(substr($h, -1)) & 15, 4)) & 0x7fffffff) % 1000000;' "$key")
+code=$(curl_ -b "$JAR" -c "$JAR" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d "{\"code\":\"$totp\"}" "$BASE/api/auth/two-factor/enable")
+[ "$code" = "200" ] || fail "turning on two-step sign-in failed ($code)"; ok "CEO set up two-step sign-in"
 [ "$(curl_ -b "$JAR" "$BASE/api/agents")" = "[]" ] || fail "expected an empty agents list (no demo data in production)"; ok "password changed, no demo data"
 
 # The fees PDF needs QuestPDF's native library and the bundled fonts inside the image.

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
 import { useAgents, useAgentsSummary } from '../../agents/api'
 import type { AgentListFilter, AgentListItem } from '../../agents/types'
@@ -14,6 +16,8 @@ const filters: AgentListFilter[] = ['All', 'MissingReceipts', 'Active', 'Suspend
 export default function AgentsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  // R03-01: management, the market managers and the admissions manager add agents.
+  const mayAdd = can(useAuth().state.user, 'agents.create')
   const [filter, setFilter] = useState<AgentListFilter>('All')
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
@@ -28,11 +32,13 @@ export default function AgentsPage() {
           <h1>{t('agents.title')}</h1>
           <p>{t('agents.subtitle')}</p>
         </div>
-        <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
-            + {t('agents.add')}
-          </button>
-        </div>
+        {mayAdd && (
+          <div className="actions">
+            <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+              + {t('agents.add')}
+            </button>
+          </div>
+        )}
       </div>
 
       {summary.data && (

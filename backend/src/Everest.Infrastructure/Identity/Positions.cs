@@ -1,0 +1,114 @@
+using Everest.Domain.Employees;
+
+namespace Everest.Infrastructure.Identity;
+
+/// <summary>
+/// A company account's job in the organisation chart (EV 27 structure). The position decides the
+/// account's role (management positions are <see cref="Roles.Admin"/>, every other one
+/// <see cref="Roles.Staff"/>) and what it may do (<see cref="Permissions"/>). Agent accounts have none.
+/// </summary>
+public static class Positions
+{
+    /// <summary>Founder and CEO.</summary>
+    public const string Ceo = "Ceo";
+
+    /// <summary>Assistant CEO and financial supervisor: accounting, HR and quality.</summary>
+    public const string Deputy = "Deputy";
+
+    public const string ArabMarketManager = "ArabMarketManager";
+
+    public const string IranianMarketManager = "IranianMarketManager";
+
+    public const string AdmissionsManager = "AdmissionsManager";
+
+    /// <summary>Document checks, applications and final registration.</summary>
+    public const string AdmissionsOfficer = "AdmissionsOfficer";
+
+    /// <summary>Direct sales manager.</summary>
+    public const string SalesManager = "SalesManager";
+
+    public const string SalesConsultant = "SalesConsultant";
+
+    /// <summary>تثبيت ومتابعة: confirms and follows up registered students.</summary>
+    public const string FollowUpOfficer = "FollowUpOfficer";
+
+    public const string UniversityRelationsManager = "UniversityRelationsManager";
+
+    /// <summary>Enters financial data (remote).</summary>
+    public const string FinanceOfficer = "FinanceOfficer";
+
+    public const string Marketing = "Marketing";
+
+    public const string Hospitality = "Hospitality";
+
+    /// <summary>Any other employee.</summary>
+    public const string Employee = "Employee";
+
+    public sealed record Info(string Name, string Role, Department Department, bool IsManager, bool RequiresTwoFactor);
+
+    private static readonly Info[] Table =
+    [
+        new(Ceo, Roles.Admin, Department.Management, IsManager: true, RequiresTwoFactor: true),
+        new(Deputy, Roles.Admin, Department.Management, IsManager: true, RequiresTwoFactor: true),
+        new(ArabMarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
+        new(IranianMarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
+        new(AdmissionsManager, Roles.Staff, Department.Admissions, IsManager: true, RequiresTwoFactor: false),
+        new(AdmissionsOfficer, Roles.Staff, Department.Admissions, IsManager: false, RequiresTwoFactor: false),
+        new(SalesManager, Roles.Staff, Department.Sales, IsManager: true, RequiresTwoFactor: false),
+        new(SalesConsultant, Roles.Staff, Department.Sales, IsManager: false, RequiresTwoFactor: false),
+        new(FollowUpOfficer, Roles.Staff, Department.Sales, IsManager: false, RequiresTwoFactor: false),
+        new(UniversityRelationsManager, Roles.Staff, Department.Management, IsManager: true, RequiresTwoFactor: false),
+        new(FinanceOfficer, Roles.Staff, Department.Finance, IsManager: false, RequiresTwoFactor: true),
+        new(Marketing, Roles.Staff, Department.Marketing, IsManager: false, RequiresTwoFactor: false),
+        new(Hospitality, Roles.Staff, Department.Management, IsManager: false, RequiresTwoFactor: false),
+        new(Employee, Roles.Staff, Department.Management, IsManager: false, RequiresTwoFactor: false),
+    ];
+
+    private static readonly Dictionary<string, Info> ByName = Table.ToDictionary(p => p.Name);
+
+    public static IReadOnlyList<Info> All => Table;
+
+    public static Info? Find(string? name) => name is not null && ByName.TryGetValue(name, out var info) ? info : null;
+
+    public static bool IsManager(string? name) => Find(name)?.IsManager ?? false;
+
+    public static bool RequiresTwoFactor(string? name) => Find(name)?.RequiresTwoFactor ?? false;
+}
+
+/// <summary>
+/// What a position may do, kept apart from seeing (R11-02: view, edit, approve and export are separate).
+/// Checked by the API on every request; the app only uses them to hide what would be refused.
+/// </summary>
+public static class Permissions
+{
+    /// <summary>Create and manage company and agent accounts (CEO and deputy).</summary>
+    public const string ManageUsers = "users.manage";
+
+    /// <summary>Accounts of managers and management: only the CEO changes them (R11-01).</summary>
+    public const string ManageManagerAccounts = "users.manage_managers";
+
+    /// <summary>Add agents (R03-01: CEO, deputy, the market managers and the admissions manager).</summary>
+    public const string CreateAgents = "agents.create";
+
+    /// <summary>Download tables as files. Seeing a table doesn't allow exporting it (R11-04).</summary>
+    public const string Export = "data.export";
+
+    /// <summary>Read the activity log (R10-03).</summary>
+    public const string ViewAudit = "audit.view";
+
+    private static readonly Dictionary<string, string[]> ByPosition = new()
+    {
+        [Positions.Ceo] = [ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit],
+        [Positions.Deputy] = [ManageUsers, CreateAgents, Export, ViewAudit],
+        [Positions.ArabMarketManager] = [CreateAgents, Export],
+        [Positions.IranianMarketManager] = [CreateAgents, Export],
+        [Positions.AdmissionsManager] = [CreateAgents, Export],
+        [Positions.SalesManager] = [Export],
+        [Positions.UniversityRelationsManager] = [Export],
+    };
+
+    public static IReadOnlyList<string> For(string? position) =>
+        position is not null && ByPosition.TryGetValue(position, out var permissions) ? permissions : [];
+
+    public static bool Has(string? position, string permission) => For(position).Contains(permission);
+}

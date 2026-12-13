@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AgentStatus } from '../agents/types'
-import type { Role } from '../auth/types'
+import type { Position, Role } from '../auth/types'
 import { api } from '../lib/api'
 
 export type Language = 'ar' | 'en' | 'tr'
@@ -18,6 +18,8 @@ export interface UserRow {
   preferredLanguage: Language
   createdAt: string
   lastSignInAt: string | null
+  position: Position | null
+  twoFactorEnabled: boolean
 }
 
 export interface AvailableAgent {
@@ -31,7 +33,9 @@ export interface CreateUser {
   fullName: string
   email: string
   password: string
-  role: Role
+  /** Agent for an agent account; company accounts give their position instead. */
+  role?: Role
+  position?: Position
   agentId: string | null
   preferredLanguage: Language
 }
@@ -39,7 +43,8 @@ export interface CreateUser {
 export interface UpdateUser {
   fullName: string
   email: string
-  role: Role
+  role?: Role
+  position?: Position
   preferredLanguage: Language
 }
 
@@ -79,7 +84,7 @@ export function useUpdateUser(id: string) {
 export function useUserAction() {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'activate' | 'deactivate' | 'unlock' }) =>
+    mutationFn: ({ id, action }: { id: string; action: 'activate' | 'deactivate' | 'unlock' | 'reset-two-factor' }) =>
       api.post<void>(`/users/${id}/${action}`),
     onSuccess: refresh,
   })

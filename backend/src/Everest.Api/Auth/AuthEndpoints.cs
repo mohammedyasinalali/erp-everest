@@ -1,5 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Everest.Api.Audit;
 using Everest.Domain.Agents;
+using Everest.Infrastructure.Audit;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -11,61 +14,152 @@ namespace Everest.Api.Auth;
 
 public record LoginRequest([Required, EmailAddress] string Email, [Required] string Password, bool RememberMe = false);
 
+/// <summary>The second sign-in step: a code from the authenticator app, or one of the recovery codes.</summary>
+public record TwoFactorLoginRequest([Required, MaxLength(20)] string Code, bool IsRecoveryCode = false);
+
 public record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
 
 public record CurrentUser(
     Guid Id, string FullName, string Email, string Role, Guid? AgentId, string PreferredLanguage, bool MustChangePassword,
-    bool IsHr = false);
+    bool IsHr = false,
+    string? Position = null,
+    IReadOnlyList<string>? Permissions = null,
+    bool TwoFactorEnabled = false,
+    bool MustSetUpTwoFactor = false);
 
 internal static class AuthEndpoints
 {
+    private const string RememberMeItem = "everest.remember";
+
     public static void MapAuthEndpoints(this IEndpointRouteBuilder api)
     {
         var auth = api.MapGroup("/auth").WithTags("Auth");
 
         auth.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(AuthSetup.LoginRateLimit);
+        auth.MapPost("/login/two-factor", TwoFactorLoginAsync).AllowAnonymous().RequireRateLimiting(AuthSetup.LoginRateLimit);
         auth.MapPost("/logout", LogoutAsync).AllowAnonymous();
         auth.MapGet("/me", MeAsync);
         auth.MapPost("/change-password", ChangePasswordAsync);
+        auth.MapTwoFactorEndpoints();
     }
+
+    private static ProblemHttpResult Problem(string title, string code) =>
+        TypedResults.Problem(
+            title: title, statusCode: StatusCodes.Status401Unauthorized,
+            extensions: new Dictionary<string, object?> { ["code"] = code });
+
+    private static readonly ProblemHttpResult LockedOut = Problem("Too many failed attempts. Try again later.", "locked_out");
 
     private static async Task<Results<Ok<CurrentUser>, ProblemHttpResult>> LoginAsync(
         LoginRequest request,
+        HttpContext http,
         SignInManager<ApplicationUser> signInManager,
         EverestDbContext db,
         TimeProvider clock,
-        UnknownEmailLockout unknownEmails)
+        UnknownEmailLockout unknownEmails,
+        TwoFactorRules twoFactor,
+        AuditLog audit)
     {
         // Same answer for unknown email, wrong password and inactive account, so the response
         // doesn't reveal which emails have accounts.
-        var invalid = TypedResults.Problem(
-            title: "Invalid email or password.", statusCode: StatusCodes.Status401Unauthorized,
-            extensions: new Dictionary<string, object?> { ["code"] = "invalid_credentials" });
-        var lockedOut = TypedResults.Problem(
-            title: "Too many failed attempts. Try again later.", statusCode: StatusCodes.Status401Unauthorized,
-            extensions: new Dictionary<string, object?> { ["code"] = "locked_out" });
+        var invalid = Problem("Invalid email or password.", "invalid_credentials");
 
         var user = await signInManager.UserManager.FindByEmailAsync(request.Email.Trim());
         if (user is null)
         {
             // Unknown emails lock like real accounts, so "locked out" doesn't reveal that an account exists.
-            return unknownEmails.Fail(request.Email, request.Password) ? lockedOut : invalid;
+            return unknownEmails.Fail(request.Email, request.Password) ? LockedOut : invalid;
         }
 
         var check = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
         if (check.IsLockedOut)
         {
-            return lockedOut;
+            return LockedOut;
         }
 
         if (!check.Succeeded || !user.IsActive || !await AgentIsActiveAsync(db, user))
         {
+            await audit.WriteAsync(AuditActions.SignInFailed, "User", user.Id, actor: HttpAuditActorAccessor.For(user, http));
             return invalid;
         }
 
+        if (user.TwoFactorEnabled)
+        {
+            // Password is right; the session starts only after the authenticator code.
+            var pending = new ClaimsIdentity(IdentityConstants.TwoFactorUserIdScheme);
+            pending.AddClaim(new Claim(ClaimTypes.Name, user.Id.ToString()));
+            await http.SignInAsync(
+                IdentityConstants.TwoFactorUserIdScheme,
+                new ClaimsPrincipal(pending),
+                new AuthenticationProperties { Items = { [RememberMeItem] = request.RememberMe ? "1" : "0" } });
+            return Problem("Enter the code from your authenticator app.", "two_factor_required");
+        }
+
+        return TypedResults.Ok(await CompleteSignInAsync(http, signInManager, db, clock, twoFactor, audit, user, request.RememberMe));
+    }
+
+    private static async Task<Results<Ok<CurrentUser>, ProblemHttpResult>> TwoFactorLoginAsync(
+        TwoFactorLoginRequest request,
+        HttpContext http,
+        SignInManager<ApplicationUser> signInManager,
+        EverestDbContext db,
+        TimeProvider clock,
+        TwoFactorRules twoFactor,
+        AuditLog audit)
+    {
+        var expired = Problem("Sign in again.", "two_factor_expired");
+        var pending = await http.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
+        if (!pending.Succeeded || !Guid.TryParse(pending.Principal.FindFirstValue(ClaimTypes.Name), out var userId))
+        {
+            return expired;
+        }
+
+        var userManager = signInManager.UserManager;
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || !user.IsActive || !user.TwoFactorEnabled || !await AgentIsActiveAsync(db, user))
+        {
+            await http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+            return expired;
+        }
+
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            return LockedOut;
+        }
+
+        var code = request.Code.Replace(" ", "").Replace("-", "");
+        var valid = request.IsRecoveryCode
+            ? (await userManager.RedeemTwoFactorRecoveryCodeAsync(user, request.Code.Trim())).Succeeded
+            : await userManager.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code);
+        if (!valid)
+        {
+            await userManager.AccessFailedAsync(user);
+            await audit.WriteAsync(
+                AuditActions.SignInFailed, "User", user.Id, new { step = "two_factor" }, HttpAuditActorAccessor.For(user, http));
+            return await userManager.IsLockedOutAsync(user)
+                ? LockedOut
+                : Problem("That code is not right.", "invalid_code");
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+        await http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        var rememberMe = pending.Properties?.Items.TryGetValue(RememberMeItem, out var remember) == true && remember == "1";
+        return TypedResults.Ok(await CompleteSignInAsync(http, signInManager, db, clock, twoFactor, audit, user, rememberMe));
+    }
+
+    private static async Task<CurrentUser> CompleteSignInAsync(
+        HttpContext http,
+        SignInManager<ApplicationUser> signInManager,
+        EverestDbContext db,
+        TimeProvider clock,
+        TwoFactorRules twoFactor,
+        AuditLog audit,
+        ApplicationUser user,
+        bool rememberMe)
+    {
         user.LastSignInAt = clock.GetUtcNow();
         await signInManager.UserManager.UpdateAsync(user);
-        if (request.RememberMe)
+        if (rememberMe)
         {
             await signInManager.SignInAsync(user, new AuthenticationProperties
             {
@@ -78,18 +172,25 @@ internal static class AuthEndpoints
             await signInManager.SignInAsync(user, isPersistent: false);
         }
 
-        var me = await ToCurrentUserAsync(signInManager.UserManager, user);
-        return TypedResults.Ok(me with { IsHr = await IsHrAsync(db, user, me.Role) });
+        await audit.WriteAsync(AuditActions.SignIn, "User", user.Id, actor: HttpAuditActorAccessor.For(user, http));
+        return await DescribeAsync(signInManager.UserManager, db, twoFactor, user);
     }
 
-    private static async Task<NoContent> LogoutAsync(SignInManager<ApplicationUser> signInManager)
+    private static async Task<NoContent> LogoutAsync(
+        HttpContext http, SignInManager<ApplicationUser> signInManager, AuditLog audit)
     {
+        if (http.User.Identity?.IsAuthenticated == true)
+        {
+            await audit.WriteAsync(AuditActions.SignOut, "User", http.User.UserId());
+        }
+
         await signInManager.SignOutAsync();
+        await http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
         return TypedResults.NoContent();
     }
 
     private static async Task<Results<Ok<CurrentUser>, UnauthorizedHttpResult>> MeAsync(
-        HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db)
+        HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor)
     {
         var user = await userManager.GetUserAsync(http.User);
         if (user is null)
@@ -97,8 +198,21 @@ internal static class AuthEndpoints
             return TypedResults.Unauthorized();
         }
 
+        return TypedResults.Ok(await DescribeAsync(userManager, db, twoFactor, user));
+    }
+
+    internal static async Task<CurrentUser> DescribeAsync(
+        UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor, ApplicationUser user)
+    {
         var me = await ToCurrentUserAsync(userManager, user);
-        return TypedResults.Ok(me with { IsHr = await IsHrAsync(db, user, me.Role) });
+        return me with
+        {
+            IsHr = await IsHrAsync(db, user, me.Role),
+            Position = user.Position,
+            Permissions = Permissions.For(user.Position),
+            TwoFactorEnabled = user.TwoFactorEnabled,
+            MustSetUpTwoFactor = twoFactor.MustSetUp(user),
+        };
     }
 
     /// <summary>Same rule as the HR policy, for showing or hiding HR screens.</summary>

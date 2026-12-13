@@ -58,6 +58,7 @@ internal static class DatabaseInitializer
             FullName = config["Seed:Admin:FullName"] ?? "Administrator",
             Email = email,
             UserName = email,
+            Position = Positions.Ceo,
             // Outside development the first password comes from server settings: replace it on first sign-in.
             MustChangePassword = mustChange,
         };

@@ -66,7 +66,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task A_huge_page_number_is_an_empty_page_not_an_error()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var response = await staff.GetAsync("/api/programs?page=2147483647");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var page = (await response.Content.ReadFromJsonAsync<ProgramPage>(Json))!;
@@ -76,7 +76,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Staff_create_edit_and_delete_a_program()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await UniversityAsync(staff);
         var program = await CreateAsync(staff, Body(universityId, advancePayment: 5850, notes: "call before"));
         Assert.Equal("Computer Engineering", program.Name);
@@ -105,7 +105,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Duplicate_program_is_a_conflict()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await UniversityAsync(staff);
         await CreateAsync(staff, Body(universityId));
 
@@ -118,7 +118,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Filters_combine()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var istanbul = await UniversityAsync(staff);
         var ankara = await UniversityAsync(staff, city: "Ankara");
         var match = await CreateAsync(staff, Body(istanbul));
@@ -140,7 +140,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Search_matches_major_and_university()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await UniversityAsync(staff);
         var tag = Guid.NewGuid().ToString("N")[..8];
         await CreateAsync(staff, Body(universityId, name: $"Dentistry {tag}"));
@@ -152,7 +152,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Price_range_only_matches_the_chosen_currency()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await UniversityAsync(staff);
         await CreateAsync(staff, Body(universityId, currency: "EUR", annualFee: 5000));
         var usd = await CreateAsync(staff, Body(universityId, language: "Turkish", annualFee: 5500));
@@ -170,7 +170,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Price_range_uses_advance_payment_when_set()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await UniversityAsync(staff);
         await CreateAsync(staff, Body(universityId, annualFee: 6500, advancePayment: 5850));
 
@@ -181,7 +181,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Paging_returns_50_and_the_total()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await UniversityAsync(staff);
         for (var i = 0; i < 55; i++)
         {
@@ -200,7 +200,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Agents_see_programs_but_not_notes_and_cannot_edit()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var universityId = await UniversityAsync(staff);
         var program = await CreateAsync(staff, Body(universityId, notes: "internal only"));
         using var agentJson = JsonDocument.Parse(await (await staff.PostAsJsonAsync("/api/agents", new
@@ -221,7 +221,7 @@ public class ProgramsTests(ApiFactory factory)
     [Fact]
     public async Task Filter_options_list_only_values_in_use()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var tag = Guid.NewGuid().ToString("N")[..8];
         var unused = await UniversityAsync(staff, city: $"Nowhere {tag}");
         var used = await UniversityAsync(staff, city: $"Bursa {tag}");

@@ -26,19 +26,24 @@ internal static class TestClients
     /// Creates an account through the admin API and returns a signed-in client for it, after the
     /// user replaced the admin's temporary password (as the app requires on first sign-in).
     /// </summary>
-    public static async Task<HttpClient> NewUserAsync(this ApiFactory factory, string role, Guid? agentId = null)
+    public static async Task<HttpClient> NewUserAsync(
+        this ApiFactory factory, string role, Guid? agentId = null, string? position = null)
     {
-        var (client, _) = await factory.NewUserWithEmailAsync(role, agentId);
+        var (client, _) = await factory.NewUserWithEmailAsync(role, agentId, position);
         return client;
     }
 
+    /// <summary>A staff member who may add agents (R03-01), for tests that need agents.</summary>
+    public static Task<HttpClient> NewMarketManagerAsync(this ApiFactory factory) =>
+        factory.NewUserAsync("Staff", position: "ArabMarketManager");
+
     public static async Task<(HttpClient Client, string Email)> NewUserWithEmailAsync(
-        this ApiFactory factory, string role, Guid? agentId = null)
+        this ApiFactory factory, string role, Guid? agentId = null, string? position = null)
     {
         var admin = await factory.AdminAsync();
         var email = $"{role.ToLowerInvariant()}-{Guid.NewGuid():N}@everest.test";
         var created = await admin.PostAsJsonAsync(
-            "/api/users", new { fullName = role, email, password = TemporaryPassword, role, agentId });
+            "/api/users", new { fullName = role, email, password = TemporaryPassword, role, agentId, position });
         created.EnsureSuccessStatusCode();
         var client = await factory.SignInAsync(email, TemporaryPassword);
         var changed = await client.PostAsJsonAsync(
