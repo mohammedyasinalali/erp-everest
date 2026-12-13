@@ -37,6 +37,17 @@ public sealed class Notifier(EverestDbContext db, ILogger<Notifier> logger)
         await SendAsync(userIds, type, data, link);
     }
 
+    /// <summary>Active company accounts holding one of these positions.</summary>
+    public async Task ToPositionsAsync(
+        string[] positions, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null)
+    {
+        var userIds = await db.Users
+            .Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position) && u.Id != except)
+            .Select(u => u.Id)
+            .ToListAsync();
+        await SendAsync(userIds, type, data, link);
+    }
+
     /// <summary>Specific users (e.g. a task's assignee).</summary>
     public Task ToUsersAsync(List<Guid> userIds, NotificationType type, Dictionary<string, string> data, string? link) =>
         SendAsync(userIds, type, data, link);

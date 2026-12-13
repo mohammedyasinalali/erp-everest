@@ -26,7 +26,8 @@
       "tasks": "Size açık {{count}} görev"
     },
     "menu": "Menü",
-    "audit": "Etkinlik kaydı"
+    "audit": "Etkinlik kaydı",
+    "applications": "Başvurular"
   },
   "common": {
     "soon": "Yakında",
@@ -127,7 +128,8 @@
       "commissions": "Komisyonlar",
       "report": "Rapor",
       "badge": "{{count}} dekontsuz",
-      "programs": "Üniversite ücretleri"
+      "programs": "Üniversite ücretleri",
+      "students": "Öğrencilerim"
     },
     "home": {
       "greeting": "Merhaba {{name}}",
@@ -170,6 +172,33 @@
     },
     "report": {
       "subtitle": "Sözleşmenizin başından beri şirketle faaliyetiniz"
+    },
+    "students": {
+      "subtitle": "Öğrenci dosyasını açın, evrakı yükleyin ve üniversitelere başvurun",
+      "explainer": "Pasaporta göre öğrenci başına tek dosya. Evrakı yükledikten sonra her üniversiteye başvurun.",
+      "none": "Henüz öğrenci eklemediniz.",
+      "added": "Eklendi",
+      "noApplications": "Başvuru yok",
+      "applyHint": "Henüz başvuru yok. “Yeni başvuru”ya basıp programı seçin."
+    },
+    "applications": {
+      "steps": {
+        "receipt": "Ödeme dekontunu yükle",
+        "certificate": "Öğrenci belgesini yükle",
+        "resubmit": "Eksikleri gönderdim"
+      },
+      "hints": {
+        "receipt": "İlk ödeme veya tamamı. Everest kontrol eder, ardından kesin kabul gelir.",
+        "certificate": "Üniversiteden öğrenci belgesi. Yüklenince başvuru tamamlanır.",
+        "resubmit": "Önce eksik evrakı öğrenci dosyasına yükleyin, sonra incelemeye gönderin."
+      },
+      "send": "İncelemeye gönder",
+      "noteFor": {
+        "MissingPapers": "Eksik:",
+        "Rejected": "Ret nedeni:",
+        "Cancelled": "İptal:"
+      },
+      "offerUntil": "Ön kabul {{date}} tarihine kadar geçerli."
     }
   },
   "agents": {
@@ -694,7 +723,10 @@
       "TaskAwaitingApproval": "{{by}} “{{title}}” görevini bitirdi, onayınızı bekliyor",
       "TaskCompleted": "{{by}} “{{title}}” görevini bitirdi",
       "TaskApproved": "{{by}} “{{title}}” görevini onayladı",
-      "TaskReturned": "{{by}} “{{title}}” görevini geri gönderdi: {{note}}"
+      "TaskReturned": "{{by}} “{{title}}” görevini geri gönderdi: {{note}}",
+      "ApplicationSubmitted": "{{university}} için {{student}} adına yeni başvuru {{code}}",
+      "ApplicationStageChanged": "{{student}} başvurusu ({{code}}) artık “{{stage}}”",
+      "ApplicationChanged": "{{student}} başvurusu ({{code}}) kayıttan önce değiştirildi"
     }
   },
   "settings": {
@@ -1170,6 +1202,155 @@
       "AgentDocument": "Acente belgesi",
       "PublicHoliday": "Resmi tatil",
       "WorkWeek": "Tatil günleri"
+    }
+  },
+  "applications": {
+    "title": "Başvurular",
+    "subtitle": "Üniversite başvuruları, en uzun bekleyen önce",
+    "search": "Başvuru kodu, öğrenci kodu, ad veya pasaporta göre ara…",
+    "open": "Açık",
+    "none": "Burada başvuru yok.",
+    "noneForStudent": "Henüz başvuru yok. Bir programa başvurmak için “Yeni başvuru”ya basın.",
+    "cols": {
+      "code": "Kod",
+      "student": "Öğrenci",
+      "program": "Üniversite ve program",
+      "intake": "Dönem",
+      "stage": "Aşama",
+      "since": "Tarihinden beri"
+    },
+    "stages": {
+      "Submitted": "Gönderildi",
+      "MissingPapers": "Eksik evrak",
+      "PreliminaryAcceptance": "Ön kabul",
+      "PaymentUnderReview": "Ödeme inceleniyor",
+      "FinalAcceptance": "Kesin kabul",
+      "Completed": "Tamamlandı",
+      "Rejected": "Reddedildi",
+      "Cancelled": "İptal edildi"
+    },
+    "moveTo": {
+      "Submitted": "İncelemeye geri al",
+      "MissingPapers": "Evrak eksik",
+      "PreliminaryAcceptance": "Ön kabulü yükle",
+      "PaymentUnderReview": "Ödeme dekontunu yükle",
+      "FinalAcceptance": "Kesin kabulü yükle",
+      "Completed": "Öğrenci belgesini yükle",
+      "Rejected": "Üniversite reddetti",
+      "Cancelled": "İptal"
+    },
+    "terms": {
+      "Fall": "Güz",
+      "Spring": "Bahar",
+      "Summer": "Yaz"
+    },
+    "intake": "{{year}} {{term}}",
+    "fee": "Ücret",
+    "offerExpires": "Teklif geçerlilik tarihi",
+    "registration": "Kayıt",
+    "registered": "Kayıtlı — taksitler öğrenci sayfasında",
+    "nextStep": "Sonraki adım",
+    "files": "Başvuru evrakı",
+    "history": "Aşama geçmişi",
+    "system": "Sistem",
+    "everest": "Everest",
+    "noFiles": "Henüz evrak yok.",
+    "byAgent": "acente tarafından",
+    "waitedIn": "“{{stage}}” aşamasında {{time}}",
+    "waited": {
+      "minutes": "{{count}} dk",
+      "hours": "{{count}} sa",
+      "days": "{{count}} gün"
+    },
+    "fileKinds": {
+      "PreliminaryAcceptance": "Ön kabul",
+      "PaymentReceipt": "Ödeme dekontu",
+      "FinalAcceptance": "Kesin kabul",
+      "StudentCertificate": "Öğrenci belgesi",
+      "Visa": "Vize",
+      "Other": "Diğer"
+    },
+    "papers": "Öğrenci evrakı",
+    "noPapers": "Henüz bir şey yüklenmedi.",
+    "uploadPaper": "Evrak yükle",
+    "paperKind": "Evrak türü",
+    "paperKinds": {
+      "Passport": "Pasaport",
+      "Photo": "Fotoğraf",
+      "Diploma": "Diploma",
+      "Transcript": "Transkript",
+      "LanguageCertificate": "Dil belgesi",
+      "Other": "Diğer"
+    },
+    "visa": {
+      "title": "Vize",
+      "hint": "Vize takibi ayrıdır: aşama değişince değişmez.",
+      "status": "Durum",
+      "NotStarted": "Başlamadı",
+      "NotRequired": "Gerekmiyor",
+      "Applied": "Başvuruldu",
+      "Approved": "Onaylandı",
+      "Refused": "Reddedildi"
+    },
+    "move": {
+      "note": "Not (isteğe bağlı)",
+      "noteFor": {
+        "MissingPapers": "Ne eksik?",
+        "Rejected": "Neden reddedildi?"
+      },
+      "noteRequired": "Neyin eksik olduğunu veya ret nedenini yazın.",
+      "fileOnFile": "bir tane yüklü; daha yenisini yükleyebilirsiniz",
+      "finalHint": "Kesin kabul kaydı oluşturur. Sonrasında yalnızca yardımcı veya CEO değiştirebilir/iptal edebilir."
+    },
+    "edit": {
+      "title": "Başvuruyu düzenle",
+      "beforeRegistration": "Kayıttan önce: kabul müdürü bilgilendirilir; her sürüm etkinlik kaydında kalır.",
+      "afterRegistration": "Kayıttan sonra: yalnızca yardımcı veya CEO; her sürüm saklanır."
+    },
+    "cancel": {
+      "action": "Başvuruyu iptal et",
+      "title": "{{code}} iptali",
+      "hint": "Başvuru silinmez: nedeniyle birlikte saklanır.",
+      "reason": "Neden",
+      "notes": "Notlar",
+      "reasonRequired": "Neden gerekli."
+    },
+    "new": {
+      "title": "Yeni başvuru",
+      "subtitle": "Programı seçin: üniversite, derece, fakülte ve dil onunla gelir.",
+      "submit": "Başvur",
+      "search": "Program",
+      "searchHint": "Üniversite veya program ara…",
+      "noPrograms": "Eşleşen program yok.",
+      "pickProgram": "Bir program seçin.",
+      "term": "Dönem",
+      "year": "Yıl",
+      "fee": "Anlaşılan ücret (isteğe bağlı)",
+      "feeHint": "Boş = programın katalog ücreti.",
+      "badFee": "Ücret sıfırdan büyük bir sayı olmalı."
+    },
+    "errors": {
+      "openExists": "Öğrencinin bu üniversitede açık bir başvurusu var. Kabul veya ret bekleyin.",
+      "deputyOnly": "Kayıttan sonra yalnızca yardımcı veya CEO değiştirebilir/iptal edebilir.",
+      "admissionsOnly": "Bu işlem kabul birimine aittir.",
+      "changed": "Başvuru az önce değişti. Yenileyip tekrar deneyin.",
+      "stageNotAllowed": "Buradan o aşamaya geçemez.",
+      "invalid": "Eksik veya hatalı bir şey var."
+    },
+    "birthDate": "Doğum tarihi",
+    "passportCountry": "Pasaportu veren ülke",
+    "pickCountry": "Ülke seçin…",
+    "passportRequired": "Pasaport numarası gerekli.",
+    "passportCountryRequired": "Pasaportu veren ülkeyi seçin.",
+    "passportLocked": "Kayıtlı pasaportu kabul birimi kontrol ettikten sonra değiştirir.",
+    "passportLockedHint": "Pasaport kayıtlı: kabul birimi kontrol ederek değiştirir; eskisi kayıtta kalır.",
+    "passportLockedAgent": "Pasaportu değiştirmek için Everest kabul birimiyle iletişime geçin.",
+    "duplicate": {
+      "staff": "Bu pasaportla kayıtlı bir öğrenci var: {{name}} ({{code}}).",
+      "owner": "Sorumlu: {{owner}}.",
+      "ownerDirect": "Doğrudan geldi, acentesiz.",
+      "agent": "Bu öğrenci zaten Everest'te kayıtlı. Kabul birimiyle iletişime geçin.",
+      "open": "Dosyayı aç"
     }
   }
 }

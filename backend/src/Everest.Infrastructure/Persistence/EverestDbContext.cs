@@ -36,6 +36,14 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Commission> Commissions => Set<Commission>();
 
+    public DbSet<StudentFile> StudentFiles => Set<StudentFile>();
+
+    public DbSet<Everest.Domain.Applications.StudentApplication> Applications => Set<Everest.Domain.Applications.StudentApplication>();
+
+    public DbSet<Everest.Domain.Applications.ApplicationStageChange> ApplicationStageChanges => Set<Everest.Domain.Applications.ApplicationStageChange>();
+
+    public DbSet<Everest.Domain.Applications.ApplicationFile> ApplicationFiles => Set<Everest.Domain.Applications.ApplicationFile>();
+
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
 
     public DbSet<Employee> Employees => Set<Employee>();

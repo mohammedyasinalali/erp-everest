@@ -9,7 +9,18 @@ public class Student : Entity
 
     public string? Nationality { get; private set; }
 
+    /// <summary>STU-000123: given by the database when the student is first saved (or kept from an import).</summary>
+    public string Code { get; private set; } = null!;
+
     public string? PassportNumber { get; private set; }
+
+    /// <summary>The country that issued the passport (ISO 3166 two-letter code, e.g. SY).</summary>
+    public string? PassportCountry { get; private set; }
+
+    /// <summary>The passport number without spaces, dashes or case: with the country, one person = one file.</summary>
+    public string? PassportKey { get; private set; }
+
+    public DateOnly? BirthDate { get; private set; }
 
     public string? Phone { get; private set; }
 
@@ -30,13 +41,55 @@ public class Student : Entity
         AssignAgent(agent);
     }
 
-    public void UpdateDetails(string fullName, string? nationality, string? passportNumber, string? phone, string? email)
+    public void UpdateDetails(string fullName, string? nationality, string? phone, string? email, DateOnly? birthDate = null)
     {
         FullName = Guard.Required(fullName, nameof(FullName));
         Nationality = Guard.Optional(nationality);
-        PassportNumber = Guard.Optional(passportNumber);
         Phone = Guard.Optional(phone);
         Email = Guard.Optional(email);
+        BirthDate = birthDate;
+    }
+
+    /// <summary>Sets the passport and the country that issued it; both or neither.</summary>
+    public void SetPassport(string? number, string? country)
+    {
+        number = Guard.Optional(number);
+        country = Guard.Optional(country)?.ToUpperInvariant();
+        if (number is null)
+        {
+            PassportNumber = null;
+            PassportCountry = country is null ? null : Passports.CheckCountry(country);
+            PassportKey = null;
+            return;
+        }
+
+        if (country is null)
+        {
+            throw new DomainException("The passport's issuing country is required.");
+        }
+
+        var key = Passports.Key(number);
+        if (key.Length < 5)
+        {
+            throw new DomainException("The passport number looks too short.");
+        }
+
+        PassportNumber = number;
+        PassportCountry = Passports.CheckCountry(country);
+        PassportKey = key;
+    }
+
+    /// <summary>Whether this changes a passport already on file (which needs an admissions review).</summary>
+    public bool ChangesPassport(string? number, string? country)
+    {
+        if (PassportKey is null)
+        {
+            return false;
+        }
+
+        var key = Guard.Optional(number) is { } n ? Passports.Key(n) : null;
+        return key != PassportKey
+               || !string.Equals(Guard.Optional(country), PassportCountry, StringComparison.OrdinalIgnoreCase);
     }
 
     public void AssignAgent(Agent? agent)

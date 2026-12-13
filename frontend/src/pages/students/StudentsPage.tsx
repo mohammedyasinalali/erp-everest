@@ -128,7 +128,10 @@ function StudentRow({ student: s, onOpen }: { student: StudentListItem; onOpen: 
             <a href={`/students/${s.id}`} onClick={(e) => e.preventDefault()}>
               <b>{s.fullName}</b>
             </a>
-            {s.nationality && <small>{s.nationality}</small>}
+            <small>
+              <span dir="ltr">{s.code}</span>
+              {s.nationality && ` · ${s.nationality}`}
+            </small>
           </div>
           <ContactButtons phone={s.phone} name={s.fullName} />
         </div>

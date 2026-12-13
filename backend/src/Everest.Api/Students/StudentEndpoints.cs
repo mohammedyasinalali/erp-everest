@@ -1,3 +1,4 @@
+using Everest.Api.Applications;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
@@ -9,6 +10,7 @@ using Everest.Domain.Notifications;
 using Everest.Domain.Students;
 using Everest.Domain.Universities;
 using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -66,6 +68,7 @@ internal static class StudentEndpoints
             var pattern = StudentViews.LikePattern(search);
             query = query.Where(s =>
                 EF.Functions.ILike(s.FullName, pattern)
+                || EF.Functions.ILike(s.Code, pattern)
                 || EF.Functions.ILike(s.PassportNumber!, pattern)
                 || EF.Functions.ILike(s.Phone!, pattern)
                 || EF.Functions.ILike(s.Email!, pattern));
@@ -91,6 +94,7 @@ internal static class StudentEndpoints
             .Select(s => new
             {
                 s.Id,
+                s.Code,
                 s.FullName,
                 s.Nationality,
                 s.Phone,
@@ -109,7 +113,7 @@ internal static class StudentEndpoints
             .ToListAsync();
 
         return TypedResults.Ok(rows.Select(r => new StudentListItem(
-            r.Id, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue)).ToList());
+            r.Id, r.Code, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue)).ToList());
     }
 
     private static async Task<Ok<StudentsSummary>> SummaryAsync(EverestDbContext db, CompanyClock clock)
@@ -122,16 +126,18 @@ internal static class StudentEndpoints
             await db.PaymentReceipts.CountAsync(r => r.Status == ReceiptStatus.Pending)));
     }
 
-    private static async Task<Results<Ok<StudentProfile>, NotFound>> GetAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<StudentProfile>, NotFound>> GetAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var student = await db.Students.AsNoTracking().Include(s => s.Agent).SingleOrDefaultAsync(s => s.Id == id);
         return student is null
             ? TypedResults.NotFound()
-            : TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today));
+            : TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today, http.User));
     }
 
-    private static async Task<Results<Created<StudentProfile>, ValidationProblem>> CreateAsync(
-        SaveStudentRequest request, EverestDbContext db, CompanyClock clock)
+    /// <summary>One person, one file: a passport already on file from the same country is refused (R01-01).</summary>
+    private static async Task<Results<Created<StudentProfile>, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        SaveStudentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var agent = request.AgentId is { } agentId ? await db.Agents.SingleOrDefaultAsync(a => a.Id == agentId) : null;
         if (request.AgentId is not null && agent is null)
@@ -139,11 +145,17 @@ internal static class StudentEndpoints
             return Problems.Validation("agentId", "Agent not found.");
         }
 
+        if (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, null) is { } duplicate)
+        {
+            return duplicate;
+        }
+
         Student student;
         try
         {
             student = new Student(request.FullName, agent);
-            student.UpdateDetails(request.FullName, request.Nationality, request.PassportNumber, request.Phone, request.Email);
+            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetPassport(request.PassportNumber, request.PassportCountry);
         }
         catch (DomainException ex)
         {
@@ -151,17 +163,37 @@ internal static class StudentEndpoints
         }
 
         db.Students.Add(student);
-        await db.SaveChangesAsync();
-        return TypedResults.Created($"/api/students/{student.Id}", await StudentViews.ProfileAsync(db, student, clock.Today));
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
+        {
+            db.Entry(student).State = EntityState.Detached;
+            return (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, null))!;
+        }
+
+        return TypedResults.Created($"/api/students/{student.Id}", await StudentViews.ProfileAsync(db, student, clock.Today, http.User));
     }
 
-    private static async Task<Results<Ok<StudentProfile>, NotFound, ValidationProblem>> UpdateAsync(
-        Guid id, SaveStudentRequest request, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<StudentProfile>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
+        Guid id, SaveStudentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var student = await db.Students.Include(s => s.Agent).SingleOrDefaultAsync(s => s.Id == id);
         if (student is null)
         {
             return TypedResults.NotFound();
+        }
+
+        // R01-01: a passport on file is changed by admissions after checking it; the old one stays in the activity log.
+        if (student.ChangesPassport(request.PassportNumber, request.PassportCountry) && !http.User.Can(Permissions.ChangePassport))
+        {
+            return StudentRecords.PassportChangeNeedsReview();
+        }
+
+        if (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, id) is { } duplicate)
+        {
+            return duplicate;
         }
 
         if (request.AgentId != student.AgentId)
@@ -178,15 +210,20 @@ internal static class StudentEndpoints
 
         try
         {
-            student.UpdateDetails(request.FullName, request.Nationality, request.PassportNumber, request.Phone, request.Email);
+            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetPassport(request.PassportNumber, request.PassportCountry);
+            await db.SaveChangesAsync();
         }
         catch (DomainException ex)
         {
             return Problems.Validation("student", ex.Message);
         }
+        catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
+        {
+            return (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, id))!;
+        }
 
-        await db.SaveChangesAsync();
-        return TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today));
+        return TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today, http.User));
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid id, EverestDbContext db)
@@ -195,6 +232,16 @@ internal static class StudentEndpoints
         if (student is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (await db.Applications.AnyAsync(a => a.StudentId == id))
+        {
+            return Problems.Conflict("has_applications", "A student with applications is kept; cancel the applications instead.");
+        }
+
+        if (await db.StudentFiles.AnyAsync(f => f.StudentId == id))
+        {
+            return Problems.Conflict("has_files", "A student with papers on file is kept.");
         }
 
         if (await db.Enrollments.AnyAsync(e => e.StudentId == id))

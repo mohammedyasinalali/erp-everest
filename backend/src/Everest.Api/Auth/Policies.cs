@@ -23,7 +23,8 @@ public static class Policies
     public static readonly string[] AllPermissions =
     [
         Permissions.ManageUsers, Permissions.ManageManagerAccounts, Permissions.CreateAgents, Permissions.Export,
-        Permissions.ViewAudit,
+        Permissions.ViewAudit, Permissions.ProcessAdmissions, Permissions.EditRegistered, Permissions.ChangePassport,
+        Permissions.SeeStudentOwner,
     ];
 }
 

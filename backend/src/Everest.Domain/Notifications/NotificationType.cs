@@ -38,4 +38,7 @@ public enum NotificationType
 
     /// <summary>To the assignee: their task was sent back (with the note).</summary>
     TaskReturned,
+    ApplicationSubmitted,
+    ApplicationStageChanged,
+    ApplicationChanged,
 }

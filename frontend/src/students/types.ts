@@ -1,3 +1,4 @@
+import type { ApplicationRow, StudentFile } from '../applications/types'
 import type { CommissionStatus, InstallmentStatus, Receipt } from '../agents/types'
 import type { Currency, Money } from '../lib/format'
 
@@ -10,6 +11,7 @@ export interface NamedRef {
 
 export interface StudentListItem {
   id: string
+  code: string
   fullName: string
   nationality: string | null
   phone: string | null
@@ -62,12 +64,20 @@ export interface StudentProfile {
   agent: NamedRef | null
   createdAt: string
   enrollments: EnrollmentView[]
+  code: string
+  passportCountry: string | null
+  birthDate: string | null
+  files: StudentFile[]
+  applications: ApplicationRow[]
+  canChangePassport: boolean
 }
 
 export interface SaveStudentRequest {
   fullName: string
   nationality: string | null
   passportNumber: string | null
+  passportCountry: string | null
+  birthDate: string | null
   phone: string | null
   email: string | null
   agentId: string | null

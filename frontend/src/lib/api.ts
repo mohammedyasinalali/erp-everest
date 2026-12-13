@@ -5,12 +5,21 @@ export class ApiError extends Error {
   readonly code: string | undefined
   /** Field errors from a 400 ValidationProblem, keyed by field name. */
   readonly errors: Record<string, string[]>
+  /** The whole ProblemDetails body, for errors that carry more (e.g. which student a passport belongs to). */
+  readonly details: Record<string, unknown>
 
-  constructor(status: number, code: string | undefined, message: string, errors: Record<string, string[]> = {}) {
+  constructor(
+    status: number,
+    code: string | undefined,
+    message: string,
+    errors: Record<string, string[]> = {},
+    details: Record<string, unknown> = {},
+  ) {
     super(message)
     this.status = status
     this.code = code
     this.errors = errors
+    this.details = details
   }
 }
 
@@ -36,15 +45,17 @@ async function send(method: string, path: string, body?: unknown, init?: Request
     let code: string | undefined
     let title = res.statusText
     let errors: Record<string, string[]> = {}
+    let details: Record<string, unknown> = {}
     try {
       const problem = (await res.json()) as { code?: string; title?: string; errors?: Record<string, string[]> }
       code = problem.code
       title = problem.title ?? title
       errors = problem.errors ?? {}
+      details = problem as Record<string, unknown>
     } catch {
       // Not a ProblemDetails body.
     }
-    throw new ApiError(res.status, code, title, errors)
+    throw new ApiError(res.status, code, title, errors, details)
   }
 
   return res

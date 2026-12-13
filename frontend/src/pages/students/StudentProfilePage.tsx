@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
 import { fileUrl } from '../../agents/api'
+import { countryName } from '../../applications/text'
+import { ApplicationsTable, NewApplicationDialog, StudentFilesCard } from '../../applications/ui'
 import ReceiptStatusPill from '../../agents/ReceiptStatusPill'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
@@ -41,6 +43,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
+  const [applying, setApplying] = useState(false)
   const [editingEnrollment, setEditingEnrollment] = useState<EnrollmentView | null>(null)
   const [installmentFor, setInstallmentFor] = useState<{ enrollment: EnrollmentView; installment: StudentInstallment | null } | null>(null)
   const [paying, setPaying] = useState<{ enrollment: EnrollmentView; installment: StudentInstallment } | null>(null)
@@ -83,6 +86,9 @@ function Profile({ student: s }: { student: StudentProfile }) {
           <div>
             <h1 style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               {s.fullName}
+              <small className="muted" dir="ltr" style={{ fontSize: 14 }}>
+                {s.code}
+              </small>
               {!s.agent && (
                 <span className="pill muted" style={{ fontSize: 13 }}>
                   {t('students.direct')}
@@ -99,6 +105,12 @@ function Profile({ student: s }: { student: StudentProfile }) {
               {s.passportNumber && (
                 <span>
                   {t('students.passport')}: <span dir="ltr">{s.passportNumber}</span>
+                  {s.passportCountry && <> ({countryName(s.passportCountry, lang)})</>}
+                </span>
+              )}
+              {s.birthDate && (
+                <span>
+                  {t('applications.birthDate')}: {formatDate(s.birthDate, lang, { withYear: true })}
                 </span>
               )}
               {s.phone && (
@@ -118,13 +130,16 @@ function Profile({ student: s }: { student: StudentProfile }) {
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>
-          {s.enrollments.length === 0 && (
+          {s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
             <button type="button" className="btn danger" onClick={() => setConfirm({ kind: 'student' })}>
               {t('common.delete')}
             </button>
           )}
-          <button type="button" className="btn primary" onClick={() => setEnrolling(true)}>
+          <button type="button" className="btn" onClick={() => setEnrolling(true)}>
             + {t('students.enroll')}
+          </button>
+          <button type="button" className="btn primary" onClick={() => setApplying(true)}>
+            + {t('applications.new.title')}
           </button>
         </div>
       </div>
@@ -134,6 +149,30 @@ function Profile({ student: s }: { student: StudentProfile }) {
           {error}
         </p>
       )}
+
+      <section className="card" aria-labelledby="student-applications">
+        <div className="pane-head">
+          <h2 id="student-applications">{t('applications.title')}</h2>
+        </div>
+        {s.applications.length === 0 ? (
+          <p className="empty">{t('applications.noneForStudent')}</p>
+        ) : (
+          <ApplicationsTable rows={s.applications} showStudent={false} linkTo={(a) => `/applications/${a.id}`} />
+        )}
+      </section>
+
+      <StudentFilesCard files={s.files} base={`/students/${s.id}`} />
+
+      <NewApplicationDialog
+        open={applying}
+        base={`/students/${s.id}`}
+        allowFee
+        onClose={() => setApplying(false)}
+        onCreated={(created) => {
+          setApplying(false)
+          void navigate(`/applications/${created.application.id}`)
+        }}
+      />
 
       {s.enrollments.length === 0 && (
         <section className="card">

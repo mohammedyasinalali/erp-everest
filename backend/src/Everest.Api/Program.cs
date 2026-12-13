@@ -1,3 +1,4 @@
+using Everest.Api.Applications;
 using Everest.Api.Agents;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
@@ -97,6 +98,8 @@ api.MapNotificationEndpoints();
 api.MapDashboardEndpoints();
 api.MapCalendarEndpoints();
 api.MapStudentEndpoints();
+api.MapApplicationEndpoints();
+api.MapPortalApplicationEndpoints();
 api.MapLogoEndpoints();
 api.MapSearchEndpoints();
 api.MapTaskEndpoints();

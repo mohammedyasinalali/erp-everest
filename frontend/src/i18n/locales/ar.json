@@ -31,7 +31,8 @@
       "tasks_two": "مهمتين إلك مفتوحين"
     },
     "menu": "القائمة",
-    "audit": "سجل النشاط"
+    "audit": "سجل النشاط",
+    "applications": "الطلبات"
   },
   "common": {
     "soon": "قريباً",
@@ -148,7 +149,8 @@
       "commissions": "العمولات",
       "report": "التقرير",
       "badge": "{{count}} بدون ديكونت",
-      "programs": "أقساط الجامعات"
+      "programs": "أقساط الجامعات",
+      "students": "طلابي"
     },
     "home": {
       "greeting": "أهلاً {{name}}",
@@ -197,6 +199,33 @@
     },
     "report": {
       "subtitle": "ملخص تعاملك مع الشركة من أول العقد"
+    },
+    "students": {
+      "subtitle": "افتح ملف الطالب، ارفع أوراقه وقدّم على الجامعات",
+      "explainer": "كل طالب بملف واحد بحسب جوازه. بعد ما ترفع أوراقه قدّم طلب لكل جامعة.",
+      "none": "لسا ما ضفت طلاب.",
+      "added": "انضاف",
+      "noApplications": "بلا طلبات",
+      "applyHint": "لسا ما قدّمت. اضغط «طلب جديد» واختار البرنامج."
+    },
+    "applications": {
+      "steps": {
+        "receipt": "ارفع ديكونت الدفع",
+        "certificate": "ارفع وثيقة الطالب",
+        "resubmit": "بعتّ الناقص"
+      },
+      "hints": {
+        "receipt": "دفعة أولى أو المبلغ كامل. إيفرست بتراجعه وبعدها بيطلع القبول النهائي.",
+        "certificate": "الـ öğrenci belgesi من الجامعة. بعد رفعها بيكتمل الطلب.",
+        "resubmit": "ارفع الأوراق الناقصة بملف الطالب أولاً، بعدين ابعت الطلب للمراجعة."
+      },
+      "send": "ابعت للمراجعة",
+      "noteFor": {
+        "MissingPapers": "ناقص:",
+        "Rejected": "سبب الرفض:",
+        "Cancelled": "انلغى:"
+      },
+      "offerUntil": "القبول المبدئي صالح لـ {{date}}."
     }
   },
   "agents": {
@@ -762,7 +791,10 @@
       "TaskAwaitingApproval": "{{by}} خلّص «{{title}}» وبيستنى موافقتك",
       "TaskCompleted": "{{by}} خلّص «{{title}}»",
       "TaskApproved": "{{by}} وافق على «{{title}}»",
-      "TaskReturned": "{{by}} رجّعلك «{{title}}»: {{note}}"
+      "TaskReturned": "{{by}} رجّعلك «{{title}}»: {{note}}",
+      "ApplicationSubmitted": "طلب جديد {{code}} لـ {{student}} بـ {{university}}",
+      "ApplicationStageChanged": "طلب {{student}} ({{code}}) صار «{{stage}}»",
+      "ApplicationChanged": "انعدّل طلب {{student}} ({{code}}) قبل التسجيل"
     }
   },
   "settings": {
@@ -1253,6 +1285,155 @@
       "AgentDocument": "ورقة وكيل",
       "PublicHoliday": "عطلة رسمية",
       "WorkWeek": "أيام العطلة"
+    }
+  },
+  "applications": {
+    "title": "الطلبات",
+    "subtitle": "طلبات القبول بالجامعات، الأقدم انتظاراً أولاً",
+    "search": "دوّر بكود الطلب أو كود الطالب أو الاسم أو الجواز…",
+    "open": "المفتوحة",
+    "none": "ما في طلبات هون.",
+    "noneForStudent": "لسا ما في طلبات. اضغط «طلب جديد» لتقدّم على برنامج.",
+    "cols": {
+      "code": "الكود",
+      "student": "الطالب",
+      "program": "الجامعة والبرنامج",
+      "intake": "الفصل",
+      "stage": "المرحلة",
+      "since": "من تاريخ"
+    },
+    "stages": {
+      "Submitted": "تم التقديم",
+      "MissingPapers": "نقص أوراق",
+      "PreliminaryAcceptance": "قبول مبدئي",
+      "PaymentUnderReview": "دفع قيد المراجعة",
+      "FinalAcceptance": "قبول نهائي",
+      "Completed": "مكتمل",
+      "Rejected": "مرفوض",
+      "Cancelled": "ملغى"
+    },
+    "moveTo": {
+      "Submitted": "رجّعه للمراجعة",
+      "MissingPapers": "في نقص أوراق",
+      "PreliminaryAcceptance": "ارفع القبول المبدئي",
+      "PaymentUnderReview": "ارفع ديكونت الدفع",
+      "FinalAcceptance": "ارفع القبول النهائي",
+      "Completed": "ارفع وثيقة الطالب",
+      "Rejected": "رفض الجامعة",
+      "Cancelled": "إلغاء"
+    },
+    "terms": {
+      "Fall": "الخريف",
+      "Spring": "الربيع",
+      "Summer": "الصيف"
+    },
+    "intake": "{{term}} {{year}}",
+    "fee": "القسط",
+    "offerExpires": "آخر موعد للقبول المبدئي",
+    "registration": "التسجيل",
+    "registered": "مسجّل — شوف الأقساط بصفحة الطالب",
+    "nextStep": "الخطوة الجاية",
+    "files": "أوراق الطلب",
+    "history": "سجل المراحل",
+    "system": "النظام",
+    "everest": "إيفرست",
+    "noFiles": "ما في أوراق لسا.",
+    "byAgent": "من الوكيل",
+    "waitedIn": "بقي {{time}} بـ «{{stage}}»",
+    "waited": {
+      "minutes": "{{count}} دقيقة",
+      "hours": "{{count}} ساعة",
+      "days": "{{count}} يوم"
+    },
+    "fileKinds": {
+      "PreliminaryAcceptance": "القبول المبدئي",
+      "PaymentReceipt": "ديكونت الدفع",
+      "FinalAcceptance": "القبول النهائي",
+      "StudentCertificate": "وثيقة الطالب (öğrenci belgesi)",
+      "Visa": "الفيزا",
+      "Other": "غير ذلك"
+    },
+    "papers": "أوراق الطالب",
+    "noPapers": "لسا ما انرفع أي ورقة.",
+    "uploadPaper": "رفع ورقة",
+    "paperKind": "نوع الورقة",
+    "paperKinds": {
+      "Passport": "الجواز",
+      "Photo": "صورة شخصية",
+      "Diploma": "الشهادة",
+      "Transcript": "كشف العلامات",
+      "LanguageCertificate": "شهادة اللغة",
+      "Other": "غير ذلك"
+    },
+    "visa": {
+      "title": "الفيزا",
+      "hint": "متابعة الفيزا منفصلة عن المرحلة: تغيير المرحلة ما بيغيّرها.",
+      "status": "الحالة",
+      "NotStarted": "ما بلّشت",
+      "NotRequired": "ما بتلزم",
+      "Applied": "مقدّمة",
+      "Approved": "طلعت",
+      "Refused": "انرفضت"
+    },
+    "move": {
+      "note": "ملاحظة (اختياري)",
+      "noteFor": {
+        "MissingPapers": "شو الناقص؟",
+        "Rejected": "ليش انرفض؟"
+      },
+      "noteRequired": "اكتب شو الناقص أو سبب الرفض.",
+      "fileOnFile": "في ورقة مرفوعة، فيك ترفع أحدث",
+      "finalHint": "القبول النهائي بيعمل التسجيل بالجامعة. بعدها التعديل والإلغاء بس للمساعد أو المدير التنفيذي."
+    },
+    "edit": {
+      "title": "تعديل الطلب",
+      "beforeRegistration": "قبل التسجيل: مدير القبول بيوصله إشعار بالتعديل، وكل نسخة بتنحفظ بسجل النشاط.",
+      "afterRegistration": "بعد التسجيل: التعديل للمساعد أو المدير التنفيذي بس، وكل نسخة بتنحفظ."
+    },
+    "cancel": {
+      "action": "إلغاء الطلب",
+      "title": "إلغاء {{code}}",
+      "hint": "الطلب ما بينحذف: بيضل محفوظ مع السبب.",
+      "reason": "السبب",
+      "notes": "ملاحظات",
+      "reasonRequired": "لازم تكتب سبب الإلغاء."
+    },
+    "new": {
+      "title": "طلب جديد",
+      "subtitle": "اختار البرنامج: الجامعة والدرجة والكلية واللغة جايين معه.",
+      "submit": "قدّم الطلب",
+      "search": "البرنامج",
+      "searchHint": "دوّر باسم الجامعة أو البرنامج…",
+      "noPrograms": "ما في برامج مطابقة.",
+      "pickProgram": "اختار برنامج.",
+      "term": "الفصل",
+      "year": "السنة",
+      "fee": "القسط المتفق عليه (اختياري)",
+      "feeHint": "فاضي = قسط البرنامج من الكتالوج.",
+      "badFee": "القسط لازم يكون رقم أكبر من صفر."
+    },
+    "errors": {
+      "openExists": "في طلب مفتوح لهالطالب بنفس الجامعة. استنى لينقبل أو ينرفض.",
+      "deputyOnly": "بعد التسجيل التعديل والإلغاء للمساعد أو المدير التنفيذي بس.",
+      "admissionsOnly": "هاد الشي لقسم القبول.",
+      "changed": "حدا غيّر الطلب هلق. حدّث الصفحة وجرّب كمان مرة.",
+      "stageNotAllowed": "ما بيصير ينتقل لهالمرحلة من هون.",
+      "invalid": "في شي ناقص أو غلط."
+    },
+    "birthDate": "تاريخ الميلاد",
+    "passportCountry": "بلد إصدار الجواز",
+    "pickCountry": "اختار البلد…",
+    "passportRequired": "رقم الجواز لازم.",
+    "passportCountryRequired": "اختار بلد إصدار الجواز.",
+    "passportLocked": "تغيير جواز مسجّل بيعمله قسم القبول بعد ما يتأكد منه.",
+    "passportLockedHint": "الجواز مسجّل: تغييره لقسم القبول بعد التدقيق، والقديم بينحفظ بسجل النشاط.",
+    "passportLockedAgent": "لتغيير الجواز تواصل مع قسم القبول بإيفرست.",
+    "duplicate": {
+      "staff": "في طالب مسجّل بنفس الجواز: {{name}} ({{code}}).",
+      "owner": "المسؤول: {{owner}}.",
+      "ownerDirect": "إجا مباشرة بلا وكيل.",
+      "agent": "هالطالب مسجّل عند إيفرست من قبل. تواصل مع قسم القبول.",
+      "open": "افتح ملفه"
     }
   }
 }

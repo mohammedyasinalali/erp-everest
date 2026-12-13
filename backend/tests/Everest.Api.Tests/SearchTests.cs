@@ -28,7 +28,7 @@ public class SearchTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Created, agent.StatusCode);
         var student = await staff.PostAsJsonAsync("/api/students", new
         {
-            fullName = $"Student {tag}", nationality = (string?)null, passportNumber = $"P{tag}", phone = (string?)null,
+            fullName = $"Student {tag}", nationality = (string?)null, passportNumber = $"P{tag}", passportCountry = "TR", phone = (string?)null,
             email = (string?)null, agentId = (Guid?)null,
         });
         Assert.Equal(HttpStatusCode.Created, student.StatusCode);
