@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProgramRow } from '../../programs/types'
+import { downloadPdf } from '../../programs/api'
+import { emptyFilter, type ProgramRow } from '../../programs/types'
 import { agent, json, mockApi, renderApp, type Route } from '../../test/utils'
 
 const base: ProgramRow = {
@@ -130,6 +131,35 @@ describe('Portal: university fees', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'تنزيل PDF' })))
     await waitFor(() => expect(calls).toContain('/api/programs/pdf?search=dent&lang=ar'))
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled())
+  })
+
+  it('follows the URL when the quick search links here again', async () => {
+    const calls: string[] = []
+    mockApi({ signedIn: agent, routes: routes(calls) })
+    const { router } = await renderApp('/portal/programs?search=dent')
+    await waitFor(() => expect(calls.at(-1)).toBe('/api/programs?search=dent&page=1'))
+    expect(screen.getByRole('searchbox')).toHaveValue('dent')
+
+    await act(() => router.navigate('/portal/programs?university=u1'))
+    await waitFor(() => expect(calls.at(-1)).toBe('/api/programs?university=u1&page=1'))
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+  })
+
+  it('names the PDF with the Istanbul date, not the UTC one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-12T22:30:00Z')) // 01:30 on the 13th in Istanbul
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    try {
+      mockApi({ signedIn: agent, routes: routes([]) })
+      await downloadPdf(emptyFilter, 'ar')
+      expect(names).toEqual(['everest-programs-2026-12-13.pdf'])
+    } finally {
+      click.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('too many rows shows the narrow-down message', async () => {

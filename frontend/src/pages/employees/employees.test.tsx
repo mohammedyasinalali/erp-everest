@@ -215,6 +215,20 @@ describe('My leave (staff)', () => {
     })
   })
 
+  it('asks for a start date when it is cleared', async () => {
+    const posts: Post[] = []
+    mockApi({ signedIn: staff, routes: routes(posts, [(u, m) => (u.endsWith('/me/leave') && m === 'GET' ? json(myLeave) : undefined)]) })
+    await renderApp('/my-leave')
+    const ask = await screen.findByRole('button', { name: '+ طلب إجازة' })
+    await act(async () => fireEvent.click(ask))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: '' } })
+    // Submitted directly: browsers that don't enforce `required` on date inputs get this far.
+    await act(async () => fireEvent.submit(dialog.querySelector('form')!))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار تاريخ بداية الإجازة.')
+    expect(posts).toHaveLength(0)
+  })
+
   it('explains when the dates fall on a weekend', async () => {
     const posts: Post[] = []
     mockApi({ signedIn: staff, routes: routes(posts, [(u, m) => (u.endsWith('/me/leave') && m === 'GET' ? json(myLeave) : undefined)]) })

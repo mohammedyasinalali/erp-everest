@@ -15,7 +15,13 @@ export default function ProgramsPage() {
   const [deleting, setDeleting] = useState<ProgramRow | null>(null)
   const [importing, setImporting] = useState(false)
   const [done, setDone] = useState<ImportResult | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const remove = useDeleteProgram()
+
+  function openDelete(row: ProgramRow | null) {
+    setDeleteError(null)
+    setDeleting(row)
+  }
 
   return (
     <>
@@ -46,7 +52,7 @@ export default function ProgramsPage() {
             <button type="button" className="btn sm" aria-label={t('programs.editNamed', { name: row.name })} onClick={() => setEditing(row)}>
               {t('common.edit')}
             </button>
-            <button type="button" className="btn sm danger" aria-label={t('programs.deleteNamed', { name: row.name })} onClick={() => setDeleting(row)}>
+            <button type="button" className="btn sm danger" aria-label={t('programs.deleteNamed', { name: row.name })} onClick={() => openDelete(row)}>
               {t('common.delete')}
             </button>
           </span>
@@ -69,9 +75,20 @@ export default function ProgramsPage() {
         submitLabel={t('common.delete')}
         submitting={remove.isPending}
         danger
-        onClose={() => setDeleting(null)}
-        onSubmit={() => deleting && remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })}
-      />
+        onClose={() => openDelete(null)}
+        onSubmit={() => {
+          if (!deleting) return
+          setDeleteError(null)
+          // Keep the dialog open on failure so the error is seen and the delete can be retried.
+          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: () => setDeleteError(t('common.saveError')) })
+        }}
+      >
+        {deleteError && (
+          <p className="notice" role="alert">
+            {deleteError}
+          </p>
+        )}
+      </Dialog>
     </>
   )
 }

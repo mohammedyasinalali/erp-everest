@@ -58,6 +58,27 @@ const rows: InstallmentRow[] = [
       file,
     },
   },
+  {
+    // Came from another agent: the receipt was theirs, so its file isn't shown here.
+    id: 'lana',
+    studentName: 'لانا حداد',
+    universityName: 'بهتشه شهير',
+    number: 1,
+    amount: { amount: 3000, currency: 'USD' },
+    dueOn: '2026-09-01',
+    status: 'Confirmed',
+    daysOverdue: 0,
+    latestReceipt: {
+      id: 'r9',
+      paidOn: '2026-08-30',
+      amountPaid: { amount: 3000, currency: 'USD' },
+      submittedAt: '2026-08-30T10:00:00Z',
+      status: 'Confirmed',
+      rejectionReason: null,
+      reviewedAt: '2026-08-31T10:00:00Z',
+      file: null,
+    },
+  },
 ]
 
 type Upload = { url: string; fields: Record<string, string>; fileName?: string }
@@ -125,6 +146,9 @@ describe('Agent portal', () => {
     const omar = screen.getByText('عمر الشامي').closest('tr')!
     expect(within(omar).queryByRole('button')).not.toBeInTheDocument()
     expect(within(omar).getByRole('link', { name: 'عرض' })).toBeInTheDocument()
+    const lana = screen.getByText('لانا حداد').closest('tr')!
+    expect(within(lana).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(lana).getByText('أرسله الوكيل السابق')).toBeInTheDocument()
   })
 
   it('uploads a receipt with the installment amount filled in', async () => {
@@ -176,6 +200,32 @@ describe('Agent portal', () => {
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفع الديكونت' })))
     expect(uploads[0].url).toBe('/api/portal/installments/rahaf/receipt')
     expect(uploads[0].fields.currency).toBe('EUR')
+  })
+
+  it('lets the agent upload a receipt early for an installment not due yet', async () => {
+    const uploads: Upload[] = []
+    const upcoming: InstallmentRow = {
+      ...rows[0],
+      id: 'lana',
+      studentName: 'لانا خوري',
+      dueOn: '2027-03-01',
+      status: 'Upcoming',
+      daysOverdue: 0,
+    }
+    const upcomingOnly: Route = (url, method) =>
+      method === 'GET' && url.endsWith('/portal/installments') ? json([upcoming]) : undefined
+    mockApi({ signedIn: agent, routes: [upcomingOnly, ...portalRoutes(uploads)] })
+    await renderApp('/portal/installments')
+
+    const row = (await screen.findByText('لانا خوري')).closest('tr')!
+    // Nothing is missing, so there's no banner: the row itself offers the upload.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(within(row).getByRole('button', { name: 'دفعت بكّير؟ ارفع الديكونت' })))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/لانا خوري/)).toBeInTheDocument()
+    fireEvent.change(dialog.querySelector('input[type=file]')!, { target: { files: [pdf()] } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفع الديكونت' })))
+    expect(uploads[0].url).toBe('/api/portal/installments/lana/receipt')
   })
 
   it('rejects wrong files and future dates before sending', async () => {

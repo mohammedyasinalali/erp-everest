@@ -102,6 +102,18 @@ describe('Tasks page', () => {
     expect(calls[1]).toEqual({ url: '/api/tasks/t2/return', method: 'POST', body: { note: 'ناقص صورة' } })
   })
 
+  it('keeps the delete dialog open and shows the error when deleting fails', async () => {
+    const failing: Route = (_url, method) => (method === 'DELETE' ? json({ title: 'x' }, 500) : undefined)
+    mockApi({ signedIn: staff, routes: [failing, ...routes([])] })
+    await renderApp('/tasks?view=Created&filter=Awaiting')
+    const row = (await screen.findByText('تقرير العمولات')).closest('li')!
+    await act(async () => fireEvent.click(within(row).getByRole('button', { name: 'حذف تقرير العمولات' })))
+    const dialog = screen.getByRole('dialog', { name: 'حذف «تقرير العمولات»؟' })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حذف' })))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('ما زبط الحفظ')
+    expect(screen.getByRole('dialog', { name: 'حذف «تقرير العمولات»؟' })).toBe(dialog)
+  })
+
   it('switching tabs asks for that view', async () => {
     const lists: string[] = []
     mockApi({ signedIn: staff, routes: routes([], lists) })

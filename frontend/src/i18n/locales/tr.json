@@ -24,7 +24,8 @@
       "missing": "{{count}} öğrencinin dekontu eksik",
       "leave": "{{count}} izin talebi bekliyor",
       "tasks": "Size açık {{count}} görev"
-    }
+    },
+    "menu": "Menü"
   },
   "common": {
     "soon": "Yakında",
@@ -39,7 +40,8 @@
     "saveError": "Kaydedilemedi. Lütfen tekrar deneyin.",
     "actions": "İşlemler",
     "breadcrumb": "Sayfa yolu",
-    "delete": "Sil"
+    "delete": "Sil",
+    "language": "Dil"
   },
   "home": {
     "subtitle": "Bugün şirkete hızlı bir bakış",
@@ -144,7 +146,9 @@
       "banner": "Henüz kabul edilmiş dekontu olmayan {{count}} vadesi gelmiş taksitiniz var.",
       "upload": "Dekont yükle",
       "reupload": "Yeniden yükle",
-      "none": "Öğrencilerinizin henüz taksiti yok."
+      "none": "Öğrencilerinizin henüz taksiti yok.",
+      "previousAgent": "Önceki acente gönderdi",
+      "uploadEarly": "Erken mi ödediniz? Dekont yükle"
     },
     "documents": {
       "subtitle": "Sizinle şirket arasındaki tüm belgeler tek yerde",
@@ -352,8 +356,10 @@
       "versionExists": "Aynı anda başka biri sürüm yükledi. Tekrar yüklemeden önce kontrol edin.",
       "archived": "Belge arşivde, değiştirilemez.",
       "changed": "Belge az önce başkası tarafından değiştirildi. Yenileyip tekrar deneyin.",
-      "reason": "Arşivleme nedenini yazın."
-    }
+      "reason": "Arşivleme nedenini yazın.",
+      "gone": "Siz açıkken bu belge başka biri tarafından arşivlendi veya kaldırıldı; artık değiştirilemez."
+    },
+    "backToList": "Belgelere dön"
   },
   "documents": {
     "explainer": "Acentenin resmi belgeleri",
@@ -623,6 +629,7 @@
       "note": "Not"
     },
     "days": "{{count}} gün",
+    "overBalance": "⚠ Yıllık izin hakkını {{count}} gün aşıyor",
     "none": "Henüz izin yok.",
     "from": "Başlangıç",
     "to": "Bitiş",
@@ -639,7 +646,9 @@
       "past": "Geçmiş tarihli izin talep edemezsiniz.",
       "order": "Bitiş tarihi başlangıçtan sonra olmalı.",
       "weekend": "Bu tarihlerde iş günü yok (haftalık tatil veya resmi tatil).",
-      "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi."
+      "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi.",
+      "noStart": "Başlangıç tarihini seçin.",
+      "noEnd": "Bitiş tarihini seçin."
     }
   },
   "myLeave": {
@@ -793,7 +802,8 @@
       "firstDue": "İlk vade tarihi",
       "planTotal": "Toplam {{total}}. Taksitleri sonradan değiştirebilirsiniz.",
       "countInvalid": "0 ile 60 arasında taksit girin.",
-      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin."
+      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin.",
+      "firstDueRequired": "İlk taksit tarihini seçin."
     },
     "installment": {
       "add": "Taksit",

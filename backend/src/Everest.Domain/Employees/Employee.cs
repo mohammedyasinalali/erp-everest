@@ -122,6 +122,15 @@ public class Employee : Entity
 
     public int AnnualLeaveRemaining(int year, WorkCalendar? calendar = null) => AnnualLeaveDays - AnnualLeaveTaken(year, calendar);
 
+    /// <summary>
+    /// Working days a pending annual-leave request goes past what is left of the allowance in the year it starts
+    /// (approved leave only); 0 when it fits. Requests over the balance are allowed: admins are warned and decide.
+    /// </summary>
+    public int AnnualLeaveOverBy(LeaveRequest request, WorkCalendar? calendar = null) =>
+        request.Type != LeaveType.Annual
+            ? 0
+            : Math.Max(0, request.WorkingDaysIn(request.StartsOn.Year, calendar) - AnnualLeaveRemaining(request.StartsOn.Year, calendar));
+
     // ── Salary (admins only see it) ──────────────────────────────────────────
 
     /// <summary>Monthly salary amount; null when not recorded.</summary>

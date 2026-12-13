@@ -221,7 +221,7 @@ public class AgentsTests(ApiFactory factory)
         Assert.Equal([0, 46, 15, 0, 0], rows.Select(r => r.DaysOverdue));
         Assert.Equal("عمر الشامي", rows[0].StudentName);
         Assert.Equal(Usd(2100), rows[0].Amount);
-        Assert.Equal(scenario.PendingReceiptFileId, rows[0].LatestReceipt!.File.Id);
+        Assert.Equal(scenario.PendingReceiptFileId, rows[0].LatestReceipt!.File!.Id);
         Assert.Null(rows[1].LatestReceipt);
         Assert.Equal("الصورة مو واضحة", rows[2].LatestReceipt!.RejectionReason);
     }
@@ -375,6 +375,18 @@ public class AgentsTests(ApiFactory factory)
         var again = (await (await admin.PostAsJsonAsync($"{url}/pay-due", new { })).Content
             .ReadFromJsonAsync<PayDueCommissionsResult>(Json))!;
         Assert.Equal(0, again.Paid);
+    }
+
+    [Fact]
+    public async Task Commissions_cannot_be_paid_on_a_future_date()
+    {
+        var scenario = await AgentScenario.CreateAsync(factory);
+        var admin = await factory.AdminAsync();
+        var url = $"/api/agents/{scenario.AgentId}/commissions";
+
+        var pay = await admin.PostAsJsonAsync($"{url}/pay-due", new { paidOn = "2026-11-17" });
+        Assert.Equal(HttpStatusCode.BadRequest, pay.StatusCode);
+        Assert.Equal(3, (await GetAsync<List<AgentCommissionRow>>(admin, url)).Count(c => c.Status == CommissionStatus.Due));
     }
 
     [Fact]

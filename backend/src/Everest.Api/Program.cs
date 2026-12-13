@@ -33,8 +33,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CompanyClock>();
 builder.Services.AddScoped<Notifier>();
 builder.Services.AddScoped<CalendarService>();
-builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(o => InputChecks.Json(o.SerializerOptions));
 builder.Services.AddProblemDetails();
 // Unparseable input (e.g. currency=GBP, filter=xyz) is the client's mistake: answer 400 in every
 // environment instead of throwing (the Development default), which the error handler turned into 500.
@@ -70,6 +69,9 @@ app.UsePasswordChangeGate();
 app.UseRateLimiter();
 
 var api = app.MapGroup("/api");
+
+// Undefined enum values and NUL characters get a 400 before any endpoint runs.
+api.AddEndpointFilter(InputChecks.Filter);
 
 // Liveness: the process is up. Does not touch the database.
 api.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();

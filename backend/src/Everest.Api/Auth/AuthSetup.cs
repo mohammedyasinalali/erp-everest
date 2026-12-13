@@ -10,6 +10,9 @@ internal static class AuthSetup
 {
     public const string LoginRateLimit = "login";
 
+    /// <summary>How long a "remember me" sign-in lasts (renewed while in use, like a normal session).</summary>
+    public static readonly TimeSpan RememberMeFor = TimeSpan.FromDays(14);
+
     public static IServiceCollection AddEverestAuth(
         this IServiceCollection services, IHostEnvironment environment, IConfiguration configuration)
     {
@@ -41,6 +44,7 @@ internal static class AuthSetup
             options.Cookie.SecurePolicy = environment.IsDevelopment()
                 ? CookieSecurePolicy.SameAsRequest
                 : CookieSecurePolicy.Always;
+            // A normal session; "remember me" sets its own, longer expiry at sign-in (RememberMeFor).
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
 
@@ -74,6 +78,8 @@ internal static class AuthSetup
 
         var loginsPerMinute = configuration.GetValue("Auth:LoginAttemptsPerMinutePerIp", 10);
         services.AddScoped<IAuthorizationHandler, HrHandler>();
+        services.AddMemoryCache();
+        services.AddSingleton<UnknownEmailLockout>();
 
         services.AddRateLimiter(options =>
         {

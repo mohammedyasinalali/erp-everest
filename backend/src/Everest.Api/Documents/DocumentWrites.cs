@@ -97,7 +97,7 @@ internal static class DocumentWrites
             return Problems.Validation("partyId", "Choose who the document is with.");
         }
 
-        var stored = await FileUploads.SaveAsync(file, "documents", storage, checkContent: true);
+        var stored = await FileUploads.SaveAsync(file, "documents", storage);
         if (stored.File is null)
         {
             return Problems.Validation("file", stored.Error!);
@@ -120,7 +120,12 @@ internal static class DocumentWrites
             return Problems.Validation("agentDocumentType", "Choose the type of paper.");
         }
 
-        var agent = await db.Agents.SingleOrDefaultAsync(a => a.Id == agentId);
+        // The agent's row stays locked until the paper is saved: two contracts sent at once take turns, so the
+        // agent's dates always belong to the newest contract rather than one request's dates and the other's file.
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var agent = await db.Agents
+            .FromSqlInterpolated($"SELECT * FROM agents WHERE id = {agentId} FOR UPDATE")
+            .SingleOrDefaultAsync();
         if (agent is null)
         {
             return Problems.Validation("partyId", "Choose an agent.");
@@ -138,10 +143,17 @@ internal static class DocumentWrites
         }
 
         var (row, error) = await AgentViews.UploadDocumentAsync(
-            db, storage, agent, paperType, title, file, http.User.UserId(), checkContent: true);
-        return row is null
-            ? Problems.Validation("file", error!)
-            : TypedResults.Created($"/api/documents/agent/{row.Id}", await DocumentEndpoints.FindAgentPaperAsync(row.Id, db, clock));
+            db, storage, agent, paperType, title, file, http.User.UserId());
+        if (row is null)
+        {
+            return Problems.Validation("file", error!);
+        }
+
+        // Read back before letting go of the lock: a contract sent right after would otherwise become the
+        // newest between the reads, and this one would no longer be in the index.
+        var created = await DocumentEndpoints.FindAgentPaperAsync(row.Id, db, clock);
+        await tx.CommitAsync();
+        return TypedResults.Created($"/api/documents/agent/{row.Id}", created);
     }
 
     private static async Task<IResult> AddVersionAsync(
@@ -170,7 +182,7 @@ internal static class DocumentWrites
             return datesProblem;
         }
 
-        var stored = await FileUploads.SaveAsync(file, "documents", storage, checkContent: true);
+        var stored = await FileUploads.SaveAsync(file, "documents", storage);
         if (stored.File is null)
         {
             return Problems.Validation("file", stored.Error!);

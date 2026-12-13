@@ -30,6 +30,7 @@ export default function TasksPage() {
   const [deleting, setDeleting] = useState<TaskRow | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const tasks = useTasks(view, filter, query)
   const step = useTaskStep()
   const remove = useDeleteTask()
@@ -156,9 +157,23 @@ export default function TasksPage() {
         submitLabel={t('common.delete')}
         submitting={remove.isPending}
         danger
-        onClose={() => setDeleting(null)}
-        onSubmit={() => deleting && remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })}
-      />
+        onClose={() => {
+          setDeleteError(null)
+          setDeleting(null)
+        }}
+        onSubmit={() => {
+          if (!deleting) return
+          setDeleteError(null)
+          // Keep the dialog open on failure so the error is seen and the delete can be retried.
+          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: () => setDeleteError(t('common.saveError')) })
+        }}
+      >
+        {deleteError && (
+          <p className="notice" role="alert">
+            {deleteError}
+          </p>
+        )}
+      </Dialog>
     </>
   )
 }

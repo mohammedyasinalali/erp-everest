@@ -132,6 +132,34 @@ describe('Documents list', () => {
     await waitFor(() => expect(last(seen).get('search')).toBe('إيجار'))
   })
 
+  it('goes back to the last page when the one shown has emptied', async () => {
+    const seen: string[] = []
+    let total = 25
+    mockApi({
+      signedIn: admin,
+      routes: [
+        (url) => {
+          if (!/\/api\/documents\?/.test(url)) return undefined
+          seen.push(url)
+          // Page 2 held one document, archived meanwhile: it comes back empty.
+          const page = Number(query(url).get('page'))
+          return json({ items: page === 1 ? [rent, contract, info] : [], total, page, pageSize: 24 })
+        },
+        ...documentRoutes(),
+      ],
+    })
+    const { queryClient } = await renderApp('/documents')
+    await screen.findByRole('link', { name: /عقد إيجار/ })
+    total = 24
+    fireEvent.click(screen.getByRole('button', { name: 'التالي' }))
+    await waitFor(() => expect(last(seen).get('page')).toBe('2'))
+
+    await waitFor(() => expect(last(seen).get('page')).toBe('1'))
+    expect(await screen.findByRole('link', { name: /عقد إيجار/ })).toBeInTheDocument()
+    expect(screen.queryByText('ما في مستندات')).not.toBeInTheDocument()
+    expect(queryClient.isFetching()).toBe(0)
+  })
+
   it('offers to clear the filters when nothing matches', async () => {
     const seen: string[] = []
     mockApi({ signedIn: admin, routes: documentRoutes({ seen, items: [] }) })
@@ -293,7 +321,7 @@ describe('Document page', () => {
 
   it.each([
     ['version_exists', 'حدا تاني رفع نسخة'],
-    ['document_archived', 'المستند مؤرشف'],
+    ['document_archived', 'حدا تاني أرشف هالمستند'],
   ])('explains the conflict %s', async (code, text) => {
     mockApi({ signedIn: staff, routes: documentRoutes({ reply: () => json({ code }, 409) }) })
     await renderApp('/documents/rent')
@@ -335,6 +363,29 @@ describe('Document page', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].url).toContain('/api/documents/rent/archive')
     expect(sent[0].body).toEqual({ reason: 'رُفع بالغلط' })
+  })
+
+  it('says so when someone else archived the document meanwhile, with a way back', async () => {
+    // Staff can't see archived documents, so the API answers 404.
+    mockApi({ signedIn: staff, routes: documentRoutes({ reply: () => json({ title: 'Not Found' }, 404) }) })
+    const { router } = await renderApp('/documents/rent')
+    fireEvent.click(await screen.findByRole('button', { name: 'تعديل' }))
+    submit('حفظ')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('حدا تاني أرشف هالمستند')
+    await act(async () => fireEvent.click(within(alert).getByRole('link', { name: 'رجوع للمستندات' })))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/documents'))
+  })
+
+  it('tells an admin the document was already archived', async () => {
+    mockApi({ signedIn: admin, routes: documentRoutes({ reply: () => json({ title: 'x', code: 'document_archived' }, 409) }) })
+    await renderApp('/documents/rent')
+    fireEvent.click(await screen.findByRole('button', { name: 'أرشفة' }))
+    fireEvent.change(screen.getByLabelText('السبب'), { target: { value: 'قديم' } })
+    submit('أرشفة')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('حدا تاني أرشف هالمستند')
+    expect(within(alert).getByRole('link', { name: 'رجوع للمستندات' })).toHaveAttribute('href', '/documents')
   })
 
   it('offers only restore on an archived document', async () => {

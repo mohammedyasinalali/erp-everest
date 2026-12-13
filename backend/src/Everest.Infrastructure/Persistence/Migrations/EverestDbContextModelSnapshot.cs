@@ -18,7 +18,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -846,6 +846,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -913,6 +917,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_payment_receipts");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_payment_receipts_agent_id");
 
                     b.HasIndex("FileId")
                         .IsUnique()
@@ -1827,6 +1834,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Everest.Domain.Students.PaymentReceipt", b =>
                 {
+                    b.HasOne("Everest.Domain.Agents.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_payment_receipts_agents_agent_id");
+
                     b.HasOne("Everest.Domain.Files.StoredFile", "File")
                         .WithMany()
                         .HasForeignKey("FileId")

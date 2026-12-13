@@ -94,7 +94,8 @@ export interface Receipt {
   status: ReceiptStatus
   rejectionReason: string | null
   reviewedAt: string | null
-  file: FileInfo
+  /** Null in the portal when another agent sent the receipt (the student was theirs then). */
+  file: FileInfo | null
 }
 
 export interface InstallmentRow {

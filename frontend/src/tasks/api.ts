@@ -23,10 +23,11 @@ export function useTasksSummary() {
   })
 }
 
-export function useAssignees() {
+export function useAssignees({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['tasks', 'assignees'],
     queryFn: ({ signal }) => api.get<NamedRef[]>('/tasks/assignees', { signal }),
+    enabled,
     staleTime: 5 * 60_000,
   })
 }

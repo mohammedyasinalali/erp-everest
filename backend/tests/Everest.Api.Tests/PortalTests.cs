@@ -114,7 +114,7 @@ public class PortalTests(ApiFactory factory)
         Assert.Equal(InstallmentStatus.PendingReview, row.Status);
         Assert.Equal(new MoneyDto(1600, Currency.USD), row.LatestReceipt!.AmountPaid);
         Assert.Equal(new DateOnly(2026, 11, 14), row.LatestReceipt.PaidOn);
-        Assert.Equal(Pdf, await (await agent.GetAsync($"/api/files/{row.LatestReceipt.File.Id}")).Content.ReadAsByteArrayAsync());
+        Assert.Equal(Pdf, await (await agent.GetAsync($"/api/files/{row.LatestReceipt.File!.Id}")).Content.ReadAsByteArrayAsync());
 
         // Staff see it waiting for review, and confirm it.
         var admin = await factory.AdminAsync();

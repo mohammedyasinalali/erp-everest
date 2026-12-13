@@ -26,6 +26,13 @@ function dates(data: Record<string, string>, lang: string): string {
 
 /** The sentence for a notification or reminder, built from its type and data. */
 export function messageText(t: TFunction, kind: string, data: Record<string, string>, lang: string): string {
+  const text = sentence(t, kind, data, lang)
+  // Leave requests past the annual allowance are allowed; the admin deciding is warned.
+  const overBy = Number(data.overBy)
+  return overBy > 0 ? `${text} · ${t('leave.overBalance', { count: overBy })}` : text
+}
+
+function sentence(t: TFunction, kind: string, data: Record<string, string>, lang: string): string {
   return t(`notifications.types.${kind}`, {
     ...data,
     money: money(data, lang),

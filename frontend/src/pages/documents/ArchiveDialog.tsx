@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
-import { useArchiveDocument } from '../../documents/api'
+import { isGoneError, useArchiveDocument } from '../../documents/api'
+import GoneNotice from './GoneNotice'
 
 export default function ArchiveDialog({ open, id, onClose }: { open: boolean; id: string; onClose: () => void }) {
   const { t } = useTranslation()
   const archive = useArchiveDocument(id)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [gone, setGone] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
@@ -15,13 +17,17 @@ export default function ArchiveDialog({ open, id, onClose }: { open: boolean; id
     if (open) {
       setReason('')
       setError(null)
+      setGone(false)
     }
   }
 
   function submit() {
     if (!reason.trim()) return setError(t('library.errors.reason'))
     setError(null)
-    archive.mutate(reason.trim(), { onSuccess: onClose, onError: () => setError(t('common.saveError')) })
+    archive.mutate(reason.trim(), {
+      onSuccess: onClose,
+      onError: (err) => (isGoneError(err) ? setGone(true) : setError(t('common.saveError'))),
+    })
   }
 
   return (
@@ -35,7 +41,8 @@ export default function ArchiveDialog({ open, id, onClose }: { open: boolean; id
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
+      {gone && <GoneNotice />}
+      {error && !gone && (
         <p className="notice" role="alert">
           {error}
         </p>

@@ -28,7 +28,8 @@
       "leave_one": "1 leave request waiting",
       "tasks": "{{count}} open tasks for you",
       "tasks_one": "1 open task for you"
-    }
+    },
+    "menu": "Menu"
   },
   "common": {
     "soon": "Soon",
@@ -43,7 +44,8 @@
     "saveError": "Couldn't save. Please try again.",
     "actions": "Actions",
     "breadcrumb": "Breadcrumb",
-    "delete": "Delete"
+    "delete": "Delete",
+    "language": "Language"
   },
   "home": {
     "subtitle": "A quick look at the company today",
@@ -159,7 +161,9 @@
       "banner_other": "You have {{count}} due installments without an accepted receipt yet.",
       "upload": "Upload receipt",
       "reupload": "Upload again",
-      "none": "Your students have no installments yet."
+      "none": "Your students have no installments yet.",
+      "previousAgent": "Sent by the previous agent",
+      "uploadEarly": "Paid early? Upload receipt"
     },
     "documents": {
       "subtitle": "All the papers between you and the company in one place",
@@ -375,8 +379,10 @@
       "versionExists": "Someone else uploaded a version at the same time. Check it before uploading again.",
       "archived": "The document is archived and can't be changed.",
       "changed": "Someone else just changed the document. Refresh and try again.",
-      "reason": "Enter the reason."
-    }
+      "reason": "Enter the reason.",
+      "gone": "Someone else archived or removed this document while you had it open, so it can't be changed."
+    },
+    "backToList": "Back to documents"
   },
   "documents": {
     "explainer": "The agent's official papers",
@@ -652,6 +658,8 @@
     },
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
+    "overBalance_one": "⚠ {{count}} day over the allowance",
+    "overBalance_other": "⚠ {{count}} days over the allowance",
     "none": "No leave yet.",
     "from": "From",
     "to": "To",
@@ -669,7 +677,9 @@
       "past": "You can't ask for leave in the past.",
       "order": "The end date must be after the start.",
       "weekend": "These dates have no working days (weekly days off or public holidays).",
-      "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed."
+      "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed.",
+      "noStart": "Choose a start date.",
+      "noEnd": "Choose an end date."
     }
   },
   "myLeave": {
@@ -833,7 +843,8 @@
       "firstDue": "First due date",
       "planTotal": "Total {{total}}. You can change any installment afterwards.",
       "countInvalid": "Enter between 0 and 60 installments.",
-      "invalid": "Some details are invalid. Check the fields and try again."
+      "invalid": "Some details are invalid. Check the fields and try again.",
+      "firstDueRequired": "Choose the first due date."
     },
     "installment": {
       "add": "Installment",

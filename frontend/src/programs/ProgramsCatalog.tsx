@@ -14,13 +14,25 @@ export default function ProgramsCatalog({ actions, rowActions }: { actions?: Rea
   const { t, i18n } = useTranslation()
   // The quick search links here with ?search= or ?university=.
   const [params] = useSearchParams()
-  const [filter, setFilter] = useState<ProgramFilter>(() => ({
+  const fromUrl = (): ProgramFilter => ({
     ...emptyFilter,
     search: params.get('search') ?? '',
     university: params.getAll('university'),
-  }))
+  })
+  const [filter, setFilter] = useState<ProgramFilter>(fromUrl)
   const [search, setSearch] = useState(() => params.get('search') ?? '')
   const [page, setPage] = useState(1)
+  // Picking another program or university in the quick search while already here only changes the
+  // URL (the page stays mounted), so start over from the new link when it does.
+  const urlKey = params.toString()
+  const [seenUrl, setSeenUrl] = useState(urlKey)
+  if (urlKey !== seenUrl) {
+    setSeenUrl(urlKey)
+    const next = fromUrl()
+    setFilter(next)
+    setSearch(next.search)
+    setPage(1)
+  }
   const [filtering, setFiltering] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)

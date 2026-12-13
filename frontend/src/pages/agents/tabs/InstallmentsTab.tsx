@@ -64,7 +64,7 @@ export default function InstallmentsTab({ agentId }: { agentId: string }) {
                         <ReceiptStatusPill row={row} />
                       </td>
                       <td className="act">
-                        {row.latestReceipt && row.status !== 'Rejected' && (
+                        {row.latestReceipt?.file && row.status !== 'Rejected' && (
                           <a className="btn sm" href={fileUrl(row.latestReceipt.file.id)} target="_blank" rel="noreferrer">
                             {t('receipts.view')}
                           </a>

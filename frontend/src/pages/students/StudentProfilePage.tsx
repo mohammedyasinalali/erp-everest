@@ -225,7 +225,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                         <ReceiptStatusPill row={i} />
                       </td>
                       <td className="act">
-                        {i.latestReceipt && i.status !== 'Rejected' && (
+                        {i.latestReceipt?.file && i.status !== 'Rejected' && (
                           <a className="btn sm" href={fileUrl(i.latestReceipt.file.id)} target="_blank" rel="noreferrer">
                             {t('receipts.view')}
                           </a>

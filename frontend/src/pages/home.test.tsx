@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { admin, agent, json, mockApi, renderApp, staff, type Route } from '../test/utils'
 
@@ -131,6 +131,20 @@ describe('Dashboard', () => {
 
     await act(async () => fireEvent.click(within(items[0]).getByRole('button', { name: 'موافقة' })))
     expect(posts).toContainEqual({ url: '/api/leave-requests/leave1/approve', body: { note: null } })
+  })
+
+  it('approving leave refreshes the employee screens and the menu badge', async () => {
+    const fetchMock = mockApi({ signedIn: admin, routes: routes([]) })
+    const { queryClient } = await renderApp('/')
+    const card = (await screen.findByRole('heading', { name: 'إشعارات وتذكيرات' })).closest('section')!
+    const navCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/nav/counts')).length
+    await waitFor(() => expect(navCalls()).toBeGreaterThan(0))
+    queryClient.setQueryData(['employees', 'pending'], [])
+    const before = navCalls()
+
+    await act(async () => fireEvent.click(within(within(card).getAllByRole('listitem')[0]).getByRole('button', { name: 'موافقة' })))
+    await waitFor(() => expect(navCalls()).toBeGreaterThan(before))
+    expect(queryClient.getQueryState(['employees', 'pending'])?.isInvalidated).toBe(true)
   })
 
   it('hides HR numbers from staff', async () => {

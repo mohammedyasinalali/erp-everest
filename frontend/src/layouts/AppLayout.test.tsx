@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { admin, mockApi, renderApp, staff } from '../test/utils'
 
@@ -29,6 +29,29 @@ describe('Staff app shell', () => {
     await act(async () => fireEvent.click(target))
     expect(document.documentElement.lang).toBe('tr')
     expect(screen.getByRole('link', { name: 'Acenteler' })).toBeInTheDocument()
+  })
+
+  it('labels the language switcher in the current language', async () => {
+    mockApi({ signedIn: admin })
+    await renderApp('/')
+    expect(await screen.findByRole('group', { name: 'اللغة' })).toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Türkçe' })))
+    expect(screen.getByRole('group', { name: 'Dil' })).toBeInTheDocument()
+  })
+
+  it('folds the menu behind a button on phones and closes it after picking a page', async () => {
+    mockApi({ signedIn: admin })
+    const { router } = await renderApp('/')
+    const menu = await screen.findByRole('button', { name: 'القائمة' })
+    const drawer = document.getElementById(menu.getAttribute('aria-controls')!)!
+    expect(drawer).toContainElement(screen.getByRole('link', { name: 'الوكلاء' }))
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+
+    await act(async () => fireEvent.click(menu))
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'الوكلاء' })))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/agents'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'القائمة' })).toHaveAttribute('aria-expanded', 'false'))
   })
 
   it('greets the user on the home page', async () => {

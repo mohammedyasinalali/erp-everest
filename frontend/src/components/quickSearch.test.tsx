@@ -81,6 +81,58 @@ describe('Quick search', () => {
   })
 })
 
+describe('Quick search keyboard', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps Tab inside the palette and gives focus back when it closes', async () => {
+    mockApi({ signedIn: staff, routes: routes([]) })
+    await renderApp('/')
+    const open = await screen.findByRole('button', { name: /ابحث/ })
+    open.focus()
+    await act(async () => fireEvent.click(open))
+    const input = within(screen.getByRole('dialog', { name: 'بحث سريع' })).getByRole('combobox')
+    expect(input).toHaveFocus()
+
+    const tab = fireEvent.keyDown(input, { key: 'Tab' })
+    expect(tab).toBe(false) // default (moving focus out) prevented
+    expect(input).toHaveFocus()
+    expect(fireEvent.keyDown(input, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(input).toHaveFocus()
+
+    await act(async () => fireEvent.keyDown(input, { key: 'Escape' }))
+    expect(open).toHaveFocus()
+  })
+
+  it('Enter right after typing opens a result for the new text, not the old one', async () => {
+    const queries: string[] = []
+    mockApi({
+      signedIn: staff,
+      routes: [
+        (url) => {
+          if (!url.startsWith('/api/search?')) return undefined
+          queries.push(url)
+          const q = new URL(url, 'http://x').searchParams.get('q')
+          return json(q === 'law' ? { ...results, students: [], agents: [], universities: [] } : results)
+        },
+        ...routes([]),
+      ],
+    })
+    const { router } = await renderApp('/')
+    const open = await screen.findByRole('button', { name: /ابحث/ })
+    await act(async () => fireEvent.click(open))
+    const dialog = screen.getByRole('dialog', { name: 'بحث سريع' })
+    const input = within(dialog).getByRole('combobox')
+    fireEvent.change(input, { target: { value: 'عمر' } })
+    expect(await within(dialog).findByText('عمر الشامي')).toBeInTheDocument()
+
+    // Within the debounce, the students for "عمر" are still on screen.
+    fireEvent.change(input, { target: { value: 'law' } })
+    await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/programs'))
+    expect(router.state.location.search).toBe('?search=Law')
+  })
+})
+
 describe('Menu counts', () => {
   afterEach(() => vi.unstubAllGlobals())
 

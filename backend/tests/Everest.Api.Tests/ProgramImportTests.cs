@@ -183,6 +183,30 @@ public class ProgramImportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Text_too_long_for_the_database_is_a_row_error_not_a_failed_import()
+    {
+        var staff = await factory.NewUserAsync("Staff");
+        var name = NewName();
+        var longNote = Row(name, major: "Law");
+        longNote[13] = new string('x', 301);                     // Fees note: 300
+        var longCountry = Row(name + " B", major: "Law");
+        longCountry[1] = new string('x', 101);                   // Country: 100
+        var longCity = Row(name + " C", major: "Law");
+        longCity[2] = new string('x', 101);                      // City: 100
+        var longUniversity = Row(new string('U', 201));          // University: 200
+
+        var preview = await PreviewAsync(staff, Workbook(Row(name), longNote, longCountry, longCity, longUniversity));
+        Assert.Equal((1, 4), (preview.New, preview.Errors));
+        Assert.All(preview.Rows.Skip(1), r => Assert.Contains("at most", r.Error));
+
+        var response = await staff.PostAsync("/api/programs/import",
+            Workbook(Row(name), longNote, longCountry, longCity, longUniversity));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = (await response.Content.ReadFromJsonAsync<ImportResult>(ProgramsTests.Json))!;
+        Assert.Equal((1, 0, 4), (result.Created, result.Updated, result.Skipped));
+    }
+
+    [Fact]
     public async Task Non_excel_and_oversized_files_are_refused()
     {
         var staff = await factory.NewUserAsync("Staff");

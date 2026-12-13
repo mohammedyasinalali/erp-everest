@@ -97,12 +97,12 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 
 ## Authentication
 
-- Cookie-based sign-in (ASP.NET Core Identity). The `everest.auth` cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` outside Development. Sessions last 8 hours with sliding renewal, or longer with "keep me signed in".
+- Cookie-based sign-in (ASP.NET Core Identity). The `everest.auth` cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` outside Development. Sessions last 8 hours with sliding renewal, or 14 days with "keep me signed in".
 - Roles: `Admin`, `Staff`, `Agent`. Every API endpoint requires a signed-in user unless it's explicitly public (health checks, login).
 - Agents sign in to the agent portal (`/portal`); staff and admins use the main app.
 - **Temporary passwords:** an account created or reset by an admin must choose its own password on first sign-in. Until it does, the API answers every request outside `/api/auth` with `403 password_change_required`. The first admin in production (from `Seed__Admin__*`) is treated the same way.
 - At least one active admin must always remain. Admins can't change their own role, deactivate themselves, or reset their own password from the users screen.
-- Protections: account lockout after 5 wrong passwords (15 minutes), at most 10 login attempts per minute per IP, and the same error for a wrong email and a wrong password. Deactivating a user or suspending an agent blocks sign-in, and deactivating a user also ends their existing sessions within a minute.
+- Protections: account lockout after 5 wrong passwords (15 minutes), at most 10 login attempts per minute per IP, and the same error for a wrong email and a wrong password (unknown emails lock the same way, so a lockout reveals nothing). Deactivating a user or suspending an agent blocks sign-in, and deactivating a user also ends their existing sessions within a minute.
 
 | Endpoint | Who | Purpose |
 |---|---|---|
@@ -133,7 +133,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/agents/{id}/report` | Totals and monthly activity (last 12 months) |
 | `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
 
-A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`.
+A receipt counts as **missing** when the installment is due and has no pending or confirmed receipt. That covers both "never uploaded" and "rejected, waiting for a new one". Uploaded files are stored on disk under `Storage:Root`; every upload's first bytes must match its declared type. Each receipt keeps the agent the student was with when it was sent: after a student moves to another agent, each agent sees only the receipt files they sent (staff see all).
 
 ## Tasks API (staff only)
 

@@ -33,7 +33,7 @@ export default function StudentFormDialog({
 }) {
   const { t } = useTranslation()
   const save = useSaveStudent(student?.id)
-  const agents = useAgents('All', '')
+  const agents = useAgents('All', '', { enabled: open })
   const hintId = useId()
   const [form, setForm] = useState(() => emptyForm(student))
   const [wasOpen, setWasOpen] = useState(open)

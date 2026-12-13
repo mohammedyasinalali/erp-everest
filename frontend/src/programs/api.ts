@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { todayIso } from '../lib/format'
 import type { ProgramFilter, ProgramFilterOptions, ProgramPage, ProgramRow, SaveProgram, Tri } from './types'
 
 const triParam = (tri: Tri) => (tri === 'yes' ? 'true' : tri === 'no' ? 'false' : null)
@@ -60,7 +61,8 @@ export async function downloadPdf(filter: ProgramFilter, lang: string): Promise<
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `everest-programs-${new Date().toISOString().slice(0, 10)}.pdf`
+  // Istanbul's date, not UTC's (a day behind between midnight and 03:00 there).
+  link.download = `everest-programs-${todayIso()}.pdf`
   document.body.append(link)
   link.click()
   link.remove()

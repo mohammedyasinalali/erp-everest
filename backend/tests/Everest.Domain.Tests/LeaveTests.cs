@@ -130,4 +130,20 @@ public class LeaveTests
         sara.Update(sara.FullName, sara.JobTitle, sara.Department, sara.Phone, null, sara.HiredOn, 21);
         Assert.Equal(21, sara.AnnualLeaveDays);
     }
+
+    [Fact]
+    public void Over_balance_is_how_far_annual_leave_goes_past_what_is_left()
+    {
+        var sara = Sara();
+        sara.Update(sara.FullName, sara.JobTitle, sara.Department, sara.Phone, sara.Email, sara.HiredOn, annualLeaveDays: 5);
+        sara.RequestLeave(LeaveType.Annual, Monday.AddDays(-14), Monday.AddDays(-12), null, null, Now).Approve(Admin, Now); // 3 days
+
+        var fits = sara.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(1), null, null, Now);           // 2 of 2 left
+        var over = sara.RequestLeave(LeaveType.Annual, Monday.AddDays(7), Monday.AddDays(11), null, null, Now); // 5 of 2 left
+        var sick = sara.RequestLeave(LeaveType.Sick, Monday.AddDays(14), Monday.AddDays(18), null, null, Now);
+
+        Assert.Equal(0, sara.AnnualLeaveOverBy(fits));
+        Assert.Equal(3, sara.AnnualLeaveOverBy(over));
+        Assert.Equal(0, sara.AnnualLeaveOverBy(sick)); // only annual leave has an allowance
+    }
 }

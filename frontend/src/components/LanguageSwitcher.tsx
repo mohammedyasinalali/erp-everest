@@ -3,9 +3,9 @@ import { languages } from '../i18n'
 import styles from './LanguageSwitcher.module.css'
 
 export default function LanguageSwitcher() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
-    <div className={styles.seg} role="group" aria-label="Language">
+    <div className={styles.seg} role="group" aria-label={t('common.language')}>
       {languages.map((lang) => (
         <button
           key={lang.code}

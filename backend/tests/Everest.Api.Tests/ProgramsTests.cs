@@ -64,6 +64,16 @@ public class ProgramsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_huge_page_number_is_an_empty_page_not_an_error()
+    {
+        var staff = await factory.NewUserAsync("Staff");
+        var response = await staff.GetAsync("/api/programs?page=2147483647");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = (await response.Content.ReadFromJsonAsync<ProgramPage>(Json))!;
+        Assert.Empty(page.Items);
+    }
+
+    [Fact]
     public async Task Staff_create_edit_and_delete_a_program()
     {
         var staff = await factory.NewUserAsync("Staff");

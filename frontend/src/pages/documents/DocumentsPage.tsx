@@ -32,6 +32,12 @@ export default function DocumentsPage() {
   const [uploading, setUploading] = useState(false)
   const documents = useDocuments(filters)
 
+  // Fewer documents than before (one archived, say) can leave this page past the end: go to the last one.
+  if (documents.data && !documents.isPlaceholderData) {
+    const lastPage = Math.max(1, Math.ceil(documents.data.total / documents.data.pageSize))
+    if (filters.page > lastPage) setFilters((f) => ({ ...f, page: lastPage }))
+  }
+
   // Any change of filter starts again from the first page.
   const filter = (change: Partial<DocumentFilters>) => setFilters((f) => ({ ...f, page: 1, ...change }))
   const shown = categories.filter((c) => c !== 'Employee' || isHr)

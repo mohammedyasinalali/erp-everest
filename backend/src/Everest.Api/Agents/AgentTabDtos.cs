@@ -13,7 +13,8 @@ public record ReceiptDto(
     ReceiptStatus Status,
     string? RejectionReason,
     DateTimeOffset? ReviewedAt,
-    FileDto File);
+    /// <summary>Null in the portal when another agent sent the receipt (the student was theirs then).</summary>
+    FileDto? File);
 
 public record AgentInstallmentRow(
     Guid Id,

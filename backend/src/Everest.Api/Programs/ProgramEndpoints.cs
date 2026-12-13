@@ -35,7 +35,8 @@ internal static class ProgramEndpoints
             return problem;
         }
 
-        page = Math.Max(1, page);
+        // Beyond this the offset would overflow; such a page is just empty (same as the documents list).
+        page = Math.Clamp(page, 1, 100_000);
         var query = ProgramQueries.Apply(db.Programs.AsNoTracking().Include(p => p.University), filter);
         var total = await query.CountAsync();
         var items = await query.Skip((page - 1) * PageSize).Take(PageSize).ToListAsync();

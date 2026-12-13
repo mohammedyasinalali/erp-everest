@@ -1,4 +1,5 @@
 using Everest.Domain.Students;
+using Everest.Domain.Agents;
 using Everest.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -73,6 +74,8 @@ internal sealed class PaymentReceiptConfiguration : IEntityTypeConfiguration<Pay
         builder.HasIndex(r => r.FileId).IsUnique();
         builder.HasIndex(r => r.Status);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReviewedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Agent>().WithMany().HasForeignKey(r => r.AgentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => r.AgentId);
 
         // At most one live (pending or confirmed) receipt per installment; rejected ones are kept as history.
         builder.HasIndex(r => r.InstallmentId)

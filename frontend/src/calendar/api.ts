@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { employeeKeys } from '../employees/api'
 import { api } from '../lib/api'
 
 export type DayOfWeek = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
@@ -30,9 +31,15 @@ export function useCalendar() {
   })
 }
 
+/** Leave day counts and balances are worked out from the calendar, so refresh them with it. */
 function useRefresh() {
   const client = useQueryClient()
-  return () => client.invalidateQueries({ queryKey: key })
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: key }),
+      client.invalidateQueries({ queryKey: employeeKeys.all }),
+      client.invalidateQueries({ queryKey: employeeKeys.mine }),
+    ])
 }
 
 export function useSetWeekend() {

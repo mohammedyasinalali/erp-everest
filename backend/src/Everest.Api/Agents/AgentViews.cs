@@ -26,12 +26,13 @@ internal static class AgentViews
             .Include(i => i.Receipts).ThenInclude(r => r.File)
             .AsSplitQuery();
 
-    public static async Task<List<AgentInstallmentRow>> InstallmentsAsync(EverestDbContext db, Guid agentId, DateOnly today)
+    /// <param name="forAgent">True for the agent's own portal: receipt files another agent sent are left out.</param>
+    public static async Task<List<AgentInstallmentRow>> InstallmentsAsync(EverestDbContext db, Guid agentId, DateOnly today, bool forAgent = false)
     {
         var installments = await db.InstallmentsOf(agentId).AsNoTracking().WithDetails().ToListAsync();
 
         return installments
-            .Select(i => ToRow(i, today))
+            .Select(i => ToRow(i, today, forAgent ? agentId : null))
             // What needs attention first: receipts to review, then missing, then upcoming, then done.
             .OrderBy(r => r.Status switch
             {
@@ -45,7 +46,8 @@ internal static class AgentViews
             .ToList();
     }
 
-    public static AgentInstallmentRow ToRow(Installment i, DateOnly today)
+    /// <param name="viewingAgentId">The agent looking, in the portal; null for staff, who see every file.</param>
+    public static AgentInstallmentRow ToRow(Installment i, DateOnly today, Guid? viewingAgentId = null)
     {
         var status = i.StatusOn(today);
         var missing = status is InstallmentStatus.AwaitingReceipt or InstallmentStatus.Rejected;
@@ -59,11 +61,12 @@ internal static class AgentViews
             i.DueOn,
             status,
             missing ? Math.Max(0, today.DayNumber - i.DueOn.DayNumber) : 0,
-            latest is null ? null : ToDto(latest));
+            latest is null ? null : ToDto(latest, viewingAgentId));
     }
 
-    internal static ReceiptDto ToDto(PaymentReceipt r) => new(
-        r.Id, r.PaidOn, MoneyDto.From(r.AmountPaid), r.SubmittedAt, r.Status, r.RejectionReason, r.ReviewedAt, ToDto(r.File));
+    internal static ReceiptDto ToDto(PaymentReceipt r, Guid? viewingAgentId = null) => new(
+        r.Id, r.PaidOn, MoneyDto.From(r.AmountPaid), r.SubmittedAt, r.Status, r.RejectionReason, r.ReviewedAt,
+        viewingAgentId is null || r.AgentId == viewingAgentId ? ToDto(r.File) : null);
 
     public static FileDto ToDto(StoredFile f) => new(f.Id, f.FileName, f.ContentType, f.SizeBytes);
 
@@ -82,15 +85,14 @@ internal static class AgentViews
 
     /// <summary>Stores the file and records the document. Returns an error message instead when the upload is invalid.</summary>
     public static async Task<(AgentDocumentRow? Row, string? Error)> UploadDocumentAsync(
-        EverestDbContext db, IFileStorage storage, Agent agent, AgentDocumentType type, string? title, IFormFile? file, Guid uploadedById,
-        bool checkContent = false)
+        EverestDbContext db, IFileStorage storage, Agent agent, AgentDocumentType type, string? title, IFormFile? file, Guid uploadedById)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
             return (null, "Title is required.");
         }
 
-        var stored = await FileUploads.SaveAsync(file, $"agents/{agent.Id}", storage, checkContent);
+        var stored = await FileUploads.SaveAsync(file, $"agents/{agent.Id}", storage);
         if (stored.Error is { } error)
         {
             return (null, error);

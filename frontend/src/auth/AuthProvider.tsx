@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { applyPreferredLanguage } from '../i18n'
 import { api, ApiError } from '../lib/api'
 import { AuthContext } from './context'
 import type { AuthState, CurrentUser, LoginError } from './types'
@@ -12,6 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     api
       .get<CurrentUser>('/auth/me', { signal: controller.signal })
+      // Not the profile language here: on a reload the language the user last picked stays.
       .then((user) => setState({ status: 'authenticated', user }))
       .catch(() => {
         if (!controller.signal.aborted) setState({ status: 'anonymous', user: null })
@@ -24,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const user = await api.post<CurrentUser>('/auth/login', { email, password, rememberMe })
       // Nothing loaded for the previous user may show for this one.
       queryClient.clear()
+      applyPreferredLanguage(user.preferredLanguage)
       setState({ status: 'authenticated', user })
       return null
     } catch (err) {
