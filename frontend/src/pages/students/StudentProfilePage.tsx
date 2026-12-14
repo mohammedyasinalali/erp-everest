@@ -222,9 +222,10 @@ function Profile({ student: s }: { student: StudentProfile }) {
                     <span className={`pill ${e.commission.status === 'Paid' ? 'ok' : 'info'}`}>
                       {e.commission.status === 'Paid'
                         ? t('students.commission.paidOn', { date: formatDate(e.commission.paidOn!, lang) })
-                        : t('commissions.Due')}
+                        : t(`commissions.${e.commission.status}`)}
                     </span>
                     {e.commission.agent.id !== s.agent?.id && <small className="muted"> · {e.commission.agent.name}</small>}
+                    {e.creditedTo && <small className="muted"> · {t('agents.owner.creditedTo', { name: e.creditedTo })}</small>}
                   </>
                 ) : (
                   <span className="muted">{t('students.commission.none')}</span>

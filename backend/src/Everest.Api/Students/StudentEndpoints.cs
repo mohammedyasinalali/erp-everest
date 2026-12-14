@@ -5,6 +5,7 @@ using Everest.Api.Common;
 using Everest.Api.Files;
 using Everest.Api.Agents;
 using Everest.Api.Notifications;
+using Everest.Domain.Applications;
 using Everest.Domain.Common;
 using Everest.Domain.Notifications;
 using Everest.Domain.Students;
@@ -24,7 +25,8 @@ internal static class StudentEndpoints
 {
     public static void MapStudentEndpoints(this IEndpointRouteBuilder api)
     {
-        var students = api.MapGroup("/students").WithTags("Students").RequireAuthorization(Policies.Staff);
+        var students = api.MapGroup("/students").WithTags("Students").RequireAuthorization(Policies.Staff)
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfStudent));
         students.MapGet("/", ListAsync);
         students.MapGet("/summary", SummaryAsync);
         students.MapGet("/{id:guid}", GetAsync).AuditView("Student");
@@ -33,13 +35,15 @@ internal static class StudentEndpoints
         students.MapDelete("/{id:guid}", DeleteAsync);
         students.MapPost("/{id:guid}/enrollments", AddEnrollmentAsync);
 
-        var enrollments = api.MapGroup("/enrollments").WithTags("Students").RequireAuthorization(Policies.Staff);
+        var enrollments = api.MapGroup("/enrollments").WithTags("Students").RequireAuthorization(Policies.Staff)
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfEnrollment));
         enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync);
         enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync);
         enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync);
         enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync);
 
-        var installments = api.MapGroup("/installments").WithTags("Students").RequireAuthorization(Policies.Staff);
+        var installments = api.MapGroup("/installments").WithTags("Students").RequireAuthorization(Policies.Staff)
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfInstallment));
         installments.MapPut("/{id:guid}", ChangeInstallmentAsync);
         installments.MapDelete("/{id:guid}", DeleteInstallmentAsync);
         installments.MapPost("/{id:guid}/payment", RecordPaymentAsync).DisableAntiforgery();
@@ -53,6 +57,7 @@ internal static class StudentEndpoints
     // ---- Students ----
 
     private static async Task<Ok<List<StudentListItem>>> ListAsync(
+        HttpContext http,
         EverestDbContext db,
         CompanyClock clock,
         StudentListFilter filter = StudentListFilter.All,
@@ -61,7 +66,7 @@ internal static class StudentEndpoints
     {
         var today = clock.Today;
         var missing = AgentQueries.MissingReceipt(today);
-        var query = db.Students.AsQueryable();
+        var query = MarketScope.For(http.User).Students(db.Students);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -116,14 +121,17 @@ internal static class StudentEndpoints
             r.Id, r.Code, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue)).ToList());
     }
 
-    private static async Task<Ok<StudentsSummary>> SummaryAsync(EverestDbContext db, CompanyClock clock)
+    private static async Task<Ok<StudentsSummary>> SummaryAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var missing = AgentQueries.MissingReceipt(clock.Today);
+        var scope = MarketScope.For(http.User);
+        var students = scope.Students(db.Students);
+        var installments = scope.Installments(db.Installments);
         return TypedResults.Ok(new StudentsSummary(
-            await db.Students.CountAsync(),
-            await db.Students.CountAsync(s => s.AgentId == null),
-            await db.Installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
-            await db.PaymentReceipts.CountAsync(r => r.Status == ReceiptStatus.Pending)));
+            await students.CountAsync(),
+            await students.CountAsync(s => s.AgentId == null),
+            await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
+            await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending)));
     }
 
     private static async Task<Results<Ok<StudentProfile>, NotFound>> GetAsync(
@@ -139,7 +147,8 @@ internal static class StudentEndpoints
     private static async Task<Results<Created<StudentProfile>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         SaveStudentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var agent = request.AgentId is { } agentId ? await db.Agents.SingleOrDefaultAsync(a => a.Id == agentId) : null;
+        var scope = MarketScope.For(http.User);
+        var agent = request.AgentId is { } agentId ? await scope.Agents(db.Agents).SingleOrDefaultAsync(a => a.Id == agentId) : null;
         if (request.AgentId is not null && agent is null)
         {
             return Problems.Validation("agentId", "Agent not found.");
@@ -148,6 +157,12 @@ internal static class StudentEndpoints
         if (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, null) is { } duplicate)
         {
             return duplicate;
+        }
+
+        // A market manager's students are those of their market's agents (R11-04).
+        if (scope.IsLimited && agent is null)
+        {
+            return Problems.Validation("agentId", "Pick one of your market's agents.");
         }
 
         Student student;
@@ -198,10 +213,16 @@ internal static class StudentEndpoints
 
         if (request.AgentId != student.AgentId)
         {
-            var agent = request.AgentId is { } agentId ? await db.Agents.SingleOrDefaultAsync(a => a.Id == agentId) : null;
+            var scope = MarketScope.For(http.User);
+            var agent = request.AgentId is { } agentId ? await scope.Agents(db.Agents).SingleOrDefaultAsync(a => a.Id == agentId) : null;
             if (request.AgentId is not null && agent is null)
             {
                 return Problems.Validation("agentId", "Agent not found.");
+            }
+
+            if (scope.IsLimited && agent is null)
+            {
+                return Problems.Validation("agentId", "Pick one of your market's agents.");
             }
 
             // Commissions already recorded stay with the agent they were recorded for.
@@ -351,7 +372,10 @@ internal static class StudentEndpoints
         {
             if (request.Amount is { } amount)
             {
-                enrollment.SetCommission(PositiveMoney(amount));
+                // A registration made through an application is owed only once the student certificate is in.
+                var awaitingCertificate = await db.Applications.AnyAsync(a =>
+                    a.EnrollmentId == id && a.Stage != ApplicationStage.Completed);
+                enrollment.SetCommission(PositiveMoney(amount), awaitingCertificate);
             }
             else
             {
@@ -490,6 +514,7 @@ internal static class StudentEndpoints
         }
 
         installment.RecordPayment(paidOn, amountPaid, stored.File!, http.User.UserId(), clock.Now);
+        await db.CreditFirstPaymentAsync(installment.Enrollment, clock.Now);
         try
         {
             await db.SaveChangesAsync();

@@ -307,7 +307,56 @@
     "location": "{{city}}، {{country}}",
     "login": "حساب الدخول",
     "noLogin": "ما عنده حساب دخول",
-    "createLogin": "إنشاء حساب دخول"
+    "createLogin": "إنشاء حساب دخول",
+    "owner": {
+      "title": "مسؤول الحساب",
+      "owner": "المسؤول",
+      "nobody": "بلا مسؤول",
+      "me": "أنا",
+      "portfolio": "المحفظة",
+      "noPortfolio": "بلا محفظة",
+      "portfolios": {
+        "Arab": "السوق العربي",
+        "Iranian": "السوق الإيراني",
+        "Founder": "محفظة المؤسس",
+        "none": "بلا محفظة"
+      },
+      "portfolioError": "ما فيك تحط الوكيل بهالمحفظة.",
+      "otherMarket": "وكيل السوق التاني: بيبين الاسم والمسؤول بس.",
+      "transfer": "نقل الحساب",
+      "transferTitle": "نقل حساب {{name}}",
+      "transferHint": "الطلب بيروح للنائب ليوافق عليه. لحد ما يوافق بيضل المسؤول الحالي.",
+      "transferNow": "إنت من المراجعين، فالنقل بيصير فوراً.",
+      "send": "ابعت الطلب",
+      "newOwner": "المسؤول الجديد",
+      "choose": "اختار…",
+      "pickOwner": "اختار المسؤول الجديد.",
+      "reason": "السبب",
+      "reasonRequired": "اكتب سبب النقل.",
+      "appliesFromLabel": "سنة تطبيق التوزيع",
+      "appliesFromHint": "الطلاب اللي أول دفعة إلهم قبل النقل بيضلوا محسوبين للمسؤول القديم.",
+      "appliesFrom": "التوزيع من {{year}}",
+      "pending": "طلب نقل من {{from}} لـ {{to}}، طلبه {{name}} بـ {{date}}، ناطر الموافقة.",
+      "pendingTitle": "طلبات نقل حسابات ناطرة ({{count}})",
+      "fromTo": "من {{from}} لـ {{to}}",
+      "askedBy": "طلبه {{name}}",
+      "approve": "موافقة",
+      "reject": "رفض",
+      "note": "ملاحظة (اختياري)",
+      "alreadyPending": "في طلب نقل لهالحساب ناطر من قبل.",
+      "alreadyReviewed": "حدا راجع هالطلب قبلك.",
+      "stale": "المسؤول تغيّر من وقت الطلب. لازم طلب جديد.",
+      "history": "سجل المسؤولين",
+      "period": "من {{from}} لـ {{to}}",
+      "since": "من {{from}} لهلق",
+      "approvedBy": "وافق {{name}}",
+      "creditedTo": "الربح محسوب لـ {{name}}",
+      "statuses": {
+        "Pending": "ناطر",
+        "Approved": "انقبل",
+        "Rejected": "انرفض"
+      }
+    }
   },
   "receipts": {
     "explainer": "أقساط طلابه للجامعات. الوكيل بيدفع بالبنك وبيرفع الديكونت، وانت بتأكّده أو بترفضه.",
@@ -469,7 +518,8 @@
     "payTitle": "دفع العمولات المستحقة",
     "payBody": "رح تنعلّم {{count}} عمولات كمدفوعة اليوم بمجموع {{total}}.",
     "payBody_one": "رح تنعلّم عمولة وحدة كمدفوعة اليوم بمبلغ {{total}}.",
-    "payConfirm": "تأكيد الدفع"
+    "payConfirm": "تأكيد الدفع",
+    "AwaitingCertificate": "بانتظار وثيقة الطالب"
   },
   "report": {
     "explainer": "ملخص تعامل الوكيل من أول العقد",
@@ -794,7 +844,9 @@
       "TaskReturned": "{{by}} رجّعلك «{{title}}»: {{note}}",
       "ApplicationSubmitted": "طلب جديد {{code}} لـ {{student}} بـ {{university}}",
       "ApplicationStageChanged": "طلب {{student}} ({{code}}) صار «{{stage}}»",
-      "ApplicationChanged": "انعدّل طلب {{student}} ({{code}}) قبل التسجيل"
+      "ApplicationChanged": "انعدّل طلب {{student}} ({{code}}) قبل التسجيل",
+      "AgentTransferRequested": "طلب نقل حساب {{agent}} من {{from}} لـ {{to}}",
+      "AgentTransferReviewed": "نقل حساب {{agent}} لـ {{to}}: {{transferStatus}}"
     }
   },
   "settings": {

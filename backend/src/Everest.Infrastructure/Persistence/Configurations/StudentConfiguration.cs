@@ -45,6 +45,8 @@ internal sealed class EnrollmentConfiguration : IEntityTypeConfiguration<Enrollm
         builder.Navigation(e => e.Installments).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Ignore(e => e.CanBeDeleted);
         builder.HasOne(e => e.Commission).WithOne(c => c.Enrollment).HasForeignKey<Commission>(c => c.EnrollmentId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.CreditedOwnerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.CreditedOwnerId);
     }
 }
 

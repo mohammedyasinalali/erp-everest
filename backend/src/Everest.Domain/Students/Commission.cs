@@ -25,12 +25,22 @@ public class Commission : Entity
     {
     }
 
-    internal Commission(Enrollment enrollment, Guid agentId, Money amount)
+    internal Commission(Enrollment enrollment, Guid agentId, Money amount, bool awaitingCertificate)
     {
         Enrollment = enrollment;
         EnrollmentId = enrollment.Id;
         AgentId = agentId;
         Amount = amount;
+        Status = awaitingCertificate ? CommissionStatus.AwaitingCertificate : CommissionStatus.Due;
+    }
+
+    /// <summary>The student certificate arrived: the commission is now owed.</summary>
+    public void BecomeDue()
+    {
+        if (Status == CommissionStatus.AwaitingCertificate)
+        {
+            Status = CommissionStatus.Due;
+        }
     }
 
     public void ChangeAmount(Money amount)
@@ -48,6 +58,11 @@ public class Commission : Entity
         if (Status == CommissionStatus.Paid)
         {
             throw new DomainException("Commission is already paid.");
+        }
+
+        if (Status == CommissionStatus.AwaitingCertificate)
+        {
+            throw new DomainException("The commission isn't owed until the student certificate is uploaded.");
         }
 
         Status = CommissionStatus.Paid;

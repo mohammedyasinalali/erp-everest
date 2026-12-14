@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
-import { useAgents, useAgentsSummary } from '../../agents/api'
+import { useAgents, useAgentsSummary, usePendingTransfers } from '../../agents/api'
 import type { AgentListFilter, AgentListItem } from '../../agents/types'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
@@ -17,7 +17,10 @@ export default function AgentsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   // R03-01: management, the market managers and the admissions manager add agents.
-  const mayAdd = can(useAuth().state.user, 'agents.create')
+  const user = useAuth().state.user
+  const mayAdd = can(user, 'agents.create')
+  const reviewer = can(user, 'agents.approve_transfer')
+  const transfers = usePendingTransfers(reviewer)
   const [filter, setFilter] = useState<AgentListFilter>('All')
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
@@ -40,6 +43,26 @@ export default function AgentsPage() {
           </div>
         )}
       </div>
+
+      {/* R03-04: account transfers waiting for the deputy. */}
+      {(transfers.data?.length ?? 0) > 0 && (
+        <section className="card" aria-labelledby="pending-transfers">
+          <h2 id="pending-transfers">{t('agents.owner.pendingTitle', { count: transfers.data!.length })}</h2>
+          <ul className="file-list">
+            {transfers.data!.map((tr) => (
+              <li key={tr.id}>
+                <Link to={`/agents/${tr.agentId}`}>
+                  <b>{tr.agentName}</b>
+                </Link>{' '}
+                <small className="muted">
+                  {t('agents.owner.fromTo', { from: tr.from?.name ?? t('agents.owner.nobody'), to: tr.to.name })} ·{' '}
+                  {t('agents.owner.askedBy', { name: tr.requestedBy })}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {summary.data && (
         <div className="boxes">
@@ -100,6 +123,7 @@ export default function AgentsPage() {
                   <thead>
                     <tr>
                       <th>{t('agents.cols.agent')}</th>
+                      <th className="hide-sm">{t('agents.owner.owner')}</th>
                       <th>{t('agents.cols.students')}</th>
                       <th>{t('agents.cols.receipts')}</th>
                       <th className="hide-sm">{t('agents.cols.toReview')}</th>
@@ -132,7 +156,28 @@ export default function AgentsPage() {
 }
 
 function AgentRow({ agent, onOpen }: { agent: AgentListItem; onOpen: () => void }) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // The other market's agent: name and owner only (R03-02).
+  if (agent.limited)
+    return (
+      <tr className="limited">
+        <td>
+          <div className="who">
+            <span className="avatar" aria-hidden="true">
+              {agent.fullName.trim().charAt(0)}
+            </span>
+            <div>
+              <b>{agent.fullName}</b>
+              <small>{agent.portfolio && t(`agents.owner.portfolios.${agent.portfolio}`)}</small>
+            </div>
+          </div>
+        </td>
+        <td className="hide-sm">{agent.owner?.name ?? '—'}</td>
+        <td colSpan={5} className="muted">
+          {t('agents.owner.otherMarket')}
+        </td>
+      </tr>
+    )
   return (
     <tr className="clickable" onClick={onOpen}>
       <td>
@@ -150,6 +195,7 @@ function AgentRow({ agent, onOpen }: { agent: AgentListItem; onOpen: () => void 
           <ContactButtons phone={agent.phone} name={agent.fullName} />
         </div>
       </td>
+      <td className="hide-sm">{agent.owner?.name ?? <span className="muted">—</span>}</td>
       <td>{agent.studentCount}</td>
       <td>
         <ReceiptsPill agent={agent} />

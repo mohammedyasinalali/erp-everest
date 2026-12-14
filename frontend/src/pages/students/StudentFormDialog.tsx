@@ -159,7 +159,7 @@ export default function StudentFormDialog({
         <span>{t('students.form.agent')}</span>
         <select value={form.agentId} onChange={set('agentId')} aria-describedby={hintId}>
           <option value="">{t('students.form.noAgent')}</option>
-          {(agents.data ?? []).map((a) => (
+          {(agents.data ?? []).filter((a) => !a.limited).map((a) => (
             <option key={a.id} value={a.id}>
               {a.fullName}
               {a.status === 'Suspended' ? ` (${t('agents.status.Suspended')})` : ''}

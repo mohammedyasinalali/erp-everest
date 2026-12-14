@@ -24,6 +24,26 @@ public class Enrollment : Entity
 
     public Commission? Commission { get; private set; }
 
+    /// <summary>
+    /// The employee whose book the profit counts in: the agent's account owner at the first confirmed
+    /// payment (R03-04). Fixed once set, so a later transfer doesn't move the student.
+    /// </summary>
+    public Guid? CreditedOwnerId { get; private set; }
+
+    public DateTimeOffset? CreditedAt { get; private set; }
+
+    /// <summary>Records the owner at the first qualifying payment; does nothing after that.</summary>
+    public void CreditOwnerOnce(Guid? ownerId, DateTimeOffset at)
+    {
+        if (CreditedAt is not null || ownerId is null)
+        {
+            return;
+        }
+
+        CreditedOwnerId = ownerId;
+        CreditedAt = at;
+    }
+
     private Enrollment()
     {
     }
@@ -112,7 +132,11 @@ public class Enrollment : Entity
     /// Records the commission owed to the student's agent for this enrollment.
     /// The amount is set by staff; there is no automatic calculation yet.
     /// </summary>
-    public Commission SetCommission(Money amount)
+    /// <param name="awaitingCertificate">
+    /// True while the registration's application has no student certificate yet: the commission is
+    /// recorded but isn't owed until then.
+    /// </param>
+    public Commission SetCommission(Money amount, bool awaitingCertificate = false)
     {
         if (Student.AgentId is null)
         {
@@ -125,7 +149,7 @@ public class Enrollment : Entity
             return Commission;
         }
 
-        Commission = new Commission(this, Student.AgentId.Value, amount);
+        Commission = new Commission(this, Student.AgentId.Value, amount, awaitingCertificate);
         return Commission;
     }
 }

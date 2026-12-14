@@ -59,7 +59,9 @@ public record EnrollmentView(
     List<MoneyDto> Total,
     /// <summary>Installments with a confirmed receipt, per currency.</summary>
     List<MoneyDto> Paid,
-    bool CanDelete);
+    bool CanDelete,
+    /// <summary>Whose book the profit counts in, fixed at the first confirmed payment (R03-04).</summary>
+    string? CreditedTo = null);
 
 public record StudentProfile(
     Guid Id,

@@ -9,6 +9,8 @@ using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using Everest.Api.Students;
 
 namespace Everest.Api.Agents;
 
@@ -17,7 +19,8 @@ internal static class AgentEndpoints
 {
     public static RouteGroupBuilder MapAgentEndpoints(this IEndpointRouteBuilder api)
     {
-        var agents = api.MapGroup("/agents").WithTags("Agents").RequireAuthorization(Policies.Staff);
+        var agents = api.MapGroup("/agents").WithTags("Agents").RequireAuthorization(Policies.Staff)
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfAgent));
 
         agents.MapGet("/", ListAsync);
         agents.MapGet("/summary", SummaryAsync);
@@ -33,12 +36,13 @@ internal static class AgentEndpoints
     }
 
     private static async Task<Ok<List<AgentListItem>>> ListAsync(
-        EverestDbContext db, CompanyClock clock, AgentListFilter filter = AgentListFilter.All, string? search = null)
+        HttpContext http, EverestDbContext db, CompanyClock clock, AgentListFilter filter = AgentListFilter.All, string? search = null)
     {
         var today = clock.Today;
         var missing = AgentQueries.MissingReceipt(today);
+        var scope = MarketScope.For(http.User);
 
-        var query = db.Agents.AsQueryable();
+        var query = scope.Listed(db.Agents);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = $"%{search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
@@ -68,6 +72,8 @@ internal static class AgentEndpoints
                 a.Country,
                 a.Phone,
                 a.Status,
+                a.Portfolio,
+                a.OwnerId,
                 Students = db.Students.Count(s => s.AgentId == a.Id),
                 Missing = db.Installments.Where(i => i.Enrollment.Student.AgentId == a.Id).Count(missing),
                 Pending = db.PaymentReceipts.Count(r =>
@@ -77,25 +83,35 @@ internal static class AgentEndpoints
 
         var ids = rows.Select(r => r.Id).ToList();
         var due = await DueCommissionsByAgentAsync(db, ids);
+        var owners = await OwnerNamesAsync(db, rows.Select(r => r.OwnerId));
 
-        return TypedResults.Ok(rows.Select(r => new AgentListItem(
-            r.Id, r.FullName, r.City, r.Country, r.Phone, r.Status, r.Students, r.Missing, r.Pending,
-            due.GetValueOrDefault(r.Id) ?? [])).ToList());
+        return TypedResults.Ok(rows.Select(r =>
+        {
+            var owner = r.OwnerId is { } o && owners.TryGetValue(o, out var name) ? new NamedRef(o, name) : null;
+
+            // The other market: name and owner only (R03-02).
+            return scope.SeesFully(r.Portfolio)
+                ? new AgentListItem(
+                    r.Id, r.FullName, r.City, r.Country, r.Phone, r.Status, r.Students, r.Missing, r.Pending,
+                    due.GetValueOrDefault(r.Id) ?? [], r.Portfolio, owner)
+                : new AgentListItem(r.Id, r.FullName, "", "", "", r.Status, 0, 0, 0, [], r.Portfolio, owner, Limited: true);
+        }).ToList());
     }
 
-    private static async Task<Ok<AgentsSummary>> SummaryAsync(EverestDbContext db, CompanyClock clock)
+    private static async Task<Ok<AgentsSummary>> SummaryAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var today = clock.Today;
-        var byStatus = await db.Agents.GroupBy(a => a.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
-        var missing = await db.Installments
+        var scope = MarketScope.For(http.User);
+        var byStatus = await scope.Agents(db.Agents).GroupBy(a => a.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
+        var missing = await scope.Installments(db.Installments)
             .Where(i => i.Enrollment.Student.AgentId != null)
             .Where(AgentQueries.MissingReceipt(today))
             .GroupBy(i => i.Enrollment.Student.AgentId)
             .Select(g => g.Count())
             .ToListAsync();
-        var pending = await db.PaymentReceipts.CountAsync(r =>
+        var pending = await scope.Receipts(db.PaymentReceipts).CountAsync(r =>
             r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null);
-        var due = await db.Commissions.Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
+        var due = await scope.Commissions(db.Commissions).Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
 
         return TypedResults.Ok(new AgentsSummary(
             byStatus.FirstOrDefault(s => s.Key == AgentStatus.Active)?.Count ?? 0,
@@ -106,15 +122,61 @@ internal static class AgentEndpoints
             MoneyTotals.Sum(due)));
     }
 
-    private static async Task<Results<Ok<AgentProfile>, NotFound>> GetAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<AgentProfile>, NotFound>> GetAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var agent = await db.Agents.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id);
+        var agent = await db.Agents.AsNoTracking().Include(a => a.Owners).SingleOrDefaultAsync(a => a.Id == id);
         if (agent is null)
         {
             return TypedResults.NotFound();
         }
 
-        return TypedResults.Ok(await BuildProfileAsync(agent, db, clock.Today));
+        return TypedResults.Ok(await StaffProfileAsync(agent, db, clock.Today, http.User));
+    }
+
+    /// <summary>The profile with the account's owner, its history and any transfer waiting (staff only).</summary>
+    internal static async Task<AgentProfile> StaffProfileAsync(Agent agent, EverestDbContext db, DateOnly today, ClaimsPrincipal user)
+    {
+        var profile = await BuildProfileAsync(agent, db, today);
+        var pending = await db.AgentTransfers.AsNoTracking()
+            .Where(t => t.AgentId == agent.Id && t.Status == AgentTransferStatus.Pending)
+            .ToListAsync();
+        var ids = agent.Owners.SelectMany(o => new[] { (Guid?)o.OwnerId, o.ApprovedById })
+            .Concat(pending.SelectMany(t => new[] { t.FromOwnerId, (Guid?)t.ToOwnerId, t.RequestedById }))
+            .Append(agent.OwnerId);
+        var names = await OwnerNamesAsync(db, ids);
+        NamedRef? Ref(Guid? id) => id is { } x && names.TryGetValue(x, out var n) ? new NamedRef(x, n) : null;
+
+        var scope = MarketScope.For(user);
+        return profile with
+        {
+            Portfolio = agent.Portfolio,
+            Owner = Ref(agent.OwnerId),
+            Owners = agent.Owners.OrderByDescending(o => o.StartedAt)
+                .Select(o => new AgentOwnerRow(
+                    Ref(o.OwnerId)!, o.StartedAt, o.EndedAt, o.Reason, o.AppliesFromYear, Ref(o.ApprovedById)?.Name))
+                .ToList(),
+            PendingTransfer = pending.Select(t => ToRow(t, agent.FullName, names)).FirstOrDefault(),
+            CanTransfer = user.Can(Permissions.TransferAgents) && scope.SeesFully(agent.Portfolio),
+            CanApproveTransfer = user.Can(Permissions.ApproveAgentTransfers),
+            CanChangePortfolio = user.Can(Permissions.ApproveAgentTransfers),
+        };
+    }
+
+    internal static AgentTransferRow ToRow(AgentTransfer t, string agentName, Dictionary<Guid, string> names)
+    {
+        NamedRef? Ref(Guid? id) => id is { } x && names.TryGetValue(x, out var n) ? new NamedRef(x, n) : null;
+        return new AgentTransferRow(
+            t.Id, t.AgentId, agentName, Ref(t.FromOwnerId), Ref(t.ToOwnerId)!, t.Reason, t.AppliesFromYear,
+            Ref(t.RequestedById)?.Name ?? "", t.RequestedAt, t.Status, Ref(t.ReviewedById)?.Name, t.ReviewedAt, t.ReviewNote);
+    }
+
+    internal static async Task<Dictionary<Guid, string>> OwnerNamesAsync(EverestDbContext db, IEnumerable<Guid?> ids)
+    {
+        var wanted = ids.OfType<Guid>().Distinct().ToList();
+        return wanted.Count == 0
+            ? []
+            : await db.Users.Where(u => wanted.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
     }
 
     internal static async Task<AgentProfile> BuildProfileAsync(Agent agent, EverestDbContext db, DateOnly today)
@@ -150,15 +212,36 @@ internal static class AgentEndpoints
     }
 
     private static async Task<Results<Created<AgentProfile>, ValidationProblem>> CreateAsync(
-        SaveAgentRequest request, EverestDbContext db, CompanyClock clock)
+        SaveAgentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
+        // A market manager adds agents to their own market; only the CEO and deputy touch the founder's (R03-01, R03-02).
+        var scope = MarketScope.For(http.User);
+        var portfolio = scope.Market ?? request.Portfolio;
+        if (scope.IsLimited && request.Portfolio is not null && request.Portfolio != scope.Market)
+        {
+            return Problems.Validation("portfolio", "You add agents to your own market only.");
+        }
+
+        if (portfolio == AgentPortfolio.Founder && !http.User.Can(Permissions.ApproveAgentTransfers))
+        {
+            return Problems.Validation("portfolio", "Only the CEO and the deputy add agents to the founder's portfolio.");
+        }
+
+        var ownerId = request.OwnerId ?? http.User.UserId();
+        if (!await IsOwnerCandidateAsync(db, ownerId))
+        {
+            return Problems.Validation("ownerId", "Pick an active company employee.");
+        }
+
         try
         {
             var agent = new Agent(request.FullName, request.Country, request.City, request.Phone, request.Email);
             Apply(agent, request);
+            agent.SetPortfolio(portfolio);
+            agent.SetFirstOwner(ownerId, http.User.UserId(), clock.Now);
             db.Agents.Add(agent);
             await db.SaveChangesAsync();
-            return TypedResults.Created($"/api/agents/{agent.Id}", await BuildProfileAsync(agent, db, clock.Today));
+            return TypedResults.Created($"/api/agents/{agent.Id}", await StaffProfileAsync(agent, db, clock.Today, http.User));
         }
         catch (DomainException ex)
         {
@@ -166,10 +249,14 @@ internal static class AgentEndpoints
         }
     }
 
+    /// <summary>Who can own an agent's account: an active company account (not an agent's login).</summary>
+    internal static Task<bool> IsOwnerCandidateAsync(EverestDbContext db, Guid userId) =>
+        db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.AgentId == null && u.Position != null);
+
     private static async Task<Results<Ok<AgentProfile>, NotFound, ValidationProblem>> UpdateAsync(
-        Guid id, SaveAgentRequest request, EverestDbContext db, CompanyClock clock)
+        Guid id, SaveAgentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var agent = await db.Agents.SingleOrDefaultAsync(a => a.Id == id);
+        var agent = await db.Agents.Include(a => a.Owners).SingleOrDefaultAsync(a => a.Id == id);
         if (agent is null)
         {
             return TypedResults.NotFound();
@@ -185,8 +272,20 @@ internal static class AgentEndpoints
             return Problems.Validation("agent", ex.Message);
         }
 
+        // Moving an agent to another market or the founder's portfolio is for the CEO and deputy.
+        // Left out (null), the portfolio stays as it is.
+        if (request.Portfolio is { } portfolio && portfolio != agent.Portfolio)
+        {
+            if (!http.User.Can(Permissions.ApproveAgentTransfers))
+            {
+                return Problems.Validation("portfolio", "Only the CEO and the deputy move an agent to another portfolio.");
+            }
+
+            agent.SetPortfolio(portfolio);
+        }
+
         await db.SaveChangesAsync();
-        return TypedResults.Ok(await BuildProfileAsync(agent, db, clock.Today));
+        return TypedResults.Ok(await StaffProfileAsync(agent, db, clock.Today, http.User));
     }
 
     private static void Apply(Agent agent, SaveAgentRequest request)

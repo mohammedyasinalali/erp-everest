@@ -37,6 +37,13 @@ internal static class TestClients
     public static Task<HttpClient> NewMarketManagerAsync(this ApiFactory factory) =>
         factory.NewUserAsync("Staff", position: "ArabMarketManager");
 
+    /// <summary>
+    /// A staff member who adds agents and isn't limited to one market (the admissions manager), for tests
+    /// about students that aren't about markets: a market manager only works with their market's agents' students.
+    /// </summary>
+    public static Task<HttpClient> NewAgentsStaffAsync(this ApiFactory factory) =>
+        factory.NewUserAsync("Staff", position: "AdmissionsManager");
+
     public static async Task<(HttpClient Client, string Email)> NewUserWithEmailAsync(
         this ApiFactory factory, string role, Guid? agentId = null, string? position = null)
     {

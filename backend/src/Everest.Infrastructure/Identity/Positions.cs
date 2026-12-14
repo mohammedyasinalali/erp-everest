@@ -108,19 +108,26 @@ public static class Permissions
     /// <summary>See who is responsible for a student found by passport (R01-01: only those allowed).</summary>
     public const string SeeStudentOwner = "students.see_owner";
 
+    /// <summary>Ask to move an agent's account to another employee (R03-04: the department manager).</summary>
+    public const string TransferAgents = "agents.transfer";
+
+    /// <summary>Review account transfers and move agents between portfolios (R03-04: the deputy, and the CEO).</summary>
+    public const string ApproveAgentTransfers = "agents.approve_transfer";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
         [
             ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
-            ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
+            ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers,
         ],
         [Positions.Deputy] =
         [
             ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
+            TransferAgents, ApproveAgentTransfers,
         ],
-        [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner],
-        [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner],
+        [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
+        [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner],
         [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
         [Positions.SalesManager] = [Export],

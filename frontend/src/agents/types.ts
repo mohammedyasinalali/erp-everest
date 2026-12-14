@@ -4,7 +4,17 @@ export type AgentStatus = 'Active' | 'Suspended'
 export type AgentListFilter = 'All' | 'MissingReceipts' | 'Active' | 'Suspended'
 export type InstallmentStatus = 'Upcoming' | 'AwaitingReceipt' | 'PendingReview' | 'Rejected' | 'Confirmed'
 export type ReceiptStatus = 'Pending' | 'Confirmed' | 'Rejected'
-export type CommissionStatus = 'Due' | 'Paid'
+/** AwaitingCertificate: recorded, but owed only once the student certificate is uploaded. */
+export type CommissionStatus = 'Due' | 'Paid' | 'AwaitingCertificate'
+/** Whose book an agent is in (R03-02). */
+export type AgentPortfolio = 'Arab' | 'Iranian' | 'Founder'
+export const portfolios: AgentPortfolio[] = ['Arab', 'Iranian', 'Founder']
+export type AgentTransferStatus = 'Pending' | 'Approved' | 'Rejected'
+
+export interface NamedRef {
+  id: string
+  name: string
+}
 export type AgentDocumentType =
   | 'AgencyContract'
   | 'IdentityDocument'
@@ -40,6 +50,10 @@ export interface AgentListItem {
   missingReceipts: number
   pendingReview: number
   commissionsDue: Money[]
+  portfolio: AgentPortfolio | null
+  owner: NamedRef | null
+  /** The other market's agent shown to a market manager: name and owner only, no profile. */
+  limited: boolean
 }
 
 export interface AgentsSummary {
@@ -73,6 +87,45 @@ export interface AgentProfile {
   documentCount: number
   commissionCount: number
   hasLogo?: boolean
+  portfolio: AgentPortfolio | null
+  owner: NamedRef | null
+  owners: AgentOwnerRow[] | null
+  pendingTransfer: AgentTransferRow | null
+  canTransfer: boolean
+  canApproveTransfer: boolean
+  canChangePortfolio: boolean
+}
+
+/** One owner's period on the account, newest first. */
+export interface AgentOwnerRow {
+  owner: NamedRef
+  startedAt: string
+  endedAt: string | null
+  reason: string | null
+  appliesFromYear: number
+  approvedBy: string | null
+}
+
+export interface AgentTransferRow {
+  id: string
+  agentId: string
+  agentName: string
+  from: NamedRef | null
+  to: NamedRef
+  reason: string
+  appliesFromYear: number
+  requestedBy: string
+  requestedAt: string
+  status: AgentTransferStatus
+  reviewedBy: string | null
+  reviewedAt: string | null
+  reviewNote: string | null
+}
+
+export interface OwnerOption {
+  id: string
+  name: string
+  position: string | null
 }
 
 export interface SaveAgentRequest {
@@ -84,6 +137,9 @@ export interface SaveAgentRequest {
   contractStartsOn: string | null
   contractEndsOn: string | null
   notes: string | null
+  portfolio?: AgentPortfolio | null
+  /** The first owner, when adding (the person adding it when empty). */
+  ownerId?: string | null
 }
 
 export interface Receipt {

@@ -88,7 +88,9 @@ api.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check 
 api.MapAuthEndpoints();
 api.MapUserEndpoints();
 api.MapAuditEndpoints();
-api.MapAgentEndpoints().MapAgentTabEndpoints(api);
+var agentsGroup = api.MapAgentEndpoints();
+agentsGroup.MapAgentTabEndpoints(api);
+agentsGroup.MapAgentOwnerEndpoints(api);
 api.MapFileEndpoints();
 api.MapDocumentEndpoints();
 api.MapPortalEndpoints();

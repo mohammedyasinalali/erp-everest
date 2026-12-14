@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Everest.Api.Common;
+using Everest.Api.Students;
 using Everest.Domain.Agents;
 
 namespace Everest.Api.Agents;
@@ -22,7 +23,14 @@ public record AgentListItem(
     int StudentCount,
     int MissingReceipts,
     int PendingReview,
-    List<MoneyDto> CommissionsDue);
+    List<MoneyDto> CommissionsDue,
+    AgentPortfolio? Portfolio = null,
+    NamedRef? Owner = null,
+    /// <summary>
+    /// True for the other market's agents shown to a market manager: name and owner only (R03-02).
+    /// Every other field is blank and the profile can't be opened.
+    /// </summary>
+    bool Limited = false);
 
 public record AgentsSummary(
     int ActiveAgents,
@@ -53,7 +61,39 @@ public record AgentProfile(
     int InstallmentCount,
     int DocumentCount,
     int CommissionCount,
-    bool HasLogo = false);
+    bool HasLogo = false,
+    AgentPortfolio? Portfolio = null,
+    NamedRef? Owner = null,
+    List<AgentOwnerRow>? Owners = null,
+    AgentTransferRow? PendingTransfer = null,
+    bool CanTransfer = false,
+    bool CanApproveTransfer = false,
+    bool CanChangePortfolio = false);
+
+/// <summary>One owner's period on an agent's account.</summary>
+public record AgentOwnerRow(
+    NamedRef Owner, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string? Reason, int AppliesFromYear, string? ApprovedBy);
+
+public record AgentTransferRow(
+    Guid Id,
+    Guid AgentId,
+    string AgentName,
+    NamedRef? From,
+    NamedRef To,
+    string Reason,
+    int AppliesFromYear,
+    string RequestedBy,
+    DateTimeOffset RequestedAt,
+    AgentTransferStatus Status,
+    string? ReviewedBy,
+    DateTimeOffset? ReviewedAt,
+    string? ReviewNote);
+
+public record OwnerOption(Guid Id, string Name, string? Position);
+
+public record RequestTransferRequest(Guid ToOwnerId, [Required, MaxLength(1000)] string Reason, int AppliesFromYear);
+
+public record ReviewTransferRequest([MaxLength(1000)] string? Note);
 
 public record SaveAgentRequest(
     [Required, MaxLength(200)] string FullName,
@@ -63,4 +103,7 @@ public record SaveAgentRequest(
     [EmailAddress, MaxLength(254)] string? Email,
     DateOnly? ContractStartsOn,
     DateOnly? ContractEndsOn,
-    [MaxLength(4000)] string? Notes);
+    [MaxLength(4000)] string? Notes,
+    AgentPortfolio? Portfolio = null,
+    /// <summary>The first owner when adding an agent (the person adding it when empty). Ignored on edit: use a transfer.</summary>
+    Guid? OwnerId = null);
