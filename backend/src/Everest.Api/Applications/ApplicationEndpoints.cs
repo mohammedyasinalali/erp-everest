@@ -1,0 +1,407 @@
+using Everest.Api.Audit;
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Notifications;
+using Everest.Api.Students;
+using Everest.Domain.Applications;
+using Everest.Domain.Common;
+using Everest.Domain.Notifications;
+using Everest.Domain.Students;
+using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Identity;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Applications;
+
+/// <summary>Staff side of applications (طلبات): the admissions queue, stages, visa, edits and cancelling.</summary>
+internal static class ApplicationEndpoints
+{
+    /// <summary>Who hears about new applications and agents' uploads.</summary>
+    public static readonly string[] AdmissionsPositions = [Positions.AdmissionsManager, Positions.AdmissionsOfficer];
+
+    public static void MapApplicationEndpoints(this IEndpointRouteBuilder api)
+    {
+        var students = api.MapGroup("/students").WithTags("Applications").RequireAuthorization(Policies.Staff);
+        students.MapPost("/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
+        students.MapPost("/{id:guid}/applications", CreateAsync);
+
+        var applications = api.MapGroup("/applications").WithTags("Applications").RequireAuthorization(Policies.Staff);
+        applications.MapGet("/", ListAsync);
+        applications.MapGet("/{id:guid}", GetAsync).AuditView("Application");
+        applications.MapPut("/{id:guid}", UpdateAsync);
+        applications.MapPost("/{id:guid}/stage", MoveAsync).DisableAntiforgery();
+        applications.MapPost("/{id:guid}/files", UploadFileAsync).DisableAntiforgery();
+        applications.MapPut("/{id:guid}/visa", SetVisaAsync);
+        applications.MapPost("/{id:guid}/cancel", CancelAsync);
+    }
+
+    private static async Task<Results<Created<StudentFileRow>, NotFound, ValidationProblem>> UploadStudentFileAsync(
+        Guid id, [FromForm] StudentFileKind kind, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var (row, error) = await StudentRecords.AddFileAsync(db, storage, student, kind, file, http.User.UserId(), null);
+        return row is null ? Problems.Validation("file", error!) : TypedResults.Created($"/api/students/{id}", row);
+    }
+
+    private static async Task<Results<Created<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        Guid id, CreateApplicationRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var result = await StudentRecords.CreateApplicationAsync(db, student, request, http.User.UserId(), clock.Now);
+        if (result.Invalid is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (result.Conflict is { } conflict)
+        {
+            return conflict;
+        }
+
+        var created = (await ApplicationViews.LoadAsync(db, result.Application!.Id))!;
+        return TypedResults.Created($"/api/applications/{created.Id}", await ApplicationViews.DetailAsync(db, created, http.User));
+    }
+
+    /// <summary>
+    /// The admissions queue: open applications oldest-waiting first (R01-05), or any stage on request.
+    /// Search by application code, student code, name or passport.
+    /// </summary>
+    private static async Task<Ok<ApplicationsPage>> ListAsync(
+        EverestDbContext db, ApplicationStage? stage = null, string? search = null, Guid? agentId = null, int page = 1)
+    {
+        page = Math.Clamp(page, 1, 10_000);
+        var query = db.Applications.AsNoTracking().AsQueryable();
+        if (agentId is { } agent)
+        {
+            query = query.Where(a => a.AgentId == agent);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = StudentViews.LikePattern(search);
+            var key = Passports.Key(search);
+            query = query.Where(a =>
+                EF.Functions.ILike(a.Code, pattern)
+                || EF.Functions.ILike(a.Student.Code, pattern)
+                || EF.Functions.ILike(a.Student.FullName, pattern)
+                || (key.Length > 0 && a.Student.PassportKey == key));
+        }
+
+        var counts = await query.GroupBy(a => a.Stage).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count);
+
+        query = stage is { } s
+            ? query.Where(a => a.Stage == s)
+            : query.Where(a => StudentApplication.OpenStages.Contains(a.Stage));
+
+        var items = await query.WithParts()
+            .OrderBy(a => a.StageChangedAt).ThenBy(a => a.Id)
+            .Skip((page - 1) * ApplicationViews.PageSize)
+            .Take(ApplicationViews.PageSize + 1)
+            .ToListAsync();
+
+        var rows = await ApplicationViews.RowsAsync(db, items.Take(ApplicationViews.PageSize).ToList());
+        return TypedResults.Ok(new ApplicationsPage(rows, items.Count > ApplicationViews.PageSize, counts));
+    }
+
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound>> GetAsync(Guid id, HttpContext http, EverestDbContext db)
+    {
+        var application = await ApplicationViews.LoadAsync(db, id);
+        return application is null
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
+    }
+
+    /// <summary>
+    /// R01-04: before registration admissions may correct it and the admissions manager is told;
+    /// after registration only the deputy or the CEO may. Every version stays in the activity log.
+    /// </summary>
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
+        Guid id, UpdateApplicationRequest request, HttpContext http, EverestDbContext db, Notifier notifier)
+    {
+        var application = await ApplicationViews.LoadAsync(db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (MayNotChange(http, application) is { } refused)
+        {
+            return refused;
+        }
+
+        var program = await db.Programs.Include(p => p.University).SingleOrDefaultAsync(p => p.Id == request.ProgramId);
+        if (program is null)
+        {
+            return Problems.Validation("programId", "Program not found.");
+        }
+
+        if (program.UniversityId != application.UniversityId && application.IsOpen
+            && await db.Applications.AnyAsync(a => a.Id != id && a.StudentId == application.StudentId
+                                                   && a.UniversityId == program.UniversityId
+                                                   && StudentApplication.OpenStages.Contains(a.Stage)))
+        {
+            return StudentRecords.OpenApplicationExists();
+        }
+
+        try
+        {
+            application.Change(program, request.IntakeYear, request.IntakeTerm, new Money(request.Fee, program.Currency));
+            await db.SaveChangesAsync();
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("application", ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Changed();
+        }
+        catch (DbUpdateException ex) when (StudentRecords.IsOpenApplicationClash(ex))
+        {
+            return StudentRecords.OpenApplicationExists();
+        }
+
+        if (!application.IsRegistered && http.User.Position() != Positions.AdmissionsManager)
+        {
+            await notifier.ToPositionsAsync(
+                [Positions.AdmissionsManager], NotificationType.ApplicationChanged, Data(application), Link(application), http.User.UserId());
+        }
+
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
+    }
+
+    /// <summary>
+    /// Moves the application to its next stage. Stages that need a file take it in the same request
+    /// (offer letter, receipt, final acceptance, student certificate). Final acceptance creates the registration.
+    /// </summary>
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> MoveAsync(
+        Guid id,
+        [FromForm] ApplicationStage stage,
+        [FromForm] string? note,
+        [FromForm] DateOnly? offerExpiresOn,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        IFileStorage storage,
+        CompanyClock clock,
+        Notifier notifier)
+    {
+        if (!http.User.Can(Permissions.ProcessAdmissions))
+        {
+            return Problems.Forbidden("admissions_only", "Only admissions move applications through their stages.");
+        }
+
+        var application = await ApplicationViews.LoadAsync(db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (note is { Length: > 2000 })
+        {
+            return Problems.Validation("note", "The note is too long.");
+        }
+
+        if (!application.NextStages.Contains(stage))
+        {
+            return Problems.Conflict("stage_not_allowed", $"The application can't go from {application.Stage} to {stage}.");
+        }
+
+        var stored = default(Everest.Domain.Files.StoredFile);
+        if (file is not null && StudentApplication.RequiredFile(stage) is { } kind)
+        {
+            var (saved, error) = await StudentRecords.AttachAsync(application, kind, file, storage, http.User.UserId(), null);
+            if (error is not null)
+            {
+                return Problems.Validation("file", error);
+            }
+
+            stored = saved;
+        }
+
+        try
+        {
+            if (stage == ApplicationStage.FinalAcceptance)
+            {
+                application.Register(clock.Today, note, http.User.UserId(), clock.Now);
+            }
+            else
+            {
+                application.MoveTo(stage, note, http.User.UserId(), clock.Now, offerExpiresOn);
+            }
+
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex) when (ex is DomainException or DbUpdateConcurrencyException)
+        {
+            if (stored is not null)
+            {
+                await storage.DeleteAsync(stored.StorageKey);
+            }
+
+            return ex is DomainException
+                ? Problems.Validation(StudentApplication.RequiredFile(stage) is not null && ex.Message.StartsWith("Upload") ? "file" : "note", ex.Message)
+                : Changed();
+        }
+        catch
+        {
+            if (stored is not null)
+            {
+                await storage.DeleteAsync(stored.StorageKey);
+            }
+
+            throw;
+        }
+
+        if (application.AgentId is { } agentId)
+        {
+            await notifier.ToAgentAsync(agentId, NotificationType.ApplicationStageChanged, Data(application), $"/portal/applications/{id}");
+        }
+
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
+    }
+
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> UploadFileAsync(
+        Guid id, [FromForm] ApplicationFileKind kind, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        var application = await ApplicationViews.LoadAsync(db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!http.User.Can(Permissions.ProcessAdmissions))
+        {
+            return Problems.Forbidden("admissions_only", "Only admissions add papers to an application.");
+        }
+
+        var (stored, error) = await StudentRecords.AttachAsync(application, kind, file, storage, http.User.UserId(), null);
+        if (error is not null)
+        {
+            return Problems.Validation("file", error);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch
+        {
+            await storage.DeleteAsync(stored!.StorageKey);
+            throw;
+        }
+
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
+    }
+
+    /// <summary>Visa follow-up is kept apart from the stage (R01-03): moving stages never resets it.</summary>
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ProblemHttpResult>> SetVisaAsync(
+        Guid id, VisaRequest request, HttpContext http, EverestDbContext db)
+    {
+        if (!http.User.Can(Permissions.ProcessAdmissions))
+        {
+            return Problems.Forbidden("admissions_only", "Only admissions follow up visas.");
+        }
+
+        var application = await ApplicationViews.LoadAsync(db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        application.SetVisa(request.Status, request.Note);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Changed();
+        }
+
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
+    }
+
+    /// <summary>Cancelling needs a reason (R01-03); after registration only the deputy or the CEO may (R01-04).</summary>
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CancelAsync(
+        Guid id, CancelApplicationRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var application = await ApplicationViews.LoadAsync(db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (MayNotChange(http, application) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            application.Cancel(request.Reason, request.Notes, http.User.UserId(), clock.Now);
+            await db.SaveChangesAsync();
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("reason", ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Changed();
+        }
+
+        if (application.AgentId is { } agentId)
+        {
+            await notifier.ToAgentAsync(agentId, NotificationType.ApplicationStageChanged, Data(application), $"/portal/applications/{id}");
+        }
+
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
+    }
+
+    private static ProblemHttpResult? MayNotChange(HttpContext http, StudentApplication application)
+    {
+        if (application.IsClosed)
+        {
+            return Problems.Conflict("application_closed", "A rejected or cancelled application can't be changed.");
+        }
+
+        if (application.IsRegistered)
+        {
+            return http.User.Can(Permissions.EditRegistered)
+                ? null
+                : Problems.Forbidden("deputy_only", "After registration only the deputy or the CEO can change or cancel it.");
+        }
+
+        return http.User.Can(Permissions.ProcessAdmissions)
+            ? null
+            : Problems.Forbidden("admissions_only", "Only admissions change applications.");
+    }
+
+    private static ProblemHttpResult Changed() =>
+        Problems.Conflict("application_changed", "Someone just changed this application. Reload and try again.");
+
+    public static Dictionary<string, string> Data(StudentApplication a) => new()
+    {
+        ["code"] = a.Code,
+        ["student"] = a.Student.FullName,
+        ["university"] = a.University.Name,
+        ["stage"] = a.Stage.ToString(),
+    };
+
+    public static string Link(StudentApplication a) => $"/applications/{a.Id}";
+}

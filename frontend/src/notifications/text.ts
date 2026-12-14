@@ -41,6 +41,7 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
     document: data.party ? `${data.title} · ${data.party}` : (data.title ?? ''),
     date: data.date ? formatDate(data.date, lang, { withYear: true }) : '',
     leaveType: data.type ? t(`leave.types.${data.type}`) : '',
+    stage: data.stage ? t(`applications.stages.${data.stage}`) : '',
     count: data.count !== undefined ? Number(data.count) : data.days !== undefined ? Number(data.days) : undefined,
     days: data.days !== undefined ? Number(data.days) : undefined,
     daysLeft: data.daysLeft !== undefined ? Number(data.daysLeft) : undefined,
@@ -66,6 +67,9 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   TaskCompleted: { icon: 'check', tone: 'ok' },
   TaskApproved: { icon: 'check', tone: 'ok' },
   TaskReturned: { icon: 'alert', tone: 'warn' },
+  ApplicationSubmitted: { icon: 'file', tone: 'info' },
+  ApplicationStageChanged: { icon: 'file', tone: 'info' },
+  ApplicationChanged: { icon: 'alert', tone: 'warn' },
 }
 
 export function iconFor(kind: string) {

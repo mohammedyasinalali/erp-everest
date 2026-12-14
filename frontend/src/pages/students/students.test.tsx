@@ -11,6 +11,7 @@ const summary = { total: 12, direct: 2, withMissingReceipts: 3, receiptsToReview
 const list = [
   {
     id: 's1',
+    code: 'STU-000001',
     fullName: 'عمر الشامي',
     nationality: 'سوريا',
     phone: null,
@@ -23,6 +24,7 @@ const list = [
   },
   {
     id: 's2',
+    code: 'STU-000002',
     fullName: 'لانا خوري',
     nationality: 'سوريا',
     phone: null,
@@ -55,6 +57,12 @@ const omar: StudentProfile = {
   email: null,
   agent: { id: 'a1', name: 'أحمد العلي' },
   createdAt: '2026-11-01T10:00:00Z',
+  code: 'STU-000001',
+  passportCountry: 'SY',
+  birthDate: null,
+  files: [],
+  applications: [],
+  canChangePassport: true,
   enrollments: [
     {
       id: 'e1',
@@ -129,7 +137,16 @@ describe('Students list', () => {
     expect(calls[0]).toEqual({
       url: '/api/students',
       method: 'POST',
-      body: { fullName: 'ريم', nationality: null, passportNumber: null, phone: null, email: null, agentId: 'a1' },
+      body: {
+        fullName: 'ريم',
+        nationality: null,
+        passportNumber: null,
+        passportCountry: null,
+        birthDate: null,
+        phone: null,
+        email: null,
+        agentId: 'a1',
+      },
     })
     await waitFor(() => expect(router.state.location.pathname).toBe('/students/s9'))
   })

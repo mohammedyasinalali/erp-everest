@@ -42,7 +42,8 @@ public class StudentsTests(ApiFactory factory)
             {
                 fullName = name ?? Unique("طالب"),
                 nationality = "سوريا",
-                passportNumber = "N123",
+                // Passports are unique per issuing country, so the shared helper leaves it empty.
+                passportNumber = (string?)null,
                 phone = "+90 500",
                 email = (string?)null,
                 agentId,

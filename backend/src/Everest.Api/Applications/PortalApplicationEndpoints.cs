@@ -1,0 +1,311 @@
+using Everest.Api.Audit;
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Notifications;
+using Everest.Domain.Applications;
+using Everest.Domain.Common;
+using Everest.Domain.Notifications;
+using Everest.Domain.Students;
+using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Applications;
+
+/// <summary>
+/// The agent's side: they open the student's file, upload the papers and apply to universities;
+/// then upload the bank receipt and, after final acceptance, the student certificate.
+/// </summary>
+internal static class PortalApplicationEndpoints
+{
+    public static void MapPortalApplicationEndpoints(this IEndpointRouteBuilder api)
+    {
+        var portal = api.MapGroup("/portal").WithTags("Agent portal").RequireAuthorization(Policies.Agent);
+        portal.MapGet("/students", ListStudentsAsync);
+        portal.MapPost("/students", CreateStudentAsync);
+        portal.MapGet("/students/{id:guid}", GetStudentAsync).AuditView("Student");
+        portal.MapPut("/students/{id:guid}", UpdateStudentAsync);
+        portal.MapPost("/students/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
+        portal.MapPost("/students/{id:guid}/applications", CreateApplicationAsync);
+        portal.MapGet("/applications", ListApplicationsAsync);
+        portal.MapGet("/applications/{id:guid}", GetApplicationAsync).AuditView("Application");
+        portal.MapPost("/applications/{id:guid}/receipt", ReceiptAsync).DisableAntiforgery();
+        portal.MapPost("/applications/{id:guid}/certificate", CertificateAsync).DisableAntiforgery();
+        portal.MapPost("/applications/{id:guid}/resubmit", ResubmitAsync);
+    }
+
+    private static Guid Agent(HttpContext http) => http.User.AgentId()!.Value;
+
+    private static async Task<Ok<List<PortalStudentRow>>> ListStudentsAsync(HttpContext http, EverestDbContext db)
+    {
+        var agentId = Agent(http);
+        var rows = await db.Students.AsNoTracking()
+            .Where(s => s.AgentId == agentId)
+            .OrderByDescending(s => s.CreatedAt)
+            .Select(s => new PortalStudentRow(
+                s.Id,
+                s.Code,
+                s.FullName,
+                s.PassportNumber,
+                s.PassportCountry,
+                db.Applications.Count(a => a.StudentId == s.Id && a.AgentId == agentId),
+                db.Applications.Where(a => a.StudentId == s.Id && a.AgentId == agentId)
+                    .OrderByDescending(a => a.StageChangedAt).Select(a => (ApplicationStage?)a.Stage).FirstOrDefault(),
+                s.CreatedAt))
+            .ToListAsync();
+        return TypedResults.Ok(rows);
+    }
+
+    private static async Task<PortalStudentProfile> ProfileAsync(EverestDbContext db, Student s, Guid agentId) =>
+        new(
+            s.Id,
+            s.Code,
+            s.FullName,
+            s.Nationality,
+            s.PassportNumber,
+            s.PassportCountry,
+            s.BirthDate,
+            s.Phone,
+            s.Email,
+            await StudentRecords.FilesAsync(db, s.Id, agentId),
+            await StudentRecords.ApplicationsAsync(db, s.Id, agentId));
+
+    private static async Task<Results<Created<PortalStudentProfile>, ValidationProblem, ProblemHttpResult>> CreateStudentAsync(
+        PortalSaveStudentRequest request, HttpContext http, EverestDbContext db)
+    {
+        if (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, null) is { } duplicate)
+        {
+            return duplicate;
+        }
+
+        var agent = await db.Agents.SingleAsync(a => a.Id == Agent(http));
+        Student student;
+        try
+        {
+            student = new Student(request.FullName, agent);
+            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetPassport(request.PassportNumber, request.PassportCountry);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("student", ex.Message);
+        }
+
+        db.Students.Add(student);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
+        {
+            db.Entry(student).State = EntityState.Detached;
+            return (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, null))!;
+        }
+
+        return TypedResults.Created($"/api/portal/students/{student.Id}", await ProfileAsync(db, student, agent.Id));
+    }
+
+    private static async Task<Results<Ok<PortalStudentProfile>, NotFound>> GetStudentAsync(Guid id, HttpContext http, EverestDbContext db)
+    {
+        var student = await db.Students.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.AgentId == Agent(http));
+        return student is null ? TypedResults.NotFound() : TypedResults.Ok(await ProfileAsync(db, student, Agent(http)));
+    }
+
+    /// <summary>The agent fixes their student's details; a passport already on file is changed only by admissions.</summary>
+    private static async Task<Results<Ok<PortalStudentProfile>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateStudentAsync(
+        Guid id, PortalSaveStudentRequest request, HttpContext http, EverestDbContext db)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id && s.AgentId == Agent(http));
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (student.ChangesPassport(request.PassportNumber, request.PassportCountry))
+        {
+            return StudentRecords.PassportChangeNeedsReview();
+        }
+
+        if (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, id) is { } duplicate)
+        {
+            return duplicate;
+        }
+
+        try
+        {
+            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetPassport(request.PassportNumber, request.PassportCountry);
+            await db.SaveChangesAsync();
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("student", ex.Message);
+        }
+        catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
+        {
+            return (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, id))!;
+        }
+
+        return TypedResults.Ok(await ProfileAsync(db, student, Agent(http)));
+    }
+
+    private static async Task<Results<Created<StudentFileRow>, NotFound, ValidationProblem>> UploadStudentFileAsync(
+        Guid id, [FromForm] StudentFileKind kind, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id && s.AgentId == Agent(http));
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var (row, error) = await StudentRecords.AddFileAsync(db, storage, student, kind, file, http.User.UserId(), Agent(http));
+        return row is null ? Problems.Validation("file", error!) : TypedResults.Created($"/api/portal/students/{id}", row);
+    }
+
+    private static async Task<Results<Created<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CreateApplicationAsync(
+        Guid id, CreateApplicationRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id && s.AgentId == Agent(http));
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // Agents apply at the catalog fee; a different fee is agreed with admissions.
+        var result = await StudentRecords.CreateApplicationAsync(db, student, request with { Fee = null }, http.User.UserId(), clock.Now);
+        if (result.Invalid is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (result.Conflict is { } conflict)
+        {
+            return conflict;
+        }
+
+        var created = (await ApplicationViews.LoadAsync(db, result.Application!.Id))!;
+        await notifier.ToPositionsAsync(
+            ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationSubmitted,
+            ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created));
+        return TypedResults.Created(
+            $"/api/portal/applications/{created.Id}", await ApplicationViews.DetailAsync(db, created, http.User, Agent(http)));
+    }
+
+    private static async Task<Ok<List<ApplicationRow>>> ListApplicationsAsync(HttpContext http, EverestDbContext db)
+    {
+        var agentId = Agent(http);
+        var applications = await db.Applications.AsNoTracking().WithParts()
+            .Where(a => a.AgentId == agentId)
+            .OrderByDescending(a => a.StageChangedAt)
+            .Take(500)
+            .ToListAsync();
+        return TypedResults.Ok(await ApplicationViews.RowsAsync(db, applications));
+    }
+
+    private static async Task<StudentApplication?> MineAsync(HttpContext http, EverestDbContext db, Guid id)
+    {
+        var application = await ApplicationViews.LoadAsync(db, id);
+        return application?.AgentId == Agent(http) ? application : null;
+    }
+
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound>> GetApplicationAsync(Guid id, HttpContext http, EverestDbContext db)
+    {
+        var application = await MineAsync(http, db, id);
+        return application is null
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
+    }
+
+    /// <summary>The bank receipt (first payment or the full amount). Allowed before the offer letter too.</summary>
+    private static Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ReceiptAsync(
+        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock, Notifier notifier) =>
+        UploadAndMoveAsync(id, ApplicationStage.PaymentUnderReview, file, http, db, storage, clock, notifier);
+
+    /// <summary>The öğrenci belgesi, after final acceptance: the application is complete.</summary>
+    private static Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CertificateAsync(
+        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock, Notifier notifier) =>
+        UploadAndMoveAsync(id, ApplicationStage.Completed, file, http, db, storage, clock, notifier);
+
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> UploadAndMoveAsync(
+        Guid id,
+        ApplicationStage stage,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        IFileStorage storage,
+        CompanyClock clock,
+        Notifier notifier)
+    {
+        var application = await MineAsync(http, db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!application.NextStages.Contains(stage))
+        {
+            return Problems.Conflict("stage_not_allowed", $"The application can't go from {application.Stage} to {stage}.");
+        }
+
+        var kind = StudentApplication.RequiredFile(stage)!.Value;
+        var (stored, error) = await StudentRecords.AttachAsync(application, kind, file, storage, http.User.UserId(), Agent(http));
+        if (error is not null)
+        {
+            return Problems.Validation("file", error);
+        }
+
+        try
+        {
+            application.MoveTo(stage, null, http.User.UserId(), clock.Now);
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await storage.DeleteAsync(stored!.StorageKey);
+            return Problems.Conflict("application_changed", "The application just changed. Reload and try again.");
+        }
+        catch
+        {
+            await storage.DeleteAsync(stored!.StorageKey);
+            throw;
+        }
+
+        await notifier.ToPositionsAsync(
+            ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationStageChanged,
+            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application));
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
+    }
+
+    /// <summary>After sending what was missing, the agent puts the application back in the admissions queue.</summary>
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ProblemHttpResult>> ResubmitAsync(
+        Guid id, ResubmitRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var application = await MineAsync(http, db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (application.Stage != ApplicationStage.MissingPapers)
+        {
+            return Problems.Conflict("stage_not_allowed", "Only an application with missing papers can be sent again.");
+        }
+
+        try
+        {
+            application.MoveTo(ApplicationStage.Submitted, request.Note, http.User.UserId(), clock.Now);
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problems.Conflict("application_changed", "The application just changed. Reload and try again.");
+        }
+
+        await notifier.ToPositionsAsync(
+            ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationStageChanged,
+            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application));
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
+    }
+}

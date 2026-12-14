@@ -6,7 +6,7 @@ import QuickSearch from '../components/QuickSearch'
 import { api } from '../lib/api'
 import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
 
-const comingSoon = ['nav.finance', 'nav.admissions', 'nav.sales', 'nav.marketing', 'nav.it']
+const comingSoon = ['nav.finance', 'nav.sales', 'nav.marketing', 'nav.it']
 
 /** Shell for company users (Admin and Staff). */
 export default function AppLayout() {
@@ -36,6 +36,7 @@ export default function AppLayout() {
       badge: c?.studentsMissingReceipts,
       badgeLabel: t('nav.badges.missing', { count: c?.studentsMissingReceipts ?? 0 }),
     },
+    { to: '/applications', key: 'nav.applications' },
     { to: '/programs', key: 'nav.programs' },
     {
       to: '/agents',

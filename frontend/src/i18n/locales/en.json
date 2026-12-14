@@ -30,7 +30,8 @@
       "tasks_one": "1 open task for you"
     },
     "menu": "Menu",
-    "audit": "Activity log"
+    "audit": "Activity log",
+    "applications": "Applications"
   },
   "common": {
     "soon": "Soon",
@@ -139,7 +140,8 @@
       "report": "Report",
       "badge_one": "{{count}} without a receipt",
       "badge_other": "{{count}} without a receipt",
-      "programs": "University fees"
+      "programs": "University fees",
+      "students": "My students"
     },
     "home": {
       "greeting": "Hello {{name}}",
@@ -186,6 +188,33 @@
     },
     "report": {
       "subtitle": "Your activity with the company since your contract started"
+    },
+    "students": {
+      "subtitle": "Open the student's file, upload papers and apply to universities",
+      "explainer": "One file per student, by passport. After uploading the papers, apply to each university.",
+      "none": "You haven't added students yet.",
+      "added": "Added",
+      "noApplications": "No applications",
+      "applyHint": "No applications yet. Press “New application” and pick the program."
+    },
+    "applications": {
+      "steps": {
+        "receipt": "Upload payment receipt",
+        "certificate": "Upload student certificate",
+        "resubmit": "I sent what was missing"
+      },
+      "hints": {
+        "receipt": "A first payment or the full amount. Everest checks it, then the final acceptance comes.",
+        "certificate": "The öğrenci belgesi from the university. Uploading it completes the application.",
+        "resubmit": "Upload the missing papers to the student's file first, then send it back for review."
+      },
+      "send": "Send for review",
+      "noteFor": {
+        "MissingPapers": "Missing:",
+        "Rejected": "Rejected because:",
+        "Cancelled": "Cancelled:"
+      },
+      "offerUntil": "The preliminary acceptance is valid until {{date}}."
     }
   },
   "agents": {
@@ -731,7 +760,10 @@
       "TaskAwaitingApproval": "{{by}} finished “{{title}}” and it needs your approval",
       "TaskCompleted": "{{by}} finished “{{title}}”",
       "TaskApproved": "{{by}} approved “{{title}}”",
-      "TaskReturned": "{{by}} sent back “{{title}}”: {{note}}"
+      "TaskReturned": "{{by}} sent back “{{title}}”: {{note}}",
+      "ApplicationSubmitted": "New application {{code}} for {{student}} at {{university}}",
+      "ApplicationStageChanged": "{{student}}’s application ({{code}}) is now “{{stage}}”",
+      "ApplicationChanged": "{{student}}’s application ({{code}}) was changed before registration"
     }
   },
   "settings": {
@@ -1213,6 +1245,155 @@
       "AgentDocument": "Agent paper",
       "PublicHoliday": "Public holiday",
       "WorkWeek": "Days off"
+    }
+  },
+  "applications": {
+    "title": "Applications",
+    "subtitle": "University applications, longest waiting first",
+    "search": "Search by application code, student code, name or passport…",
+    "open": "Open",
+    "none": "No applications here.",
+    "noneForStudent": "No applications yet. Press “New application” to apply to a program.",
+    "cols": {
+      "code": "Code",
+      "student": "Student",
+      "program": "University and program",
+      "intake": "Semester",
+      "stage": "Stage",
+      "since": "Since"
+    },
+    "stages": {
+      "Submitted": "Submitted",
+      "MissingPapers": "Missing papers",
+      "PreliminaryAcceptance": "Preliminary acceptance",
+      "PaymentUnderReview": "Payment under review",
+      "FinalAcceptance": "Final acceptance",
+      "Completed": "Completed",
+      "Rejected": "Rejected",
+      "Cancelled": "Cancelled"
+    },
+    "moveTo": {
+      "Submitted": "Back to review",
+      "MissingPapers": "Papers missing",
+      "PreliminaryAcceptance": "Upload preliminary acceptance",
+      "PaymentUnderReview": "Upload payment receipt",
+      "FinalAcceptance": "Upload final acceptance",
+      "Completed": "Upload student certificate",
+      "Rejected": "University rejected",
+      "Cancelled": "Cancel"
+    },
+    "terms": {
+      "Fall": "Fall",
+      "Spring": "Spring",
+      "Summer": "Summer"
+    },
+    "intake": "{{term}} {{year}}",
+    "fee": "Fee",
+    "offerExpires": "Offer valid until",
+    "registration": "Registration",
+    "registered": "Registered — see installments on the student page",
+    "nextStep": "Next step",
+    "files": "Application papers",
+    "history": "Stage history",
+    "system": "System",
+    "everest": "Everest",
+    "noFiles": "No papers yet.",
+    "byAgent": "by the agent",
+    "waitedIn": "{{time}} in “{{stage}}”",
+    "waited": {
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} days"
+    },
+    "fileKinds": {
+      "PreliminaryAcceptance": "Preliminary acceptance",
+      "PaymentReceipt": "Payment receipt",
+      "FinalAcceptance": "Final acceptance",
+      "StudentCertificate": "Student certificate (öğrenci belgesi)",
+      "Visa": "Visa",
+      "Other": "Other"
+    },
+    "papers": "Student papers",
+    "noPapers": "Nothing uploaded yet.",
+    "uploadPaper": "Upload a paper",
+    "paperKind": "Kind of paper",
+    "paperKinds": {
+      "Passport": "Passport",
+      "Photo": "Photo",
+      "Diploma": "Diploma",
+      "Transcript": "Transcript",
+      "LanguageCertificate": "Language certificate",
+      "Other": "Other"
+    },
+    "visa": {
+      "title": "Visa",
+      "hint": "Visa follow-up is separate: moving the stage never changes it.",
+      "status": "Status",
+      "NotStarted": "Not started",
+      "NotRequired": "Not required",
+      "Applied": "Applied",
+      "Approved": "Approved",
+      "Refused": "Refused"
+    },
+    "move": {
+      "note": "Note (optional)",
+      "noteFor": {
+        "MissingPapers": "What is missing?",
+        "Rejected": "Why was it rejected?"
+      },
+      "noteRequired": "Say what is missing or why it was rejected.",
+      "fileOnFile": "one is on file; you may upload a newer one",
+      "finalHint": "Final acceptance creates the registration. After it only the deputy or CEO can change or cancel."
+    },
+    "edit": {
+      "title": "Edit application",
+      "beforeRegistration": "Before registration: the admissions manager is notified; every version stays in the activity log.",
+      "afterRegistration": "After registration: only the deputy or CEO; every version is kept."
+    },
+    "cancel": {
+      "action": "Cancel application",
+      "title": "Cancel {{code}}",
+      "hint": "The application isn't deleted: it stays, with the reason.",
+      "reason": "Reason",
+      "notes": "Notes",
+      "reasonRequired": "A reason is required."
+    },
+    "new": {
+      "title": "New application",
+      "subtitle": "Pick the program: university, degree, faculty and language come with it.",
+      "submit": "Apply",
+      "search": "Program",
+      "searchHint": "Search university or program…",
+      "noPrograms": "No matching programs.",
+      "pickProgram": "Pick a program.",
+      "term": "Semester",
+      "year": "Year",
+      "fee": "Agreed fee (optional)",
+      "feeHint": "Empty = the program's catalog fee.",
+      "badFee": "The fee must be a number above zero."
+    },
+    "errors": {
+      "openExists": "The student already has an open application at this university. Wait until it is accepted or rejected.",
+      "deputyOnly": "After registration only the deputy or CEO can change or cancel.",
+      "admissionsOnly": "This is for admissions.",
+      "changed": "Someone just changed this application. Reload and try again.",
+      "stageNotAllowed": "It can't move to that stage from here.",
+      "invalid": "Something is missing or wrong."
+    },
+    "birthDate": "Birth date",
+    "passportCountry": "Passport issued by",
+    "pickCountry": "Choose the country…",
+    "passportRequired": "The passport number is required.",
+    "passportCountryRequired": "Choose the country that issued the passport.",
+    "passportLocked": "Changing a passport on file is done by admissions after checking it.",
+    "passportLockedHint": "Passport on file: admissions change it after checking; the old one stays in the activity log.",
+    "passportLockedAgent": "To change the passport, contact Everest admissions.",
+    "duplicate": {
+      "staff": "A student with this passport is already registered: {{name}} ({{code}}).",
+      "owner": "Responsible: {{owner}}.",
+      "ownerDirect": "Came directly, without an agent.",
+      "agent": "This student is already registered with Everest. Contact admissions.",
+      "open": "Open the file"
     }
   }
 }

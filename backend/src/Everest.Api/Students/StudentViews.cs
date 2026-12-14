@@ -1,4 +1,5 @@
 using Everest.Api.Agents;
+using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Domain.Students;
 using Everest.Infrastructure.Persistence;
@@ -17,7 +18,8 @@ internal static class StudentViews
             .Include(e => e.Commission).ThenInclude(c => c!.Agent)
             .AsSplitQuery();
 
-    public static async Task<StudentProfile> ProfileAsync(EverestDbContext db, Student s, DateOnly today)
+    public static async Task<StudentProfile> ProfileAsync(
+        EverestDbContext db, Student s, DateOnly today, System.Security.Claims.ClaimsPrincipal user)
     {
         var enrollments = await db.Enrollments.AsNoTracking().WithDetails()
             .Where(e => e.StudentId == s.Id)
@@ -33,7 +35,13 @@ internal static class StudentViews
             s.Email,
             s.Agent is { } agent ? new NamedRef(agent.Id, agent.FullName) : null,
             s.CreatedAt,
-            enrollments.Select(e => ToView(e, today)).ToList());
+            enrollments.Select(e => ToView(e, today)).ToList(),
+            s.Code,
+            s.PassportCountry,
+            s.BirthDate,
+            await Applications.StudentRecords.FilesAsync(db, s.Id),
+            await Applications.StudentRecords.ApplicationsAsync(db, s.Id),
+            user.Can(Everest.Infrastructure.Identity.Permissions.ChangePassport));
     }
 
     public static EnrollmentView ToView(Enrollment e, DateOnly today)

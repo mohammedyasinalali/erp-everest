@@ -14,6 +14,18 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.Property(s => s.FullName).HasMaxLength(200);
         builder.Property(s => s.Nationality).HasMaxLength(100);
         builder.Property(s => s.PassportNumber).HasMaxLength(50);
+        builder.Property(s => s.PassportCountry).HasMaxLength(2).IsFixedLength();
+        builder.Property(s => s.PassportKey).HasMaxLength(50);
+        builder.Property(s => s.Code).HasMaxLength(20)
+            .HasDefaultValueSql("'STU-' || lpad(nextval('student_code_seq')::text, 6, '0')")
+            .ValueGeneratedOnAdd();
+        builder.HasIndex(s => s.Code).IsUnique();
+
+        // One person, one file: the same passport from the same country can't be entered twice.
+        builder.HasIndex(s => new { s.PassportCountry, s.PassportKey })
+            .IsUnique()
+            .HasFilter("passport_key IS NOT NULL")
+            .HasDatabaseName("ux_students_passport");
         builder.Property(s => s.Phone).HasMaxLength(40);
         builder.Property(s => s.Email).HasMaxLength(254);
         builder.HasOne(s => s.Agent).WithMany().HasForeignKey(s => s.AgentId).OnDelete(DeleteBehavior.Restrict);

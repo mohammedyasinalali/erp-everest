@@ -36,7 +36,13 @@ internal static class FileEndpoints
             var allowed = agentId is not null && (
                 // Receipts by who sent them, not the student's agent now: after a move each agent keeps their own.
                 await db.PaymentReceipts.AnyAsync(r => r.FileId == id && r.AgentId == agentId)
-                || await db.AgentDocuments.AnyAsync(d => d.FileId == id && d.AgentId == agentId));
+                || await db.AgentDocuments.AnyAsync(d => d.FileId == id && d.AgentId == agentId)
+                || await db.StudentFiles.AnyAsync(f => f.FileId == id && f.AgentId == agentId)
+                || await db.ApplicationFiles.AnyAsync(f => f.FileId == id && (
+                    f.AgentId == agentId
+                    || (f.AgentId == null
+                        && Applications.ApplicationViews.SharedWithAgent.Contains(f.Kind)
+                        && db.Applications.Any(a => a.Id == f.ApplicationId && a.AgentId == agentId)))));
 
             // 404 rather than 403, so agents can't probe which file ids exist.
             if (!allowed)

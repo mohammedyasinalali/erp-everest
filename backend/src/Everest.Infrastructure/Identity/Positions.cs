@@ -96,13 +96,33 @@ public static class Permissions
     /// <summary>Read the activity log (R10-03).</summary>
     public const string ViewAudit = "audit.view";
 
+    /// <summary>Move applications through their stages and upload the university's letters (R01-02).</summary>
+    public const string ProcessAdmissions = "admissions.process";
+
+    /// <summary>Change or cancel an application after registration (R01-04: the deputy, and the CEO).</summary>
+    public const string EditRegistered = "applications.edit_registered";
+
+    /// <summary>Change a passport already on file, after checking it by hand (R01-01).</summary>
+    public const string ChangePassport = "students.change_passport";
+
+    /// <summary>See who is responsible for a student found by passport (R01-01: only those allowed).</summary>
+    public const string SeeStudentOwner = "students.see_owner";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
-        [Positions.Ceo] = [ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit],
-        [Positions.Deputy] = [ManageUsers, CreateAgents, Export, ViewAudit],
-        [Positions.ArabMarketManager] = [CreateAgents, Export],
-        [Positions.IranianMarketManager] = [CreateAgents, Export],
-        [Positions.AdmissionsManager] = [CreateAgents, Export],
+        [Positions.Ceo] =
+        [
+            ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
+            ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
+        ],
+        [Positions.Deputy] =
+        [
+            ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
+        ],
+        [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner],
+        [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner],
+        [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner],
+        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
         [Positions.SalesManager] = [Export],
         [Positions.UniversityRelationsManager] = [Export],
     };

@@ -1,0 +1,451 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import {
+  useApplication,
+  useCancelApplication,
+  useMoveApplication,
+  useProgramSearch,
+  useSetVisa,
+  useUpdateApplication,
+} from '../../applications/api'
+import {
+  intakeTerms,
+  needsNote,
+  requiredFile,
+  visaStatuses,
+  type ApplicationDetail,
+  type ApplicationStage,
+  type IntakeTerm,
+  type VisaStatus,
+} from '../../applications/types'
+import { ApplicationFiles, ApplicationHistory, StagePill } from '../../applications/ui'
+import Dialog from '../../components/Dialog'
+import FileDrop from '../../components/FileDrop'
+import QueryState from '../../components/QueryState'
+import { ApiError } from '../../lib/api'
+import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
+import { formatDate, formatMoney, parseAmount } from '../../lib/format'
+import NotFoundPage from '../NotFoundPage'
+
+export default function ApplicationPage() {
+  const { id = '' } = useParams()
+  const application = useApplication(id)
+  if (application.error instanceof ApiError && application.error.status === 404) return <NotFoundPage />
+  return <QueryState query={application}>{(data) => <Detail detail={data} />}</QueryState>
+}
+
+function errorText(err: unknown, t: (key: string) => string): string {
+  if (!(err instanceof ApiError)) return t('common.saveError')
+  if (err.code === 'deputy_only') return t('applications.errors.deputyOnly')
+  if (err.code === 'admissions_only') return t('applications.errors.admissionsOnly')
+  if (err.code === 'open_application_exists') return t('applications.errors.openExists')
+  if (err.code === 'application_changed') return t('applications.errors.changed')
+  if (err.code === 'stage_not_allowed') return t('applications.errors.stageNotAllowed')
+  if (err.status === 400) return t('applications.errors.invalid')
+  return t('common.saveError')
+}
+
+function Detail({ detail: d }: { detail: ApplicationDetail }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const a = d.application
+  const [moving, setMoving] = useState<ApplicationStage | null>(null)
+  const [visaOpen, setVisaOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+
+  return (
+    <>
+      <nav className="crumbs" aria-label={t('common.breadcrumb')}>
+        <Link to="/applications">{t('applications.title')}</Link>
+        <span aria-hidden="true">›</span>
+        <span dir="ltr">{a.code}</span>
+      </nav>
+
+      <div className="page-head">
+        <div>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span dir="ltr">{a.code}</span>
+            <StagePill stage={a.stage} />
+          </h1>
+          <p style={{ display: 'flex', gap: '4px 18px', flexWrap: 'wrap', fontSize: 14 }}>
+            <span>
+              <Link to={`/students/${a.student.id}`}>{a.student.name}</Link> <small dir="ltr">{a.studentCode}</small>
+            </span>
+            {a.agent ? (
+              <span>
+                {t('students.viaAgent')} <Link to={`/agents/${a.agent.id}`}>{a.agent.name}</Link>
+              </span>
+            ) : (
+              <span className="pill muted">{t('students.direct')}</span>
+            )}
+          </p>
+        </div>
+        <div className="actions">
+          {d.canEdit && (
+            <button type="button" className="btn" onClick={() => setEditing(true)}>
+              {t('common.edit')}
+            </button>
+          )}
+          {d.canCancel && (
+            <button type="button" className="btn danger" onClick={() => setCancelling(true)}>
+              {t('applications.cancel.action')}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {a.stageNote && (a.stage === 'MissingPapers' || a.stage === 'Rejected' || a.stage === 'Cancelled') && (
+        <p className="notice" role="status">
+          {a.stageNote}
+        </p>
+      )}
+
+      <section className="card">
+        <dl className="app-facts">
+          <div>
+            <dt>{t('applications.cols.program')}</dt>
+            <dd>
+              <b>{a.university.name}</b> · {a.program.name}
+              <small className="muted">
+                {' '}
+                {[t(`programs.degrees.${a.degree}`), t(`programs.languages.${a.language}`), a.faculty].filter(Boolean).join(' · ')}
+              </small>
+            </dd>
+          </div>
+          <div>
+            <dt>{t('applications.cols.intake')}</dt>
+            <dd>{t('applications.intake', { term: t(`applications.terms.${a.intakeTerm}`), year: a.intakeYear })}</dd>
+          </div>
+          <div>
+            <dt>{t('applications.fee')}</dt>
+            <dd dir="ltr">{formatMoney(a.fee, lang)}</dd>
+          </div>
+          {a.offerExpiresOn && (
+            <div>
+              <dt>{t('applications.offerExpires')}</dt>
+              <dd>{formatDate(a.offerExpiresOn, lang, { withYear: true })}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{t('applications.visa.title')}</dt>
+            <dd>
+              {t(`applications.visa.${a.visaStatus}`)}
+              {d.visaNote && <small className="muted"> · {d.visaNote}</small>}{' '}
+              {d.canProcess ? (
+                <button type="button" className="link-btn" onClick={() => setVisaOpen(true)}>
+                  {t('common.edit')}
+                </button>
+              ) : null}
+            </dd>
+          </div>
+          {d.enrollmentId && (
+            <div>
+              <dt>{t('applications.registration')}</dt>
+              <dd>
+                <Link to={`/students/${a.student.id}`}>{t('applications.registered')}</Link>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
+      {d.nextStages.length > 0 && (
+        <section className="card" aria-labelledby="next-step">
+          <h2 id="next-step">{t('applications.nextStep')}</h2>
+          <div className="actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+            {d.nextStages.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`btn ${s === 'Rejected' ? 'danger' : s === 'MissingPapers' ? '' : 'primary'}`}
+                onClick={() => setMoving(s)}
+              >
+                {t(`applications.moveTo.${s}`)}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="grid-2">
+        <section className="card" aria-labelledby="app-files">
+          <h2 id="app-files">{t('applications.files')}</h2>
+          <ApplicationFiles files={d.files} />
+        </section>
+        <section className="card" aria-labelledby="app-history">
+          <h2 id="app-history">{t('applications.history')}</h2>
+          <ApplicationHistory history={d.history} everest={t('applications.system')} />
+        </section>
+      </div>
+
+      <MoveDialog detail={d} stage={moving} onClose={() => setMoving(null)} />
+      <VisaDialog detail={d} open={visaOpen} onClose={() => setVisaOpen(false)} />
+      <EditDialog detail={d} open={editing} onClose={() => setEditing(false)} />
+      <CancelDialog detail={d} open={cancelling} onClose={() => setCancelling(false)} />
+    </>
+  )
+}
+
+function MoveDialog({ detail, stage, onClose }: { detail: ApplicationDetail; stage: ApplicationStage | null; onClose: () => void }) {
+  const { t } = useTranslation()
+  const move = useMoveApplication(detail.application.id)
+  const [note, setNote] = useState('')
+  const [offerExpiresOn, setOfferExpiresOn] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [shown, setShown] = useState<ApplicationStage | null>(stage)
+
+  if (stage !== shown) {
+    setShown(stage)
+    setNote('')
+    setOfferExpiresOn('')
+    setFile(null)
+    setError(null)
+  }
+
+  const fileKind = stage ? requiredFile[stage] : undefined
+  const hasFile = fileKind ? detail.files.some((f) => f.kind === fileKind) : false
+
+  function submit() {
+    if (!stage) return
+    if (needsNote.includes(stage) && !note.trim()) return setError(t('applications.move.noteRequired'))
+    if (fileKind && !hasFile && !file) return setError(t('upload.errors.noFile'))
+    if (file && file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
+    if (file && !isAcceptedFile(file)) return setError(t('upload.errors.type'))
+    move.mutate({ stage, note, offerExpiresOn, file }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+  }
+
+  return (
+    <Dialog
+      open={stage !== null}
+      title={stage ? t(`applications.moveTo.${stage}`) : ''}
+      subtitle={stage === 'FinalAcceptance' ? t('applications.move.finalHint') : undefined}
+      submitLabel={t('common.save')}
+      submitting={move.isPending}
+      danger={stage === 'Rejected'}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      {fileKind && (
+        <div className="field">
+          <span>
+            {t(`applications.fileKinds.${fileKind}`)}
+            {hasFile && <small className="muted"> · {t('applications.move.fileOnFile')}</small>}
+          </span>
+          <FileDrop file={file} onChange={setFile} />
+        </div>
+      )}
+      {stage === 'PreliminaryAcceptance' && (
+        <label className="field">
+          <span>{t('applications.offerExpires')}</span>
+          <input type="date" value={offerExpiresOn} onChange={(e) => setOfferExpiresOn(e.target.value)} />
+        </label>
+      )}
+      <label className="field">
+        <span>{stage && needsNote.includes(stage) ? t(`applications.move.noteFor.${stage}`) : t('applications.move.note')}</span>
+        <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+    </Dialog>
+  )
+}
+
+function VisaDialog({ detail, open, onClose }: { detail: ApplicationDetail; open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const save = useSetVisa(detail.application.id)
+  const [status, setStatus] = useState<VisaStatus>(detail.application.visaStatus)
+  const [note, setNote] = useState(detail.visaNote ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setStatus(detail.application.visaStatus)
+      setNote(detail.visaNote ?? '')
+      setError(null)
+    }
+  }
+  return (
+    <Dialog
+      open={open}
+      title={t('applications.visa.title')}
+      subtitle={t('applications.visa.hint')}
+      submitLabel={t('common.save')}
+      submitting={save.isPending}
+      onSubmit={() =>
+        save.mutate({ status, note: note.trim() || null }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+      }
+      onClose={onClose}
+    >
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <label className="field">
+        <span>{t('applications.visa.status')}</span>
+        <select value={status} onChange={(e) => setStatus(e.target.value as VisaStatus)}>
+          {visaStatuses.map((v) => (
+            <option key={v} value={v}>
+              {t(`applications.visa.${v}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>{t('applications.move.note')}</span>
+        <input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+    </Dialog>
+  )
+}
+
+/** Before registration admissions correct it (the admissions manager is told); after, only the deputy or CEO. */
+function EditDialog({ detail, open, onClose }: { detail: ApplicationDetail; open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const a = detail.application
+  const update = useUpdateApplication(a.id)
+  const [programId, setProgramId] = useState(a.program.id)
+  const [term, setTerm] = useState<IntakeTerm>(a.intakeTerm)
+  const [year, setYear] = useState(a.intakeYear)
+  const [fee, setFee] = useState(String(a.fee.amount))
+  const [error, setError] = useState<string | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setProgramId(a.program.id)
+      setTerm(a.intakeTerm)
+      setYear(a.intakeYear)
+      setFee(String(a.fee.amount))
+      setError(null)
+    }
+  }
+
+  function submit() {
+    const amount = parseAmount(fee)
+    if (amount === null || amount <= 0) return setError(t('applications.new.badFee'))
+    update.mutate({ programId, intakeYear: year, intakeTerm: term, fee: amount }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title={t('applications.edit.title')}
+      subtitle={detail.enrollmentId ? t('applications.edit.afterRegistration') : t('applications.edit.beforeRegistration')}
+      submitLabel={t('common.save')}
+      submitting={update.isPending}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <ProgramField value={programId} current={`${a.university.name} · ${a.program.name}`} onChange={setProgramId} />
+      <div className="field-row">
+        <label className="field">
+          <span>{t('applications.new.term')}</span>
+          <select value={term} onChange={(e) => setTerm(e.target.value as IntakeTerm)}>
+            {intakeTerms.map((x) => (
+              <option key={x} value={x}>
+                {t(`applications.terms.${x}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('applications.new.year')}</span>
+          <input type="number" min={2000} max={2100} value={year} onChange={(e) => setYear(Number(e.target.value))} />
+        </label>
+      </div>
+      <label className="field">
+        <span>
+          {t('applications.fee')} ({a.fee.currency})
+        </span>
+        <input inputMode="decimal" dir="ltr" value={fee} onChange={(e) => setFee(e.target.value)} />
+      </label>
+    </Dialog>
+  )
+}
+
+/** Keep the program, or search for another (another university too). */
+function ProgramField({ value, current, onChange }: { value: string; current: string; onChange: (id: string) => void }) {
+  const { t } = useTranslation()
+  const [search, setSearch] = useState('')
+  const programs = useProgramSearchLazy(search)
+  return (
+    <div className="field">
+      <span>{t('applications.cols.program')}</span>
+      <input type="search" placeholder={t('applications.new.searchHint')} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('applications.cols.program')}>
+        <option value={value}>{current}</option>
+        {(programs.data?.items ?? [])
+          .filter((p) => p.id !== value)
+          .slice(0, 20)
+          .map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.university} · {p.name}
+            </option>
+          ))}
+      </select>
+    </div>
+  )
+}
+
+function useProgramSearchLazy(search: string) {
+  return useProgramSearch(search, search.trim().length > 1)
+}
+
+function CancelDialog({ detail, open, onClose }: { detail: ApplicationDetail; open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const cancel = useCancelApplication(detail.application.id)
+  const [reason, setReason] = useState('')
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setReason('')
+      setNotes('')
+      setError(null)
+    }
+  }
+  return (
+    <Dialog
+      open={open}
+      title={t('applications.cancel.title', { code: detail.application.code })}
+      subtitle={t('applications.cancel.hint')}
+      submitLabel={t('applications.cancel.action')}
+      danger
+      submitting={cancel.isPending}
+      onSubmit={() => {
+        if (!reason.trim()) return setError(t('applications.cancel.reasonRequired'))
+        cancel.mutate({ reason: reason.trim(), notes: notes.trim() || null }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+      }}
+      onClose={onClose}
+    >
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
+      <label className="field">
+        <span>{t('applications.cancel.reason')}</span>
+        <input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t('applications.cancel.notes')}</span>
+        <textarea rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </label>
+    </Dialog>
+  )
+}

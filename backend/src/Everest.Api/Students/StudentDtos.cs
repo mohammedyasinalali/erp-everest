@@ -19,6 +19,7 @@ public record NamedRef(Guid Id, string Name);
 
 public record StudentListItem(
     Guid Id,
+    string Code,
     string FullName,
     string? Nationality,
     string? Phone,
@@ -69,7 +70,14 @@ public record StudentProfile(
     string? Email,
     NamedRef? Agent,
     DateTimeOffset CreatedAt,
-    List<EnrollmentView> Enrollments);
+    List<EnrollmentView> Enrollments,
+    string Code,
+    string? PassportCountry,
+    DateOnly? BirthDate,
+    List<Everest.Api.Applications.StudentFileRow> Files,
+    List<Everest.Api.Applications.ApplicationRow> Applications,
+    /// <summary>The signed-in user may change a passport already on file.</summary>
+    bool CanChangePassport);
 
 public record SaveStudentRequest(
     [Required, MaxLength(200)] string FullName,
@@ -78,7 +86,10 @@ public record SaveStudentRequest(
     [MaxLength(40)] string? Phone,
     [EmailAddress, MaxLength(254)] string? Email,
     /// <summary>The agent who brought the student; null if they came directly.</summary>
-    Guid? AgentId);
+    Guid? AgentId,
+    /// <summary>The passport's issuing country, ISO two letters (SY, IR, TR…). Required with a passport number.</summary>
+    [MaxLength(2)] string? PassportCountry = null,
+    DateOnly? BirthDate = null);
 
 public record InstallmentInput(decimal Amount, Currency Currency, DateOnly DueOn);
 

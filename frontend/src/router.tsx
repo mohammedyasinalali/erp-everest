@@ -30,6 +30,8 @@ export const routes: RouteObject[] = [
           { path: 'programs', lazy: page(() => import('./pages/programs/ProgramsPage')) },
           { path: 'students', lazy: page(() => import('./pages/students/StudentsPage')) },
           { path: 'students/:id', lazy: page(() => import('./pages/students/StudentProfilePage')) },
+          { path: 'applications', lazy: page(() => import('./pages/applications/ApplicationsPage')) },
+          { path: 'applications/:id', lazy: page(() => import('./pages/applications/ApplicationPage')) },
           { path: 'agents', lazy: page(() => import('./pages/agents/AgentsPage')) },
           { path: 'agents/:id', lazy: page(() => import('./pages/agents/AgentProfilePage')) },
           { path: 'my-leave', lazy: page(() => import('./pages/employees/MyLeavePage')) },
@@ -59,6 +61,9 @@ export const routes: RouteObject[] = [
         element: <PortalLayout />,
         children: [
           { index: true, element: <PortalHomePage /> },
+          { path: 'students', lazy: page(() => import('./pages/portal/PortalStudentsPage')) },
+          { path: 'students/:id', lazy: page(() => import('./pages/portal/PortalStudentPage')) },
+          { path: 'applications/:id', lazy: page(() => import('./pages/portal/PortalApplicationPage')) },
           { path: 'installments', lazy: page(() => import('./pages/portal/PortalInstallmentsPage')) },
           { path: 'programs', lazy: page(() => import('./pages/portal/PortalProgramsPage')) },
           { path: 'documents', lazy: page(() => import('./pages/portal/PortalDocumentsPage')) },
