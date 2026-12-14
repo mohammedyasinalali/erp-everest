@@ -23,6 +23,48 @@ internal sealed class AgentConfiguration : IEntityTypeConfiguration<Agent>
         builder.HasIndex(a => a.Status);
         builder.HasIndex(a => a.FullName);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(a => a.LogoFileId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(a => a.Portfolio).HasConversion<string>().HasMaxLength(16);
+        builder.HasIndex(a => a.Portfolio);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.OwnerId);
+        builder.HasMany(a => a.Owners).WithOne().HasForeignKey(o => o.AgentId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(a => a.Owners).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class AgentOwnerPeriodConfiguration : IEntityTypeConfiguration<AgentOwnerPeriod>
+{
+    public void Configure(EntityTypeBuilder<AgentOwnerPeriod> builder)
+    {
+        builder.ToTable("agent_owner_periods", t => t.HasCheckConstraint(
+            "ck_agent_owner_periods_dates", "ended_at IS NULL OR ended_at >= started_at"));
+        builder.Property(o => o.Reason).HasMaxLength(1000);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.ApprovedById).OnDelete(DeleteBehavior.Restrict);
+
+        // One current owner per agent.
+        builder.HasIndex(o => o.AgentId).IsUnique().HasFilter("ended_at IS NULL").HasDatabaseName("ux_agent_owner_periods_current");
+        builder.HasIndex(o => o.OwnerId);
+    }
+}
+
+internal sealed class AgentTransferConfiguration : IEntityTypeConfiguration<AgentTransfer>
+{
+    public void Configure(EntityTypeBuilder<AgentTransfer> builder)
+    {
+        builder.ToTable("agent_transfers");
+        builder.Property(t => t.Reason).HasMaxLength(1000);
+        builder.Property(t => t.ReviewNote).HasMaxLength(1000);
+        builder.Property(t => t.Status).HasEnumAsString();
+        builder.HasOne(t => t.Agent).WithMany().HasForeignKey(t => t.AgentId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.FromOwnerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.ToOwnerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.RequestedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.ReviewedById).OnDelete(DeleteBehavior.Restrict);
+
+        // One open request per agent at a time.
+        builder.HasIndex(t => t.AgentId).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ux_agent_transfers_one_pending");
+        builder.Property<uint>("Version").IsRowVersion();
     }
 }
 

@@ -8,6 +8,8 @@ import type {
   AgentProfile,
   AgentReport,
   AgentsSummary,
+  AgentTransferRow,
+  OwnerOption,
   CommissionRow,
   InstallmentRow,
   SaveAgentRequest,
@@ -144,4 +146,49 @@ export function useUploadAgentDocument(id: string) {
 /** Link that opens a stored file (receipt, document) in a new tab. */
 export function fileUrl(fileId: string, download = false): string {
   return `/api/files/${fileId}${download ? '?download=true' : ''}`
+}
+
+// ---- Account owners and transfers (R03-04) ----
+
+/** Employees who can own an agent's account. */
+export function useOwnerOptions(enabled: boolean) {
+  return useQuery({
+    queryKey: ['agents', 'owners'],
+    queryFn: ({ signal }) => api.get<OwnerOption[]>('/agents/owners', { signal }),
+    enabled,
+    staleTime: 60_000,
+  })
+}
+
+export function useRequestTransfer(agentId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { toOwnerId: string; reason: string; appliesFromYear: number }) =>
+      api.post<AgentProfile>(`/agents/${agentId}/transfers`, body),
+    onSuccess: (profile) => {
+      client.setQueryData(agentKeys.detail(agentId), profile)
+      return client.invalidateQueries({ queryKey: agentKeys.all })
+    },
+  })
+}
+
+/** Transfers waiting for the deputy (or CEO). */
+export function usePendingTransfers(enabled: boolean) {
+  return useQuery({
+    queryKey: ['agents', 'transfers'],
+    queryFn: ({ signal }) => api.get<AgentTransferRow[]>('/agent-transfers', { signal }),
+    enabled,
+  })
+}
+
+export function useReviewTransfer(agentId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, approve, note }: { id: string; approve: boolean; note: string | null }) =>
+      api.post<AgentProfile>(`/agent-transfers/${id}/${approve ? 'approve' : 'reject'}`, { note }),
+    onSuccess: (profile) => {
+      client.setQueryData(agentKeys.detail(agentId), profile)
+      return client.invalidateQueries({ queryKey: agentKeys.all })
+    },
+  })
 }

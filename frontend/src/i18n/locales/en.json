@@ -294,7 +294,56 @@
     "location": "{{city}}, {{country}}",
     "login": "Login",
     "noLogin": "No login account",
-    "createLogin": "Create login"
+    "createLogin": "Create login",
+    "owner": {
+      "title": "Account owner",
+      "owner": "Owner",
+      "nobody": "No owner",
+      "me": "Me",
+      "portfolio": "Portfolio",
+      "noPortfolio": "No portfolio",
+      "portfolios": {
+        "Arab": "Arab market",
+        "Iranian": "Iranian market",
+        "Founder": "Founder's portfolio",
+        "none": "No portfolio"
+      },
+      "portfolioError": "You can't put the agent in that portfolio.",
+      "otherMarket": "The other market's agent: name and owner only.",
+      "transfer": "Transfer account",
+      "transferTitle": "Transfer {{name}}'s account",
+      "transferHint": "The deputy reviews the request. Until then the current owner stays.",
+      "transferNow": "You review transfers, so it takes effect at once.",
+      "send": "Send request",
+      "newOwner": "New owner",
+      "choose": "Choose…",
+      "pickOwner": "Choose the new owner.",
+      "reason": "Reason",
+      "reasonRequired": "Give a reason.",
+      "appliesFromLabel": "Split applies from",
+      "appliesFromHint": "Students whose first payment came before the transfer stay credited to the old owner.",
+      "appliesFrom": "split from {{year}}",
+      "pending": "Transfer from {{from}} to {{to}}, asked by {{name}} on {{date}}, waiting for review.",
+      "pendingTitle": "Account transfers waiting ({{count}})",
+      "fromTo": "from {{from}} to {{to}}",
+      "askedBy": "asked by {{name}}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "note": "Note (optional)",
+      "alreadyPending": "A transfer of this account is already waiting.",
+      "alreadyReviewed": "Someone already reviewed this request.",
+      "stale": "The owner changed since the request. A new one is needed.",
+      "history": "Owner history",
+      "period": "{{from}} – {{to}}",
+      "since": "since {{from}}",
+      "approvedBy": "approved by {{name}}",
+      "creditedTo": "profit credited to {{name}}",
+      "statuses": {
+        "Pending": "pending",
+        "Approved": "approved",
+        "Rejected": "rejected"
+      }
+    }
   },
   "receipts": {
     "explainer": "Tuition installments for this agent's students. The agent pays at the bank and uploads the receipt; you confirm or reject it.",
@@ -451,7 +500,8 @@
     "payTitle": "Pay due commissions",
     "payBody_one": "{{count}} commission will be marked as paid today, totalling {{total}}.",
     "payBody_other": "{{count}} commissions will be marked as paid today, totalling {{total}}.",
-    "payConfirm": "Confirm payment"
+    "payConfirm": "Confirm payment",
+    "AwaitingCertificate": "Awaiting student certificate"
   },
   "report": {
     "explainer": "The agent's activity since the start of the contract",
@@ -763,7 +813,9 @@
       "TaskReturned": "{{by}} sent back “{{title}}”: {{note}}",
       "ApplicationSubmitted": "New application {{code}} for {{student}} at {{university}}",
       "ApplicationStageChanged": "{{student}}’s application ({{code}}) is now “{{stage}}”",
-      "ApplicationChanged": "{{student}}’s application ({{code}}) was changed before registration"
+      "ApplicationChanged": "{{student}}’s application ({{code}}) was changed before registration",
+      "AgentTransferRequested": "Transfer of {{agent}} from {{from}} to {{to}} asked for",
+      "AgentTransferReviewed": "Transfer of {{agent}} to {{to}}: {{transferStatus}}"
     }
   },
   "settings": {

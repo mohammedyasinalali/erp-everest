@@ -48,6 +48,8 @@ export interface EnrollmentView {
   program: string | null
   enrolledOn: string
   commission: { amount: Money; status: CommissionStatus; paidOn: string | null; agent: NamedRef } | null
+  /** Whose book the profit counts in: the agent's account owner at the first confirmed payment. */
+  creditedTo?: string | null
   installments: StudentInstallment[]
   total: Money[]
   paid: Money[]

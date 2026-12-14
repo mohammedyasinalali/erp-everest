@@ -18,7 +18,7 @@ public class SearchTests(ApiFactory factory)
     [Fact]
     public async Task Finds_students_agents_programs_and_universities()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var tag = Guid.NewGuid().ToString("N")[..8];
         var agent = await staff.PostAsJsonAsync("/api/agents", new
         {
@@ -50,7 +50,7 @@ public class SearchTests(ApiFactory factory)
     [Fact]
     public async Task Short_queries_return_nothing_and_results_are_capped()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var empty = await SearchAsync(staff, " a ");
         Assert.Empty(empty.Students);
         Assert.Empty(empty.Agents);
@@ -78,7 +78,7 @@ public class SearchTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
         Assert.Equal($"Employee {tag}", Assert.Single((await SearchAsync(admin, tag)).Employees!).Title);
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         Assert.Null((await SearchAsync(staff, tag)).Employees);
 
         using var agentJson = JsonDocument.Parse(await (await admin.PostAsJsonAsync("/api/agents", new
@@ -104,7 +104,7 @@ public class SearchTests(ApiFactory factory)
         Assert.Equal(before.ReceiptsToReview + 1, after.ReceiptsToReview);
         Assert.True(after.StudentsMissingReceipts >= before.StudentsMissingReceipts + 2);
 
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         Assert.Null((await staff.GetFromJsonAsync<NavCounts>("/api/nav/counts", ProgramsTests.Json))!.LeaveRequests);
     }
 }

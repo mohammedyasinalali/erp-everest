@@ -16,7 +16,15 @@ export const admin: CurrentUser = {
   preferredLanguage: 'ar',
   mustChangePassword: false,
   position: 'Ceo',
-  permissions: ['users.manage', 'users.manage_managers', 'agents.create', 'data.export', 'audit.view'],
+  permissions: [
+    'users.manage',
+    'users.manage_managers',
+    'agents.create',
+    'agents.transfer',
+    'agents.approve_transfer',
+    'data.export',
+    'audit.view',
+  ],
   twoFactorEnabled: true,
 }
 

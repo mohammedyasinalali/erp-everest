@@ -53,6 +53,8 @@ public static class DemoDataSeeder
         // ── Ahmad: the agent shown in detail in the mockups ──────────────────────────
         var ahmad = new Agent("أحمد العلي", "تركيا", "إسطنبول", "+90 532 000 12 34", "ahmad@example.com");
         ahmad.SetContract(new DateOnly(2026, 7, 12), new DateOnly(2027, 6, 30));
+        ahmad.SetPortfolio(AgentPortfolio.Arab);
+        ahmad.SetFirstOwner(reviewer, reviewer, UploadedAt.AddDays(-150));
         db.Agents.Add(ahmad);
 
         var omar = Enroll(db, new Student("عمر الشامي", ahmad), bahcesehir, new DateOnly(2026, 11, 2));
@@ -96,6 +98,7 @@ public static class DemoDataSeeder
         nourStudent.SetCommission(new Money(980, Currency.EUR));
 
         var murat = AddAgent(db, "مراد يلماز", "تركيا", "أنقرة", "+90 312 000 00 22");
+        murat.SetPortfolio(AgentPortfolio.Iranian);
         // Contract ending soon, so the dashboard's "contracts ending" reminder has something to show.
         murat.SetContract(new DateOnly(2025, 12, 1), services.GetRequiredService<Everest.Api.Common.CompanyClock>().Today.AddDays(14));
         var muratStudent = Enroll(db, new Student("Mehmet Kaya", murat), ozyegin, new DateOnly(2026, 10, 1));

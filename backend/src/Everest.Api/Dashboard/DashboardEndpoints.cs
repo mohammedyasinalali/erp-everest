@@ -74,8 +74,10 @@ internal static class DashboardEndpoints
         var contractLimit = today.AddDays(ContractWarningDays);
 
         // ── Agents ────────────────────────────────────────────────────────────
-        var activeAgents = await db.Agents.CountAsync(a => a.Status == AgentStatus.Active);
-        var overdueByAgent = await db.Installments
+        // A market manager sees their own market only (R03-02).
+        var scope = MarketScope.For(http.User);
+        var activeAgents = await scope.Agents(db.Agents).CountAsync(a => a.Status == AgentStatus.Active);
+        var overdueByAgent = await scope.Installments(db.Installments)
             .Where(i => i.Enrollment.Student.AgentId != null)
             .Where(missing)
             .GroupBy(i => i.Enrollment.Student.AgentId!.Value)
@@ -83,7 +85,7 @@ internal static class DashboardEndpoints
             .ToListAsync();
 
         // ── Receipts and commissions waiting ──────────────────────────────────
-        var toReview = await db.PaymentReceipts
+        var toReview = await scope.Receipts(db.PaymentReceipts)
             .Where(r => r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null)
             .OrderByDescending(r => r.SubmittedAt)
             .Select(r => new
@@ -93,7 +95,7 @@ internal static class DashboardEndpoints
                 r.SubmittedAt,
             })
             .ToListAsync();
-        var due = await db.Commissions.Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
+        var due = await scope.Commissions(db.Commissions).Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
 
         // ── Documents / contracts ─────────────────────────────────────────────
         var visible = db.DocumentIndex
@@ -106,7 +108,7 @@ internal static class DashboardEndpoints
             .InState(DocumentState.EndingSoon, today)
             .MostUrgentFirst(today)
             .ToListAsync();
-        var endingContracts = await db.Agents
+        var endingContracts = await scope.Agents(db.Agents)
             .Where(a => a.Status == AgentStatus.Active && a.ContractEndsOn != null
                         && a.ContractEndsOn >= today && a.ContractEndsOn <= contractLimit)
             .OrderBy(a => a.ContractEndsOn)

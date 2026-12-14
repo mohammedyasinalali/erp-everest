@@ -272,7 +272,56 @@
     "location": "{{city}}, {{country}}",
     "login": "Giriş hesabı",
     "noLogin": "Giriş hesabı yok",
-    "createLogin": "Giriş hesabı oluştur"
+    "createLogin": "Giriş hesabı oluştur",
+    "owner": {
+      "title": "Hesap sorumlusu",
+      "owner": "Sorumlu",
+      "nobody": "Sorumlu yok",
+      "me": "Ben",
+      "portfolio": "Portföy",
+      "noPortfolio": "Portföy yok",
+      "portfolios": {
+        "Arab": "Arap pazarı",
+        "Iranian": "İran pazarı",
+        "Founder": "Kurucu portföyü",
+        "none": "Portföy yok"
+      },
+      "portfolioError": "Acenteyi o portföye koyamazsınız.",
+      "otherMarket": "Diğer pazarın acentesi: yalnızca ad ve sorumlu.",
+      "transfer": "Hesabı devret",
+      "transferTitle": "{{name}} hesabını devret",
+      "transferHint": "Talebi yardımcı inceler. O zamana kadar mevcut sorumlu kalır.",
+      "transferNow": "Devirleri siz incelediğiniz için hemen geçerli olur.",
+      "send": "Talebi gönder",
+      "newOwner": "Yeni sorumlu",
+      "choose": "Seçin…",
+      "pickOwner": "Yeni sorumluyu seçin.",
+      "reason": "Neden",
+      "reasonRequired": "Bir neden yazın.",
+      "appliesFromLabel": "Dağılımın geçerli olduğu yıl",
+      "appliesFromHint": "İlk ödemesi devirden önce gelen öğrenciler eski sorumluda kalır.",
+      "appliesFrom": "{{year}} itibarıyla dağılım",
+      "pending": "{{from}} → {{to}} devri, {{name}} tarafından {{date}} tarihinde istendi, onay bekliyor.",
+      "pendingTitle": "Bekleyen hesap devirleri ({{count}})",
+      "fromTo": "{{from}} → {{to}}",
+      "askedBy": "isteyen: {{name}}",
+      "approve": "Onayla",
+      "reject": "Reddet",
+      "note": "Not (isteğe bağlı)",
+      "alreadyPending": "Bu hesap için bekleyen bir devir var.",
+      "alreadyReviewed": "Bu talep zaten incelendi.",
+      "stale": "Talepten beri sorumlu değişti. Yeni talep gerekli.",
+      "history": "Sorumlu geçmişi",
+      "period": "{{from}} – {{to}}",
+      "since": "{{from}} tarihinden beri",
+      "approvedBy": "onaylayan: {{name}}",
+      "creditedTo": "kâr {{name}} hesabına",
+      "statuses": {
+        "Pending": "bekliyor",
+        "Approved": "onaylandı",
+        "Rejected": "reddedildi"
+      }
+    }
   },
   "receipts": {
     "explainer": "Acentenin öğrencilerinin üniversite taksitleri. Acente bankadan öder ve dekontu yükler; siz onaylar veya reddedersiniz.",
@@ -427,7 +476,8 @@
     "Paid": "Ödendi",
     "payTitle": "Ödenecek komisyonları öde",
     "payBody": "{{count}} komisyon bugün ödendi olarak işaretlenecek, toplam {{total}}.",
-    "payConfirm": "Ödemeyi onayla"
+    "payConfirm": "Ödemeyi onayla",
+    "AwaitingCertificate": "Öğrenci belgesi bekleniyor"
   },
   "report": {
     "explainer": "Sözleşme başından beri acentenin faaliyeti",
@@ -726,7 +776,9 @@
       "TaskReturned": "{{by}} “{{title}}” görevini geri gönderdi: {{note}}",
       "ApplicationSubmitted": "{{university}} için {{student}} adına yeni başvuru {{code}}",
       "ApplicationStageChanged": "{{student}} başvurusu ({{code}}) artık “{{stage}}”",
-      "ApplicationChanged": "{{student}} başvurusu ({{code}}) kayıttan önce değiştirildi"
+      "ApplicationChanged": "{{student}} başvurusu ({{code}}) kayıttan önce değiştirildi",
+      "AgentTransferRequested": "{{agent}} hesabının {{from}} → {{to}} devri istendi",
+      "AgentTransferReviewed": "{{agent}} hesabının {{to}} devri: {{transferStatus}}"
     }
   },
   "settings": {

@@ -46,6 +46,8 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
                       <td>
                         {c.status === 'Due' ? (
                           <span className="pill warn">{t('commissions.Due')}</span>
+                        ) : c.status === 'AwaitingCertificate' ? (
+                          <span className="pill muted">{t('commissions.AwaitingCertificate')}</span>
                         ) : (
                           <span className="pill ok" title={c.paidOn ? formatDate(c.paidOn, lang, { withYear: true }) : undefined}>
                             {t('commissions.Paid')}

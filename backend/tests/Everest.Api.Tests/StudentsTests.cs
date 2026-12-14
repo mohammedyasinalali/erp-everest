@@ -100,7 +100,7 @@ public class StudentsTests(ApiFactory factory)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/students")).StatusCode);
 
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var agentId = await AgentAsync(staff);
         var agent = await factory.NewUserAsync("Agent", agentId);
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.GetAsync("/api/students")).StatusCode);
@@ -111,7 +111,7 @@ public class StudentsTests(ApiFactory factory)
     [Fact]
     public async Task Enrollment_with_a_plan_shows_on_the_profile_and_in_the_agent_portal()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var agentId = await AgentAsync(staff);
         var university = await UniversityAsync(staff);
         var student = await StudentAsync(staff, agentId);
@@ -156,7 +156,7 @@ public class StudentsTests(ApiFactory factory)
     [Fact]
     public async Task Direct_students_have_no_commission()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var university = await UniversityAsync(staff);
         var student = await StudentAsync(staff);
 
@@ -176,7 +176,7 @@ public class StudentsTests(ApiFactory factory)
     [Fact]
     public async Task Installments_can_be_added_changed_and_removed_until_paid()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var university = await UniversityAsync(staff);
         var student = await StudentAsync(staff);
         var enrollment = await ReadAsync<EnrollmentView>(await EnrollAsync(staff, student.Id, university.Id), HttpStatusCode.Created);
@@ -234,7 +234,7 @@ public class StudentsTests(ApiFactory factory)
     [Fact]
     public async Task Staff_payment_for_an_agents_student_tells_the_agent()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var agentId = await AgentAsync(staff);
         var university = await UniversityAsync(staff);
         var agent = await factory.NewUserAsync("Agent", agentId);
@@ -252,7 +252,7 @@ public class StudentsTests(ApiFactory factory)
     [Fact]
     public async Task Commission_can_be_changed_and_cleared_until_paid()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var agentId = await AgentAsync(staff);
         var university = await UniversityAsync(staff);
         var student = await StudentAsync(staff, agentId);
@@ -279,7 +279,7 @@ public class StudentsTests(ApiFactory factory)
     [Fact]
     public async Task Student_details_agent_and_enrollment_can_be_edited_and_removed()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var agentId = await AgentAsync(staff);
         var university = await UniversityAsync(staff);
         var other = await UniversityAsync(staff);
@@ -318,7 +318,7 @@ public class StudentsTests(ApiFactory factory)
     [Fact]
     public async Task University_names_are_unique()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var university = await UniversityAsync(staff);
 
         var duplicate = await staff.PostAsJsonAsync("/api/universities", new { name = university.Name, country = "Turkey" });

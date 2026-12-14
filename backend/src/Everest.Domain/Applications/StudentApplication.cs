@@ -236,6 +236,12 @@ public class StudentApplication : Entity
         Stage = stage;
         StageNote = note;
         StageChangedAt = now;
+
+        // The student certificate is what makes the agent's commission owed.
+        if (stage == ApplicationStage.Completed)
+        {
+            Enrollment?.Commission?.BecomeDue();
+        }
     }
 
     private void SetProgram(UniversityProgram program, int intakeYear, IntakeTerm intakeTerm, Money fee)

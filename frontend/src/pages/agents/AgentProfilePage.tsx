@@ -12,6 +12,7 @@ import { ApiError } from '../../lib/api'
 import { formatDate, formatMoneyList } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
 import AgentFormDialog from './AgentFormDialog'
+import AgentOwnerCard from './AgentOwnerCard'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 import CommissionsTab from './tabs/CommissionsTab'
 import DocumentsTab from './tabs/DocumentsTab'
@@ -182,6 +183,8 @@ function Profile({ agent }: { agent: AgentProfile }) {
           }
         />
       </div>
+
+      <AgentOwnerCard agent={agent} />
 
       <section className="card">
         <div className="tabs" role="tablist">

@@ -35,7 +35,7 @@ export const managerPositions: Position[] = [
   'UniversityRelationsManager',
 ]
 
-export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'data.export' | 'audit.view'
+export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'data.export' | 'audit.view' | 'agents.transfer' | 'agents.approve_transfer'
 
 export interface CurrentUser {
   id: string

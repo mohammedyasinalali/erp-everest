@@ -1,3 +1,4 @@
+using Everest.Api.Agents;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
@@ -24,11 +25,13 @@ internal static class ApplicationEndpoints
 
     public static void MapApplicationEndpoints(this IEndpointRouteBuilder api)
     {
-        var students = api.MapGroup("/students").WithTags("Applications").RequireAuthorization(Policies.Staff);
+        var students = api.MapGroup("/students").WithTags("Applications").RequireAuthorization(Policies.Staff)
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfStudent));
         students.MapPost("/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
         students.MapPost("/{id:guid}/applications", CreateAsync);
 
-        var applications = api.MapGroup("/applications").WithTags("Applications").RequireAuthorization(Policies.Staff);
+        var applications = api.MapGroup("/applications").WithTags("Applications").RequireAuthorization(Policies.Staff)
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfApplication));
         applications.MapGet("/", ListAsync);
         applications.MapGet("/{id:guid}", GetAsync).AuditView("Application");
         applications.MapPut("/{id:guid}", UpdateAsync);
@@ -80,10 +83,10 @@ internal static class ApplicationEndpoints
     /// Search by application code, student code, name or passport.
     /// </summary>
     private static async Task<Ok<ApplicationsPage>> ListAsync(
-        EverestDbContext db, ApplicationStage? stage = null, string? search = null, Guid? agentId = null, int page = 1)
+        HttpContext http, EverestDbContext db, ApplicationStage? stage = null, string? search = null, Guid? agentId = null, int page = 1)
     {
         page = Math.Clamp(page, 1, 10_000);
-        var query = db.Applications.AsNoTracking().AsQueryable();
+        var query = MarketScope.For(http.User).Applications(db.Applications.AsNoTracking(), db);
         if (agentId is { } agent)
         {
             query = query.Where(a => a.AgentId == agent);

@@ -58,6 +58,8 @@ export default function PortalCommissionsPage() {
                           <td>
                             {row.status === 'Due' ? (
                               <span className="pill warn">{t('commissions.Due')}</span>
+                            ) : row.status === 'AwaitingCertificate' ? (
+                              <span className="pill muted">{t('commissions.AwaitingCertificate')}</span>
                             ) : (
                               <span className="pill ok">{t('portal.commissions.paidPill')}</span>
                             )}

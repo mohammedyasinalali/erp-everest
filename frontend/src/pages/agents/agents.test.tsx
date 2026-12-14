@@ -14,6 +14,9 @@ const ahmad: AgentListItem = {
   missingReceipts: 2,
   pendingReview: 1,
   commissionsDue: [{ amount: 1150, currency: 'USD' }],
+  portfolio: 'Arab',
+  owner: { id: 'owner-1', name: 'سمر المسؤولة' },
+  limited: false,
 }
 
 const khaled: AgentListItem = {
@@ -57,6 +60,22 @@ const profile: AgentProfile = {
   installmentCount: 3,
   documentCount: 1,
   commissionCount: 2,
+  portfolio: 'Arab',
+  owner: { id: 'owner-1', name: 'سمر المسؤولة' },
+  owners: [
+    {
+      owner: { id: 'owner-1', name: 'سمر المسؤولة' },
+      startedAt: '2026-07-12T09:00:00Z',
+      endedAt: null,
+      reason: null,
+      appliesFromYear: 2026,
+      approvedBy: null,
+    },
+  ],
+  pendingTransfer: null,
+  canTransfer: false,
+  canApproveTransfer: false,
+  canChangePortfolio: true,
 }
 
 const file = { id: 'f1', fileName: 'decont.pdf', contentType: 'application/pdf', sizeBytes: 100 }

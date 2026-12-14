@@ -41,4 +41,6 @@ public enum NotificationType
     ApplicationSubmitted,
     ApplicationStageChanged,
     ApplicationChanged,
+    AgentTransferRequested,
+    AgentTransferReviewed,
 }

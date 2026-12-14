@@ -7,4 +7,7 @@ public enum CommissionStatus
 
     /// <summary>مدفوعة — paid out to the agent.</summary>
     Paid,
+
+    /// <summary>بانتظار وثيقة الطالب — set, but not owed until the student certificate is uploaded.</summary>
+    AwaitingCertificate,
 }

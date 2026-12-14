@@ -25,6 +25,7 @@ internal static class StudentViews
             .Where(e => e.StudentId == s.Id)
             .OrderByDescending(e => e.EnrolledOn)
             .ToListAsync();
+        var credited = await Agents.AgentEndpoints.OwnerNamesAsync(db, enrollments.Select(e => e.CreditedOwnerId));
 
         return new StudentProfile(
             s.Id,
@@ -35,7 +36,10 @@ internal static class StudentViews
             s.Email,
             s.Agent is { } agent ? new NamedRef(agent.Id, agent.FullName) : null,
             s.CreatedAt,
-            enrollments.Select(e => ToView(e, today)).ToList(),
+            enrollments.Select(e => ToView(e, today) with
+            {
+                CreditedTo = e.CreditedOwnerId is { } o ? credited.GetValueOrDefault(o) : null,
+            }).ToList(),
             s.Code,
             s.PassportCountry,
             s.BirthDate,

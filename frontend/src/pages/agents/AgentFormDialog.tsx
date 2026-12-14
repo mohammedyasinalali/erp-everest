@@ -1,8 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { agentKeys, useSaveAgent } from '../../agents/api'
-import type { AgentProfile, SaveAgentRequest } from '../../agents/types'
+import { agentKeys, useOwnerOptions, useSaveAgent } from '../../agents/api'
+import { portfolios, type AgentPortfolio, type AgentProfile, type SaveAgentRequest } from '../../agents/types'
+import { can } from '../../auth/types'
+import { marketOf } from '../../agents/markets'
+import { useAuth } from '../../auth/context'
 import Dialog from '../../components/Dialog'
 import LogoField from '../../components/LogoField'
 import { saveLogo, type LogoChange } from '../../lib/logos'
@@ -10,6 +13,8 @@ import { ApiError } from '../../lib/api'
 
 function emptyForm(agent?: AgentProfile): Record<keyof SaveAgentRequest, string> {
   return {
+    portfolio: agent?.portfolio ?? '',
+    ownerId: '',
     fullName: agent?.fullName ?? '',
     country: agent?.country ?? '',
     city: agent?.city ?? '',
@@ -41,6 +46,13 @@ export default function AgentFormDialog({
   const [logo, setLogo] = useState<LogoChange>({ kind: 'keep' })
   const [savingLogo, setSavingLogo] = useState(false)
   const client = useQueryClient()
+  const user = useAuth().state.user
+  const market = marketOf(user?.position)
+  const reviewer = can(user, 'agents.approve_transfer')
+  // Adding: market managers add to their own market; others pick (the founder's is the CEO's and deputy's).
+  // Editing: only the CEO and deputy move an agent to another portfolio.
+  const pickPortfolio = agent ? agent.canChangePortfolio : market === null
+  const owners = useOwnerOptions(open && !agent)
 
   // Reset the form each time the dialog opens.
   if (open !== wasOpen) {
@@ -71,6 +83,8 @@ export default function AgentFormDialog({
         contractStartsOn: orNull(form.contractStartsOn),
         contractEndsOn: orNull(form.contractEndsOn),
         notes: orNull(form.notes),
+        portfolio: pickPortfolio ? ((form.portfolio || null) as AgentPortfolio | null) : undefined,
+        ownerId: agent ? undefined : form.ownerId || null,
       },
       {
         // The logo needs the agent's id, so it's saved once the agent is.
@@ -87,7 +101,13 @@ export default function AgentFormDialog({
           }
         },
         onError: (err) =>
-          setError(err instanceof ApiError && err.status === 400 ? t('agents.form.invalid') : t('common.saveError')),
+          setError(
+            err instanceof ApiError && err.errors.portfolio
+              ? t('agents.owner.portfolioError')
+              : err instanceof ApiError && err.status === 400
+                ? t('agents.form.invalid')
+                : t('common.saveError'),
+          ),
       },
     )
   }
@@ -139,6 +159,43 @@ export default function AgentFormDialog({
           <span>{t('agents.form.contractEndsOn')}</span>
           <input type="date" value={form.contractEndsOn} onChange={set('contractEndsOn')} />
         </label>
+      </div>
+      <div className="field-row">
+        {pickPortfolio ? (
+          <label className="field">
+            <span>{t('agents.owner.portfolio')}</span>
+            <select value={form.portfolio} onChange={set('portfolio')}>
+              <option value="">{t('agents.owner.noPortfolio')}</option>
+              {portfolios
+                .filter((p) => p !== 'Founder' || reviewer)
+                .map((p) => (
+                  <option key={p} value={p}>
+                    {t(`agents.owner.portfolios.${p}`)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        ) : (
+          <div className="field">
+            <span>{t('agents.owner.portfolio')}</span>
+            <p className="muted">{t(`agents.owner.portfolios.${agent?.portfolio ?? market ?? 'none'}`)}</p>
+          </div>
+        )}
+        {!agent && (
+          <label className="field">
+            <span>{t('agents.owner.owner')}</span>
+            <select value={form.ownerId} onChange={set('ownerId')}>
+              <option value="">{t('agents.owner.me')}</option>
+              {(owners.data ?? [])
+                .filter((o) => o.id !== user?.id)
+                .map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
       </div>
       <LogoField currentUrl={agent?.hasLogo ? `/api/agents/${agent.id}/logo` : null} change={logo} onChange={setLogo} />
       <label className="field">

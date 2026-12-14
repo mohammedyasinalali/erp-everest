@@ -27,7 +27,8 @@ internal static class AgentTabEndpoints
         agents.MapPost("/{id:guid}/commissions/pay-due", PayDueCommissionsAsync);
         agents.MapGet("/{id:guid}/report", ReportAsync).AuditView("Agent", AuditActions.Download);
 
-        var receipts = api.MapGroup("/receipts").WithTags("Receipts").RequireAuthorization(Policies.Staff);
+        var receipts = api.MapGroup("/receipts").WithTags("Receipts").RequireAuthorization(Policies.Staff)
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfReceipt));
         receipts.MapPost("/{id:guid}/confirm", ConfirmReceiptAsync);
         receipts.MapPost("/{id:guid}/reject", RejectReceiptAsync);
     }
@@ -148,6 +149,12 @@ internal static class AgentTabEndpoints
         catch (DomainException ex)
         {
             return TypedResults.Problem(title: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (receipt.Status == ReceiptStatus.Confirmed)
+        {
+            var enrollment = await db.Installments.Where(i => i.Id == receipt.InstallmentId).Select(i => i.Enrollment).SingleAsync();
+            await db.CreditFirstPaymentAsync(enrollment, clock.Now);
         }
 
         try

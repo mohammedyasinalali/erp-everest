@@ -99,7 +99,7 @@ public class ApplicationsTests(ApiFactory factory)
     [Fact]
     public async Task Same_passport_from_same_country_is_one_student_and_owner_is_shown_only_to_those_allowed()
     {
-        var manager = await factory.NewMarketManagerAsync();
+        var manager = await factory.NewAgentsStaffAsync();
         var employee = await factory.NewUserAsync("Staff", position: "Employee");
         var agentId = await AgentAsync(manager);
         var passport = Passport();

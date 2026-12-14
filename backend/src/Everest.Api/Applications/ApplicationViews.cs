@@ -58,7 +58,7 @@ internal static class ApplicationViews
 
     public static Task<StudentApplication?> LoadAsync(EverestDbContext db, Guid id) =>
         db.Applications.WithParts()
-            .Include(a => a.Enrollment)
+            .Include(a => a.Enrollment).ThenInclude(e => e!.Commission)
             .Include(a => a.History)
             .Include(a => a.Files).ThenInclude(f => f.File)
             .AsSplitQuery()

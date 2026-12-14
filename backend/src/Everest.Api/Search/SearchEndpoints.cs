@@ -47,13 +47,14 @@ internal static class SearchEndpoints
         }
 
         var p = StudentViews.LikePattern(text);
-        var students = await db.Students.AsNoTracking()
+        var scope = MarketScope.For(http.User);
+        var students = await scope.Students(db.Students.AsNoTracking())
             .Where(s => EF.Functions.ILike(s.FullName, p) || EF.Functions.ILike(s.PassportNumber!, p)
                         || EF.Functions.ILike(s.Phone!, p) || EF.Functions.ILike(s.Email!, p))
             .OrderBy(s => s.FullName).Take(PerGroup)
             .Select(s => new SearchHit(s.Id, s.FullName, s.Agent == null ? null : s.Agent.FullName, null, null))
             .ToListAsync();
-        var agents = await db.Agents.AsNoTracking()
+        var agents = await scope.Agents(db.Agents.AsNoTracking())
             .Where(a => EF.Functions.ILike(a.FullName, p) || EF.Functions.ILike(a.Phone, p)
                         || EF.Functions.ILike(a.City, p) || EF.Functions.ILike(a.Email!, p))
             .OrderBy(a => a.FullName).Take(PerGroup)
@@ -90,9 +91,10 @@ internal static class SearchEndpoints
         var myTasks = await db.Tasks.CountAsync(t =>
             (t.AssigneeId == me && t.Status == Domain.Tasks.WorkTaskStatus.Open)
             || (t.CreatedById == me && t.Status == Domain.Tasks.WorkTaskStatus.AwaitingApproval));
+        var installments = MarketScope.For(http.User).Installments(db.Installments);
         return TypedResults.Ok(new NavCounts(
-            await db.PaymentReceipts.CountAsync(r => r.Status == ReceiptStatus.Pending),
-            await db.Installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
+            await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending),
+            await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
             http.User.IsInRole(Roles.Admin) ? await db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.Pending) : null,
             myTasks));
     }
