@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 
@@ -32,6 +33,7 @@ internal static class AuthSetup
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<EverestDbContext>()
             .AddClaimsPrincipalFactory<EverestClaimsFactory>()
+            .AddTokenProvider<AuthenticatorTokenProvider<ApplicationUser>>(TokenOptions.DefaultAuthenticatorProvider)
             .AddSignInManager();
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
@@ -61,6 +63,20 @@ internal static class AuthSetup
             };
         });
 
+        // Between the password and the authenticator code: who passed the first step, for 5 minutes.
+        services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, options =>
+        {
+            options.Cookie.Name = "everest.2fa";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+            options.SlidingExpiration = false;
+        });
+        services.AddSingleton<TwoFactorRules>();
+
         // Deactivating a user (or suspending an agent) rotates their security stamp;
         // existing cookies stop working within this interval.
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
@@ -75,6 +91,12 @@ internal static class AuthSetup
             .AddPolicy(Policies.Hr, p => p.AddRequirements(new HrRequirement()))
             // Every endpoint needs a signed-in user unless it opts out with AllowAnonymous.
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+        var authorization = services.AddAuthorizationBuilder();
+        foreach (var permission in Policies.AllPermissions)
+        {
+            authorization.AddPolicy(Policies.For(permission), p => p.RequireAssertion(c => c.User.Can(permission)));
+        }
 
         var loginsPerMinute = configuration.GetValue("Auth:LoginAttemptsPerMinutePerIp", 10);
         services.AddScoped<IAuthorizationHandler, HrHandler>();

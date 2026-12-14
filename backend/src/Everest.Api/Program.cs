@@ -1,4 +1,5 @@
 using Everest.Api.Agents;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Calendar;
 using Everest.Api.Common;
@@ -15,6 +16,7 @@ using Everest.Api.Students;
 using Everest.Api.Tasks;
 using Everest.Api.Users;
 using Everest.Infrastructure;
+using Everest.Infrastructure.Audit;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
@@ -32,6 +34,9 @@ builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CompanyClock>();
 builder.Services.AddScoped<Notifier>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditActorAccessor, HttpAuditActorAccessor>();
+builder.Services.AddScoped<AuditLog>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.ConfigureHttpJsonOptions(o => InputChecks.Json(o.SerializerOptions));
 builder.Services.AddProblemDetails();
@@ -81,6 +86,7 @@ api.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check 
 
 api.MapAuthEndpoints();
 api.MapUserEndpoints();
+api.MapAuditEndpoints();
 api.MapAgentEndpoints().MapAgentTabEndpoints(api);
 api.MapFileEndpoints();
 api.MapDocumentEndpoints();

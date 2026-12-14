@@ -15,11 +15,31 @@ export const admin: CurrentUser = {
   agentId: null,
   preferredLanguage: 'ar',
   mustChangePassword: false,
+  position: 'Ceo',
+  permissions: ['users.manage', 'users.manage_managers', 'agents.create', 'data.export', 'audit.view'],
+  twoFactorEnabled: true,
 }
 
-export const staff: CurrentUser = { ...admin, id: '2', fullName: 'سارة', role: 'Staff' }
+export const staff: CurrentUser = {
+  ...admin,
+  id: '2',
+  fullName: 'سارة',
+  role: 'Staff',
+  position: 'AdmissionsOfficer',
+  permissions: [],
+  twoFactorEnabled: false,
+}
 
-export const agent: CurrentUser = { ...admin, id: '3', fullName: 'أحمد العلي', role: 'Agent', agentId: 'a1' }
+export const agent: CurrentUser = {
+  ...admin,
+  id: '3',
+  fullName: 'أحمد العلي',
+  role: 'Agent',
+  agentId: 'a1',
+  position: null,
+  permissions: [],
+  twoFactorEnabled: false,
+}
 
 export const portalSummary = {
   fullName: 'أحمد العلي',

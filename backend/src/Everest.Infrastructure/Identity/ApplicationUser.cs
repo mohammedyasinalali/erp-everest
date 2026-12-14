@@ -19,6 +19,9 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public Agent? Agent { get; set; }
 
+    /// <summary>One of <see cref="Positions"/> for company accounts; null for agent accounts.</summary>
+    public string? Position { get; set; }
+
     /// <summary>Deactivated users cannot sign in. Accounts are never deleted, to keep history intact.</summary>
     public bool IsActive { get; set; } = true;
 

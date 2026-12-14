@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Role } from '../../auth/types'
+import { useAuth } from '../../auth/context'
+import { can, managerPositions, positions, type Position } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import { ApiError } from '../../lib/api'
 import { generatePassword, passwordProblems } from '../../lib/password'
 import { useAvailableAgents, useCreateUser, useUpdateUser, type Language, type UserRow } from '../../users/api'
 
-const roles: Role[] = ['Staff', 'Admin', 'Agent']
+/** A company position, or an agent account. */
+type Kind = Position | 'Agent'
 const languages: Language[] = ['ar', 'en', 'tr']
 
 /** Add a user (with a generated temporary password) or edit one when `user` is given. */
@@ -26,18 +28,22 @@ export default function UserFormDialog({
   onCreated?: (email: string, password: string) => void
 }) {
   const { t } = useTranslation()
+  const { state } = useAuth()
+  // Manager and management accounts are the CEO's to give and change (the API refuses anyone else).
+  const mayManageManagers = can(state.user, 'users.manage_managers')
   const creating = !user
   const create = useCreateUser()
   const update = useUpdateUser(user?.id ?? '')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<Role>('Staff')
+  const [kind, setKind] = useState<Kind>('Employee')
   const [agentId, setAgentId] = useState('')
   const [language, setLanguage] = useState<Language>('ar')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   const [nameFromAgent, setNameFromAgent] = useState(true)
+  const role = kind === 'Agent' ? 'Agent' : null
   const agents = useAvailableAgents(open && creating && role === 'Agent')
 
   // Fresh form each time it opens.
@@ -46,7 +52,7 @@ export default function UserFormDialog({
     if (open) {
       setFullName(user?.fullName ?? '')
       setEmail(user?.email ?? '')
-      setRole(user?.role ?? (presetAgentId ? 'Agent' : 'Staff'))
+      setKind(user ? (user.role === 'Agent' ? 'Agent' : (user.position ?? 'Employee')) : presetAgentId ? 'Agent' : 'Employee')
       setAgentId(presetAgentId ?? '')
       setLanguage(user?.preferredLanguage ?? 'ar')
       setPassword(generatePassword())
@@ -68,6 +74,8 @@ export default function UserFormDialog({
       else if (fields.includes('password')) setError(t('password.rules'))
       else if (fields.includes('agent')) setError(t('users.errors.agent'))
       else setError(t('users.errors.invalid'))
+    } else if (err instanceof ApiError && err.code === 'ceo_only') {
+      setError(t('users.errors.ceoOnly'))
     } else {
       setError(t('common.saveError'))
     }
@@ -83,7 +91,7 @@ export default function UserFormDialog({
           fullName: fullName.trim(),
           email: email.trim(),
           password,
-          role,
+          ...(kind === 'Agent' ? { role: 'Agent' as const } : { position: kind }),
           agentId: role === 'Agent' ? agentId : null,
           preferredLanguage: language,
         },
@@ -91,13 +99,23 @@ export default function UserFormDialog({
       )
     } else {
       update.mutate(
-        { fullName: fullName.trim(), email: email.trim(), role, preferredLanguage: language },
+        {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          ...(kind === 'Agent' ? { role: 'Agent' as const } : { position: kind }),
+          preferredLanguage: language,
+        },
         { onSuccess: onClose, onError },
       )
     }
   }
 
-  const roleLocked = !creating && (user?.role === 'Agent' || isSelf)
+  const lockedByCeo = !mayManageManagers && !creating && managerPositions.includes(kind as Position)
+  const roleLocked = !creating && (user?.role === 'Agent' || isSelf || lockedByCeo)
+  const choices: Kind[] = [
+    ...positions.filter((p) => mayManageManagers || !managerPositions.includes(p) || p === kind),
+    ...(creating || user?.role === 'Agent' ? (['Agent'] as const) : []),
+  ]
 
   return (
     <Dialog
@@ -115,17 +133,19 @@ export default function UserFormDialog({
       )}
 
       <label className="field">
-        <span>{t('users.form.role')}</span>
-        <select value={role} disabled={roleLocked} onChange={(e) => setRole(e.target.value as Role)}>
-          {roles
-            .filter((r) => creating || r !== 'Agent' || user?.role === 'Agent')
-            .map((r) => (
-              <option key={r} value={r}>
-                {t(`roles.${r}`)}
-              </option>
-            ))}
+        <span>{t('users.form.position')}</span>
+        <select value={kind} disabled={roleLocked} onChange={(e) => setKind(e.target.value as Kind)}>
+          {choices.map((k) => (
+            <option key={k} value={k}>
+              {k === 'Agent' ? t('users.form.agentAccount') : t(`positions.${k}`)}
+            </option>
+          ))}
         </select>
-        {roleLocked && <small className="muted">{isSelf ? t('users.form.ownRole') : t('users.form.agentRole')}</small>}
+        {roleLocked && (
+          <small className="muted">
+            {isSelf ? t('users.form.ownRole') : lockedByCeo ? t('users.errors.ceoOnly') : t('users.form.agentRole')}
+          </small>
+        )}
       </label>
 
       {creating && role === 'Agent' && (

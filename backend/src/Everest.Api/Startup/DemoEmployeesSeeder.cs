@@ -86,7 +86,7 @@ public static class DemoEmployeesSeeder
         await db.SaveChangesAsync();
 
         // A staff login for Hiba (HR), so the calendar settings can be tried by someone who isn't an admin.
-        var hr = new ApplicationUser { FullName = hiba.FullName, Email = DemoHrEmail, UserName = DemoHrEmail };
+        var hr = new ApplicationUser { FullName = hiba.FullName, Email = DemoHrEmail, UserName = DemoHrEmail, Position = Positions.Employee };
         if ((await users.CreateAsync(hr, DemoHrPassword)).Succeeded)
         {
             await users.AddToRoleAsync(hr, Roles.Staff);
@@ -94,7 +94,7 @@ public static class DemoEmployeesSeeder
         }
 
         // A staff login for Sara, so "My leave" can be tried.
-        var login = new ApplicationUser { FullName = sara.FullName, Email = DemoStaffEmail, UserName = DemoStaffEmail };
+        var login = new ApplicationUser { FullName = sara.FullName, Email = DemoStaffEmail, UserName = DemoStaffEmail, Position = Positions.AdmissionsOfficer };
         if ((await users.CreateAsync(login, DemoStaffPassword)).Succeeded)
         {
             await users.AddToRoleAsync(login, Roles.Staff);

@@ -1,3 +1,5 @@
+using Everest.Api.Audit;
+using Everest.Infrastructure.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -23,7 +25,7 @@ internal static class AgentTabEndpoints
         agents.MapPost("/{id:guid}/documents", UploadDocumentAsync).DisableAntiforgery();
         agents.MapGet("/{id:guid}/commissions", CommissionsAsync);
         agents.MapPost("/{id:guid}/commissions/pay-due", PayDueCommissionsAsync);
-        agents.MapGet("/{id:guid}/report", ReportAsync);
+        agents.MapGet("/{id:guid}/report", ReportAsync).AuditView("Agent", AuditActions.Download);
 
         var receipts = api.MapGroup("/receipts").WithTags("Receipts").RequireAuthorization(Policies.Staff);
         receipts.MapPost("/{id:guid}/confirm", ConfirmReceiptAsync);

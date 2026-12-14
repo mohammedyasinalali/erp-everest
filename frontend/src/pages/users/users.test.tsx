@@ -13,11 +13,21 @@ const base: Omit<UserRow, 'id' | 'fullName' | 'email' | 'role'> = {
   preferredLanguage: 'ar',
   createdAt: '2026-11-01T10:00:00Z',
   lastSignInAt: '2026-11-17T10:00:00Z',
+  position: null,
+  twoFactorEnabled: false,
 }
 
 const users: UserRow[] = [
-  { ...base, id: admin.id, fullName: 'محمد', email: 'admin@everest.local', role: 'Admin' },
-  { ...base, id: 's1', fullName: 'سارة', email: 'sara@everest.local', role: 'Staff', lockedUntil: '2026-11-18T12:00:00Z' },
+  { ...base, id: admin.id, fullName: 'محمد', email: 'admin@everest.local', role: 'Admin', position: 'Ceo' },
+  {
+    ...base,
+    id: 's1',
+    fullName: 'سارة',
+    email: 'sara@everest.local',
+    role: 'Staff',
+    position: 'AdmissionsOfficer',
+    lockedUntil: '2026-11-18T12:00:00Z',
+  },
   {
     ...base,
     id: 'a1',
@@ -63,12 +73,12 @@ const row = async (name: string) => (await screen.findByText(name)).closest('tr'
 describe('Users page', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists accounts with role, linked agent and status', async () => {
+  it('lists accounts with position, linked agent and status', async () => {
     mockApi({ signedIn: admin, routes: routes([]) })
     await renderApp('/users')
 
     const sara = await row('سارة')
-    expect(within(sara).getByText('موظف')).toBeInTheDocument()
+    expect(within(sara).getByText('موظف قبول وتسجيل')).toBeInTheDocument()
     expect(within(sara).getByText('مقفول مؤقتاً')).toBeInTheDocument()
     expect(within(sara).getByRole('button', { name: 'فك القفل' })).toBeInTheDocument()
 
@@ -125,7 +135,7 @@ describe('Users page', () => {
         fullName: 'ليلى',
         email: 'layla@everest.local',
         password,
-        role: 'Staff',
+        position: 'Employee',
         agentId: null,
         preferredLanguage: 'ar',
       },
@@ -142,7 +152,7 @@ describe('Users page', () => {
     await act(async () => fireEvent.click(add))
     const dialog = await screen.findByRole('dialog')
 
-    fireEvent.change(within(dialog).getByLabelText('الدور'), { target: { value: 'Agent' } })
+    fireEvent.change(within(dialog).getByLabelText('المنصب'), { target: { value: 'Agent' } })
     const picker = await within(dialog).findByLabelText('الوكيل')
     await within(picker).findByText(/رامي حداد/)
     fireEvent.change(picker, { target: { value: 'ag3' } })
@@ -157,7 +167,7 @@ describe('Users page', () => {
     mockApi({ signedIn: admin, routes: routes([]) })
     await renderApp('/users?newAgent=ag2')
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByLabelText('الدور')).toHaveValue('Agent')
+    expect(within(dialog).getByLabelText('المنصب')).toHaveValue('Agent')
     expect(await within(dialog).findByDisplayValue('رامي حداد')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('الوكيل')).toHaveValue('ag2')
   })

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
+import { can, managerPositions } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
@@ -28,6 +29,7 @@ export default function UsersPage() {
   const lang = i18n.language
   const { state } = useAuth()
   const meId = state.user?.id
+  const mayManageManagers = can(state.user, 'users.manage_managers')
   const users = useUsers()
   const action = useUserAction()
   const reset = useResetPassword()
@@ -41,6 +43,7 @@ export default function UsersPage() {
   const [resetting, setResetting] = useState<UserRow | null>(null)
   const [resetPassword, setResetPassword] = useState('')
   const [deactivating, setDeactivating] = useState<UserRow | null>(null)
+  const [resettingTwoFactor, setResettingTwoFactor] = useState<UserRow | null>(null)
   const [shown, setShown] = useState<{ email: string; password: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,7 +52,7 @@ export default function UsersPage() {
     if (presetAgentId) setParams({}, { replace: true })
   }
 
-  function run(id: string, kind: 'activate' | 'deactivate' | 'unlock', after?: () => void) {
+  function run(id: string, kind: 'activate' | 'deactivate' | 'unlock' | 'reset-two-factor', after?: () => void) {
     setError(null)
     action.mutate(
       { id, action: kind },
@@ -57,7 +60,13 @@ export default function UsersPage() {
         onSuccess: after,
         onError: (err) => {
           after?.()
-          setError(err instanceof ApiError && err.status === 400 ? t('users.errors.lastAdmin') : t('common.saveError'))
+          setError(
+            err instanceof ApiError && err.code === 'ceo_only'
+              ? t('users.errors.ceoOnly')
+              : err instanceof ApiError && err.status === 400
+                ? t('users.errors.lastAdmin')
+                : t('common.saveError'),
+          )
         },
       },
     )
@@ -123,6 +132,8 @@ export default function UsersPage() {
                   <tbody>
                     {rows.map((u) => {
                       const self = u.id === meId
+                      // Manager and management accounts: only the CEO acts on them.
+                      const locked = !mayManageManagers && u.position !== null && managerPositions.includes(u.position)
                       return (
                         <tr key={u.id}>
                           <td>
@@ -141,7 +152,7 @@ export default function UsersPage() {
                           </td>
                           <td>
                             <span className={u.role === 'Admin' ? 'pill ok' : u.role === 'Staff' ? 'pill info' : 'pill muted'}>
-                              {t(`roles.${u.role}`)}
+                              {u.position ? t(`positions.${u.position}`) : t(`roles.${u.role}`)}
                             </span>
                             {u.agentName && (
                               <small className="muted" style={{ display: 'block', marginTop: 4 }}>
@@ -160,6 +171,7 @@ export default function UsersPage() {
                               {u.mustChangePassword && (
                                 <span className="pill rejected">{t('users.status.mustChange')}</span>
                               )}
+                              {u.twoFactorEnabled && <span className="pill ok">{t('users.status.twoFactor')}</span>}
                             </div>
                           </td>
                           <td className="hide-sm">
@@ -170,6 +182,10 @@ export default function UsersPage() {
                             )}
                           </td>
                           <td className="act">
+                            {locked ? (
+                              <small className="muted">{t('users.ceoOnlyShort')}</small>
+                            ) : (
+                            <>
                             <button type="button" className="btn sm" onClick={() => setEditing(u)}>
                               {t('common.edit')}
                             </button>
@@ -190,6 +206,11 @@ export default function UsersPage() {
                                 >
                                   {t('users.resetPassword')}
                                 </button>
+                                {u.twoFactorEnabled && (
+                                  <button type="button" className="btn sm" onClick={() => setResettingTwoFactor(u)}>
+                                    {t('users.resetTwoFactor')}
+                                  </button>
+                                )}
                                 {u.isActive ? (
                                   <button type="button" className="btn sm danger" onClick={() => setDeactivating(u)}>
                                     {t('users.deactivate')}
@@ -200,6 +221,8 @@ export default function UsersPage() {
                                   </button>
                                 )}
                               </>
+                            )}
+                            </>
                             )}
                           </td>
                         </tr>
@@ -285,6 +308,19 @@ export default function UsersPage() {
         danger
         onClose={() => setDeactivating(null)}
         onSubmit={() => deactivating && run(deactivating.id, 'deactivate', () => setDeactivating(null))}
+      />
+
+      <Dialog
+        open={resettingTwoFactor !== null}
+        title={t('users.resetTwoFactorTitle', { name: resettingTwoFactor?.fullName ?? '' })}
+        subtitle={t('users.resetTwoFactorBody')}
+        submitLabel={t('users.resetTwoFactor')}
+        submitting={action.isPending}
+        danger
+        onClose={() => setResettingTwoFactor(null)}
+        onSubmit={() =>
+          resettingTwoFactor && run(resettingTwoFactor.id, 'reset-two-factor', () => setResettingTwoFactor(null))
+        }
       />
 
       <TempPasswordDialog shown={shown} onClose={() => setShown(null)} />

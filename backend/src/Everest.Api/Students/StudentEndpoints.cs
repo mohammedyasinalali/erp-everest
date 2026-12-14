@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
@@ -24,7 +25,7 @@ internal static class StudentEndpoints
         var students = api.MapGroup("/students").WithTags("Students").RequireAuthorization(Policies.Staff);
         students.MapGet("/", ListAsync);
         students.MapGet("/summary", SummaryAsync);
-        students.MapGet("/{id:guid}", GetAsync);
+        students.MapGet("/{id:guid}", GetAsync).AuditView("Student");
         students.MapPost("/", CreateAsync);
         students.MapPut("/{id:guid}", UpdateAsync);
         students.MapDelete("/{id:guid}", DeleteAsync);

@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
@@ -21,7 +22,7 @@ internal static class DocumentEndpoints
         var documents = api.MapGroup("/documents").WithTags("Documents").RequireAuthorization(Policies.Staff);
         documents.MapGet("/", ListAsync);
         documents.MapGet("/parties", PartiesAsync);
-        documents.MapGet("/{id:guid}", GetAsync);
+        documents.MapGet("/{id:guid}", GetAsync).AuditView("Document");
         documents.MapGet("/agent/{id:guid}", GetAgentPaperAsync);
         documents.MapDocumentWrites();
     }

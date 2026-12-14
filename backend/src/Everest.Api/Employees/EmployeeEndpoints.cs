@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Calendar;
 using Everest.Api.Common;
@@ -21,7 +22,7 @@ internal static class EmployeeEndpoints
         employees.MapGet("/", ListAsync);
         employees.MapGet("/summary", SummaryAsync);
         employees.MapGet("/available-users", AvailableUsersAsync);
-        employees.MapGet("/{id:guid}", GetAsync);
+        employees.MapGet("/{id:guid}", GetAsync).AuditView("Employee");
         employees.MapPost("/", CreateAsync);
         employees.MapPut("/{id:guid}", UpdateAsync);
         employees.MapPost("/{id:guid}/left", MarkLeftAsync);

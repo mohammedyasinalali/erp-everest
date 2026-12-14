@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
+import { can } from '../auth/types'
 import QuickSearch from '../components/QuickSearch'
 import { api } from '../lib/api'
 import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
@@ -56,7 +57,8 @@ export default function AppLayout() {
   ]
 
   const systemLinks = [
-    ...(isAdmin ? [{ to: '/users', key: 'nav.users' }] : []),
+    ...(can(state.user, 'users.manage') ? [{ to: '/users', key: 'nav.users' }] : []),
+    ...(can(state.user, 'audit.view') ? [{ to: '/audit', key: 'nav.audit' }] : []),
     { to: '/settings', key: 'nav.settings' },
   ]
 

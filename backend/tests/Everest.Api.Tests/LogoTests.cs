@@ -45,7 +45,7 @@ public class LogoTests(ApiFactory factory)
     [Fact]
     public async Task Staff_set_replace_and_remove_an_agent_logo()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var agentId = await AgentAsync(staff);
         Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync($"/api/agents/{agentId}/logo")).StatusCode);
 
@@ -71,7 +71,7 @@ public class LogoTests(ApiFactory factory)
     [Fact]
     public async Task Logo_must_be_a_small_image()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var agentId = await AgentAsync(staff);
         var url = $"/api/agents/{agentId}/logo";
 
@@ -87,7 +87,7 @@ public class LogoTests(ApiFactory factory)
     [Fact]
     public async Task Agents_read_university_logos_and_only_their_own_logo()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewMarketManagerAsync();
         var mine = await AgentAsync(staff);
         var other = await AgentAsync(staff);
         var universityId = await UniversityAsync(staff);

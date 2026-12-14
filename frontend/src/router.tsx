@@ -5,6 +5,7 @@ import AppLayout from './layouts/AppLayout'
 import PortalLayout from './layouts/PortalLayout'
 import HomePage from './pages/HomePage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import TwoFactorPage from './pages/TwoFactorPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PortalHomePage from './pages/portal/PortalHomePage'
@@ -17,6 +18,7 @@ function page(load: () => Promise<{ default: ComponentType }>) {
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   { path: '/change-password', element: <ChangePasswordPage /> },
+  { path: '/two-factor', element: <TwoFactorPage /> },
   {
     element: <RequireRole roles={['Admin', 'Staff']} />,
     children: [
@@ -41,6 +43,7 @@ export const routes: RouteObject[] = [
               { path: 'users', lazy: page(() => import('./pages/users/UsersPage')) },
               { path: 'employees', lazy: page(() => import('./pages/employees/EmployeesPage')) },
               { path: 'employees/:id', lazy: page(() => import('./pages/employees/EmployeeProfilePage')) },
+              { path: 'audit', lazy: page(() => import('./pages/audit/AuditPage')) },
             ],
           },
           { path: '*', element: <NotFoundPage /> },

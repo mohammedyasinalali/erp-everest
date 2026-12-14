@@ -18,6 +18,11 @@ export default function RequireRole({ roles }: { roles: Role[] }) {
     return <Navigate to="/change-password" replace />
   }
 
+  // Management and accounting must turn on two-step sign-in before using the app.
+  if (state.user.mustSetUpTwoFactor) {
+    return <Navigate to="/two-factor" replace />
+  }
+
   if (!roles.includes(state.user.role)) {
     return <Navigate to={homeFor(state.user.role)} replace />
   }

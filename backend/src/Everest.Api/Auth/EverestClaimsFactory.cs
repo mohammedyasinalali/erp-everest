@@ -9,7 +9,8 @@ namespace Everest.Api.Auth;
 internal sealed class EverestClaimsFactory(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<Guid>> roleManager,
-    IOptions<IdentityOptions> options)
+    IOptions<IdentityOptions> options,
+    TwoFactorRules twoFactor)
     : UserClaimsPrincipalFactory<ApplicationUser, IdentityRole<Guid>>(userManager, roleManager, options)
 {
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(ApplicationUser user)
@@ -21,9 +22,19 @@ internal sealed class EverestClaimsFactory(
             identity.AddClaim(new Claim(EverestClaims.AgentId, agentId.ToString()));
         }
 
+        if (user.Position is { } position)
+        {
+            identity.AddClaim(new Claim(EverestClaims.Position, position));
+        }
+
         if (user.MustChangePassword)
         {
             identity.AddClaim(new Claim(EverestClaims.MustChangePassword, "true"));
+        }
+
+        if (twoFactor.MustSetUp(user))
+        {
+            identity.AddClaim(new Claim(EverestClaims.MustSetUpTwoFactor, "true"));
         }
 
         return identity;

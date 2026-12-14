@@ -34,6 +34,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     protected virtual bool SeedDemoData => false;
 
+    /// <summary>Off for most tests, so the seeded CEO doesn't have to set up an authenticator first.</summary>
+    protected virtual bool RequireTwoFactor => false;
+
     private string ConnectionString =>
         (Environment.GetEnvironmentVariable("EVEREST_TEST_DATABASE")
          ?? "Host=localhost;Port=5432;Database=everest_test;Username=everest;Password=everest_dev")
@@ -50,6 +53,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:DemoData", SeedDemoData ? "true" : "false");
         builder.UseSetting("Storage:Root", _storageRoot);
         builder.UseSetting("Auth:LoginAttemptsPerMinutePerIp", "1000");
+        builder.UseSetting("Auth:RequireTwoFactor", RequireTwoFactor ? "true" : "false");
         builder.UseSetting("Company:Email", "info@everest.test");
         builder.UseSetting("Company:Phone", "+90 212 000 00 00");
         builder.ConfigureTestServices(services =>

@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Domain.Agents;
@@ -20,8 +21,8 @@ internal static class AgentEndpoints
 
         agents.MapGet("/", ListAsync);
         agents.MapGet("/summary", SummaryAsync);
-        agents.MapGet("/{id:guid}", GetAsync);
-        agents.MapPost("/", CreateAsync);
+        agents.MapGet("/{id:guid}", GetAsync).AuditView("Agent");
+        agents.MapPost("/", CreateAsync).RequireAuthorization(Policies.For(Permissions.CreateAgents));
         agents.MapPut("/{id:guid}", UpdateAsync);
         agents.MapPost("/{id:guid}/suspend", (Guid id, EverestDbContext db, UserManager<ApplicationUser> users) =>
             SetStatusAsync(id, AgentStatus.Suspended, db, users));

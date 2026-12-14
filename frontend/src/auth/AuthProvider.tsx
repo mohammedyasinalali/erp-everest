@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { applyPreferredLanguage } from '../i18n'
 import { api, ApiError } from '../lib/api'
 import { AuthContext } from './context'
-import type { AuthState, CurrentUser, LoginError } from './types'
+import type { AuthState, CurrentUser, LoginResult, TwoFactorError } from './types'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading', user: null })
@@ -21,22 +21,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => controller.abort()
   }, [])
 
-  const login = useCallback(async (email: string, password: string, rememberMe: boolean): Promise<LoginError | null> => {
+  const signedIn = useCallback((user: CurrentUser) => {
+    // Nothing loaded for the previous user may show for this one.
+    queryClient.clear()
+    applyPreferredLanguage(user.preferredLanguage)
+    setState({ status: 'authenticated', user })
+  }, [queryClient])
+
+  const login = useCallback(async (email: string, password: string, rememberMe: boolean): Promise<LoginResult> => {
     try {
-      const user = await api.post<CurrentUser>('/auth/login', { email, password, rememberMe })
-      // Nothing loaded for the previous user may show for this one.
-      queryClient.clear()
-      applyPreferredLanguage(user.preferredLanguage)
-      setState({ status: 'authenticated', user })
+      signedIn(await api.post<CurrentUser>('/auth/login', { email, password, rememberMe }))
       return null
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429) return 'rate_limited'
+        if (err.code === 'two_factor_required') return 'two_factor'
         return err.code === 'locked_out' ? 'locked_out' : 'invalid_credentials'
       }
       return 'network'
     }
-  }, [queryClient])
+  }, [signedIn])
+
+  const loginTwoFactor = useCallback(async (code: string, isRecoveryCode: boolean): Promise<TwoFactorError | null> => {
+    try {
+      signedIn(await api.post<CurrentUser>('/auth/login/two-factor', { code, isRecoveryCode }))
+      return null
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 429) return 'rate_limited'
+        if (err.code === 'locked_out') return 'locked_out'
+        return err.code === 'two_factor_expired' ? 'expired' : 'invalid_code'
+      }
+      return 'network'
+    }
+  }, [signedIn])
 
   const logout = useCallback(async () => {
     try {
@@ -58,6 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queryClient.clear()
       } else if (error.status === 403 && error.code === 'password_change_required') {
         setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustChangePassword: true } } : s))
+      } else if (error.status === 403 && error.code === 'two_factor_setup_required') {
+        setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustSetUpTwoFactor: true } } : s))
       }
     }
     const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
@@ -76,6 +96,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustChangePassword: false } } : s))
   }, [])
 
-  const value = useMemo(() => ({ state, login, logout, passwordChanged }), [state, login, logout, passwordChanged])
+  const twoFactorChanged = useCallback((enabled: boolean) => {
+    setState((s) =>
+      s.status === 'authenticated'
+        ? { ...s, user: { ...s.user, twoFactorEnabled: enabled, mustSetUpTwoFactor: enabled ? false : s.user.mustSetUpTwoFactor } }
+        : s,
+    )
+  }, [])
+
+  const value = useMemo(
+    () => ({ state, login, loginTwoFactor, logout, passwordChanged, twoFactorChanged }),
+    [state, login, loginTwoFactor, logout, passwordChanged, twoFactorChanged],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

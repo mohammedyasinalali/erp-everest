@@ -1,17 +1,19 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { useAuth } from '../auth/context'
 import { useAddHoliday, useCalendar, useDeleteHoliday, useSetWeekend, weekDays, type DayOfWeek } from '../calendar/api'
 import Dialog from '../components/Dialog'
 import LogoField from '../components/LogoField'
 import { saveLogo, type LogoChange } from '../lib/logos'
 import QueryState from '../components/QueryState'
-import { ApiError } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { formatDate, todayIso } from '../lib/format'
 import { useSaveUniversity, useUniversities } from '../students/api'
 import type { University } from '../students/types'
 
-/** Company settings: the work calendar (weekly days off and public holidays) and universities. */
+/** Company settings: the work calendar (weekly days off and public holidays) and universities; and the user's own sign-in. */
 export default function SettingsPage() {
   const { t } = useTranslation()
   const calendar = useCalendar()
@@ -24,6 +26,7 @@ export default function SettingsPage() {
           <p>{t('settings.subtitle')}</p>
         </div>
       </div>
+      <SecurityCard />
       <QueryState query={calendar}>
         {(c) => (
           <>
@@ -361,5 +364,115 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
       </div>
       <LogoField currentUrl={existing?.hasLogo ? `/api/universities/${existing.id}/logo` : null} change={logo} onChange={setLogo} />
     </Dialog>
+  )
+}
+
+interface TwoFactorStatus {
+  enabled: boolean
+  required: boolean
+  recoveryCodesLeft: number
+}
+
+/** The user's own two-step sign-in: turn it on, get new recovery codes, or turn it off (unless required). */
+function SecurityCard() {
+  const { t } = useTranslation()
+  const { twoFactorChanged } = useAuth()
+  const client = useQueryClient()
+  const status = useQuery({
+    queryKey: ['two-factor'],
+    queryFn: ({ signal }) => api.get<TwoFactorStatus>('/auth/two-factor', { signal }),
+  })
+  const [asking, setAsking] = useState<'codes' | 'disable' | null>(null)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [codes, setCodes] = useState<string[] | null>(null)
+
+  async function submit() {
+    setBusy(true)
+    setError(null)
+    try {
+      if (asking === 'codes') {
+        setCodes((await api.post<{ codes: string[] }>('/auth/two-factor/recovery-codes', { code: code.trim() })).codes)
+      } else {
+        await api.post('/auth/two-factor/disable', { code: code.trim() })
+        twoFactorChanged(false)
+      }
+      setAsking(null)
+      void client.invalidateQueries({ queryKey: ['two-factor'] })
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 400 ? t('twoFactor.errors.invalid_code') : t('common.saveError'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>{t('twoFactor.settingsTitle')}</h2>
+      <QueryState query={status}>
+        {(s) => (
+          <>
+            <p className="muted" style={{ marginTop: 0 }}>
+              {s.enabled ? t('twoFactor.isOn', { count: s.recoveryCodesLeft }) : t('twoFactor.isOff')}
+              {s.required && ` ${t('twoFactor.requiredForPosition')}`}
+            </p>
+            {codes && (
+              <ul dir="ltr" aria-label={t('twoFactor.codesTitle')} style={{ columns: 2, fontFamily: 'ui-monospace, monospace', listStyle: 'none', padding: 0 }}>
+                {codes.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            )}
+            <div className="actions" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {!s.enabled ? (
+                <Link className="btn primary" to="/two-factor">
+                  {t('twoFactor.turnOn')}
+                </Link>
+              ) : (
+                <>
+                  <button type="button" className="btn" onClick={() => { setCode(''); setError(null); setAsking('codes') }}>
+                    {t('twoFactor.newCodes')}
+                  </button>
+                  {!s.required && (
+                    <button type="button" className="btn danger" onClick={() => { setCode(''); setError(null); setAsking('disable') }}>
+                      {t('twoFactor.turnOff')}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </QueryState>
+      <Dialog
+        open={asking !== null}
+        title={asking === 'disable' ? t('twoFactor.turnOff') : t('twoFactor.newCodes')}
+        subtitle={t('twoFactor.confirmWithCode')}
+        submitLabel={asking === 'disable' ? t('twoFactor.turnOff') : t('twoFactor.newCodes')}
+        submitting={busy}
+        danger={asking === 'disable'}
+        onClose={() => setAsking(null)}
+        onSubmit={() => void submit()}
+      >
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <label className="field">
+          <span>{t('twoFactor.code')}</span>
+          <input
+            dir="ltr"
+            required
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={8}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </label>
+      </Dialog>
+    </section>
   )
 }
