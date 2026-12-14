@@ -65,9 +65,9 @@ public class EmployeesSchemaTests(DatabaseFixture fixture)
         var request = employee.RequestLeave(LeaveType.Annual, Monday, Monday, null, null, Now);
         await db.SaveChangesAsync();
 
-        await db.Database.ExecuteSqlAsync($"UPDATE leave_requests SET status = 'Cancelled' WHERE id = {request.Id}");
+        await db.Database.ExecuteSqlAsync($"UPDATE leave_requests SET status = 'Cancelled', step = NULL WHERE id = {request.Id}");
         await db.Database.ExecuteSqlAsync(
-            $"INSERT INTO leave_requests (id, employee_id, type, starts_on, ends_on, working_day_count, status, requested_at, created_at, updated_at) VALUES ({Guid.NewGuid()}, {id}, 'Annual', {Monday}, {Monday}, 1, 'Pending', now(), now(), now())");
+            $"INSERT INTO leave_requests (id, employee_id, type, starts_on, ends_on, working_day_count, status, step, requested_at, created_at, updated_at) VALUES ({Guid.NewGuid()}, {id}, 'Annual', {Monday}, {Monday}, 1, 'Pending', 'Deputy', now(), now(), now())");
         Assert.Equal(2, await db.LeaveRequests.CountAsync(r => r.EmployeeId == id));
     }
 

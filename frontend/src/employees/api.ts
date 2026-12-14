@@ -9,6 +9,7 @@ import type {
   EmployeesSummary,
   LeaveInput,
   LeaveRow,
+  ManagerOption,
   MyLeave,
   PendingLeave,
   SaveEmployee,
@@ -38,10 +39,21 @@ export function useEmployeesSummary() {
   })
 }
 
-export function usePendingLeave() {
+/** Requests going up the chain: all of them for management, a manager's team's for a manager. */
+export function usePendingLeave({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: [...keys.all, 'pending'],
     queryFn: ({ signal }) => api.get<PendingLeave[]>('/leave-requests/pending', { signal }),
+    enabled,
+  })
+}
+
+/** Company accounts that can be someone's direct manager. */
+export function useManagers(enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.all, 'managers'],
+    queryFn: ({ signal }) => api.get<ManagerOption[]>('/employees/managers', { signal }),
+    enabled,
   })
 }
 

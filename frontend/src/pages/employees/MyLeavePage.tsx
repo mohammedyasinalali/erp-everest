@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
-import { useCancelMyLeave, useMyLeave, useRequestLeave } from '../../employees/api'
+import { useCancelMyLeave, useMyLeave, usePendingLeave, useRequestLeave } from '../../employees/api'
+import { useAuth } from '../../auth/context'
+import PendingLeaveCard from './PendingLeaveCard'
 import { LeaveTable } from '../../employees/LeaveBits'
 import LeaveFormDialog from '../../employees/LeaveFormDialog'
 import { ApiError } from '../../lib/api'
@@ -15,6 +17,9 @@ export default function MyLeavePage() {
   const request = useRequestLeave()
   const cancel = useCancelMyLeave()
   const [asking, setAsking] = useState(false)
+  // A manager reviews their team's requests here (R09-01); management does it on the employees page.
+  const isStaff = useAuth().state.user?.role === 'Staff'
+  const team = usePendingLeave({ enabled: isStaff })
   const today = todayIso()
 
   const noRecord = mine.error instanceof ApiError && mine.error.code === 'no_employee_record'
@@ -34,6 +39,10 @@ export default function MyLeavePage() {
           </div>
         )}
       </div>
+
+      {isStaff && team.data && (
+        <PendingLeaveCard requests={team.data} title={t('myLeave.team')} linkEmployees={false} />
+      )}
 
       {noRecord ? (
         <section className="card">

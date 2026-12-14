@@ -72,7 +72,8 @@ internal static class MyLeaveEndpoints
         try
         {
             request = employee.RequestLeave(
-                input.Type, input.StartsOn, input.EndsOn, input.Reason, http.User.UserId(), clock.Now, calendar);
+                input.Type, input.StartsOn, input.EndsOn, input.Reason, http.User.UserId(), clock.Now, calendar,
+                await LeaveChain.FirstStepAsync(db, employee));
         }
         catch (LeaveOverlapException ex)
         {
@@ -88,21 +89,7 @@ internal static class MyLeaveEndpoints
             return conflict;
         }
 
-        var data = new Dictionary<string, string>
-        {
-            ["employee"] = employee.FullName,
-            ["type"] = request.Type.ToString(),
-            ["days"] = request.WorkingDayCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["from"] = request.StartsOn.ToString("yyyy-MM-dd"),
-            ["to"] = request.EndsOn.ToString("yyyy-MM-dd"),
-        };
-        // Allowed, but the admins who decide are told it goes past the annual allowance.
-        if (employee.AnnualLeaveOverBy(request, calendar) is > 0 and var overBy)
-        {
-            data["overBy"] = overBy.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-
-        await notifier.ToCompanyAsync(NotificationType.LeaveRequested, data, $"/employees/{employee.Id}", adminsOnly: true, except: http.User.UserId());
+        await LeaveChain.NotifyStepAsync(notifier, request, employee, LeaveChain.Data(employee, request, calendar), http.User.UserId());
 
         return TypedResults.Created("/api/me/leave", (await EmployeeViews.LeaveRowsAsync(db, [request])).Single());
     }

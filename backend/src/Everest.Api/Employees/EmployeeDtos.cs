@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Everest.Api.Common;
+using Everest.Api.Students;
 using Everest.Domain.Employees;
 
 namespace Everest.Api.Employees;
@@ -33,7 +34,11 @@ public record LeaveRow(
     DateTimeOffset RequestedAt,
     DateTimeOffset? ReviewedAt,
     string? ReviewedBy,
-    string? ReviewNote);
+    string? ReviewNote,
+    /// <summary>Who a pending request waits for: Manager, Deputy or Ceo.</summary>
+    LeaveStep? Step = null,
+    string? ManagerApprovedBy = null,
+    string? DeputyApprovedBy = null);
 
 public record EmployeeProfile(
     Guid Id,
@@ -50,11 +55,12 @@ public record EmployeeProfile(
     MoneyDto? MonthlySalary,
     Guid? UserId,
     string? LoginEmail,
+    NamedRef? Manager,
     AwayInfo? AwayToday,
     LeaveBalance Balance,
     List<LeaveRow> Leave);
 
-/// <summary>A leave request waiting for an admin, with what they need to decide.</summary>
+/// <summary>A leave request still going up the chain, with what the reviewer needs to decide.</summary>
 public record PendingLeave(
     Guid Id,
     Guid EmployeeId,
@@ -66,7 +72,12 @@ public record PendingLeave(
     int WorkingDays,
     string? Reason,
     DateTimeOffset RequestedAt,
-    int AnnualLeaveRemaining);
+    int AnnualLeaveRemaining,
+    LeaveStep Step,
+    /// <summary>Whether the signed-in user decides at this step.</summary>
+    bool CanReview,
+    string? ManagerApprovedBy,
+    string? DeputyApprovedBy);
 
 public record SaveEmployeeRequest(
     [Required, MaxLength(200)] string FullName,
@@ -79,7 +90,9 @@ public record SaveEmployeeRequest(
     [MaxLength(4000)] string? Notes,
     Guid? UserId,
     /// <summary>Monthly salary; null to leave it unrecorded.</summary>
-    MoneyDto? MonthlySalary = null);
+    MoneyDto? MonthlySalary = null,
+    /// <summary>The direct manager's account: the first step for this employee's leave.</summary>
+    Guid? ManagerId = null);
 
 public record LeaveInput(
     LeaveType Type,
@@ -92,6 +105,9 @@ public record ReviewLeaveRequest([MaxLength(500)] string? Note);
 public record MarkLeftRequest(DateOnly LeftOn);
 
 public record AvailableUser(Guid Id, string FullName, string Email, string Role);
+
+/// <summary>A company account that can be someone's direct manager.</summary>
+public record ManagerOption(Guid Id, string FullName, string? Position);
 
 /// <summary>The signed-in staff member's own leave page.</summary>
 public record MyLeave(Guid EmployeeId, string FullName, string JobTitle, Department Department, LeaveBalance Balance, List<LeaveRow> Requests);

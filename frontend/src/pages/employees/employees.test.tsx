@@ -45,6 +45,10 @@ const pending: PendingLeave[] = [
     reason: 'مناسبة عائلية',
     requestedAt: '2026-11-15T10:00:00Z',
     annualLeaveRemaining: 9,
+    step: 'Deputy',
+    canReview: true,
+    managerApprovedBy: 'هبة منصور',
+    deputyApprovedBy: null,
   },
 ]
 

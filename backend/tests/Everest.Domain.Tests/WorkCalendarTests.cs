@@ -25,7 +25,7 @@ public class WorkCalendarTests
         var employee = new Employee("سارة", "قبولات", Department.Admissions, "+90", new DateOnly(2025, 1, 1));
         var withHoliday = new WorkCalendar([DayOfWeek.Saturday, DayOfWeek.Sunday], [Monday.AddDays(2)]);
         var request = employee.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(4), null, null, Now, withHoliday);
-        request.Approve(Guid.NewGuid(), Now);
+        request.Approve(Guid.NewGuid(), LeaveReviewer.Ceo, Now);
 
         Assert.Equal(4, request.WorkingDayCount);
         // The calendar changing later (holiday removed) doesn't move what was already counted.

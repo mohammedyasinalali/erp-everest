@@ -53,7 +53,7 @@ public class LeaveTests
         var first = sara.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(2), null, null, Now);
         Assert.Throws<LeaveOverlapException>(() => sara.RequestLeave(LeaveType.Sick, Monday.AddDays(2), Monday.AddDays(3), null, null, Now));
 
-        first.Reject(Admin, "ضغط شغل", Now);
+        first.Reject(Admin, LeaveReviewer.Ceo, "ضغط شغل", Now);
         var second = sara.RequestLeave(LeaveType.Annual, Monday.AddDays(1), Monday.AddDays(3), null, null, Now);
         second.Cancel(Monday);
         sara.RequestLeave(LeaveType.Annual, Monday.AddDays(1), Monday.AddDays(3), null, null, Now);
@@ -63,12 +63,12 @@ public class LeaveTests
     public void Review_rules()
     {
         var request = Sara().RequestLeave(LeaveType.Annual, Monday, Monday, null, null, Now);
-        Assert.Throws<DomainException>(() => request.Reject(Admin, " ", Now));
-        request.Approve(Admin, Now);
+        Assert.Throws<DomainException>(() => request.Reject(Admin, LeaveReviewer.Ceo, " ", Now));
+        request.Approve(Admin, LeaveReviewer.Ceo, Now);
         Assert.Equal(LeaveStatus.Approved, request.Status);
         Assert.Equal(Admin, request.ReviewedById);
-        Assert.Throws<DomainException>(() => request.Approve(Admin, Now));
-        Assert.Throws<DomainException>(() => request.Reject(Admin, "x", Now));
+        Assert.Throws<DomainException>(() => request.Approve(Admin, LeaveReviewer.Ceo, Now));
+        Assert.Throws<DomainException>(() => request.Reject(Admin, LeaveReviewer.Ceo, "x", Now));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class LeaveTests
     {
         var sara = Sara();
         var request = sara.RequestLeave(LeaveType.Annual, Monday.AddDays(7), Monday.AddDays(8), null, null, Now);
-        request.Approve(Admin, Now);
+        request.Approve(Admin, LeaveReviewer.Ceo, Now);
         Assert.Throws<DomainException>(() => request.Cancel(Monday.AddDays(7)));
         request.Cancel(Monday);
         Assert.Equal(LeaveStatus.Cancelled, request.Status);
@@ -86,11 +86,11 @@ public class LeaveTests
     public void Balance_counts_approved_annual_days_in_the_year_only()
     {
         var sara = Sara();
-        sara.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(4), null, null, Now).Approve(Admin, Now);  // 5 days
-        sara.RequestLeave(LeaveType.Sick, Monday.AddDays(7), Monday.AddDays(7), null, null, Now).Approve(Admin, Now); // not annual
+        sara.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(4), null, null, Now).Approve(Admin, LeaveReviewer.Ceo, Now);  // 5 days
+        sara.RequestLeave(LeaveType.Sick, Monday.AddDays(7), Monday.AddDays(7), null, null, Now).Approve(Admin, LeaveReviewer.Ceo, Now); // not annual
         sara.RequestLeave(LeaveType.Annual, Monday.AddDays(14), Monday.AddDays(15), null, null, Now);         // pending, 2 days
         // Spans the new year: Wed 30 Dec 2026 .. Fri 1 Jan 2027 → 2 days in 2026, 1 in 2027.
-        sara.RequestLeave(LeaveType.Annual, new DateOnly(2026, 12, 30), new DateOnly(2027, 1, 1), null, null, Now).Approve(Admin, Now);
+        sara.RequestLeave(LeaveType.Annual, new DateOnly(2026, 12, 30), new DateOnly(2027, 1, 1), null, null, Now).Approve(Admin, LeaveReviewer.Ceo, Now);
 
         Assert.Equal(7, sara.AnnualLeaveTaken(2026));
         Assert.Equal(1, sara.AnnualLeaveTaken(2027));
@@ -104,7 +104,7 @@ public class LeaveTests
         var sara = Sara();
         var pending = sara.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(1), null, null, Now);
         Assert.Null(sara.LeaveOn(Monday));
-        pending.Approve(Admin, Now);
+        pending.Approve(Admin, LeaveReviewer.Ceo, Now);
         Assert.Same(pending, sara.LeaveOn(Monday.AddDays(1)));
         Assert.Null(sara.LeaveOn(Monday.AddDays(2)));
     }
@@ -136,7 +136,7 @@ public class LeaveTests
     {
         var sara = Sara();
         sara.Update(sara.FullName, sara.JobTitle, sara.Department, sara.Phone, sara.Email, sara.HiredOn, annualLeaveDays: 5);
-        sara.RequestLeave(LeaveType.Annual, Monday.AddDays(-14), Monday.AddDays(-12), null, null, Now).Approve(Admin, Now); // 3 days
+        sara.RequestLeave(LeaveType.Annual, Monday.AddDays(-14), Monday.AddDays(-12), null, null, Now).Approve(Admin, LeaveReviewer.Ceo, Now); // 3 days
 
         var fits = sara.RequestLeave(LeaveType.Annual, Monday, Monday.AddDays(1), null, null, Now);           // 2 of 2 left
         var over = sara.RequestLeave(LeaveType.Annual, Monday.AddDays(7), Monday.AddDays(11), null, null, Now); // 5 of 2 left

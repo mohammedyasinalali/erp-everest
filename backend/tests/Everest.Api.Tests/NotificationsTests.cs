@@ -87,9 +87,10 @@ public class NotificationsTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Leave_over_the_annual_allowance_is_allowed_and_admins_are_told_by_how_much()
+    public async Task Leave_over_the_annual_allowance_is_allowed_and_reviewers_are_told_by_how_much()
     {
         var admin = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
         var staff = await factory.NewUserAsync("Staff");
         var me = (await staff.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!;
         var name = $"موظف {Guid.NewGuid():N}"[..14];
@@ -102,20 +103,22 @@ public class NotificationsTests(ApiFactory factory)
         // Mon 23 – Fri 27 Nov: 5 working days, 2 more than the 3 allowed.
         var asked = await staff.PostAsJsonAsync("/api/me/leave", new { type = "Annual", startsOn = "2026-11-23", endsOn = "2026-11-27" });
         Assert.Equal(HttpStatusCode.Created, asked.StatusCode);
-        var over = Assert.Single((await BellAsync(admin)).Items, n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name);
+        // No manager set: the request starts at the deputy's step.
+        var over = Assert.Single((await BellAsync(deputy)).Items, n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name);
         Assert.Equal("2", over.Data["overBy"]);
 
         // Within the allowance there's nothing to warn about.
         await staff.PostAsJsonAsync("/api/me/leave", new { type = "Sick", startsOn = "2026-11-30", endsOn = "2026-12-04" });
-        var sick = Assert.Single((await BellAsync(admin)).Items,
+        var sick = Assert.Single((await BellAsync(deputy)).Items,
             n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name && n.Data["type"] == "Sick");
         Assert.False(sick.Data.ContainsKey("overBy"));
     }
 
     [Fact]
-    public async Task Leave_requests_go_to_admins_and_decisions_back_to_the_employee()
+    public async Task Leave_requests_go_up_the_chain_and_decisions_back_to_the_employee()
     {
         var admin = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
         var otherStaff = await factory.NewUserAsync("Staff");
         var staff = await factory.NewUserAsync("Staff");
         var me = (await staff.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!;
@@ -129,11 +132,19 @@ public class NotificationsTests(ApiFactory factory)
         var asked = await staff.PostAsJsonAsync("/api/me/leave", new { type = "Annual", startsOn = "2026-11-23", endsOn = "2026-11-24" });
         var request = (await asked.Content.ReadFromJsonAsync<LeaveRow>(Json))!;
 
-        var toAdmin = Assert.Single((await BellAsync(admin)).Items,
+        var toDeputy = Assert.Single((await BellAsync(deputy)).Items,
             n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name);
-        Assert.Equal("2", toAdmin.Data["days"]);
-        Assert.Equal("2026-11-23", toAdmin.Data["from"]);
+        Assert.Equal("2", toDeputy.Data["days"]);
+        Assert.Equal("2026-11-23", toDeputy.Data["from"]);
+        Assert.Equal("Deputy", toDeputy.Data["step"]);
         Assert.DoesNotContain((await BellAsync(otherStaff)).Items, n => n.Type == NotificationType.LeaveRequested);
+        Assert.DoesNotContain((await BellAsync(admin)).Items, n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name);
+
+        // The deputy's approval passes it to the CEO; the employee hears only the final answer.
+        (await deputy.PostAsJsonAsync($"/api/leave-requests/{request.Id}/approve", new { })).EnsureSuccessStatusCode();
+        Assert.Single((await BellAsync(admin)).Items,
+            n => n.Type == NotificationType.LeaveRequested && n.Data["employee"] == name && n.Data["step"] == "Ceo");
+        Assert.Empty((await BellAsync(staff)).Items);
 
         (await admin.PostAsJsonAsync($"/api/leave-requests/{request.Id}/approve", new { })).EnsureSuccessStatusCode();
         var decision = Assert.Single((await BellAsync(staff)).Items);

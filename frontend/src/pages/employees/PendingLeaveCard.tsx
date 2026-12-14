@@ -3,12 +3,24 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
 import { useReviewLeave } from '../../employees/api'
-import { LeaveDates } from '../../employees/LeaveBits'
+import { LeaveDates, LeaveStatusPill, LeaveTrail } from '../../employees/LeaveBits'
 import type { PendingLeave } from '../../employees/types'
 import { ApiError } from '../../lib/api'
 
-/** Leave requests waiting for the admin, with approve / reject right there. */
-export default function PendingLeaveCard({ requests }: { requests: PendingLeave[] }) {
+/**
+ * Leave requests going up the chain (R09-01), with approve / reject on the ones waiting for the signed-in
+ * user. Management sees every request and whose step it's at; a manager only their team's.
+ */
+export default function PendingLeaveCard({
+  requests,
+  title,
+  linkEmployees = true,
+}: {
+  requests: PendingLeave[]
+  title?: string
+  /** Employee pages are management's; a manager sees names without links. */
+  linkEmployees?: boolean
+}) {
   const { t } = useTranslation()
   const review = useReviewLeave()
   const [rejecting, setRejecting] = useState<PendingLeave | null>(null)
@@ -16,7 +28,13 @@ export default function PendingLeaveCard({ requests }: { requests: PendingLeave[
   const [error, setError] = useState<string | null>(null)
 
   function onError(err: unknown) {
-    setError(err instanceof ApiError && err.status === 409 ? t('leave.errors.alreadyReviewed') : t('common.saveError'))
+    setError(
+      err instanceof ApiError && err.status === 409
+        ? t('leave.errors.alreadyReviewed')
+        : err instanceof ApiError && err.status === 403
+          ? t('leave.errors.notYourStep')
+          : t('common.saveError'),
+    )
   }
 
   if (requests.length === 0) return null
@@ -25,7 +43,7 @@ export default function PendingLeaveCard({ requests }: { requests: PendingLeave[
     <section className="card">
       <div className="pane-head">
         <div>
-          <h2 style={{ margin: 0 }}>{t('employees.pending.title')}</h2>
+          <h2 style={{ margin: 0 }}>{title ?? t('employees.pending.title')}</h2>
           <p>{t('employees.pending.subtitle', { count: requests.length })}</p>
         </div>
       </div>
@@ -43,6 +61,7 @@ export default function PendingLeaveCard({ requests }: { requests: PendingLeave[
               <th>{t('leave.cols.dates')}</th>
               <th>{t('leave.cols.days')}</th>
               <th className="hide-sm">{t('employees.pending.balance')}</th>
+              <th>{t('leave.cols.status')}</th>
               <th>
                 <span className="sr-only">{t('common.actions')}</span>
               </th>
@@ -52,9 +71,13 @@ export default function PendingLeaveCard({ requests }: { requests: PendingLeave[
             {requests.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <Link to={`/employees/${r.employeeId}`}>
+                  {linkEmployees ? (
+                    <Link to={`/employees/${r.employeeId}`}>
+                      <b>{r.employeeName}</b>
+                    </Link>
+                  ) : (
                     <b>{r.employeeName}</b>
-                  </Link>
+                  )}
                   <small className="muted" style={{ display: 'block' }}>
                     {r.reason ?? t(`departments.${r.department}`)}
                   </small>
@@ -73,7 +96,13 @@ export default function PendingLeaveCard({ requests }: { requests: PendingLeave[
                     '—'
                   )}
                 </td>
+                <td>
+                  <LeaveStatusPill status="Pending" step={r.step} />
+                  <LeaveTrail manager={r.managerApprovedBy} deputy={r.deputyApprovedBy} />
+                </td>
                 <td className="act">
+                  {r.canReview && (
+                    <>
                   <button
                     type="button"
                     className="btn sm"
@@ -96,6 +125,8 @@ export default function PendingLeaveCard({ requests }: { requests: PendingLeave[
                   >
                     {t('leave.approve')}
                   </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}

@@ -85,6 +85,7 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
               <span>{t('employees.hiredOn', { date: formatDate(e.hiredOn, lang, { withYear: true }) })}</span>
               {e.monthlySalary && <span>{t('employees.salaryLine', { amount: formatMoney(e.monthlySalary, lang) })}</span>}
               {left && e.leftOn && <span>{t('employees.leftOn', { date: formatDate(e.leftOn, lang, { withYear: true }) })}</span>}
+              {e.manager && <span>{t('employees.managerIs', { name: e.manager.name })}</span>}
               <span>
                 {e.loginEmail ? (
                   <>

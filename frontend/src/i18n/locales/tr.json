@@ -687,7 +687,10 @@
       "noLogin": "Hesap yok",
       "loginHint": "Kendi izin talebini gönderebilmesi için hesabını bağlayın. Hesaplar Kullanıcılar ekranında oluşturulur.",
       "salary": "Aylık maaş (isteğe bağlı)",
-      "salaryHint": "Yalnızca yöneticiler görür."
+      "salaryHint": "Yalnızca yöneticiler görür.",
+      "manager": "Doğrudan yönetici",
+      "noManager": "Yok (doğrudan yardımcıya gider)",
+      "managerHint": "İzin talepleri önce yöneticiye, sonra yardımcıya, sonra CEO'ya gider."
     },
     "errors": {
       "allowance": "Yıllık izin 0 ile 60 gün arasında olmalı.",
@@ -695,7 +698,8 @@
       "leftOn": "Ayrılış tarihi işe giriş tarihinden sonra olmalı.",
       "salary": "Maaş sıfırdan büyük olmalı, en fazla iki ondalık."
     },
-    "salaryLine": "Maaş {{amount}} / ay"
+    "salaryLine": "Maaş {{amount}} / ay",
+    "managerIs": "Yönetici: {{name}}"
   },
   "leave": {
     "types": {
@@ -737,17 +741,28 @@
       "weekend": "Bu tarihlerde iş günü yok (haftalık tatil veya resmi tatil).",
       "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi.",
       "noStart": "Başlangıç tarihini seçin.",
-      "noEnd": "Bitiş tarihini seçin."
+      "noEnd": "Bitiş tarihini seçin.",
+      "notYourStep": "Bu talep onay zincirinin başka bir adımında."
+    },
+    "waitingFor": {
+      "Manager": "Yönetici bekleniyor",
+      "Deputy": "Yardımcı bekleniyor",
+      "Ceo": "CEO bekleniyor"
+    },
+    "approvedStep": {
+      "Manager": "Yönetici: {{name}}",
+      "Deputy": "Yardımcı: {{name}}"
     }
   },
   "myLeave": {
     "title": "İzinlerim",
     "subtitle": "Bakiyeniz ve izin talepleriniz",
     "ask": "İzin talep et",
-    "askHint": "Talebiniz onay için yöneticiye gider.",
+    "askHint": "Talebiniz önce yöneticinize, sonra yardımcıya, sonra CEO'ya gider.",
     "send": "Talebi gönder",
     "requests": "Taleplerim",
-    "noRecord": "Hesabınız henüz bir çalışan kaydına bağlı değil. Bir yöneticiden Çalışanlar ekranından bağlamasını isteyin."
+    "noRecord": "Hesabınız henüz bir çalışan kaydına bağlı değil. Bir yöneticiden Çalışanlar ekranından bağlamasını isteyin.",
+    "team": "Ekibinizin izin talepleri"
   },
   "notifications": {
     "title": "Bildirimler",

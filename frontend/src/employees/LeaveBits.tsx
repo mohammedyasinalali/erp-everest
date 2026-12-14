@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '../lib/format'
-import type { LeaveRow, LeaveStatus } from './types'
+import type { LeaveRow, LeaveStatus, LeaveStep } from './types'
 
 const statusClass: Record<LeaveStatus, string> = {
   Pending: 'pill warn',
@@ -9,9 +9,29 @@ const statusClass: Record<LeaveStatus, string> = {
   Cancelled: 'pill muted',
 }
 
-export function LeaveStatusPill({ status }: { status: LeaveStatus }) {
+/** A pending request says whose step it's at: "waiting for the manager". */
+export function LeaveStatusPill({ status, step }: { status: LeaveStatus; step?: LeaveStep | null }) {
   const { t } = useTranslation()
-  return <span className={statusClass[status]}>{t(`leave.status.${status}`)}</span>
+  return (
+    <span className={statusClass[status]}>
+      {status === 'Pending' && step ? t(`leave.waitingFor.${step}`) : t(`leave.status.${status}`)}
+    </span>
+  )
+}
+
+/** Who already approved the earlier steps: "Manager: Sara · Deputy: Mahmoud". */
+export function LeaveTrail({ manager, deputy }: { manager?: string | null; deputy?: string | null }) {
+  const { t } = useTranslation()
+  const parts = [
+    manager && t('leave.approvedStep.Manager', { name: manager }),
+    deputy && t('leave.approvedStep.Deputy', { name: deputy }),
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return (
+    <small className="muted" style={{ display: 'block', marginTop: 4 }}>
+      {parts.join(' · ')}
+    </small>
+  )
 }
 
 /** "16 – 18 تشرين الثاني" (month once when it's the same), or a single day. */
@@ -59,7 +79,8 @@ export function LeaveTable({
               </td>
               <td>{t('leave.days', { count: r.workingDays })}</td>
               <td>
-                <LeaveStatusPill status={r.status} />
+                <LeaveStatusPill status={r.status} step={r.step} />
+                <LeaveTrail manager={r.managerApprovedBy} deputy={r.deputyApprovedBy} />
                 {r.reviewedBy && (
                   <small className="muted" style={{ display: 'block', marginTop: 4 }}>
                     {r.reviewedBy}
