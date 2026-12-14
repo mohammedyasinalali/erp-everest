@@ -33,6 +33,9 @@ public class Employee : Entity
     /// <summary>The login account of this employee, if they have one.</summary>
     public Guid? UserId { get; private set; }
 
+    /// <summary>The company account of this employee's direct manager: the first step for their leave (R09-01).</summary>
+    public Guid? ManagerId { get; private set; }
+
     public IReadOnlyCollection<LeaveRequest> LeaveRequests => _leaveRequests;
 
     private Employee()
@@ -68,6 +71,16 @@ public class Employee : Entity
 
     public void LinkUser(Guid? userId) => UserId = userId;
 
+    public void SetManager(Guid? managerId)
+    {
+        if (managerId is not null && managerId == UserId)
+        {
+            throw new DomainException("An employee can't be their own manager.");
+        }
+
+        ManagerId = managerId;
+    }
+
     public void MarkLeft(DateOnly leftOn)
     {
         if (leftOn < HiredOn)
@@ -91,14 +104,14 @@ public class Employee : Entity
     /// </summary>
     public LeaveRequest RequestLeave(
         LeaveType type, DateOnly startsOn, DateOnly endsOn, string? reason, Guid? requestedBy, DateTimeOffset at,
-        WorkCalendar? calendar = null)
+        WorkCalendar? calendar = null, LeaveStep firstStep = LeaveStep.Manager)
     {
         if (Status == EmployeeStatus.Left)
         {
             throw new DomainException("This employee has left the company.");
         }
 
-        var request = new LeaveRequest(this, type, startsOn, endsOn, reason, requestedBy, at, calendar ?? WorkCalendar.Default);
+        var request = new LeaveRequest(this, type, startsOn, endsOn, reason, requestedBy, at, calendar ?? WorkCalendar.Default, firstStep);
         if (_leaveRequests.Any(r => r.IsLive && r.Overlaps(startsOn, endsOn)))
         {
             throw new LeaveOverlapException();

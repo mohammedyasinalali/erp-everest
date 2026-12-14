@@ -2,7 +2,10 @@ using Everest.Domain.Common;
 
 namespace Everest.Domain.Employees;
 
-/// <summary>A request for time off: pending until an admin approves or rejects it.</summary>
+/// <summary>
+/// A request for time off. Pending while it goes up the chain (manager, deputy, CEO: R09-01); only the
+/// CEO's approval makes it approved, so nothing counts as taken before that.
+/// </summary>
 public class LeaveRequest : Entity
 {
     public Guid EmployeeId { get; private set; }
@@ -25,6 +28,17 @@ public class LeaveRequest : Entity
 
     public LeaveStatus Status { get; private set; } = LeaveStatus.Pending;
 
+    /// <summary>Who the request waits for while pending; null once decided or cancelled.</summary>
+    public LeaveStep? Step { get; private set; }
+
+    public Guid? ManagerApprovedById { get; private set; }
+
+    public DateTimeOffset? ManagerApprovedAt { get; private set; }
+
+    public Guid? DeputyApprovedById { get; private set; }
+
+    public DateTimeOffset? DeputyApprovedAt { get; private set; }
+
     public DateTimeOffset RequestedAt { get; private set; }
 
     /// <summary>Who asked: the employee themselves, or an admin recording it for them.</summary>
@@ -42,7 +56,7 @@ public class LeaveRequest : Entity
 
     internal LeaveRequest(
         Employee employee, LeaveType type, DateOnly startsOn, DateOnly endsOn, string? reason, Guid? requestedBy, DateTimeOffset at,
-        WorkCalendar calendar)
+        WorkCalendar calendar, LeaveStep firstStep)
     {
         if (endsOn < startsOn)
         {
@@ -69,6 +83,7 @@ public class LeaveRequest : Entity
         Reason = Guard.Optional(reason);
         RequestedById = requestedBy;
         RequestedAt = at;
+        Step = firstStep;
     }
 
     /// <summary>Pending or approved: blocks other requests on the same days.</summary>
@@ -92,20 +107,54 @@ public class LeaveRequest : Entity
         return from > to ? 0 : (calendar ?? WorkCalendar.Default).Between(from, to);
     }
 
-    public void Approve(Guid reviewerId, DateTimeOffset at, string? note = null)
+    /// <summary>
+    /// Whether <paramref name="reviewer"/> decides at the current step. The CEO may decide at any step; the
+    /// deputy at theirs or in the manager's place; the manager only at theirs.
+    /// </summary>
+    public bool CanBeReviewedBy(LeaveReviewer reviewer) =>
+        Status == LeaveStatus.Pending && reviewer switch
+        {
+            LeaveReviewer.Ceo => true,
+            LeaveReviewer.Deputy => Step is LeaveStep.Manager or LeaveStep.Deputy,
+            LeaveReviewer.Manager => Step == LeaveStep.Manager,
+            _ => false,
+        };
+
+    /// <summary>
+    /// Approves this step and passes the request up. Returns true when that was the final approval (the CEO's).
+    /// </summary>
+    public bool Approve(Guid reviewerId, LeaveReviewer reviewer, DateTimeOffset at, string? note = null)
     {
-        EnsurePending();
-        Status = LeaveStatus.Approved;
-        ReviewedById = reviewerId;
-        ReviewedAt = at;
-        ReviewNote = Guard.Optional(note);
+        EnsureReviewer(reviewer);
+        switch (reviewer)
+        {
+            case LeaveReviewer.Manager:
+                ManagerApprovedById = reviewerId;
+                ManagerApprovedAt = at;
+                Step = LeaveStep.Deputy;
+                return false;
+            case LeaveReviewer.Deputy:
+                DeputyApprovedById = reviewerId;
+                DeputyApprovedAt = at;
+                Step = LeaveStep.Ceo;
+                return false;
+            default:
+                Status = LeaveStatus.Approved;
+                Step = null;
+                ReviewedById = reviewerId;
+                ReviewedAt = at;
+                ReviewNote = Guard.Optional(note);
+                return true;
+        }
     }
 
-    public void Reject(Guid reviewerId, string note, DateTimeOffset at)
+    /// <summary>Any step can turn the request down, with a reason; that ends it.</summary>
+    public void Reject(Guid reviewerId, LeaveReviewer reviewer, string note, DateTimeOffset at)
     {
-        EnsurePending();
+        EnsureReviewer(reviewer);
         ReviewNote = Guard.Required(note, "Rejection reason");
         Status = LeaveStatus.Rejected;
+        Step = null;
         ReviewedById = reviewerId;
         ReviewedAt = at;
     }
@@ -120,13 +169,19 @@ public class LeaveRequest : Entity
         }
 
         Status = LeaveStatus.Cancelled;
+        Step = null;
     }
 
-    private void EnsurePending()
+    private void EnsureReviewer(LeaveReviewer reviewer)
     {
         if (Status != LeaveStatus.Pending)
         {
             throw new DomainException("Only a pending request can be reviewed.");
+        }
+
+        if (!CanBeReviewedBy(reviewer))
+        {
+            throw new LeaveReviewerException();
         }
     }
 }

@@ -70,7 +70,8 @@ public class EmployeesTests(ApiFactory factory)
     {
         var staff = await factory.NewUserAsync("Staff");
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/employees")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/leave-requests/pending")).StatusCode);
+        // Managers review their team's leave; everyone else's list is empty.
+        Assert.Empty((await staff.GetFromJsonAsync<List<PendingLeave>>("/api/leave-requests/pending"))!);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/employees")).StatusCode);
     }
 

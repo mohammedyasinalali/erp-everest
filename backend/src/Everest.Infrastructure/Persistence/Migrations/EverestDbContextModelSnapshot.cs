@@ -770,6 +770,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("left_on");
 
+                    b.Property<Guid?>("ManagerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("manager_id");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -814,6 +818,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("FullName")
                         .HasDatabaseName("ix_employees_full_name");
 
+                    b.HasIndex("ManagerId")
+                        .HasDatabaseName("ix_employees_manager_id");
+
                     b.HasIndex("UserId")
                         .IsUnique()
                         .HasDatabaseName("ix_employees_user_id");
@@ -838,6 +845,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DeputyApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deputy_approved_at");
+
+                    b.Property<Guid?>("DeputyApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deputy_approved_by_id");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid")
                         .HasColumnName("employee_id");
@@ -845,6 +860,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("EndsOn")
                         .HasColumnType("date")
                         .HasColumnName("ends_on");
+
+                    b.Property<DateTimeOffset?>("ManagerApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("manager_approved_at");
+
+                    b.Property<Guid?>("ManagerApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("manager_approved_by_id");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
@@ -882,6 +905,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
 
+                    b.Property<string>("Step")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("step");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -905,6 +933,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_leave_requests");
 
+                    b.HasIndex("DeputyApprovedById")
+                        .HasDatabaseName("ix_leave_requests_deputy_approved_by_id");
+
+                    b.HasIndex("ManagerApprovedById")
+                        .HasDatabaseName("ix_leave_requests_manager_approved_by_id");
+
                     b.HasIndex("RequestedById")
                         .HasDatabaseName("ix_leave_requests_requested_by_id");
 
@@ -913,6 +947,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_leave_requests_status");
+
+                    b.HasIndex("Step")
+                        .HasDatabaseName("ix_leave_requests_step");
 
                     b.HasIndex("EmployeeId", "StartsOn")
                         .HasDatabaseName("ix_leave_requests_employee_id_starts_on");
@@ -926,6 +963,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_leave_requests_rejection_note", "status <> 'Rejected' OR review_note IS NOT NULL");
 
                             t.HasCheckConstraint("ck_leave_requests_review", "(status IN ('Approved', 'Rejected')) = (reviewed_by_id IS NOT NULL AND reviewed_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_leave_requests_step", "(status = 'Pending') = (step IS NOT NULL)");
                         });
                 });
 
@@ -2483,6 +2522,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_employees_users_manager_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_employees_users_user_id");
@@ -2490,12 +2535,24 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Everest.Domain.Employees.LeaveRequest", b =>
                 {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeputyApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_leave_requests_users_deputy_approved_by_id");
+
                     b.HasOne("Everest.Domain.Employees.Employee", "Employee")
                         .WithMany("LeaveRequests")
                         .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_leave_requests_employees_employee_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_leave_requests_users_manager_approved_by_id");
 
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()

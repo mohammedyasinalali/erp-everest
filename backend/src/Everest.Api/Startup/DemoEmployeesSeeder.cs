@@ -48,9 +48,9 @@ public static class DemoEmployeesSeeder
         ceo.LinkUser(admin.Id);
 
         var sara = Add("سارة الأحمد", "مسؤولة قبولات", Department.Admissions, "+90 532 000 00 02", new DateOnly(2024, 3, 1));
-        sara.RequestLeave(LeaveType.Annual, nextMonday, nextMonday.AddDays(1), "مناسبة عائلية", null, now.AddHours(-20));
+        sara.RequestLeave(LeaveType.Annual, nextMonday, nextMonday.AddDays(1), "مناسبة عائلية", null, now.AddHours(-20), firstStep: LeaveStep.Deputy);
         sara.RequestLeave(LeaveType.Annual, new DateOnly(today.Year, 7, 6), new DateOnly(today.Year, 7, 10), "إجازة صيفية", null, now.AddMonths(-5))
-            .Approve(admin.Id, now.AddMonths(-5));
+            .Approve(admin.Id, LeaveReviewer.Ceo, now.AddMonths(-5));
 
         var omar = Add("عمر حداد", "مسؤول الوكلاء", Department.Agents, "+90 532 000 00 03", new DateOnly(2023, 6, 15));
         // Sick today (or the next working day, if this runs on a weekend).
@@ -60,15 +60,15 @@ public static class DemoEmployeesSeeder
             workday = workday.AddDays(1);
         }
 
-        omar.RequestLeave(LeaveType.Sick, workday, workday, "زكام", admin.Id, now).Approve(admin.Id, now);
+        omar.RequestLeave(LeaveType.Sick, workday, workday, "زكام", admin.Id, now).Approve(admin.Id, LeaveReviewer.Ceo, now);
 
         var lina = Add("لينا خليل", "مسؤولة مستندات", Department.Documents, "+90 532 000 00 04", new DateOnly(2024, 9, 1));
         lina.RequestLeave(LeaveType.Annual, today.AddDays(-2), today.AddDays(3), "سفر", null, now.AddDays(-20))
-            .Approve(admin.Id, now.AddDays(-19));
+            .Approve(admin.Id, LeaveReviewer.Ceo, now.AddDays(-19));
 
         Add("كريم يوسف", "محاسب", Department.Finance, "+90 532 000 00 05", new DateOnly(2023, 2, 1));
         var hiba = Add("هبة منصور", "موارد بشرية", Department.HumanResources, "+90 532 000 00 06", new DateOnly(2025, 1, 5));
-        hiba.RequestLeave(LeaveType.Unpaid, today.AddDays(14), today.AddDays(16), "أمور شخصية", null, now.AddHours(-3));
+        hiba.RequestLeave(LeaveType.Unpaid, today.AddDays(14), today.AddDays(16), "أمور شخصية", null, now.AddHours(-3), firstStep: LeaveStep.Deputy);
         Add("Emre Demir", "Satış Temsilcisi", Department.Sales, "+90 532 000 00 07", new DateOnly(2025, 5, 12));
         Add("نادر سليم", "دعم تقني", Department.IT, "+90 532 000 00 08", new DateOnly(2022, 11, 1)).MarkLeft(today.AddMonths(-2));
 

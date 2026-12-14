@@ -3,6 +3,7 @@ using Everest.Api.Auth;
 using Everest.Api.Calendar;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
+using Everest.Api.Students;
 using Everest.Domain.Notifications;
 using Everest.Domain.Common;
 using Everest.Domain.Employees;
@@ -13,7 +14,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Employees;
 
-/// <summary>HR screens: employees, their leave, and leave approvals. Admin only.</summary>
+/// <summary>
+/// HR screens: employees and their leave (admin only), and the leave approval chain, where managers review
+/// their own team's requests (R09-01).
+/// </summary>
 internal static class EmployeeEndpoints
 {
     public static void MapEmployeeEndpoints(this IEndpointRouteBuilder api)
@@ -22,6 +26,7 @@ internal static class EmployeeEndpoints
         employees.MapGet("/", ListAsync);
         employees.MapGet("/summary", SummaryAsync);
         employees.MapGet("/available-users", AvailableUsersAsync);
+        employees.MapGet("/managers", ManagersAsync);
         employees.MapGet("/{id:guid}", GetAsync).AuditView("Employee");
         employees.MapPost("/", CreateAsync);
         employees.MapPut("/{id:guid}", UpdateAsync);
@@ -29,10 +34,13 @@ internal static class EmployeeEndpoints
         employees.MapPost("/{id:guid}/reinstate", ReinstateAsync);
         employees.MapPost("/{id:guid}/leave", RecordLeaveAsync);
 
+        // Managers review their team's requests, so the chain is open to staff; each step is checked per request.
+        var review = api.MapGroup("/leave-requests").WithTags("Leave").RequireAuthorization(Policies.Staff);
+        review.MapGet("/pending", PendingAsync);
+        review.MapPost("/{id:guid}/approve", ApproveAsync);
+        review.MapPost("/{id:guid}/reject", RejectAsync);
+
         var leave = api.MapGroup("/leave-requests").WithTags("Leave").RequireAuthorization(Policies.Admin);
-        leave.MapGet("/pending", PendingAsync);
-        leave.MapPost("/{id:guid}/approve", ApproveAsync);
-        leave.MapPost("/{id:guid}/reject", RejectAsync);
         leave.MapPost("/{id:guid}/cancel", CancelAsync);
     }
 
@@ -116,6 +124,9 @@ internal static class EmployeeEndpoints
         e.MonthlySalary is { } salary ? MoneyDto.From(salary) : null,
         e.UserId,
         e.UserId is { } userId ? await db.Users.Where(u => u.Id == userId).Select(u => u.Email).SingleOrDefaultAsync() : null,
+        e.ManagerId is { } managerId
+            ? await db.Users.Where(u => u.Id == managerId).Select(u => new NamedRef(u.Id, u.FullName)).SingleOrDefaultAsync()
+            : null,
         EmployeeViews.Away(e, today),
         EmployeeViews.Balance(e, today.Year, calendar),
         await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests));
@@ -123,7 +134,7 @@ internal static class EmployeeEndpoints
     private static async Task<Results<Created<EmployeeProfile>, ValidationProblem>> CreateAsync(
         SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
-        if (await CheckUserAsync(db, request.UserId, null) is { } problem)
+        if ((await CheckUserAsync(db, request.UserId, null) ?? await CheckManagerAsync(db, request.ManagerId)) is { } problem)
         {
             return problem;
         }
@@ -143,6 +154,11 @@ internal static class EmployeeEndpoints
 
         employee.Notes = Clean(request.Notes);
         employee.LinkUser(request.UserId);
+        if (SetManager(employee, request.ManagerId) is { } own)
+        {
+            return own;
+        }
+
         db.Employees.Add(employee);
         await db.SaveChangesAsync();
         return TypedResults.Created(
@@ -158,7 +174,7 @@ internal static class EmployeeEndpoints
             return TypedResults.NotFound();
         }
 
-        if (await CheckUserAsync(db, request.UserId, id) is { } problem)
+        if ((await CheckUserAsync(db, request.UserId, id) ?? await CheckManagerAsync(db, request.ManagerId)) is { } problem)
         {
             return problem;
         }
@@ -176,6 +192,11 @@ internal static class EmployeeEndpoints
 
         employee.Notes = Clean(request.Notes);
         employee.LinkUser(request.UserId);
+        if (SetManager(employee, request.ManagerId) is { } own)
+        {
+            return own;
+        }
+
         await db.SaveChangesAsync();
         return TypedResults.Ok(await ProfileAsync(db, employee, clock.Today, await calendars.GetAsync()));
     }
@@ -205,6 +226,37 @@ internal static class EmployeeEndpoints
         }
 
         return null;
+    }
+
+    /// <summary>A manager must be an active company account.</summary>
+    private static async Task<ValidationProblem?> CheckManagerAsync(EverestDbContext db, Guid? managerId) =>
+        managerId is { } id && !await db.Users.AnyAsync(u => u.Id == id && u.IsActive && u.Position != null)
+            ? Problems.Validation("managerId", "Pick an active company account as the manager.")
+            : null;
+
+    private static ValidationProblem? SetManager(Employee employee, Guid? managerId)
+    {
+        try
+        {
+            employee.SetManager(managerId);
+            return null;
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("managerId", ex.Message);
+        }
+    }
+
+    /// <summary>Company accounts in a manager's position, for the "direct manager" picker.</summary>
+    private static async Task<Ok<List<ManagerOption>>> ManagersAsync(EverestDbContext db)
+    {
+        var positions = Positions.All.Where(p => p.IsManager).Select(p => p.Name).ToArray();
+        var rows = await db.Users.AsNoTracking()
+            .Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position))
+            .OrderBy(u => u.FullName)
+            .Select(u => new ManagerOption(u.Id, u.FullName, u.Position))
+            .ToListAsync();
+        return TypedResults.Ok(rows);
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> MarkLeftAsync(
@@ -242,9 +294,13 @@ internal static class EmployeeEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>An admin records leave for someone (e.g. a sick day phoned in). It is approved right away.</summary>
+    /// <summary>
+    /// An admin records leave for someone (e.g. a sick day phoned in). The CEO's is approved right away; the
+    /// deputy's counts as their step and still waits for the CEO (R09-01: no effect without approval).
+    /// </summary>
     private static async Task<Results<Created<LeaveRow>, NotFound, ValidationProblem, ProblemHttpResult>> RecordLeaveAsync(
-        Guid id, LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars)
+        Guid id, LeaveInput input, HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars,
+        Notifier notifier)
     {
         var employee = await db.Employees.WithLeave().SingleOrDefaultAsync(e => e.Id == id);
         if (employee is null)
@@ -253,12 +309,15 @@ internal static class EmployeeEndpoints
         }
 
         var admin = http.User.UserId();
+        var reviewer = http.User.Position() == Positions.Ceo ? LeaveReviewer.Ceo : LeaveReviewer.Deputy;
+        var calendar = await calendars.GetAsync();
         LeaveRequest request;
         try
         {
             request = employee.RequestLeave(
-                input.Type, input.StartsOn, input.EndsOn, input.Reason, admin, clock.Now, await calendars.GetAsync());
-            request.Approve(admin, clock.Now);
+                input.Type, input.StartsOn, input.EndsOn, input.Reason, admin, clock.Now, calendar,
+                reviewer == LeaveReviewer.Ceo ? LeaveStep.Ceo : LeaveStep.Deputy);
+            request.Approve(admin, reviewer, clock.Now);
         }
         catch (LeaveOverlapException ex)
         {
@@ -274,56 +333,121 @@ internal static class EmployeeEndpoints
             return conflict;
         }
 
+        if (request.Status == LeaveStatus.Pending)
+        {
+            await LeaveChain.NotifyStepAsync(notifier, request, employee, LeaveChain.Data(employee, request, calendar), admin);
+        }
+
         var row = (await EmployeeViews.LeaveRowsAsync(db, [request])).Single();
         return TypedResults.Created($"/api/employees/{id}", row);
     }
 
-    private static async Task<Ok<List<PendingLeave>>> PendingAsync(EverestDbContext db, CompanyClock clock, CalendarService calendars)
+    /// <summary>
+    /// Requests going up the chain. Management sees them all (with who they wait for); a manager only their
+    /// team's requests waiting for them.
+    /// </summary>
+    private static async Task<Ok<List<PendingLeave>>> PendingAsync(
+        HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         var calendar = await calendars.GetAsync();
-        var pending = await db.LeaveRequests.AsNoTracking()
-            .Where(r => r.Status == LeaveStatus.Pending)
-            .OrderBy(r => r.StartsOn)
-            .Select(r => r.EmployeeId)
-            .Distinct()
-            .ToListAsync();
+        var me = http.User.UserId();
+        var query = db.LeaveRequests.AsNoTracking().Where(r => r.Status == LeaveStatus.Pending);
+        if (!http.User.IsInRole(Roles.Admin))
+        {
+            query = query.Where(r => r.Step == LeaveStep.Manager && r.Employee.ManagerId == me);
+        }
+
+        var pending = await query.Select(r => r.EmployeeId).Distinct().ToListAsync();
         var employees = await db.Employees.AsNoTracking().WithLeave().Where(e => pending.Contains(e.Id)).ToListAsync();
+        var requests = employees.SelectMany(e => e.LeaveRequests.Where(r => r.Status == LeaveStatus.Pending)).ToList();
+        var names = await EmployeeViews.ReviewerNamesAsync(db, requests);
 
         var rows = employees
-            .SelectMany(e => e.LeaveRequests.Where(r => r.Status == LeaveStatus.Pending).Select(r => new PendingLeave(
-                r.Id, e.Id, e.FullName, e.Department, r.Type, r.StartsOn, r.EndsOn, r.WorkingDayCount, r.Reason, r.RequestedAt,
-                e.AnnualLeaveRemaining(r.StartsOn.Year, calendar))))
+            .SelectMany(e => e.LeaveRequests
+                .Where(r => r.Status == LeaveStatus.Pending)
+                .Select(r => (e, r, reviewer: LeaveChain.ReviewerFor(http.User, e))))
+            .Where(x => http.User.IsInRole(Roles.Admin) || x.reviewer == LeaveReviewer.Manager && x.r.Step == LeaveStep.Manager)
+            .Select(x => new PendingLeave(
+                x.r.Id, x.e.Id, x.e.FullName, x.e.Department, x.r.Type, x.r.StartsOn, x.r.EndsOn, x.r.WorkingDayCount, x.r.Reason,
+                x.r.RequestedAt, x.e.AnnualLeaveRemaining(x.r.StartsOn.Year, calendar), x.r.Step!.Value,
+                x.reviewer is { } role && x.r.CanBeReviewedBy(role),
+                x.r.ManagerApprovedById is { } m ? names.GetValueOrDefault(m) : null,
+                x.r.DeputyApprovedById is { } d ? names.GetValueOrDefault(d) : null))
             .OrderBy(r => r.StartsOn)
             .ToList();
         return TypedResults.Ok(rows);
     }
 
-    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ApproveAsync(
-        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
-    {
-        var result = await ChangeAsync(id, db, r => r.Approve(http.User.UserId(), clock.Now, body.Note));
-        await NotifyDecisionAsync(result, id, db, notifier);
-        return result;
-    }
+    private static Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ApproveAsync(
+        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier,
+        CalendarService calendars) =>
+        ReviewAsync(id, http, db, notifier, calendars, (r, role) => r.Approve(http.User.UserId(), role, clock.Now, body.Note));
 
-    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> RejectAsync(
-        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
-    {
-        var result = await ChangeAsync(id, db, r => r.Reject(http.User.UserId(), body.Note ?? "", clock.Now));
-        await NotifyDecisionAsync(result, id, db, notifier);
-        return result;
-    }
+    private static Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> RejectAsync(
+        Guid id, ReviewLeaveRequest body, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier,
+        CalendarService calendars) =>
+        ReviewAsync(id, http, db, notifier, calendars, (r, role) => r.Reject(http.User.UserId(), role, body.Note ?? "", clock.Now));
 
-    /// <summary>Tells the employee about the decision on their request.</summary>
-    private static async Task NotifyDecisionAsync(
-        Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult> result, Guid requestId, EverestDbContext db, Notifier notifier)
+    /// <summary>
+    /// One step of the chain: only the person whose step it is decides (the CEO at any step). A request a
+    /// manager may not see answers 404, as if it weren't there.
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ReviewAsync(
+        Guid id, HttpContext http, EverestDbContext db, Notifier notifier, CalendarService calendars,
+        Action<LeaveRequest, LeaveReviewer> review)
     {
-        if (result.Result is not NoContent)
+        var request = await db.LeaveRequests.Include(r => r.Employee).SingleOrDefaultAsync(r => r.Id == id);
+        if (request is null)
         {
-            return;
+            return TypedResults.NotFound();
         }
 
-        var r = await db.LeaveRequests.AsNoTracking().SingleAsync(x => x.Id == requestId);
+        var employee = request.Employee;
+        var role = LeaveChain.ReviewerFor(http.User, employee);
+        if (role is null)
+        {
+            return http.User.IsInRole(Roles.Admin)
+                ? Problems.Forbidden("own_request", "Your own leave is decided by the next step of the chain.")
+                : TypedResults.NotFound();
+        }
+
+        try
+        {
+            review(request, role.Value);
+        }
+        catch (LeaveReviewerException ex)
+        {
+            return Problems.Forbidden("not_your_step", ex.Message);
+        }
+        catch (DomainException ex)
+        {
+            return request.Status == LeaveStatus.Pending
+                ? Problems.Validation("note", ex.Message)
+                : Problems.Conflict("already_reviewed", ex.Message);
+        }
+
+        if (await EmployeeViews.SaveLeaveAsync(db) is { } conflict)
+        {
+            return conflict;
+        }
+
+        if (request.Status == LeaveStatus.Pending)
+        {
+            await db.Entry(employee).Collection(e => e.LeaveRequests).LoadAsync();
+            await LeaveChain.NotifyStepAsync(
+                notifier, request, employee, LeaveChain.Data(employee, request, await calendars.GetAsync()), http.User.UserId());
+        }
+        else
+        {
+            await NotifyDecisionAsync(request, notifier);
+        }
+
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>Tells the employee about the final decision on their request.</summary>
+    private static async Task NotifyDecisionAsync(LeaveRequest r, Notifier notifier)
+    {
         var data = new Dictionary<string, string>
         {
             ["type"] = r.Type.ToString(),

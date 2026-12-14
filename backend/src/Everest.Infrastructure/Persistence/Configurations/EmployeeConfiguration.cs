@@ -34,6 +34,10 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => e.UserId).IsUnique();
 
+        // The direct manager's account (R09-01); losing it only skips that step.
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.ManagerId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(e => e.ManagerId);
+
         builder.HasMany(e => e.LeaveRequests).WithOne(r => r.Employee).HasForeignKey(r => r.EmployeeId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(e => e.LeaveRequests).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -51,15 +55,21 @@ internal sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<Leave
             t.HasCheckConstraint(
                 "ck_leave_requests_review",
                 "(status IN ('Approved', 'Rejected')) = (reviewed_by_id IS NOT NULL AND reviewed_at IS NOT NULL)");
+            // A pending request always waits for a step; a decided one never does.
+            t.HasCheckConstraint("ck_leave_requests_step", "(status = 'Pending') = (step IS NOT NULL)");
         });
         builder.Property(r => r.Type).HasEnumAsString();
         builder.Property(r => r.Status).HasEnumAsString();
+        builder.Property(r => r.Step).HasEnumAsString();
         builder.Property(r => r.Reason).HasMaxLength(500);
         builder.Property(r => r.ReviewNote).HasMaxLength(500);
         builder.Property<uint>("Version").IsRowVersion();
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.RequestedById).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReviewedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ManagerApprovedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.DeputyApprovedById).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(r => r.Status);
+        builder.HasIndex(r => r.Step);
         builder.HasIndex(r => new { r.EmployeeId, r.StartsOn });
         builder.Ignore(r => r.IsLive);
         // No-overlap rule for live requests: exclusion constraint added in the migration (needs btree_gist).

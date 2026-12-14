@@ -27,6 +27,8 @@ export type EmployeeStatus = 'Active' | 'Left'
 export type LeaveType = 'Annual' | 'Sick' | 'Unpaid' | 'Other'
 export const leaveTypes: LeaveType[] = ['Annual', 'Sick', 'Unpaid', 'Other']
 export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'
+/** Who a pending request waits for (R09-01): the manager, then the deputy, then the CEO. */
+export type LeaveStep = 'Manager' | 'Deputy' | 'Ceo'
 
 export interface AwayInfo {
   type: LeaveType
@@ -73,6 +75,9 @@ export interface LeaveRow {
   reviewedAt: string | null
   reviewedBy: string | null
   reviewNote: string | null
+  step?: LeaveStep | null
+  managerApprovedBy?: string | null
+  deputyApprovedBy?: string | null
 }
 
 export interface EmployeeProfile {
@@ -90,6 +95,8 @@ export interface EmployeeProfile {
   monthlySalary: Money | null
   userId: string | null
   loginEmail: string | null
+  /** The direct manager: the first step for this employee's leave. */
+  manager?: { id: string; name: string } | null
   awayToday: AwayInfo | null
   balance: LeaveBalance
   leave: LeaveRow[]
@@ -107,6 +114,11 @@ export interface PendingLeave {
   reason: string | null
   requestedAt: string
   annualLeaveRemaining: number
+  step: LeaveStep
+  /** Whether the signed-in user decides at this step. */
+  canReview: boolean
+  managerApprovedBy: string | null
+  deputyApprovedBy: string | null
 }
 
 export interface SaveEmployee {
@@ -120,6 +132,13 @@ export interface SaveEmployee {
   notes: string | null
   userId: string | null
   monthlySalary: Money | null
+  managerId: string | null
+}
+
+export interface ManagerOption {
+  id: string
+  fullName: string
+  position: string | null
 }
 
 export interface LeaveInput {

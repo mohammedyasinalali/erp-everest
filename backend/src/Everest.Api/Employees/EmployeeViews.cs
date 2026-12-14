@@ -41,8 +41,7 @@ internal static class EmployeeViews
     public static async Task<List<LeaveRow>> LeaveRowsAsync(EverestDbContext db, IEnumerable<LeaveRequest> requests)
     {
         var list = requests.OrderByDescending(r => r.StartsOn).ToList();
-        var reviewerIds = list.Where(r => r.ReviewedById is not null).Select(r => r.ReviewedById!.Value).Distinct().ToList();
-        var names = await db.Users.Where(u => reviewerIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        var names = await ReviewerNamesAsync(db, list);
 
         return list.Select(r => new LeaveRow(
             r.Id,
@@ -55,7 +54,21 @@ internal static class EmployeeViews
             r.RequestedAt,
             r.ReviewedAt,
             r.ReviewedById is { } id ? names.GetValueOrDefault(id) : null,
-            r.ReviewNote)).ToList();
+            r.ReviewNote,
+            r.Step,
+            r.ManagerApprovedById is { } m ? names.GetValueOrDefault(m) : null,
+            r.DeputyApprovedById is { } d ? names.GetValueOrDefault(d) : null)).ToList();
+    }
+
+    /// <summary>Names of everyone who reviewed a step of these requests.</summary>
+    public static Task<Dictionary<Guid, string>> ReviewerNamesAsync(EverestDbContext db, IEnumerable<LeaveRequest> requests)
+    {
+        var ids = requests
+            .SelectMany(r => new[] { r.ReviewedById, r.ManagerApprovedById, r.DeputyApprovedById })
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+        return db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
     }
 
     /// <summary>Saves a leave change, turning database-level conflicts into 409 answers.</summary>

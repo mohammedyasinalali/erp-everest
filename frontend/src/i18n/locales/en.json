@@ -715,7 +715,10 @@
       "noLogin": "No login",
       "loginHint": "Link their account so they can ask for leave themselves. Accounts are created in Users.",
       "salary": "Monthly salary (optional)",
-      "salaryHint": "Only admins see it."
+      "salaryHint": "Only admins see it.",
+      "manager": "Direct manager",
+      "noManager": "None (goes straight to the deputy)",
+      "managerHint": "Leave requests go to the manager, then the deputy, then the CEO."
     },
     "errors": {
       "allowance": "Annual leave must be between 0 and 60 days.",
@@ -723,7 +726,8 @@
       "leftOn": "The leaving date must be after the hire date.",
       "salary": "The salary must be more than zero, with up to two decimals."
     },
-    "salaryLine": "Salary {{amount}} / month"
+    "salaryLine": "Salary {{amount}} / month",
+    "managerIs": "Manager: {{name}}"
   },
   "leave": {
     "types": {
@@ -768,17 +772,28 @@
       "weekend": "These dates have no working days (weekly days off or public holidays).",
       "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed.",
       "noStart": "Choose a start date.",
-      "noEnd": "Choose an end date."
+      "noEnd": "Choose an end date.",
+      "notYourStep": "This request is at another step of the approval chain."
+    },
+    "waitingFor": {
+      "Manager": "Waiting for the manager",
+      "Deputy": "Waiting for the deputy",
+      "Ceo": "Waiting for the CEO"
+    },
+    "approvedStep": {
+      "Manager": "Manager: {{name}}",
+      "Deputy": "Deputy: {{name}}"
     }
   },
   "myLeave": {
     "title": "My leave",
     "subtitle": "Your balance and leave requests",
     "ask": "Ask for leave",
-    "askHint": "Your request goes to an admin for approval.",
+    "askHint": "Your request goes to your manager, then the deputy, then the CEO.",
     "send": "Send request",
     "requests": "My requests",
-    "noRecord": "Your account isn't linked to an employee record yet. Ask an admin to link it from Employees."
+    "noRecord": "Your account isn't linked to an employee record yet. Ask an admin to link it from Employees.",
+    "team": "Your team's leave requests"
   },
   "notifications": {
     "title": "Notifications",

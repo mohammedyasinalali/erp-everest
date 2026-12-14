@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
-import { useAvailableUsers, useSaveEmployee } from '../../employees/api'
+import { useAvailableUsers, useManagers, useSaveEmployee } from '../../employees/api'
 import { departments, type Department, type EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
 import { parseAmount, todayIso, type Currency } from '../../lib/format'
@@ -21,6 +21,7 @@ export default function EmployeeFormDialog({
   const { t } = useTranslation()
   const save = useSaveEmployee(employee?.id)
   const users = useAvailableUsers(open)
+  const managers = useManagers(open)
   const [form, setForm] = useState({
     fullName: '',
     jobTitle: '',
@@ -31,6 +32,7 @@ export default function EmployeeFormDialog({
     annualLeaveDays: '14',
     notes: '',
     userId: '',
+    managerId: '',
     salary: '',
     salaryCurrency: 'TRY' as Currency,
   })
@@ -50,6 +52,7 @@ export default function EmployeeFormDialog({
         annualLeaveDays: String(employee?.annualLeaveDays ?? 14),
         notes: employee?.notes ?? '',
         userId: employee?.userId ?? '',
+        managerId: employee?.manager?.id ?? '',
         salary: employee?.monthlySalary ? String(employee.monthlySalary.amount) : '',
         salaryCurrency: employee?.monthlySalary?.currency ?? 'TRY',
       })
@@ -78,6 +81,7 @@ export default function EmployeeFormDialog({
         notes: form.notes.trim() || null,
         userId: form.userId || null,
         monthlySalary: salary === null ? null : { amount: salary, currency: form.salaryCurrency },
+        managerId: form.managerId || null,
       },
       {
         onSuccess: onSaved,
@@ -181,6 +185,24 @@ export default function EmployeeFormDialog({
           ))}
         </select>
         <small className="muted">{t('employees.form.loginHint')}</small>
+      </label>
+      <label className="field">
+        <span>{t('employees.form.manager')}</span>
+        <select value={form.managerId} onChange={set('managerId')}>
+          <option value="">{t('employees.form.noManager')}</option>
+          {/* Keep the current manager even if they're no longer in a manager's position. */}
+          {employee?.manager && !(managers.data ?? []).some((m) => m.id === employee.manager!.id) && (
+            <option value={employee.manager.id}>{employee.manager.name}</option>
+          )}
+          {(managers.data ?? [])
+            .filter((m) => m.id !== form.userId)
+            .map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.fullName}
+              </option>
+            ))}
+        </select>
+        <small className="muted">{t('employees.form.managerHint')}</small>
       </label>
       <label className="field">
         <span>{t('agents.form.notes')}</span>
