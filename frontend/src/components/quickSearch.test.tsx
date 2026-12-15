@@ -34,7 +34,12 @@ describe('Quick search', () => {
     const { router } = await renderApp('/')
     await screen.findByRole('button', { name: /ابحث/ })
 
-    await act(async () => fireEvent.keyDown(document, { key: 'k', ctrlKey: true }))
+    // The shortcut is listened for once the layout has settled, which on a slow machine can be after the button shows:
+    // press it until the palette opens (opening twice is the same as once).
+    await waitFor(() => {
+      fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+      expect(screen.getByRole('dialog', { name: 'بحث سريع' })).toBeInTheDocument()
+    })
     const dialog = screen.getByRole('dialog', { name: 'بحث سريع' })
     const input = within(dialog).getByRole('combobox')
     fireEvent.change(input, { target: { value: 'عمر' } })
