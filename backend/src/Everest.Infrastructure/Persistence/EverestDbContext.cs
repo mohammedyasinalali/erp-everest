@@ -1,3 +1,4 @@
+using Everest.Domain.Imports;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
 using Everest.Domain.Documents;
@@ -23,6 +24,12 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
     public DbSet<AgentOwnerPeriod> AgentOwnerPeriods => Set<AgentOwnerPeriod>();
 
     public DbSet<AgentTransfer> AgentTransfers => Set<AgentTransfer>();
+
+
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+
+
+    public DbSet<ImportReviewRow> ImportReviewRows => Set<ImportReviewRow>();
 
     public DbSet<University> Universities => Set<University>();
 

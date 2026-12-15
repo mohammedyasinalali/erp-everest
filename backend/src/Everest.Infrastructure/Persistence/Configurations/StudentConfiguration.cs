@@ -26,6 +26,9 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
             .IsUnique()
             .HasFilter("passport_key IS NOT NULL")
             .HasDatabaseName("ux_students_passport");
+        // The old files' student ID (ST-…): one student per old code, so an import never makes them twice.
+        builder.Property(s => s.LegacyCode).HasMaxLength(50);
+        builder.HasIndex(s => s.LegacyCode).IsUnique().HasFilter("legacy_code IS NOT NULL");
         builder.Property(s => s.Phone).HasMaxLength(40);
         builder.Property(s => s.Email).HasMaxLength(254);
         builder.HasOne(s => s.Agent).WithMany().HasForeignKey(s => s.AgentId).OnDelete(DeleteBehavior.Restrict);

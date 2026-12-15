@@ -27,7 +27,8 @@
     },
     "menu": "Menü",
     "audit": "Etkinlik kaydı",
-    "applications": "Başvurular"
+    "applications": "Başvurular",
+    "imports": "Veri aktarımı"
   },
   "common": {
     "soon": "Yakında",
@@ -954,7 +955,8 @@
       "installment": "{{university}} {{number}}. taksit silinsin mi?",
       "cannotUndo": "Bu işlem geri alınamaz."
     },
-    "noPlan": "Taksit yok"
+    "noPlan": "Taksit yok",
+    "legacyCode": "Eski Excel dosyalarındaki numara"
   },
   "programs": {
     "portalSubtitle": "Programları bulun ve filtreleyin, ücretleri logonuz ve numaranızla PDF olarak indirip öğrenciye gönderin.",
@@ -1418,6 +1420,67 @@
       "ownerDirect": "Doğrudan geldi, acentesiz.",
       "agent": "Bu öğrenci zaten Everest'te kayıtlı. Kabul birimiyle iletişime geçin.",
       "open": "Dosyayı aç"
+    }
+  },
+  "imports": {
+    "title": "Veri aktarımı",
+    "subtitle": "Eski Excel dosyalarını sisteme aktarın. Her dosya yalnızca bir kez aktarılır.",
+    "students": {
+      "title": "Öğrenciler (YEARLY_STUDENT_DATA dosyasının STUDENTS sayfası)",
+      "explain": "Aktarmadan önce her satıra ne olacağını görmek için dosyayı seçin. Kayıtlı bir öğrenci eski numarasına bağlanır ve bilgileri değiştirilmez; her çakışma incelemeye bırakılır."
+    },
+    "file": "Excel dosyası",
+    "summary": "Yeni: {{new}} · Kayıtlı öğrenciyle eşleşen: {{matched}} · Daha önce aktarılan: {{already}} · İncelenecek: {{review}}",
+    "importedBefore": "Bu dosyanın aynısı {{when}} tarihinde aktarıldı, tekrar aktarılamaz.",
+    "apply_one": "1 satırı aktar",
+    "apply_other": "{{count}} satırı aktar",
+    "apply_zero": "Aktarılacak bir şey yok",
+    "done": "Aktarıldı: {{created}} yeni öğrenci, {{matched}} kayıtlı öğrenciye bağlandı, {{review}} incelenecek.",
+    "history": "Önceki aktarımlar",
+    "none": "Henüz dosya aktarılmadı.",
+    "counts": "{{created}} yeni · {{matched}} eşleşen · {{review}} incelenecek",
+    "showReview": "İncelenecek satırları göster ({{count}})",
+    "hideReview": "Gizle",
+    "reviewTitle": "İnceleme bekleyen satırlar",
+    "reviewHint": "{{file}} dosyasından. Bu satırlar aktarılmadı; bir kişinin karar vermesi için dosyadaki halleriyle saklandı.",
+    "cols": {
+      "row": "Satır",
+      "outcome": "Sonuç",
+      "oldId": "Eski numara",
+      "name": "Ad",
+      "passport": "Pasaport",
+      "nationality": "Uyruk",
+      "when": "Tarih",
+      "file": "Dosya",
+      "by": "Yapan",
+      "counts": "Sonuç",
+      "reason": "Neden",
+      "values": "Dosyadaki değerler"
+    },
+    "outcomes": {
+      "New": "Yeni",
+      "Matched": "Eşleşti",
+      "AlreadyImported": "Daha önce aktarıldı",
+      "Review": "İncelenecek"
+    },
+    "reasons": {
+      "missing_name": "Ad yok",
+      "missing_id": "Student ID yok",
+      "duplicate_in_file": "Aynı dosyada tekrarlanıyor",
+      "differs_from_imported": "Aynı numarayla daha önce aktarılandan farklı",
+      "bad_date": "Doğum tarihi okunamıyor",
+      "unknown_country": "Uyruk bilinmiyor, pasaport ülkesi belirlenemiyor",
+      "bad_passport": "Pasaport numarası çok kısa veya geçersiz",
+      "name_differs": "Pasaport başka bir adla kayıtlı",
+      "passport_taken": "Pasaport, başka bir eski numaraya bağlı öğrencide kayıtlı"
+    },
+    "errors": {
+      "bad_file": "Bu geçerli bir Excel (.xlsx) dosyası değil.",
+      "too_large": "Dosya 20 MB'tan büyük.",
+      "too_many_rows": "Sayfada 20.000'den fazla satır var.",
+      "sheet_missing": "Dosyada STUDENTS adlı bir sayfa yok.",
+      "columns_missing": "STUDENTS sayfasında Student Name veya Student ID sütunu eksik.",
+      "already_imported": "Bu dosya daha önce aktarıldı."
     }
   }
 }

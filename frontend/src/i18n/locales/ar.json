@@ -32,7 +32,8 @@
     },
     "menu": "القائمة",
     "audit": "سجل النشاط",
-    "applications": "الطلبات"
+    "applications": "الطلبات",
+    "imports": "استيراد البيانات"
   },
   "common": {
     "soon": "قريباً",
@@ -1030,7 +1031,8 @@
       "installment": "حذف القسط {{number}} بـ {{university}}؟",
       "cannotUndo": "ما فيك ترجع عن هالخطوة."
     },
-    "noPlan": "بلا أقساط"
+    "noPlan": "بلا أقساط",
+    "legacyCode": "الرقم في ملفات Excel القديمة"
   },
   "programs": {
     "portalSubtitle": "دوّر على البرامج وفلترها، ونزّل الأقساط PDF عليه لوغوك ورقمك لتبعتها للطالب.",
@@ -1501,6 +1503,67 @@
       "ownerDirect": "إجا مباشرة بلا وكيل.",
       "agent": "هالطالب مسجّل عند إيفرست من قبل. تواصل مع قسم القبول.",
       "open": "افتح ملفه"
+    }
+  },
+  "imports": {
+    "title": "استيراد البيانات",
+    "subtitle": "نقل ملفات Excel القديمة إلى النظام. كل ملف يُستورد مرة واحدة فقط.",
+    "students": {
+      "title": "الطلاب (ورقة STUDENTS من YEARLY_STUDENT_DATA)",
+      "explain": "اختر الملف لترى ماذا سيحدث لكل سطر قبل الاستيراد. الطالب الموجود يُربط برقمه القديم ولا يُستبدل شيء من بياناته، وأي تعارض يُترك للمراجعة."
+    },
+    "file": "ملف Excel",
+    "summary": "جديد: {{new}} · مطابق لطالب موجود: {{matched}} · مستورد سابقاً: {{already}} · للمراجعة: {{review}}",
+    "importedBefore": "هذا الملف نفسه استُورد في {{when}}، ولا يمكن استيراده مرة ثانية.",
+    "apply_one": "استورد سطراً واحداً",
+    "apply_other": "استورد {{count}} سطراً",
+    "apply_zero": "لا شيء للاستيراد",
+    "done": "تم الاستيراد: {{created}} طالب جديد، {{matched}} رُبطوا بطلاب موجودين، {{review}} للمراجعة.",
+    "history": "الاستيرادات السابقة",
+    "none": "لم يُستورد أي ملف بعد.",
+    "counts": "{{created}} جديد · {{matched}} مطابق · {{review}} للمراجعة",
+    "showReview": "عرض سطور المراجعة ({{count}})",
+    "hideReview": "إخفاء",
+    "reviewTitle": "سطور تنتظر المراجعة",
+    "reviewHint": "من الملف {{file}}. لم تُستورد هذه السطور؛ بقيت كما هي في الملف ليقرر فيها شخص.",
+    "cols": {
+      "row": "السطر",
+      "outcome": "النتيجة",
+      "oldId": "الرقم القديم",
+      "name": "الاسم",
+      "passport": "الجواز",
+      "nationality": "الجنسية",
+      "when": "التاريخ",
+      "file": "الملف",
+      "by": "بواسطة",
+      "counts": "النتيجة",
+      "reason": "السبب",
+      "values": "القيم في الملف"
+    },
+    "outcomes": {
+      "New": "جديد",
+      "Matched": "مطابق",
+      "AlreadyImported": "مستورد سابقاً",
+      "Review": "للمراجعة"
+    },
+    "reasons": {
+      "missing_name": "لا يوجد اسم",
+      "missing_id": "لا يوجد Student ID",
+      "duplicate_in_file": "مكرر في الملف نفسه",
+      "differs_from_imported": "يختلف عمّا استُورد سابقاً بنفس الرقم",
+      "bad_date": "تاريخ الميلاد غير مفهوم",
+      "unknown_country": "الجنسية غير معروفة، فلا نعرف بلد الجواز",
+      "bad_passport": "رقم الجواز قصير أو غير صالح",
+      "name_differs": "الجواز موجود باسم آخر",
+      "passport_taken": "الجواز موجود لطالب مربوط برقم قديم آخر"
+    },
+    "errors": {
+      "bad_file": "هذا ليس ملف Excel (.xlsx) صالحاً.",
+      "too_large": "حجم الملف أكبر من 20 MB.",
+      "too_many_rows": "الورقة فيها أكثر من 20000 سطر.",
+      "sheet_missing": "لا توجد في الملف ورقة باسم STUDENTS.",
+      "columns_missing": "ورقة STUDENTS ينقصها عمود Student Name أو Student ID.",
+      "already_imported": "هذا الملف استُورد من قبل."
     }
   }
 }

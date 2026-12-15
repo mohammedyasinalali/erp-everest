@@ -114,17 +114,20 @@ public static class Permissions
     /// <summary>Review account transfers and move agents between portfolios (R03-04: the deputy, and the CEO).</summary>
     public const string ApproveAgentTransfers = "agents.approve_transfer";
 
+    /// <summary>Bring in the old Excel files (CEO and deputy): a one-off move of the company's records.</summary>
+    public const string ImportData = "data.import";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
         [
             ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
-            ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers,
+            ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
         ],
         [Positions.Deputy] =
         [
             ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
-            TransferAgents, ApproveAgentTransfers,
+            TransferAgents, ApproveAgentTransfers, ImportData,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],

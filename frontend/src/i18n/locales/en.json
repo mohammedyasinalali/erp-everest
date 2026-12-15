@@ -31,7 +31,8 @@
     },
     "menu": "Menu",
     "audit": "Activity log",
-    "applications": "Applications"
+    "applications": "Applications",
+    "imports": "Data import"
   },
   "common": {
     "soon": "Soon",
@@ -995,7 +996,8 @@
       "installment": "Delete installment {{number}} at {{university}}?",
       "cannotUndo": "This can't be undone."
     },
-    "noPlan": "No installments"
+    "noPlan": "No installments",
+    "legacyCode": "ID in the old Excel files"
   },
   "programs": {
     "portalSubtitle": "Find and filter programs, then download the fees as a PDF with your logo and number to send to the student.",
@@ -1461,6 +1463,67 @@
       "ownerDirect": "Came directly, without an agent.",
       "agent": "This student is already registered with Everest. Contact admissions.",
       "open": "Open the file"
+    }
+  },
+  "imports": {
+    "title": "Data import",
+    "subtitle": "Bring the old Excel files into the system. Each file is imported once only.",
+    "students": {
+      "title": "Students (STUDENTS sheet of YEARLY_STUDENT_DATA)",
+      "explain": "Choose the file to see what will happen to each row before importing. A student already on file is linked to their old ID and nothing of theirs is replaced; any conflict is left for review."
+    },
+    "file": "Excel file",
+    "summary": "New: {{new}} · Matches a student on file: {{matched}} · Already imported: {{already}} · For review: {{review}}",
+    "importedBefore": "This exact file was imported on {{when}} and can't be imported again.",
+    "apply_one": "Import 1 row",
+    "apply_other": "Import {{count}} rows",
+    "apply_zero": "Nothing to import",
+    "done": "Imported: {{created}} new students, {{matched}} linked to students on file, {{review}} for review.",
+    "history": "Past imports",
+    "none": "No file imported yet.",
+    "counts": "{{created}} new · {{matched}} matched · {{review}} for review",
+    "showReview": "Show rows for review ({{count}})",
+    "hideReview": "Hide",
+    "reviewTitle": "Rows waiting for review",
+    "reviewHint": "From {{file}}. These rows weren't imported; they're kept as they were in the file for a person to decide.",
+    "cols": {
+      "row": "Row",
+      "outcome": "Result",
+      "oldId": "Old ID",
+      "name": "Name",
+      "passport": "Passport",
+      "nationality": "Nationality",
+      "when": "Date",
+      "file": "File",
+      "by": "By",
+      "counts": "Result",
+      "reason": "Reason",
+      "values": "Values in the file"
+    },
+    "outcomes": {
+      "New": "New",
+      "Matched": "Matched",
+      "AlreadyImported": "Already imported",
+      "Review": "For review"
+    },
+    "reasons": {
+      "missing_name": "No name",
+      "missing_id": "No Student ID",
+      "duplicate_in_file": "Repeated in the same file",
+      "differs_from_imported": "Differs from what was imported before under the same ID",
+      "bad_date": "Birth date can't be read",
+      "unknown_country": "Unknown nationality, so the passport country is unknown",
+      "bad_passport": "Passport number too short or invalid",
+      "name_differs": "Passport on file under another name",
+      "passport_taken": "Passport on file for a student linked to another old ID"
+    },
+    "errors": {
+      "bad_file": "This isn't a valid Excel (.xlsx) file.",
+      "too_large": "The file is larger than 20 MB.",
+      "too_many_rows": "The sheet has more than 20,000 rows.",
+      "sheet_missing": "The file has no sheet named STUDENTS.",
+      "columns_missing": "The STUDENTS sheet is missing the Student Name or Student ID column.",
+      "already_imported": "This file was already imported."
     }
   }
 }

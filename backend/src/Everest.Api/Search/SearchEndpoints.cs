@@ -50,6 +50,7 @@ internal static class SearchEndpoints
         var scope = MarketScope.For(http.User);
         var students = await scope.Students(db.Students.AsNoTracking())
             .Where(s => EF.Functions.ILike(s.FullName, p) || EF.Functions.ILike(s.PassportNumber!, p)
+                        || EF.Functions.ILike(s.LegacyCode!, p)
                         || EF.Functions.ILike(s.Phone!, p) || EF.Functions.ILike(s.Email!, p))
             .OrderBy(s => s.FullName).Take(PerGroup)
             .Select(s => new SearchHit(s.Id, s.FullName, s.Agent == null ? null : s.Agent.FullName, null, null))
