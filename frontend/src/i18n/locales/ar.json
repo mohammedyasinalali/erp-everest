@@ -2101,7 +2101,7 @@
       "thresholds": "شو يعني مبلغ كبير",
       "noThresholds": "ما في حد محدد لسا.",
       "version": "النسخة {{version}} · حددها {{by}}",
-      "always": "التغييرات الحساسة بتنبّه دايماً: شطب خسارة، عمولة غير الاتفاقية، اتفاقية بلّشت تسري، تغيير منصب، تغيير جواز، فرق بجرد الخزنة.",
+      "always": "التغييرات الحساسة بتنبّه دايماً: شطب خسارة، عمولة غير الاتفاقية، اتفاقية بلّشت تسري، تغيير منصب، تغيير جواز، فرق بجرد الخزنة، تسوية بين طرفين.",
       "recent": "آخر التنبيهات",
       "none": "ما في تنبيهات لسا.",
       "invalid": "المبلغ لازم يكون أكبر من صفر.",
@@ -2118,7 +2118,8 @@
         "PositionChanged": "منصب {{user}} تغيّر من {{fromPosition}} لـ {{toPosition}}",
         "PassportChanged": "جواز {{student}} تغيّر",
         "LargeCashPayment": "صرف كبير: {{money}} من {{location}} · {{counterparty}}",
-        "CashDifference": "فرق جرد {{differenceMoney}} بـ {{location}}"
+        "CashDifference": "فرق جرد {{differenceMoney}} بـ {{location}}",
+        "TwoPartySettlement": "تسوية بين طرفين بـ {{money}}: {{from}} ← {{to}}"
       }
     },
     "liquidity": {
@@ -2307,6 +2308,92 @@
       "held": "يلي معك",
       "none": "ما معك شي.",
       "countToday": "لازم ينجرد اليوم"
+    },
+    "obligations": {
+      "title": "الذمم والسلف",
+      "subtitle": "شو إلنا عند الناس وشو علينا إلهم، والسلف المفتوحة بالاتجاهين.",
+      "add": "ضيف ذمة أو سلفة",
+      "addNote": "الذمة بتنزل بس بالتخصيص: من حركة نقد، أو مقابل ذمة بالاتجاه التاني.",
+      "fromMovement": "من {{kind}} مسجّلة: المبلغ والعملة من الحركة.",
+      "save": "حفظ",
+      "direction": "الاتجاه",
+      "kind": "النوع",
+      "partyKind": "مع مين",
+      "party": "صاحب الذمة",
+      "partyName": "الاسم",
+      "find": "دوّر بالاسم",
+      "amount": "المبلغ",
+      "settled": "انسدّ منها",
+      "left": "الباقي",
+      "openedOn": "تاريخ الفتح",
+      "dueOn": "تاريخ الاستحقاق",
+      "due": "مستحقة {{date}}",
+      "reason": "السبب",
+      "incomplete": "اختار صاحب الذمة واكتب المبلغ والسبب.",
+      "everyone": "الكل",
+      "everyKind": "كل الأنواع",
+      "showSettled": "اعرض المسدّد كمان",
+      "list": "القائمة",
+      "none": "ما في ذمم أو سلف مفتوحة.",
+      "what": "شو هي",
+      "count": "{{count}} مفتوحة",
+      "count_one": "وحدة مفتوحة",
+      "late": "{{count}} متأخرة",
+      "late_one": "وحدة متأخرة",
+      "overdue": "متأخرة {{count}} يوم",
+      "overdue_one": "متأخرة يوم واحد",
+      "open": "سلفة أو ذمة منها",
+      "openedBy": "انفتحت من {{kind}}، فما بتندفع مرة تانية.",
+      "cancel": "ألغِ الذمة",
+      "cancelled": "ملغاة: {{reason}}",
+      "cannotCancel": "اعكس تخصيصاتها أول.",
+      "apart": "السلف والذمم منفصلة عن العمولات، وما بتنحسب بالسيولة."
+    },
+    "allocations": {
+      "title": "التخصيصات",
+      "none": "ما انخصص شي لسا.",
+      "add": "خصّص",
+      "save": "خصّص",
+      "addNote": "الباقي {{money}}. التخصيص ما بيدفع شي من جديد.",
+      "from": "من وين",
+      "against": "مقابل ذمة بالاتجاه التاني",
+      "leftOf": "باقي {{money}}",
+      "amountIn": "المبلغ بالـ {{currency}}",
+      "most": "الأكتر: {{money}}",
+      "how": "كيف",
+      "incomplete": "اختار من وين واكتب المبلغ.",
+      "exceeds": "ما بيضل غير {{money}} للتخصيص.",
+      "offsetNote": "مقاصة مع نفس الطرف: الذمتين بينزلوا، والخزنة ما بتتغير.",
+      "settlementNote": "تسوية بين طرفين مختلفين: الذمتين بينزلوا بنفس المبلغ والخزنة ما بتتغير. لازم مستند التفويض الموقّع.",
+      "authorization": "مستند التفويض",
+      "authorizationNeeded": "التسوية بين طرفين بدها مستند التفويض الموقّع.",
+      "reversed": "انعكس: {{reason}}",
+      "reverseTitle": "اعكس التخصيص"
+    },
+    "directions": {
+      "OwedToUs": "إلنا",
+      "OwedByUs": "علينا"
+    },
+    "obligationKinds": {
+      "Debt": "ذمة",
+      "Advance": "سلفة"
+    },
+    "partyKinds": {
+      "Agent": "وكيل",
+      "Partner": "جهة",
+      "Student": "طالب",
+      "Employee": "موظف",
+      "Other": "حدا من برّا"
+    },
+    "obligationStatuses": {
+      "Open": "مفتوحة",
+      "Settled": "مسدّدة",
+      "Cancelled": "ملغاة"
+    },
+    "allocationKinds": {
+      "Cash": "من حركة نقد",
+      "Offset": "مقاصة",
+      "Settlement": "تسوية بين طرفين"
     }
   }
 }

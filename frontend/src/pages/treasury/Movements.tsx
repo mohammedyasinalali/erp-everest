@@ -4,6 +4,7 @@ import Dialog from '../../components/Dialog'
 import { formatDate, formatMoney } from '../../lib/format'
 import { useAttachEvidence, useMovementAction, type MovementAction } from '../../treasury/api'
 import type { MovementRow } from '../../treasury/types'
+import ObligationDialog from './ObligationDialog'
 
 const pill: Record<MovementRow['status'], string> = {
   InTransit: 'pill warn',
@@ -20,14 +21,18 @@ export interface MovementRights {
   record: boolean
 }
 
-/** A list of movements with what the user may do on each: confirm, refuse, approve, reverse, attach proof. */
-export default function Movements({ rows, rights, empty }: { rows: MovementRow[]; rights: MovementRights; empty: string }) {
+/**
+ * A list of movements with what the user may do on each: confirm, refuse, approve, reverse, attach proof, and open
+ * an advance or a debt from a posted payment or receipt (R07-04).
+ */
+export default function Movements({ rows, rights, empty, today }: { rows: MovementRow[]; rights: MovementRights; empty: string; today?: string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const act = useMovementAction()
   const attach = useAttachEvidence()
   const [asking, setAsking] = useState<{ row: MovementRow; action: MovementAction } | null>(null)
   const [reason, setReason] = useState('')
+  const [opening, setOpening] = useState<MovementRow | null>(null)
 
   if (rows.length === 0) return <p className="empty">{empty}</p>
 
@@ -119,6 +124,11 @@ export default function Movements({ rows, rights, empty }: { rows: MovementRow[]
                 </td>
                 <td>
                   <div className="actions">
+                    {today && rights.record && m.status === 'Posted' && !m.reversedById && (m.kind === 'Payment' || m.kind === 'Receipt') && (
+                      <button type="button" className="btn small" onClick={() => setOpening(m)}>
+                        {t('treasury.obligations.open')}
+                      </button>
+                    )}
                     {actions(m).map((a) =>
                       a === 'confirm' || a === 'approve' ? (
                         <button key={a} type="button" className="btn small primary" disabled={act.isPending}
@@ -162,6 +172,10 @@ export default function Movements({ rows, rights, empty }: { rows: MovementRow[]
         </label>
         {asking?.action === 'reverse' && <small className="muted">{t('treasury.actions.reverseNote')}</small>}
       </Dialog>
+      {opening && today && (
+        <ObligationDialog open onClose={() => setOpening(null)} today={today} canBackdate={rights.supervise} origin={opening}
+          originLeft={opening.amount} />
+      )}
     </>
   )
 }

@@ -1,0 +1,438 @@
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Files;
+using Everest.Domain.Common;
+using Everest.Domain.Treasury;
+using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Identity;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Treasury;
+
+/// <summary>
+/// What people owe the company and what it owes them, open advances both ways, and the allocations that settle them
+/// (owner spec R07-03, R07-04). Finance enters and allocates; the deputy and the CEO reverse and cancel.
+/// </summary>
+internal static class ObligationEndpoints
+{
+    private const int PageSize = 300;
+
+    public static void MapObligationEndpoints(this IEndpointRouteBuilder api)
+    {
+        var treasury = api.MapGroup("/treasury").WithTags("Treasury").RequireAuthorization(Policies.Staff);
+        var view = Policies.For(Permissions.ViewTreasury);
+        var record = Policies.For(Permissions.RecordCash);
+        var supervise = Policies.For(Permissions.SuperviseTreasury);
+
+        treasury.MapGet("/obligations", ListAsync).RequireAuthorization(view);
+        treasury.MapGet("/parties", PartiesAsync).RequireAuthorization(record);
+        treasury.MapPost("/obligations", CreateAsync).RequireAuthorization(record);
+        treasury.MapGet("/obligations/{id:guid}", OneAsync).RequireAuthorization(view);
+        treasury.MapPost("/obligations/{id:guid}/cancel", CancelAsync).RequireAuthorization(supervise);
+        treasury.MapPost("/allocations", AllocateAsync).RequireAuthorization(record).DisableAntiforgery();
+        treasury.MapPost("/allocations/{id:guid}/reverse", ReverseAsync).RequireAuthorization(supervise);
+    }
+
+    // ── Reading ──────────────────────────────────────────────────────────────
+
+    private static async Task<Ok<ObligationsView>> ListAsync(
+        EverestDbContext db, CompanyClock clock, ObligationDirection? direction, ObligationKind? kind, PartyKind? partyKind, Guid? partyId,
+        bool all = false)
+    {
+        var query = db.Obligations.AsNoTracking().Where(o => o.CancelledAt == null);
+        if (direction is not null)
+        {
+            query = query.Where(o => o.Direction == direction);
+        }
+
+        if (kind is not null)
+        {
+            query = query.Where(o => o.Kind == kind);
+        }
+
+        if (partyKind is not null)
+        {
+            query = query.Where(o => o.PartyKind == partyKind);
+        }
+
+        if (partyId is not null)
+        {
+            query = query.Where(o => o.PartyId == partyId);
+        }
+
+        var open = query.Where(o => o.Amount > o.Settled);
+        var today = clock.Today;
+        var totals = await open
+            .GroupBy(o => new { o.Direction, o.Kind, o.Currency })
+            .Select(g => new ObligationTotal(g.Key.Direction, g.Key.Kind, g.Key.Currency, g.Sum(o => o.Amount - o.Settled), g.Count(),
+                g.Count(o => o.DueOn != null && o.DueOn < today)))
+            .ToListAsync();
+        var items = await RowsAsync(db, clock, (all ? query : open)
+            .OrderBy(o => o.DueOn == null).ThenBy(o => o.DueOn).ThenByDescending(o => o.OpenedOn).Take(PageSize));
+        return TypedResults.Ok(new ObligationsView(
+            totals.OrderBy(t => t.Direction).ThenBy(t => t.Kind).ThenBy(t => t.Currency).ToList(), items));
+    }
+
+    /// <summary>The agents, partners, students or employees an obligation can be with, by name.</summary>
+    private static async Task<Ok<List<PartyOption>>> PartiesAsync(EverestDbContext db, PartyKind kind, string? q)
+    {
+        var term = q?.Trim() ?? "";
+        var options = kind switch
+        {
+            PartyKind.Agent => await db.Agents.AsNoTracking().Where(a => term == "" || a.FullName.Contains(term))
+                .OrderBy(a => a.FullName).Take(30).Select(a => new PartyOption(a.Id, a.FullName)).ToListAsync(),
+            PartyKind.Partner => await db.Partners.AsNoTracking().Where(p => term == "" || p.Name.Contains(term))
+                .OrderBy(p => p.Name).Take(30).Select(p => new PartyOption(p.Id, p.Name)).ToListAsync(),
+            PartyKind.Student => await db.Students.AsNoTracking().Where(s => term == "" || s.FullName.Contains(term) || s.Code.Contains(term))
+                .OrderBy(s => s.FullName).Take(30).Select(s => new PartyOption(s.Id, s.FullName + " · " + s.Code)).ToListAsync(),
+            PartyKind.Employee => await (
+                    from u in db.Users
+                    join ur in db.UserRoles on u.Id equals ur.UserId
+                    join r in db.Roles on ur.RoleId equals r.Id
+                    where (r.Name == Roles.Admin || r.Name == Roles.Staff) && (term == "" || u.FullName.Contains(term))
+                    orderby u.FullName
+                    select new PartyOption(u.Id, u.FullName))
+                .Distinct().Take(30).ToListAsync(),
+            _ => [],
+        };
+        return TypedResults.Ok(options);
+    }
+
+    private static async Task<Results<Ok<ObligationView>, NotFound>> OneAsync(Guid id, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        var obligation = await db.Obligations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id);
+        if (obligation is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var allocations = await db.Allocations.AsNoTracking()
+            .Where(a => a.TargetId == id || a.SourceId == id)
+            .OrderByDescending(a => a.At)
+            .ToListAsync();
+        var movementIds = allocations.Select(a => a.MovementId).OfType<Guid>().ToList();
+        var movements = await db.CashMovements.AsNoTracking().Where(m => movementIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id);
+        var otherIds = allocations.Select(a => a.TargetId == id ? a.SourceId : a.TargetId).OfType<Guid>().ToList();
+        var others = await db.Obligations.AsNoTracking().Where(o => otherIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.PartyName);
+        var locationIds = movements.Values.Select(m => m.FromId ?? m.ToId).OfType<Guid>().ToList();
+        var locations = await db.CashLocations.AsNoTracking().Where(l => locationIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Name);
+        var userIds = allocations.Select(a => a.ById).ToList();
+        var users = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+
+        var rows = allocations.Select(a =>
+        {
+            var movement = a.MovementId is { } mid ? movements[mid] : null;
+            var otherId = a.TargetId == id ? a.SourceId : a.TargetId;
+            return new AllocationRow(
+                a.Id, a.Kind, a.MovementId, movement?.Kind,
+                (movement?.FromId ?? movement?.ToId) is { } lid ? locations.GetValueOrDefault(lid) : null,
+                otherId, otherId is { } oid ? others.GetValueOrDefault(oid) : null,
+                a.Amount, a.Currency, a.On, users.GetValueOrDefault(a.ById), a.At, a.Note, a.AuthorizationFileId, a.ReversedAt, a.ReverseReason);
+        }).ToList();
+
+        var sources = new List<CashSource>();
+        var counterparts = new List<ObligationRow>();
+        if (obligation.Status == ObligationStatus.Open)
+        {
+            // Money in settles what's owed to the company; money out what it owes.
+            var kind = obligation.Direction == ObligationDirection.OwedToUs ? CashMovementKind.Receipt : CashMovementKind.Payment;
+            var candidates = await db.CashMovements.AsNoTracking()
+                .Where(m => m.Kind == kind && m.Status == CashMovementStatus.Posted && m.Currency == obligation.Currency && m.ReversedById == null
+                    && m.OperationOn >= obligation.OpenedOn.AddDays(-366))
+                .OrderByDescending(m => m.OperationOn).Take(100)
+                .ToListAsync();
+            var used = await books.UsedAsync(candidates.Select(m => m.Id).ToList());
+            var names = await db.CashLocations.AsNoTracking().ToDictionaryAsync(l => l.Id, l => l.Name);
+            sources = candidates
+                .Select(m => new CashSource(m.Id, m.Kind, m.OperationOn, names.GetValueOrDefault((m.FromId ?? m.ToId)!.Value), m.Counterparty, m.Amount,
+                    m.Amount - used.GetValueOrDefault(m.Id)))
+                .Where(s => s.Left > 0)
+                .ToList();
+
+            var opposite = obligation.Direction == ObligationDirection.OwedToUs ? ObligationDirection.OwedByUs : ObligationDirection.OwedToUs;
+            counterparts = await RowsAsync(db, clock, db.Obligations.AsNoTracking()
+                .Where(o => o.Direction == opposite && o.Currency == obligation.Currency && o.CancelledAt == null && o.Amount > o.Settled)
+                // The same party first: that's an offset; anyone else needs an authorization.
+                .OrderByDescending(o => o.PartyKind == obligation.PartyKind && o.PartyId == obligation.PartyId)
+                .ThenBy(o => o.PartyName)
+                .Take(100));
+        }
+
+        return TypedResults.Ok(new ObligationView(
+            (await RowsAsync(db, clock, db.Obligations.AsNoTracking().Where(o => o.Id == id))).Single(),
+            rows, sources, counterparts, clock.Today, await books.ClosedThroughAsync()));
+    }
+
+    internal static async Task<List<ObligationRow>> RowsAsync(EverestDbContext db, CompanyClock clock, IQueryable<Obligation> query)
+    {
+        var list = await query.ToListAsync();
+        var userIds = list.Select(o => o.CreatedById).Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        var originIds = list.Select(o => o.OriginMovementId).OfType<Guid>().ToList();
+        var origins = await db.CashMovements.AsNoTracking().Where(m => originIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Kind);
+        var today = clock.Today;
+        return list.Select(o => new ObligationRow(
+            o.Id, o.Kind, o.Direction, o.PartyKind, o.PartyId, o.PartyName, o.Amount, o.Currency, o.Settled, o.Balance, o.Status, o.OpenedOn,
+            o.DueOn, o.DaysOverdue(today), o.Reason, o.LegacyRef, o.OriginMovementId,
+            o.OriginMovementId is { } m ? origins.GetValueOrDefault(m) : null,
+            users.GetValueOrDefault(o.CreatedById), o.CancelReason)).ToList();
+    }
+
+    // ── Entering ─────────────────────────────────────────────────────────────
+
+    private static async Task<Results<Created<ObligationRow>, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        SaveObligationRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        var day = request.OpenedOn ?? clock.Today;
+        if (await TreasuryEndpoints.DateProblemAsync(http, books, clock, day) is { } dateProblem)
+        {
+            return dateProblem;
+        }
+
+        string? name = request.PartyName;
+        if (request.PartyKind != PartyKind.Other)
+        {
+            name = request.PartyId is { } pid ? await PartyNameAsync(db, request.PartyKind, pid) : null;
+            if (name is null)
+            {
+                return Problems.Validation("partyId", "Choose who it is with.");
+            }
+        }
+
+        var legacy = string.IsNullOrWhiteSpace(request.LegacyRef) ? null : request.LegacyRef.Trim();
+        if (legacy is not null && await db.Obligations.AnyAsync(o => o.LegacyRef == legacy))
+        {
+            return Problems.Validation("legacyRef", "This old balance was already brought in.");
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        CashMovement? origin = null;
+        decimal used = 0;
+        if (request.OriginMovementId is { } originId)
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cash_movements WHERE id = {originId} FOR UPDATE");
+            origin = await db.CashMovements.AsNoTracking().SingleOrDefaultAsync(m => m.Id == originId && m.ReversedById == null);
+            if (origin is null)
+            {
+                return Problems.Validation("originMovementId", "That movement doesn't exist or was reversed.");
+            }
+
+            used = (await books.UsedAsync([originId])).GetValueOrDefault(originId);
+        }
+
+        Obligation obligation;
+        try
+        {
+            obligation = new Obligation(request.Kind, request.Direction, request.PartyKind,
+                request.PartyKind == PartyKind.Other ? null : request.PartyId, name, request.Amount, request.Currency, day, request.DueOn,
+                request.Reason, http.User.UserId(), legacy, origin, used);
+        }
+        catch (AllocationExceedsBalance ex)
+        {
+            return Exceeds(ex);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("obligation", ex.Message);
+        }
+
+        db.Obligations.Add(obligation);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return TypedResults.Created($"/api/treasury/obligations/{obligation.Id}",
+            (await RowsAsync(db, clock, db.Obligations.AsNoTracking().Where(o => o.Id == obligation.Id))).Single());
+    }
+
+    internal static async Task<string?> PartyNameAsync(EverestDbContext db, PartyKind kind, Guid id) => kind switch
+    {
+        PartyKind.Agent => await db.Agents.Where(a => a.Id == id).Select(a => a.FullName).SingleOrDefaultAsync(),
+        PartyKind.Partner => await db.Partners.Where(p => p.Id == id).Select(p => p.Name).SingleOrDefaultAsync(),
+        PartyKind.Student => await db.Students.Where(s => s.Id == id).Select(s => s.FullName).SingleOrDefaultAsync(),
+        PartyKind.Employee => await db.Users.Where(u => u.Id == id).Select(u => u.FullName).SingleOrDefaultAsync(),
+        _ => null,
+    };
+
+    private static async Task<Results<Ok<ObligationRow>, NotFound, ValidationProblem, ProblemHttpResult>> CancelAsync(
+        Guid id, ReasonRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var obligation = await db.Obligations.SingleOrDefaultAsync(o => o.Id == id);
+        if (obligation is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Problems.Validation("reason", "Say why it's cancelled.");
+        }
+
+        try
+        {
+            obligation.Cancel(http.User.UserId(), clock.Now, request.Reason);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("cannot_cancel", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok((await RowsAsync(db, clock, db.Obligations.AsNoTracking().Where(o => o.Id == id))).Single());
+    }
+
+    // ── Allocating ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Settles part of <paramref name="targetId"/> from a posted receipt or payment (<paramref name="movementId"/>), or against
+    /// an obligation owed the other way (<paramref name="sourceId"/>): an offset with the same party, or a settlement with
+    /// another one, which needs their signed authorization (R07-03). Never past what's left on any side (R07-04).
+    /// </summary>
+    private static async Task<Results<Created<AllocationRow>, NotFound, ValidationProblem, ProblemHttpResult>> AllocateAsync(
+        [FromForm] Guid targetId,
+        [FromForm] Guid? movementId,
+        [FromForm] Guid? sourceId,
+        [FromForm] decimal amount,
+        [FromForm] DateOnly? on,
+        [FromForm] string? note,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        TreasuryBooks books,
+        IFileStorage storage,
+        CompanyClock clock)
+    {
+        if ((movementId is null) == (sourceId is null))
+        {
+            return Problems.Validation("source", "Allocate from a movement or from an obligation the other way.");
+        }
+
+        var day = on ?? clock.Today;
+        if (await TreasuryEndpoints.DateProblemAsync(http, books, clock, day) is { } dateProblem)
+        {
+            return dateProblem;
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        // Lock every side, so two allocations at once can't both take what's left.
+        var lockIds = new[] { targetId, sourceId ?? targetId };
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM obligations WHERE id = ANY({lockIds}) ORDER BY id FOR UPDATE");
+        if (movementId is { } mid)
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cash_movements WHERE id = {mid} FOR UPDATE");
+        }
+
+        var target = await db.Obligations.SingleOrDefaultAsync(o => o.Id == targetId);
+        var source = sourceId is { } sid ? await db.Obligations.SingleOrDefaultAsync(o => o.Id == sid) : null;
+        var movement = movementId is { } m2 ? await db.CashMovements.AsNoTracking().SingleOrDefaultAsync(m => m.Id == m2) : null;
+        if (target is null || (sourceId is not null && source is null) || (movementId is not null && movement is null))
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (movement?.ReversedById is not null)
+        {
+            return Problems.Conflict("reversed", "That movement was reversed.");
+        }
+
+        Domain.Files.StoredFile? authorization = null;
+        if (file is not null)
+        {
+            var stored = await FileUploads.SaveAsync(file, "treasury", storage);
+            if (stored.Error is { } error)
+            {
+                return Problems.Validation("file", error);
+            }
+
+            authorization = stored.File!;
+        }
+
+        Allocation allocation;
+        try
+        {
+            allocation = movement is not null
+                ? Allocation.FromCash(movement, (await books.UsedAsync([movement.Id])).GetValueOrDefault(movement.Id), target, amount, day,
+                    http.User.UserId(), clock.Now, note)
+                : Allocation.Between(source!, target, amount, day, http.User.UserId(), clock.Now, note, authorization?.Id);
+        }
+        catch (AllocationExceedsBalance ex)
+        {
+            return Exceeds(ex);
+        }
+        catch (AuthorizationRequired ex)
+        {
+            return Problems.Validation("file", ex.Message);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("allocation", ex.Message);
+        }
+
+        // Only kept when it's what the allocation rests on.
+        if (authorization is not null && allocation.AuthorizationFileId == authorization.Id)
+        {
+            db.StoredFiles.Add(authorization);
+        }
+
+        db.Allocations.Add(allocation);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return TypedResults.Created($"/api/treasury/allocations/{allocation.Id}", await RowAsync(db, allocation, target.Id));
+    }
+
+    private static async Task<Results<Ok<AllocationRow>, NotFound, ValidationProblem, ProblemHttpResult>> ReverseAsync(
+        Guid id, ReasonRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Problems.Validation("reason", "Say why it's reversed.");
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var allocation = await db.Allocations.SingleOrDefaultAsync(a => a.Id == id);
+        if (allocation is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // Undoing what a closed day settled would change closed books.
+        if (await books.ClosedThroughAsync() is { } closed && allocation.On <= closed)
+        {
+            return Problems.Conflict("period_closed", $"The books are closed through {closed:yyyy-MM-dd}.");
+        }
+
+        var lockIds = new[] { allocation.TargetId, allocation.SourceId ?? allocation.TargetId };
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM obligations WHERE id = ANY({lockIds}) ORDER BY id FOR UPDATE");
+        var target = await db.Obligations.SingleAsync(o => o.Id == allocation.TargetId);
+        var source = allocation.SourceId is { } sid ? await db.Obligations.SingleAsync(o => o.Id == sid) : null;
+        try
+        {
+            allocation.Reverse(target, source, http.User.UserId(), clock.Now, request.Reason);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("cannot_reverse", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return TypedResults.Ok(await RowAsync(db, allocation, target.Id));
+    }
+
+    private static async Task<AllocationRow> RowAsync(EverestDbContext db, Allocation a, Guid from)
+    {
+        var otherId = a.TargetId == from ? a.SourceId : a.TargetId;
+        var other = otherId is { } oid ? await db.Obligations.AsNoTracking().Where(o => o.Id == oid).Select(o => o.PartyName).SingleAsync() : null;
+        var movement = a.MovementId is { } mid ? await db.CashMovements.AsNoTracking().SingleAsync(m => m.Id == mid) : null;
+        var location = (movement?.FromId ?? movement?.ToId) is { } lid
+            ? await db.CashLocations.AsNoTracking().Where(l => l.Id == lid).Select(l => l.Name).SingleAsync()
+            : null;
+        var by = await db.Users.AsNoTracking().Where(u => u.Id == a.ById).Select(u => u.FullName).SingleOrDefaultAsync();
+        return new AllocationRow(a.Id, a.Kind, a.MovementId, movement?.Kind, location, otherId, other, a.Amount, a.Currency, a.On, by, a.At, a.Note,
+            a.AuthorizationFileId, a.ReversedAt, a.ReverseReason);
+    }
+
+    private static ProblemHttpResult Exceeds(AllocationExceedsBalance ex) =>
+        Problems.Conflict("exceeds", ex.Message, new Dictionary<string, object?> { ["available"] = ex.Available });
+}

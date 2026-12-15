@@ -181,6 +181,14 @@ public sealed class AlertInterceptor(IAuditActorAccessor actors, TimeProvider cl
             found.Add(new Candidate(AlertKind.CashDifference, data, $"/treasury/locations/{e.Entity.LocationId}"));
         }
 
+        foreach (var e in tracker.Entries<Allocation>().Where(e => e.State == EntityState.Added && e.Entity.Kind == AllocationKind.Settlement))
+        {
+            string? Party(Guid? id) => tracker.Entries<Obligation>().Select(o => o.Entity).FirstOrDefault(o => o.Id == id)?.PartyName;
+            found.Add(new Candidate(AlertKind.TwoPartySettlement,
+                Money(e.Entity.Amount, e.Entity.Currency, ("from", Party(e.Entity.SourceId)), ("to", Party(e.Entity.TargetId))),
+                $"/treasury/obligations/{e.Entity.TargetId}"));
+        }
+
         // Only that it changed: the number itself never goes into an alert.
         foreach (var e in tracker.Entries<Student>().Where(e => e.State == EntityState.Modified
                      && e.Property(s => s.PassportKey).OriginalValue is not null

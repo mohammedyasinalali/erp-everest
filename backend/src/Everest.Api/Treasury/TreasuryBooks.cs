@@ -45,6 +45,25 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
 
     public async Task<Standing> StandingAsync(CashLocation location) => (await StandingsAsync([location]))[location.Id];
 
+    /// <summary>
+    /// How much of each movement is already spoken for: allocated to an obligation, or the amount of an obligation it
+    /// opened (an advance paid out, money taken in ahead, an employee's own money). Reversed and cancelled ones don't count.
+    /// </summary>
+    public async Task<Dictionary<Guid, decimal>> UsedAsync(IReadOnlyCollection<Guid> movementIds)
+    {
+        var allocated = await db.Allocations.AsNoTracking()
+            .Where(a => a.MovementId != null && movementIds.Contains(a.MovementId.Value) && a.ReversedAt == null)
+            .GroupBy(a => a.MovementId!.Value)
+            .Select(g => new { Id = g.Key, Sum = g.Sum(a => a.Amount) })
+            .ToListAsync();
+        var opened = await db.Obligations.AsNoTracking()
+            .Where(o => o.OriginMovementId != null && movementIds.Contains(o.OriginMovementId.Value) && o.CancelledAt == null)
+            .GroupBy(o => o.OriginMovementId!.Value)
+            .Select(g => new { Id = g.Key, Sum = g.Sum(o => o.Amount) })
+            .ToListAsync();
+        return allocated.Concat(opened).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Sum));
+    }
+
     public async Task<DateOnly?> ClosedThroughAsync() =>
         await db.TreasuryCloses.AsNoTracking().OrderByDescending(c => c.At).Select(c => (DateOnly?)c.Through).FirstOrDefaultAsync();
 

@@ -1,7 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type { Currency } from '../lib/format'
-import type { CountRow, HolderOption, LocationRow, LocationView, MineView, MovementRow, SaveLocation, SpendingView, TreasuryOverview } from './types'
+import type {
+  AllocationRow,
+  CountRow,
+  HolderOption,
+  LocationRow,
+  LocationView,
+  MineView,
+  MovementRow,
+  ObligationRow,
+  ObligationsView,
+  ObligationView,
+  PartyKind,
+  PartyOption,
+  SaveLocation,
+  SaveObligation,
+  SpendingView,
+  TreasuryOverview,
+} from './types'
 
 export function useTreasury() {
   return useQuery({
@@ -89,4 +106,57 @@ export function useCloseBooks() {
 
 export function useSaveSpending() {
   return useTreasuryMutation((monthly: Partial<Record<Currency, number>>) => api.put<SpendingView>('/treasury/spending', { monthly }))
+}
+
+export interface ObligationFilters {
+  direction?: string
+  kind?: string
+  all?: boolean
+}
+
+export function useObligations(filters: ObligationFilters) {
+  const params = new URLSearchParams()
+  if (filters.direction) params.set('direction', filters.direction)
+  if (filters.kind) params.set('kind', filters.kind)
+  if (filters.all) params.set('all', 'true')
+  const qs = params.toString()
+  return useQuery({
+    queryKey: ['treasury', 'obligations', filters],
+    queryFn: ({ signal }) => api.get<ObligationsView>(`/treasury/obligations${qs ? `?${qs}` : ''}`, { signal }),
+  })
+}
+
+export function useObligation(id: string) {
+  return useQuery({
+    queryKey: ['treasury', 'obligation', id],
+    queryFn: ({ signal }) => api.get<ObligationView>(`/treasury/obligations/${id}`, { signal }),
+  })
+}
+
+export function useParties(kind: PartyKind, q: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['treasury', 'parties', kind, q],
+    queryFn: ({ signal }) => api.get<PartyOption[]>(`/treasury/parties?kind=${kind}&q=${encodeURIComponent(q)}`, { signal }),
+    enabled: enabled && kind !== 'Other',
+  })
+}
+
+export function useSaveObligation() {
+  return useTreasuryMutation((body: SaveObligation) => api.post<ObligationRow>('/treasury/obligations', body))
+}
+
+export function useCancelObligation() {
+  return useTreasuryMutation(({ id, reason }: { id: string; reason: string }) =>
+    api.post<ObligationRow>(`/treasury/obligations/${id}/cancel`, { reason }),
+  )
+}
+
+export function useAllocate() {
+  return useTreasuryMutation((form: FormData) => api.upload<AllocationRow>('/treasury/allocations', form))
+}
+
+export function useReverseAllocation() {
+  return useTreasuryMutation(({ id, reason }: { id: string; reason: string }) =>
+    api.post<AllocationRow>(`/treasury/allocations/${id}/reverse`, { reason }),
+  )
 }

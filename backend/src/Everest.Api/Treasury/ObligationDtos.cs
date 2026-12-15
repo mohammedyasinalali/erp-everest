@@ -1,0 +1,77 @@
+using Everest.Domain.Common;
+using Everest.Domain.Treasury;
+
+namespace Everest.Api.Treasury;
+
+public record ObligationRow(
+    Guid Id,
+    ObligationKind Kind,
+    ObligationDirection Direction,
+    PartyKind PartyKind,
+    Guid? PartyId,
+    string PartyName,
+    decimal Amount,
+    Currency Currency,
+    decimal Settled,
+    decimal Balance,
+    ObligationStatus Status,
+    DateOnly OpenedOn,
+    DateOnly? DueOn,
+    int? DaysOverdue,
+    string Reason,
+    string? LegacyRef,
+    Guid? OriginMovementId,
+    CashMovementKind? OriginKind,
+    string? CreatedBy,
+    string? CancelReason);
+
+/// <summary>One allocation as seen from an obligation: what settled it, and what was on the other side.</summary>
+public record AllocationRow(
+    Guid Id,
+    AllocationKind Kind,
+    Guid? MovementId,
+    CashMovementKind? MovementKind,
+    string? MovementLocation,
+    Guid? OtherId,
+    string? OtherParty,
+    decimal Amount,
+    Currency Currency,
+    DateOnly On,
+    string? By,
+    DateTimeOffset At,
+    string? Note,
+    Guid? AuthorizationFileId,
+    DateTimeOffset? ReversedAt,
+    string? ReverseReason);
+
+/// <summary>A posted receipt or payment that still has something left to allocate.</summary>
+public record CashSource(Guid Id, CashMovementKind Kind, DateOnly OperationOn, string? Location, string? Counterparty, decimal Amount, decimal Left);
+
+public record ObligationView(
+    ObligationRow Obligation,
+    List<AllocationRow> Allocations,
+    List<CashSource> CashSources,
+    List<ObligationRow> Counterparts,
+    DateOnly Today,
+    DateOnly? ClosedThrough);
+
+/// <summary>What's open, per direction, kind and currency, with how many are late.</summary>
+public record ObligationTotal(ObligationDirection Direction, ObligationKind Kind, Currency Currency, decimal Balance, int Count, int Overdue);
+
+public record ObligationsView(List<ObligationTotal> Totals, List<ObligationRow> Items);
+
+public record PartyOption(Guid Id, string Name);
+
+public record SaveObligationRequest(
+    ObligationKind Kind,
+    ObligationDirection Direction,
+    PartyKind PartyKind,
+    Guid? PartyId,
+    string? PartyName,
+    decimal Amount,
+    Currency Currency,
+    DateOnly? OpenedOn,
+    DateOnly? DueOn,
+    string? Reason,
+    string? LegacyRef,
+    Guid? OriginMovementId);

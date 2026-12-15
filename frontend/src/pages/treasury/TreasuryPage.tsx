@@ -12,6 +12,7 @@ import type { CountRow, LiquidityLine, SpendingView, TreasuryOverview } from '..
 import LocationDialog from './LocationDialog'
 import MovementDialog from './MovementDialog'
 import Movements from './Movements'
+import { Totals } from './ObligationsPage'
 
 /**
  * The treasury (R07, R08-03): liquidity against the approved spending, every location with its balance and today's
@@ -33,6 +34,9 @@ export default function TreasuryPage() {
           <p>{t('treasury.subtitle')}</p>
         </div>
         <div className="actions">
+          <Link to="/treasury/obligations" className="btn">
+            {t('treasury.obligations.title')}
+          </Link>
           {can(user, 'treasury.supervise') && (
             <button type="button" className="btn" onClick={() => setAdding(true)}>
               {t('treasury.location.add')}
@@ -153,6 +157,14 @@ function Overview({ o }: { o: TreasuryOverview }) {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="card" aria-labelledby="t-obligations">
+        <h2 id="t-obligations">
+          <Link to="/treasury/obligations">{t('treasury.obligations.title')}</Link>
+        </h2>
+        {o.obligations.length === 0 ? <p className="empty">{t('treasury.obligations.none')}</p> : <Totals totals={o.obligations} />}
+        <p className="muted">{t('treasury.obligations.apart')}</p>
       </section>
 
       <section className="card" aria-labelledby="t-waiting">

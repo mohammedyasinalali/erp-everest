@@ -67,7 +67,13 @@ internal static class TreasuryEndpoints
             await books.CountRowsAsync(db.CashCounts.Where(c => c.Status == CashCountStatus.Open)),
             monthStart,
             await books.FlowsAsync(monthStart),
-            spending is null ? null : new SpendingView(spending.Version, spending.Monthly, setBy, spending.SetAt)));
+            spending is null ? null : new SpendingView(spending.Version, spending.Monthly, setBy, spending.SetAt),
+            await db.Obligations.AsNoTracking()
+                .Where(o => o.CancelledAt == null && o.Amount > o.Settled)
+                .GroupBy(o => new { o.Direction, o.Kind, o.Currency })
+                .Select(g => new ObligationTotal(g.Key.Direction, g.Key.Kind, g.Key.Currency, g.Sum(o => o.Amount - o.Settled), g.Count(),
+                    g.Count(o => o.DueOn != null && o.DueOn < today)))
+                .ToListAsync()));
     }
 
     /// <summary>What an employee holds for the company, and what's on its way to them.</summary>
@@ -345,7 +351,7 @@ internal static class TreasuryEndpoints
     /// <summary>
     /// R07-01: nothing on a closed day; nothing in the future; an earlier day than today only by the deputy or the CEO.
     /// </summary>
-    private static async Task<ProblemHttpResult?> DateProblemAsync(HttpContext http, TreasuryBooks books, CompanyClock clock, DateOnly day)
+    internal static async Task<ProblemHttpResult?> DateProblemAsync(HttpContext http, TreasuryBooks books, CompanyClock clock, DateOnly day)
     {
         if (day > clock.Today)
         {
@@ -456,6 +462,11 @@ internal static class TreasuryEndpoints
             return Problems.Conflict("not_awaiting", ex.Message);
         }
 
+        // The employee's own money is now owed back to them, until a payment is allocated to it (R07-02).
+        var employee = await db.Users.Where(u => u.Id == movement.RecordedById).Select(u => u.FullName).SingleAsync();
+        db.Obligations.Add(new Obligation(
+            ObligationKind.Debt, ObligationDirection.OwedByUs, PartyKind.Employee, movement.RecordedById, employee, movement.Amount, movement.Currency,
+            movement.OperationOn, null, movement.Description ?? "Personal funding", http.User.UserId(), origin: movement));
         await db.SaveChangesAsync();
         return TypedResults.Ok(await RowAsync(db, movement));
     }
@@ -479,6 +490,12 @@ internal static class TreasuryEndpoints
         if (await DateProblemAsync(http, books, clock, clock.Today) is { } dateProblem)
         {
             return dateProblem;
+        }
+
+        // What it settled or opened has to be undone first, or the same money would count twice.
+        if ((await books.UsedAsync([movement.Id])).GetValueOrDefault(movement.Id) > 0)
+        {
+            return Problems.Conflict("allocated", "Reverse its allocations, and cancel what it opened, first.");
         }
 
         CashMovement reversal;

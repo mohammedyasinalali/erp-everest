@@ -108,6 +108,7 @@ export interface TreasuryOverview {
   flowsFrom: string
   flows: { currency: Currency; in: number; out: number }[]
   spending: SpendingView | null
+  obligations: ObligationTotal[]
 }
 
 export interface LocationView {
@@ -144,4 +145,115 @@ export function effectOn(m: MovementRow, locationId: string): number {
   if (m.fromId === locationId) return -m.amount
   if (m.toId === locationId && m.status === 'Posted') return m.toAmount ?? m.amount
   return 0
+}
+
+// ── Obligations, advances and allocations (R07-03, R07-04) ─────────────────
+
+export type ObligationKind = 'Debt' | 'Advance'
+export const obligationKinds: ObligationKind[] = ['Debt', 'Advance']
+export type ObligationDirection = 'OwedToUs' | 'OwedByUs'
+export const directions: ObligationDirection[] = ['OwedToUs', 'OwedByUs']
+export type PartyKind = 'Agent' | 'Partner' | 'Student' | 'Employee' | 'Other'
+export const partyKinds: PartyKind[] = ['Agent', 'Partner', 'Student', 'Employee', 'Other']
+export type ObligationStatus = 'Open' | 'Settled' | 'Cancelled'
+export type AllocationKind = 'Cash' | 'Offset' | 'Settlement'
+
+export interface ObligationRow {
+  id: string
+  kind: ObligationKind
+  direction: ObligationDirection
+  partyKind: PartyKind
+  partyId: string | null
+  partyName: string
+  amount: number
+  currency: Currency
+  settled: number
+  balance: number
+  status: ObligationStatus
+  openedOn: string
+  dueOn: string | null
+  daysOverdue: number | null
+  reason: string
+  legacyRef: string | null
+  originMovementId: string | null
+  originKind: MovementKind | null
+  createdBy: string | null
+  cancelReason: string | null
+}
+
+export interface AllocationRow {
+  id: string
+  kind: AllocationKind
+  movementId: string | null
+  movementKind: MovementKind | null
+  movementLocation: string | null
+  otherId: string | null
+  otherParty: string | null
+  amount: number
+  currency: Currency
+  on: string
+  by: string | null
+  at: string
+  note: string | null
+  authorizationFileId: string | null
+  reversedAt: string | null
+  reverseReason: string | null
+}
+
+export interface CashSource {
+  id: string
+  kind: MovementKind
+  operationOn: string
+  location: string | null
+  counterparty: string | null
+  amount: number
+  left: number
+}
+
+export interface ObligationView {
+  obligation: ObligationRow
+  allocations: AllocationRow[]
+  cashSources: CashSource[]
+  counterparts: ObligationRow[]
+  today: string
+  closedThrough: string | null
+}
+
+export interface ObligationTotal {
+  direction: ObligationDirection
+  kind: ObligationKind
+  currency: Currency
+  balance: number
+  count: number
+  overdue: number
+}
+
+export interface ObligationsView {
+  totals: ObligationTotal[]
+  items: ObligationRow[]
+}
+
+export interface PartyOption {
+  id: string
+  name: string
+}
+
+export interface SaveObligation {
+  kind: ObligationKind
+  direction: ObligationDirection
+  partyKind: PartyKind
+  partyId: string | null
+  partyName: string | null
+  amount: number
+  currency: Currency
+  openedOn: string
+  dueOn: string | null
+  reason: string
+  legacyRef: string | null
+  originMovementId: string | null
+}
+
+/** The same agent, partner, student or employee, or the same outside name: setting them against each other is an offset. */
+export function sameParty(a: ObligationRow, b: ObligationRow) {
+  return a.partyKind === b.partyKind && (a.partyId !== null ? a.partyId === b.partyId : a.partyName.toLowerCase() === b.partyName.toLowerCase())
 }

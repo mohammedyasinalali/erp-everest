@@ -69,6 +69,7 @@ const overview: TreasuryOverview = {
   flowsFrom: '2026-11-01',
   flows: [{ currency: 'USD', in: 1000, out: 250 }],
   spending: { version: 1, monthly: { USD: 25000 }, setBy: 'محمد', setAt: '2026-11-15T08:00:00Z' },
+  obligations: [{ direction: 'OwedToUs', kind: 'Advance', currency: 'USD', balance: 15500, count: 1, overdue: 0 }],
 }
 
 function body(init?: RequestInit) {

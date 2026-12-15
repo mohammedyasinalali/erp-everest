@@ -115,3 +115,60 @@ internal sealed class SpendingPolicyConfiguration : IEntityTypeConfiguration<Spe
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(p => p.SetById).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class ObligationConfiguration : IEntityTypeConfiguration<Obligation>
+{
+    public void Configure(EntityTypeBuilder<Obligation> builder)
+    {
+        builder.ToTable("obligations", t =>
+            t.HasCheckConstraint("ck_obligations_settled", "amount > 0 AND settled >= 0 AND settled <= amount"));
+        builder.Property(o => o.Kind).HasEnumAsString();
+        builder.Property(o => o.Direction).HasEnumAsString();
+        builder.Property(o => o.PartyKind).HasEnumAsString();
+        builder.Property(o => o.PartyName).HasMaxLength(Obligation.MaxPartyLength);
+        builder.Property(o => o.Currency).HasConversion<string>().HasMaxLength(3);
+        builder.Property(o => o.Amount).HasPrecision(18, 2);
+        builder.Property(o => o.Settled).HasPrecision(18, 2);
+        builder.Property(o => o.Reason).HasMaxLength(CashMovement.MaxNoteLength);
+        builder.Property(o => o.CancelReason).HasMaxLength(CashMovement.MaxNoteLength);
+        builder.Property(o => o.LegacyRef).HasMaxLength(Obligation.MaxLegacyRefLength);
+        // An opening balance from the old records comes in once (R08-01).
+        builder.HasIndex(o => o.LegacyRef).IsUnique().HasFilter("legacy_ref IS NOT NULL");
+        builder.Ignore(o => o.Balance);
+        builder.Ignore(o => o.Status);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        builder.HasOne<CashMovement>().WithMany().HasForeignKey(o => o.OriginMovementId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.CancelledById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(o => new { o.PartyKind, o.PartyId });
+        builder.HasIndex(o => o.OriginMovementId);
+    }
+}
+
+internal sealed class AllocationConfiguration : IEntityTypeConfiguration<Allocation>
+{
+    public void Configure(EntityTypeBuilder<Allocation> builder)
+    {
+        builder.ToTable("allocations", t =>
+        {
+            t.HasCheckConstraint("ck_allocations_amount", "amount > 0");
+            // Cash comes from a movement; an offset or a settlement from another obligation; never both.
+            t.HasCheckConstraint("ck_allocations_source", "(movement_id IS NULL) <> (source_id IS NULL)");
+        });
+        builder.Property(a => a.Kind).HasEnumAsString();
+        builder.Property(a => a.Currency).HasConversion<string>().HasMaxLength(3);
+        builder.Property(a => a.Amount).HasPrecision(18, 2);
+        builder.Property(a => a.Note).HasMaxLength(CashMovement.MaxNoteLength);
+        builder.Property(a => a.ReverseReason).HasMaxLength(CashMovement.MaxNoteLength);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        builder.HasOne<CashMovement>().WithMany().HasForeignKey(a => a.MovementId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Obligation>().WithMany().HasForeignKey(a => a.SourceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Obligation>().WithMany().HasForeignKey(a => a.TargetId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StoredFile>().WithMany().HasForeignKey(a => a.AuthorizationFileId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.ById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.ReversedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.MovementId);
+        builder.HasIndex(a => a.SourceId);
+        builder.HasIndex(a => a.TargetId);
+    }
+}
