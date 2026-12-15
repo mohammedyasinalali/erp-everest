@@ -27,6 +27,7 @@ public static class Policies
         Permissions.SeeStudentOwner, Permissions.TransferAgents, Permissions.ApproveAgentTransfers, Permissions.ImportData,
         Permissions.ManageAgreements, Permissions.ChooseRoute, Permissions.ManageCommissions, Permissions.ReviewCommissions,
         Permissions.ApprovePayouts, Permissions.ManageLeads, Permissions.SeeAllLeads, Permissions.ApproveOffers,
+        Permissions.ViewReports, Permissions.ManageReports,
     ];
 }
 

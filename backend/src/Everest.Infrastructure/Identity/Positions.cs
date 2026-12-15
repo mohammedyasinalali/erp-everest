@@ -147,6 +147,12 @@ public static class Permissions
     /// <summary>Approve offers below the minimum, cashback and exceptions, and set programs' minimum price (R02-02).</summary>
     public const string ApproveOffers = "offers.approve";
 
+    /// <summary>Opens the management dashboard and the daily reports, profit included (R12-01..03).</summary>
+    public const string ViewReports = "reports.view";
+
+    /// <summary>Sets seasons and targets, the alert thresholds, and makes a report by hand.</summary>
+    public const string ManageReports = "reports.manage";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -154,13 +160,13 @@ public static class Permissions
             ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
             ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
             ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
-            ManageLeads, SeeAllLeads, ApproveOffers,
+            ManageLeads, SeeAllLeads, ApproveOffers, ViewReports, ManageReports,
         ],
         [Positions.Deputy] =
         [
             ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
             TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements, ManageCommissions, ReviewCommissions,
-            ManageLeads, SeeAllLeads, ApproveOffers,
+            ManageLeads, SeeAllLeads, ApproveOffers, ViewReports,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
@@ -176,4 +182,8 @@ public static class Permissions
         position is not null && ByPosition.TryGetValue(position, out var permissions) ? permissions : [];
 
     public static bool Has(string? position, string permission) => For(position).Contains(permission);
+
+    /// <summary>Every position that holds <paramref name="permission"/>.</summary>
+    public static string[] PositionsWith(string permission) =>
+        ByPosition.Where(p => p.Value.Contains(permission)).Select(p => p.Key).ToArray();
 }

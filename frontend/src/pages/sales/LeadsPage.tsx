@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
@@ -18,7 +18,9 @@ export default function LeadsPage() {
   const { state } = useAuth()
   const seesAll = can(state.user, 'leads.all')
   const views: LeadView[] = seesAll ? ['open', 'mine', 'followups', 'offers', 'all'] : ['open', 'followups', 'offers', 'all']
-  const [view, setView] = useState<LeadView>('open')
+  const [params] = useSearchParams()
+  const linked = params.get('view') as LeadView | null
+  const [view, setView] = useState<LeadView>(linked && views.includes(linked) ? linked : 'open')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [adding, setAdding] = useState(false)

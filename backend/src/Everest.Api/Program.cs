@@ -1,6 +1,7 @@
 using Everest.Api.Partners;
 using Everest.Api.Commissions;
 using Everest.Api.Sales;
+using Everest.Api.Reports;
 using Everest.Api.Imports;
 using Everest.Api.Applications;
 using Everest.Api.Agents;
@@ -43,6 +44,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditActorAccessor, HttpAuditActorAccessor>();
 builder.Services.AddScoped<AuditLog>();
 builder.Services.AddScoped<CalendarService>();
+builder.Services.AddScoped<Everest.Api.Reports.ManagementFigures>();
+builder.Services.AddScoped<Everest.Api.Reports.DailyReports>();
+builder.Services.AddSingleton<Everest.Api.Reports.DailyReportScheduler>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Everest.Api.Reports.DailyReportScheduler>());
 builder.Services.ConfigureHttpJsonOptions(o => InputChecks.Json(o.SerializerOptions));
 builder.Services.AddProblemDetails();
 // Unparseable input (e.g. currency=GBP, filter=xyz) is the client's mistake: answer 400 in every
@@ -114,6 +119,7 @@ api.MapImportEndpoints();
 api.MapPartnerEndpoints();
 api.MapCommissionEndpoints();
 api.MapLeadEndpoints();
+api.MapReportEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

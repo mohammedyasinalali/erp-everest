@@ -1,0 +1,86 @@
+using Everest.Api.Common;
+using Everest.Domain.Common;
+
+namespace Everest.Api.Reports;
+
+public record SeasonRow(Guid Id, string Name, DateOnly StartsOn, DateOnly EndsOn, int Target);
+
+/// <param name="Day">Which day of the season today is (0 before it starts, the length after it ends).</param>
+public record SeasonView(Guid Id, string Name, DateOnly StartsOn, DateOnly EndsOn, int Target, int Day, int Length, int DaysLeft);
+
+/// <summary>Not available until the finance module records cash and the approved monthly spending (R08-03).</summary>
+public record LiquidityView(bool Available, string? Unavailable);
+
+/// <param name="Status">Due (approved, owed) or PayoutRequested.</param>
+public record CommitmentLine(string Status, MoneyDto Amount, int Count);
+
+public record ApprovalItem(string Kind, int Count, string Link);
+
+/// <param name="Confirmed">Still owed on commissions the deputy confirmed.</param>
+/// <param name="Expected">Owed if commissions not yet confirmed go through as entered.</param>
+public record ReceivablesView(List<MoneyDto> Confirmed, List<MoneyDto> Expected);
+
+public record CollectionLine(Currency Currency, decimal Cash, decimal RestrictedBalance, decimal Scholarships, decimal Total);
+
+/// <summary>
+/// Commercial profit on the period's registrations, per currency: Everest's commission after approved losses,
+/// minus the agents' shares and the approved cashback. <see cref="Confirmed"/> is the part already confirmed.
+/// </summary>
+public record ProfitLine(Currency Currency, decimal Partner, decimal Confirmed, decimal AgentShares, decimal Cashback, decimal Profit);
+
+/// <param name="Applicants">Distinct students behind the applications.</param>
+/// <param name="RegisteredPeople">Distinct students behind the registrations.</param>
+public record CountsView(int Applications, int Applicants, int Registrations, int RegisteredPeople);
+
+/// <param name="RequiredDaily">Null once the season is over: then <see cref="Shortfall"/> applies.</param>
+public record PaceView(int Achieved, int Remaining, int? RequiredDaily, int Shortfall, bool Reached);
+
+/// <summary>Both measures side by side until the CEO decides whether the target counts people or registrations.</summary>
+public record TargetView(int Target, int DaysLeft, bool Ended, PaceView People, PaceView Registrations);
+
+/// <param name="Percent">Null when the earlier figure is zero: the difference alone, never a misleading rate.</param>
+public record MetricChange(string Metric, int Current, int? Previous, int? Difference, decimal? Percent);
+
+/// <param name="Span">Day, Month, Year or Season: each against the same elapsed part of the one before.</param>
+/// <param name="Unavailable">noData (nothing recorded that far back), noPreviousSeason or notStarted.</param>
+public record ComparisonView(
+    string Span, DateOnly From, DateOnly To, DateOnly? PreviousFrom, DateOnly? PreviousTo, string? Unavailable, List<MetricChange> Metrics);
+
+/// <summary>The management dashboard (R12-01, R12-02). Every figure has a details list that adds up to it.</summary>
+public record ManagementSummary(
+    DateTimeOffset GeneratedAt,
+    DateOnly Today,
+    string Period,
+    DateOnly From,
+    DateOnly To,
+    SeasonView? Season,
+    List<SeasonRow> Seasons,
+    DateOnly? DataSince,
+    LiquidityView Liquidity,
+    List<CommitmentLine> Commitments,
+    List<ApprovalItem> Approvals,
+    ReceivablesView Receivables,
+    List<CollectionLine> Collections,
+    List<ProfitLine> Profit,
+    CountsView Counts,
+    TargetView? Target,
+    List<ComparisonView> Comparisons);
+
+public record DetailRow(string Title, string? Subtitle, DateOnly? Date, MoneyDto? Amount, string Link);
+
+/// <param name="Count">How many rows there are in all (only the first ones are listed).</param>
+/// <param name="Sums">Per currency: equals the card with the same filters.</param>
+public record DetailsPage(string Metric, DateOnly From, DateOnly To, int Count, List<MoneyDto> Sums, List<DetailRow> Rows);
+
+public record SaveSeasonRequest(string? Name, DateOnly StartsOn, DateOnly EndsOn, int Target);
+
+public record DailyReportRow(
+    Guid Id, DateOnly Date, string Trigger, DateTimeOffset GeneratedAt, DateTimeOffset? DeliveredAt, int DeliveryAttempts, string? DeliveryError);
+
+public record DailyReportView(DailyReportRow Report, System.Text.Json.JsonElement Content);
+
+public record AlertRow(Guid Id, string Kind, Dictionary<string, string> Data, string? Link, DateTimeOffset At, string? By, int? PolicyVersion);
+
+public record AlertPolicyView(int Version, Dictionary<Currency, decimal> LargeAmounts, string? SetBy, DateTimeOffset? SetAt);
+
+public record SaveAlertPolicyRequest(Dictionary<Currency, decimal>? LargeAmounts);

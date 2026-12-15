@@ -34,7 +34,8 @@
     "applications": "Applications",
     "imports": "Data import",
     "partners": "Partners & agreements",
-    "commissions": "Everest commissions"
+    "commissions": "Everest commissions",
+    "dashboard": "Management dashboard"
   },
   "common": {
     "soon": "Soon",
@@ -849,7 +850,8 @@
       "ApplicationStageChanged": "{{student}}’s application ({{code}}) is now “{{stage}}”",
       "ApplicationChanged": "{{student}}’s application ({{code}}) was changed before registration",
       "AgentTransferRequested": "Transfer of {{agent}} from {{from}} to {{to}} asked for",
-      "AgentTransferReviewed": "Transfer of {{agent}} to {{to}}: {{transferStatus}}"
+      "AgentTransferReviewed": "Transfer of {{agent}} to {{to}}: {{transferStatus}}",
+      "DailyReportReady": "The report of {{date}} is ready"
     }
   },
   "settings": {
@@ -1904,6 +1906,170 @@
       "program": "Pick the program.",
       "floor": "The minimum must be above zero and not above the fee.",
       "invalid": "Something in the details isn't right."
+    }
+  },
+  "reports": {
+    "title": "Management dashboard",
+    "updated": "Updated {{at}}",
+    "seasonLabel": "Season {{name}}",
+    "needSeason": "No season yet. Add one with its start, end and target, or pick another period.",
+    "badPeriod": "That period isn't valid. Make sure the last day comes after the first.",
+    "unavailable": "Not available",
+    "liquidityWhy": "Needs the finance module: available cash and the approved monthly spending.",
+    "commitmentsNote": "Owed to agents {{due}} · payout requested {{requested}}",
+    "receivablesNote": "Confirmed, owed by partners. Expected, not yet confirmed: {{expected}}",
+    "noApprovals": "Nothing is waiting for approval.",
+    "cashNote": "Of which cash {{cash}}",
+    "profitNote": "Partner commission after losses, less the agent's share and cashback.",
+    "sections": {
+      "now": "Liquidity, commitments and approvals",
+      "period": "{{from}} to {{to}}"
+    },
+    "cards": {
+      "liquidity": "Liquidity",
+      "commitments": "Owed to agents",
+      "receivables": "Owed by partners",
+      "approvals": "Waiting for approval",
+      "collections": "Collected",
+      "profit": "Commercial profit"
+    },
+    "approvals": {
+      "CommissionsToReview": "{{count}} partner commissions to review",
+      "CommissionsToReview_one": "1 partner commission to review",
+      "ClaimsOpen": "{{count}} open claims",
+      "ClaimsOpen_one": "1 open claim",
+      "SharesToApprove": "{{count}} agent shares waiting for accounting",
+      "SharesToApprove_one": "1 agent share waiting for accounting",
+      "PayoutsRequested": "{{count}} agent payouts waiting for you",
+      "PayoutsRequested_one": "1 agent payout waiting for you",
+      "OffersPending": "{{count}} price offers to approve",
+      "OffersPending_one": "1 price offer to approve",
+      "LeaveRequests": "{{count}} leave requests waiting",
+      "LeaveRequests_one": "1 leave request waiting",
+      "ReceiptsToReview": "{{count}} receipts to review",
+      "ReceiptsToReview_one": "1 receipt to review",
+      "TransfersPending": "{{count}} agent transfers waiting",
+      "TransfersPending_one": "1 agent transfer waiting"
+    },
+    "metrics": {
+      "applications": "Applications",
+      "applicants": "People applying",
+      "registrations": "Registrations",
+      "people": "People registered",
+      "collections": "Collected",
+      "profit": "Commercial profit",
+      "receivables": "Owed by partners",
+      "commitments": "Owed to agents",
+      "shares": "Shares to approve",
+      "payouts": "Payouts to approve"
+    },
+    "target": {
+      "title": "Target {{target}} · {{season}}",
+      "ended": "The season is over.",
+      "daysLeft": "{{count}} days left · day {{day}} of {{length}}",
+      "daysLeft_one": "1 day left · day {{day}} of {{length}}",
+      "undecided": "Whether the target counts people or registrations isn't decided yet, so both are shown.",
+      "reached": "Target reached",
+      "shortfall": "{{count}} short of the target",
+      "perDay": "{{count}} a day needed · {{remaining}} to go"
+    },
+    "compare": {
+      "title": "Against the same elapsed period",
+      "span": "Period",
+      "spans": {
+        "Day": "Today vs yesterday",
+        "Month": "Month",
+        "Year": "Year",
+        "Season": "Season"
+      },
+      "against": "vs {{range}}",
+      "change": "was {{previous}} · {{percent}}",
+      "difference": "was {{previous}} · {{difference}}",
+      "unavailable": {
+        "noData": "Not available: nothing recorded back then",
+        "noPreviousSeason": "Not available: no earlier season",
+        "notStarted": "The season hasn't started"
+      }
+    },
+    "filters": {
+      "season": "Season",
+      "period": "Period",
+      "from": "From",
+      "to": "To"
+    },
+    "periods": {
+      "day": "Today",
+      "month": "This month",
+      "year": "This year",
+      "season": "Season to date",
+      "custom": "Custom dates"
+    },
+    "seasons": {
+      "title": "Seasons",
+      "subtitle": "Start, end and target. They stay editable until settled.",
+      "add": "Add season",
+      "save": "Save season",
+      "name": "Name",
+      "startsOn": "First day",
+      "endsOn": "Last day",
+      "target": "Target",
+      "targetOf": "target {{target}}",
+      "overlap": "Seasons can't overlap.",
+      "nameTaken": "Another season has this name.",
+      "invalid": "Check the name and dates; the target must be above zero."
+    },
+    "details": {
+      "now": "As things stand now",
+      "range": "{{from}} to {{to}}",
+      "count": "{{count}} rows",
+      "count_one": "1 row",
+      "total": "Total",
+      "none": "Nothing in this period.",
+      "more": "Showing the first {{shown}} of {{count}}."
+    },
+    "daily": {
+      "title": "Daily reports",
+      "subtitle": "One report a day, made at 7:00 Istanbul time and delivered to the CEO and deputy inside the system.",
+      "make": "Make today's report",
+      "whatsapp": "WhatsApp isn't on yet: it comes once the time (morning or evening) is decided and the channel is set up.",
+      "none": "No reports yet.",
+      "date": "Day",
+      "made": "Made",
+      "delivery": "Delivery",
+      "trigger": {
+        "Scheduled": "scheduled",
+        "Manual": "by hand"
+      },
+      "delivered": "Delivered",
+      "failed": "Not delivered ({{count}} tries)",
+      "failed_one": "Not delivered (1 try)",
+      "retry": "Try again",
+      "of": "Report of {{date}}",
+      "frozen": "The figures as they were when the report was made."
+    },
+    "alerts": {
+      "title": "Alerts",
+      "subtitle": "Large amounts and sensitive changes, as they happen.",
+      "thresholds": "What counts as large",
+      "noThresholds": "No thresholds set yet.",
+      "version": "Version {{version}} · set by {{by}}",
+      "always": "Sensitive changes always alert: a written-off loss, a commission other than the agreement's, an agreement coming into force, a position change, a passport change.",
+      "recent": "Latest alerts",
+      "none": "No alerts yet.",
+      "invalid": "Each amount must be above zero.",
+      "largeIn": "Large amount in {{currency}}",
+      "save": "Save thresholds",
+      "saved": "Saved as a new version.",
+      "kinds": {
+        "LargeCollection": "Large collection: {{money}} ({{collectionKind}}) · {{student}}",
+        "LargePayout": "Large payout to {{agent}}: {{money}}",
+        "LargeCashback": "Large cashback approved: {{money}} · {{name}}",
+        "LossApproved": "Loss of {{money}} written off · {{student}}",
+        "CommissionOverridden": "Commission other than the agreement's: {{money}} · {{student}} · {{reason}}",
+        "AgreementActivated": "{{partner}} agreement (version {{version}}) is now in force",
+        "PositionChanged": "{{user}}'s position changed from {{fromPosition}} to {{toPosition}}",
+        "PassportChanged": "{{student}}'s passport changed"
+      }
     }
   }
 }

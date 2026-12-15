@@ -43,4 +43,10 @@ public enum NotificationType
     ApplicationChanged,
     AgentTransferRequested,
     AgentTransferReviewed,
+
+    /// <summary>To the management: a large amount or a sensitive change, as it happened (R12-03). Data["kind"] says which.</summary>
+    Alert,
+
+    /// <summary>To the management: the day's report is ready.</summary>
+    DailyReportReady,
 }

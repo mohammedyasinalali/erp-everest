@@ -1,0 +1,190 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CurrentUser } from '../../auth/types'
+import type { AlertPolicy, AlertRow, DailyReportRow, DetailsPage, ManagementSummary } from '../../reports/types'
+import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+const slow = { timeout: 5000 }
+
+type Call = { url: string; method: string; body: unknown }
+
+const summary: ManagementSummary = {
+  generatedAt: '2026-11-16T09:00:00Z',
+  today: '2026-11-16',
+  period: 'season',
+  from: '2026-09-01',
+  to: '2026-11-16',
+  season: { id: 's1', name: '2026-2027', startsOn: '2026-09-01', endsOn: '2027-08-31', target: 4000, day: 77, length: 365, daysLeft: 288 },
+  seasons: [
+    { id: 's1', name: '2026-2027', startsOn: '2026-09-01', endsOn: '2027-08-31', target: 4000 },
+    { id: 's0', name: '2025-2026', startsOn: '2025-09-01', endsOn: '2026-08-31', target: 3000 },
+  ],
+  dataSince: '2026-09-01',
+  liquidity: { available: false, unavailable: 'finance' },
+  commitments: [{ status: 'Due', amount: { amount: 2500, currency: 'USD' }, count: 3 }],
+  approvals: [
+    { kind: 'PayoutsRequested', count: 2, link: '/management/payouts' },
+    { kind: 'OffersPending', count: 0, link: '/sales?view=offers' },
+  ],
+  receivables: { confirmed: [{ amount: 9000, currency: 'USD' }], expected: [] },
+  collections: [{ currency: 'USD', cash: 800, restrictedBalance: 0, scholarships: 300, total: 1100 }],
+  profit: [{ currency: 'USD', partner: 5000, confirmed: 3000, agentShares: 1500, cashback: 200, profit: 3300 }],
+  counts: { applications: 40, applicants: 35, registrations: 24, registeredPeople: 22 },
+  target: {
+    target: 4000,
+    daysLeft: 80,
+    ended: false,
+    people: { achieved: 2400, remaining: 1600, requiredDaily: 20, shortfall: 0, reached: false },
+    registrations: { achieved: 2399, remaining: 1601, requiredDaily: 21, shortfall: 0, reached: false },
+  },
+  comparisons: [
+    {
+      span: 'Day',
+      from: '2026-11-16',
+      to: '2026-11-16',
+      previousFrom: '2026-11-15',
+      previousTo: '2026-11-15',
+      unavailable: null,
+      metrics: [
+        { metric: 'applications', current: 6, previous: 5, difference: 1, percent: 20 },
+        { metric: 'applicants', current: 3, previous: 0, difference: 3, percent: null },
+        { metric: 'registrations', current: 1, previous: 1, difference: 0, percent: 0 },
+        { metric: 'people', current: 1, previous: 1, difference: 0, percent: 0 },
+      ],
+    },
+    {
+      span: 'Year',
+      from: '2026-01-01',
+      to: '2026-11-16',
+      previousFrom: '2025-01-01',
+      previousTo: '2025-11-16',
+      unavailable: 'noData',
+      metrics: [
+        { metric: 'applications', current: 40, previous: null, difference: null, percent: null },
+        { metric: 'applicants', current: 35, previous: null, difference: null, percent: null },
+        { metric: 'registrations', current: 24, previous: null, difference: null, percent: null },
+        { metric: 'people', current: 22, previous: null, difference: null, percent: null },
+      ],
+    },
+  ],
+}
+
+const details: DetailsPage = {
+  metric: 'collections',
+  from: '2026-09-01',
+  to: '2026-11-16',
+  count: 2,
+  sums: [{ amount: 1100, currency: 'USD' }],
+  rows: [
+    { title: 'عمر الشامي', subtitle: 'EVER-000001', date: '2026-11-16', amount: { amount: 800, currency: 'USD' }, link: '/commissions/c1' },
+    { title: 'عمر الشامي', subtitle: 'EVER-000001', date: '2026-11-16', amount: { amount: 300, currency: 'USD' }, link: '/commissions/c1' },
+  ],
+}
+
+const reports: DailyReportRow[] = [
+  { id: 'r2', date: '2026-11-16', trigger: 'Scheduled', generatedAt: '2026-11-16T04:00:00Z', deliveredAt: null, deliveryAttempts: 2, deliveryError: 'Nobody active can receive the report.' },
+  { id: 'r1', date: '2026-11-15', trigger: 'Manual', generatedAt: '2026-11-15T04:00:00Z', deliveredAt: '2026-11-15T04:00:01Z', deliveryAttempts: 1, deliveryError: null },
+]
+
+const alerts: AlertRow[] = [
+  { id: 'a1', kind: 'LargeCollection', data: { amount: '1200', currency: 'USD', collectionKind: 'Cash', student: 'عمر الشامي' }, link: '/commissions/c1', at: '2026-11-16T08:00:00Z', by: 'سارة', policyVersion: 1 },
+]
+
+const policy: AlertPolicy = { version: 1, largeAmounts: { USD: 1000 }, setBy: 'محمد', setAt: '2026-11-15T08:00:00Z' }
+
+function body(init?: RequestInit) {
+  return init?.body ? JSON.parse(String(init.body)) : undefined
+}
+
+function routes(calls: Call[]): Route[] {
+  return [
+    (url, method, init) => {
+      if (!url.includes('/api/reports')) return undefined
+      calls.push({ url, method, body: body(init) })
+      if (url.includes('/api/reports/management/')) return json(details)
+      if (url.includes('/api/reports/management')) return json(summary)
+      if (url.includes('/deliver')) return json({ ...reports[0], deliveredAt: '2026-11-16T09:00:00Z', deliveryAttempts: 3, deliveryError: null })
+      if (url.endsWith('/api/reports/daily') && method === 'POST') return json(reports[0])
+      if (url.endsWith('/api/reports/daily')) return json(reports)
+      if (url.includes('/api/reports/alerts')) return json(alerts)
+      if (url.includes('/api/reports/alert-policy') && method === 'PUT') return json({ ...policy, version: 2, largeAmounts: (body(init) as { largeAmounts: AlertPolicy['largeAmounts'] }).largeAmounts })
+      if (url.includes('/api/reports/alert-policy')) return json(policy)
+      return undefined
+    },
+  ]
+}
+
+describe('Management dashboard and reports', { timeout: 20000 }, () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('starts with liquidity, commitments and approvals, and every figure opens its rows', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/management')
+    const now = await screen.findByRole('region', { name: 'السيولة والالتزامات والموافقات' }, slow)
+    expect(now).toHaveTextContent('غير متاح')
+    expect(now).toHaveTextContent('$2,500')
+    expect(within(now).getByRole('link', { name: '2 دفعات للوكلاء بتستنى موافقتك' })).toHaveAttribute('href', '/management/payouts')
+    // Nothing waiting isn't listed.
+    expect(now).not.toHaveTextContent('عروض أسعار')
+
+    expect(screen.getByRole('link', { name: '$1,100' })).toHaveAttribute('href', '/management/collections?period=season&season=s1')
+    expect(screen.getByRole('link', { name: '22' })).toHaveAttribute('href', '/management/people?period=season&season=s1')
+
+    const target = screen.getByRole('region', { name: 'هدف 4000 · 2026-2027' })
+    expect(target).toHaveTextContent('المطلوب 20 باليوم · ضايل 1600')
+    expect(target).toHaveTextContent('المطلوب 21 باليوم · ضايل 1601')
+
+    const compare = screen.getByRole('region', { name: 'المقارنة بنفس الفترة المنقضية' })
+    expect(compare).toHaveTextContent('كانت 5 · +20%')
+    // No rate against zero: the difference only.
+    expect(compare).toHaveTextContent('كانت 0 · فرق +3')
+    expect(compare).toHaveTextContent('غير متاح: ما في بيانات مسجلة بهديك الفترة')
+
+    await act(async () => fireEvent.change(screen.getByLabelText('الموسم'), { target: { value: 's0' } }))
+    await waitFor(() => expect(calls.some((c) => c.url.includes('season=s0'))).toBe(true))
+  })
+
+  it('lists the rows behind a figure with their total', async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/management/collections?period=season&season=s1')
+    expect(await screen.findByRole('heading', { name: 'التحصيل' }, slow)).toBeInTheDocument()
+    expect(screen.getByText(/سطرين|2 سطر/)).toBeInTheDocument()
+    expect(screen.getByText(/المجموع: \$1,100/)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'عمر الشامي' })[0]).toHaveAttribute('href', '/commissions/c1')
+  })
+
+  it('keeps a failed delivery visible and retries it', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/reports')
+    const retry = await screen.findByRole('button', { name: 'أعد المحاولة' }, slow)
+    expect(screen.getByText('Nobody active can receive the report.')).toBeInTheDocument()
+    expect(screen.getByText('وصل')).toBeInTheDocument()
+    await act(async () => fireEvent.click(retry))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/api/reports/daily/2026-11-16/deliver'))).toBe(true))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'اعمل تقرير اليوم' })))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/api/reports/daily'))).toBe(true))
+  })
+
+  it('shows alerts in words and saves the thresholds as a new version', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/reports/alerts')
+    expect(await screen.findByRole('link', { name: 'تحصيل كبير: $1,200 (نقدي) · عمر الشامي' }, slow)).toHaveAttribute('href', '/commissions/c1')
+    const eur = screen.getByLabelText('مبلغ كبير بالـ EUR')
+    await act(async () => fireEvent.change(eur, { target: { value: '900' } }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'حفظ الحدود' })))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ largeAmounts: { USD: 1000, EUR: 900 } }),
+    )
+  })
+
+  it('is only for the management', async () => {
+    const consultant: CurrentUser = { ...staff, position: 'SalesConsultant', permissions: ['leads.manage'] }
+    mockApi({ signedIn: consultant, routes: routes([]) })
+    await renderApp('/sales')
+    await screen.findByRole('link', { name: 'المبيعات' }, slow)
+    expect(screen.queryByRole('link', { name: 'لوحة الإدارة' })).not.toBeInTheDocument()
+  })
+})
