@@ -39,6 +39,11 @@ export default function AppLayout() {
     { to: '/applications', key: 'nav.applications' },
     { to: '/programs', key: 'nav.programs' },
     ...(can(state.user, 'reports.view') ? [{ to: '/management', key: 'nav.dashboard' }] : []),
+    ...(can(state.user, 'treasury.view')
+      ? [{ to: '/treasury', key: 'nav.treasury' }]
+      : state.user?.holdsCash
+        ? [{ to: '/treasury/mine', key: 'nav.myCustody' }]
+        : []),
     ...(can(state.user, 'agreements.manage') ? [{ to: '/partners', key: 'nav.partners' }] : []),
     ...(can(state.user, 'commissions.manage') ? [{ to: '/commissions', key: 'nav.commissions' }] : []),
     ...(can(state.user, 'leads.manage') ? [{ to: '/sales', key: 'nav.sales' }] : []),

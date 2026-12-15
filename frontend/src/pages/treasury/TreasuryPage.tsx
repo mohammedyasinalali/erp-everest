@@ -1,0 +1,364 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
+import QueryState from '../../components/QueryState'
+import StatBox from '../../components/StatBox'
+import { ApiError } from '../../lib/api'
+import { currencies, formatDate, formatMoney, parseAmount, type Currency } from '../../lib/format'
+import { useCloseBooks, useResolveCount, useSaveSpending, useTreasury } from '../../treasury/api'
+import type { CountRow, LiquidityLine, SpendingView, TreasuryOverview } from '../../treasury/types'
+import LocationDialog from './LocationDialog'
+import MovementDialog from './MovementDialog'
+import Movements from './Movements'
+
+/**
+ * The treasury (R07, R08-03): liquidity against the approved spending, every location with its balance and today's
+ * count, money on its way or waiting for approval, movements still missing proof, and count differences to look into.
+ */
+export default function TreasuryPage() {
+  const { t } = useTranslation()
+  const { state } = useAuth()
+  const user = state.user
+  const query = useTreasury()
+  const [adding, setAdding] = useState(false)
+  const [recording, setRecording] = useState(false)
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{t('treasury.title')}</h1>
+          <p>{t('treasury.subtitle')}</p>
+        </div>
+        <div className="actions">
+          {can(user, 'treasury.supervise') && (
+            <button type="button" className="btn" onClick={() => setAdding(true)}>
+              {t('treasury.location.add')}
+            </button>
+          )}
+          {can(user, 'treasury.record') && (
+            <button type="button" className="btn primary" onClick={() => setRecording(true)}>
+              {t('treasury.record.title')}
+            </button>
+          )}
+        </div>
+      </div>
+      <QueryState query={query}>
+        {(o) => (
+          <>
+            <Overview o={o} />
+            {adding && <LocationDialog open onClose={() => setAdding(false)} today={o.today} />}
+            {recording && (
+              <MovementDialog open onClose={() => setRecording(false)} locations={o.locations} today={o.today}
+                canBackdate={can(user, 'treasury.supervise')} />
+            )}
+          </>
+        )}
+      </QueryState>
+    </>
+  )
+}
+
+function Overview({ o }: { o: TreasuryOverview }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const { state } = useAuth()
+  const user = state.user
+  const rights = {
+    holds: o.locations.filter((l) => l.holderId === user?.id).map((l) => l.id),
+    me: user?.id ?? '',
+    supervise: can(user, 'treasury.supervise'),
+    record: can(user, 'treasury.record'),
+  }
+  const notCounted = o.locations.filter((l) => !l.closedOn && !l.countedToday)
+
+  return (
+    <>
+      <section className="card" aria-labelledby="t-liquidity">
+        <h2 id="t-liquidity">{t('treasury.liquidity.title')}</h2>
+        {o.liquidity.length === 0 ? (
+          <p className="empty">{t('treasury.liquidity.none')}</p>
+        ) : (
+          <div className="boxes">
+            {o.liquidity.map((l) => (
+              <LiquidityBox key={l.currency} line={l} />
+            ))}
+          </div>
+        )}
+        {can(user, 'treasury.govern') ? (
+          <SpendingForm key={o.spending?.version ?? 0} spending={o.spending} />
+        ) : (
+          o.spending && <p className="muted">{t('treasury.spending.version', { version: o.spending.version, by: o.spending.setBy ?? '' })}</p>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="t-locations">
+        <h2 id="t-locations">{t('treasury.locations.title')}</h2>
+        {notCounted.length > 0 && (
+          <p className="notice">{t('treasury.locations.notCounted', { count: notCounted.length, names: notCounted.map((l) => l.name).join('، ') })}</p>
+        )}
+        {o.locations.length === 0 ? (
+          <p className="empty">{t('treasury.locations.none')}</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>{t('treasury.location.name')}</th>
+                  <th>{t('treasury.location.holder')}</th>
+                  <th>{t('treasury.locations.balance')}</th>
+                  <th>{t('treasury.locations.onTheWay')}</th>
+                  <th>{t('treasury.locations.count')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {o.locations.map((l) => (
+                  <tr key={l.id} className={l.closedOn ? 'muted' : undefined}>
+                    <td>
+                      <Link to={`/treasury/locations/${l.id}`}>{l.name}</Link>
+                      <div>
+                        <small className="muted">
+                          {t(`treasury.locationKinds.${l.kind}`)}
+                          {l.closedOn && ` · ${t('treasury.locations.closed')}`}
+                        </small>
+                      </div>
+                    </td>
+                    <td>{l.holder}</td>
+                    <td dir="ltr">{formatMoney({ amount: l.balance, currency: l.currency }, lang)}</td>
+                    <td dir="ltr">
+                      {l.incoming > 0 && `+${formatMoney({ amount: l.incoming, currency: l.currency }, lang)}`}
+                      {l.sending > 0 && ` −${formatMoney({ amount: l.sending, currency: l.currency }, lang)}`}
+                    </td>
+                    <td>
+                      {l.lastCount === null ? (
+                        <span className="muted">—</span>
+                      ) : (
+                        <>
+                          <span className={l.lastCount.difference === 0 ? 'pill ok' : 'pill warn'}>
+                            {l.lastCount.difference === 0
+                              ? t('treasury.counts.matched')
+                              : t('treasury.counts.difference', { money: formatMoney({ amount: l.lastCount.difference, currency: l.currency }, lang) })}
+                          </span>
+                          <div>
+                            <small className="muted">{formatDate(l.lastCount.countedOn, lang)}</small>
+                          </div>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="t-waiting">
+        <h2 id="t-waiting">{t('treasury.waiting')}</h2>
+        <Movements rows={o.waiting} rights={rights} empty={t('treasury.nothingWaiting')} />
+      </section>
+
+      {o.openDifferences.length > 0 && (
+        <section className="card" aria-labelledby="t-differences">
+          <h2 id="t-differences">{t('treasury.counts.open')}</h2>
+          <Differences rows={o.openDifferences} canResolve={rights.supervise} />
+        </section>
+      )}
+
+      {o.needsEvidence.length > 0 && (
+        <section className="card" aria-labelledby="t-proof">
+          <h2 id="t-proof">{t('treasury.needsProof')}</h2>
+          <Movements rows={o.needsEvidence} rights={rights} empty="" />
+        </section>
+      )}
+
+      <section className="card" aria-labelledby="t-flows">
+        <h2 id="t-flows">{t('treasury.flows.title', { from: formatDate(o.flowsFrom, lang) })}</h2>
+        {o.flows.length === 0 ? (
+          <p className="empty">{t('treasury.flows.none')}</p>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
+            {o.flows.map((f) => (
+              <li key={f.currency}>
+                {t('treasury.flows.line', {
+                  in: formatMoney({ amount: f.in, currency: f.currency }, lang),
+                  out: formatMoney({ amount: f.out, currency: f.currency }, lang),
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="muted">{t('treasury.flows.note')}</p>
+      </section>
+
+      <CloseBooks closedThrough={o.closedThrough} today={o.today} />
+    </>
+  )
+}
+
+function LiquidityBox({ line }: { line: LiquidityLine }) {
+  const { t, i18n } = useTranslation()
+  const money = (amount: number) => formatMoney({ amount, currency: line.currency }, i18n.language)
+  return (
+    <StatBox
+      label={t('treasury.liquidity.available', { currency: line.currency })}
+      value={money(line.available)}
+      alert={line.warning}
+      note={
+        <small className="muted">
+          {line.months === null ? t('treasury.liquidity.noSpending') : t('treasury.liquidity.months', { months: line.months })}
+          {line.warning && ` · ${t('treasury.liquidity.warning')}`}
+          {(line.inTransit > 0 || line.heldForOthers > 0) &&
+            ` · ${t('treasury.liquidity.apart', { inTransit: money(line.inTransit), others: money(line.heldForOthers) })}`}
+        </small>
+      }
+    />
+  )
+}
+
+function SpendingForm({ spending }: { spending: SpendingView | null }) {
+  const { t } = useTranslation()
+  const save = useSaveSpending()
+  const [values, setValues] = useState<Record<Currency, string>>({
+    USD: spending?.monthly.USD?.toString() ?? '',
+    EUR: spending?.monthly.EUR?.toString() ?? '',
+    TRY: spending?.monthly.TRY?.toString() ?? '',
+  })
+  const [invalid, setInvalid] = useState(false)
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        const next: Partial<Record<Currency, number>> = {}
+        for (const c of currencies) {
+          if (!values[c].trim()) continue
+          const amount = parseAmount(values[c])
+          if (amount === null) {
+            setInvalid(true)
+            return
+          }
+          next[c] = amount
+        }
+        setInvalid(false)
+        save.mutate(next)
+      }}
+    >
+      <h3>{t('treasury.spending.title')}</h3>
+      {(invalid || save.isError) && (
+        <p className="notice" role="alert">
+          {invalid ? t('treasury.spending.invalid') : t('common.saveError')}
+        </p>
+      )}
+      <div className="toolbar">
+        {currencies.map((c) => (
+          <label key={c} className="field">
+            <span>{t('treasury.spending.in', { currency: c })}</span>
+            <input inputMode="decimal" dir="ltr" value={values[c]} onChange={(e) => setValues({ ...values, [c]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      <div className="actions">
+        <button type="submit" className="btn" disabled={save.isPending}>
+          {t('treasury.spending.save')}
+        </button>
+        {spending && <span className="muted">{t('treasury.spending.version', { version: spending.version, by: spending.setBy ?? '' })}</span>}
+      </div>
+    </form>
+  )
+}
+
+export function Differences({ rows, canResolve }: { rows: CountRow[]; canResolve: boolean }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const resolve = useResolveCount()
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  return (
+    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
+      {rows.map((c) => (
+        <li key={c.id}>
+          <strong>{c.location}</strong>
+          {' · '}
+          {t('treasury.counts.line', {
+            expected: formatMoney({ amount: c.expected, currency: c.currency }, lang),
+            counted: formatMoney({ amount: c.counted, currency: c.currency }, lang),
+            difference: formatMoney({ amount: c.difference, currency: c.currency }, lang),
+          })}
+          <div>
+            <small className="muted">
+              {formatDate(c.countedOn, lang, { withYear: true })}
+              {c.by && ` · ${c.by}`}
+              {c.resolution && ` · ${c.resolution}`}
+            </small>
+          </div>
+          {canResolve && c.status === 'Open' && (
+            <form
+              className="toolbar"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const note = notes[c.id]?.trim()
+                if (note) resolve.mutate({ id: c.id, reason: note })
+              }}
+            >
+              <label className="field">
+                <span>{t('treasury.counts.found')}</span>
+                <input value={notes[c.id] ?? ''} maxLength={500} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} />
+              </label>
+              <button type="submit" className="btn small" disabled={resolve.isPending}>
+                {t('treasury.counts.resolve')}
+              </button>
+            </form>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function CloseBooks({ closedThrough, today }: { closedThrough: string | null; today: string }) {
+  const { t, i18n } = useTranslation()
+  const { state } = useAuth()
+  const close = useCloseBooks()
+  const [through, setThrough] = useState('')
+  const [note, setNote] = useState('')
+  const supervise = can(state.user, 'treasury.supervise')
+  const error = close.error instanceof ApiError && close.error.code ? close.error.code : close.isError ? 'other' : null
+  return (
+    <section className="card" aria-labelledby="t-close">
+      <h2 id="t-close">{t('treasury.close.title')}</h2>
+      <p>
+        {closedThrough
+          ? t('treasury.close.through', { date: formatDate(closedThrough, i18n.language, { withYear: true }) })
+          : t('treasury.close.open')}
+      </p>
+      <p className="muted">{t('treasury.close.note')}</p>
+      {supervise && (
+        <form
+          className="toolbar"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (through) close.mutate({ through, note: note.trim() || null }, { onSuccess: () => setNote('') })
+          }}
+        >
+          {error && (
+            <p className="notice" role="alert">
+              {['reopen_ceo_only', 'pending_inside', 'unchanged'].includes(error) ? t(`treasury.close.errors.${error}`) : t('common.saveError')}
+            </p>
+          )}
+          <label className="field">
+            <span>{t('treasury.close.day')}</span>
+            <input type="date" value={through} max={today} onChange={(e) => setThrough(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>{t('treasury.close.why')}</span>
+            <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button type="submit" className="btn" disabled={close.isPending || !through}>
+            {t('treasury.close.save')}
+          </button>
+        </form>
+      )}
+    </section>
+  )
+}

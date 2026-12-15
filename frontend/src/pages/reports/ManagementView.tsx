@@ -23,6 +23,8 @@ export default function ManagementView({ summary, query }: { summary: Management
   const cash = summary.collections.map((c) => ({ amount: c.cash, currency: c.currency }))
   const profit = summary.profit.map((p) => ({ amount: p.profit, currency: p.currency }))
   const waiting = summary.approvals.filter((a) => a.count > 0)
+  const liquidity = summary.liquidity.lines ?? []
+  const available = liquidity.map((l) => ({ amount: l.available, currency: l.currency }))
 
   return (
     <>
@@ -31,8 +33,29 @@ export default function ManagementView({ summary, query }: { summary: Management
         <div className="boxes">
           <StatBox
             label={t('reports.cards.liquidity')}
-            value={summary.liquidity.available ? '' : t('reports.unavailable')}
-            note={<small className="muted">{t('reports.liquidityWhy')}</small>}
+            alert={liquidity.some((l) => l.warning)}
+            value={
+              summary.liquidity.available
+                ? query === null
+                  ? money(available)
+                  : <Link to="/treasury">{money(available)}</Link>
+                : t('reports.unavailable')
+            }
+            note={
+              <small className="muted">
+                {summary.liquidity.available
+                  ? liquidity
+                      .map((l) =>
+                        l.months === null
+                          ? t('reports.liquidity.noSpending', { currency: l.currency })
+                          : t(l.warning ? 'reports.liquidity.short' : 'reports.liquidity.months', { currency: l.currency, months: l.months }),
+                      )
+                      .join(' · ')
+                  : summary.liquidity.unavailable === 'noLocations'
+                    ? t('reports.liquidity.noLocations')
+                    : t('reports.liquidityWhy')}
+              </small>
+            }
           />
           <StatBox
             label={t('reports.cards.commitments')}

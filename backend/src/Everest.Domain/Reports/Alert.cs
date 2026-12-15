@@ -28,6 +28,12 @@ public enum AlertKind
 
     /// <summary>A student's passport was changed after it was first set.</summary>
     PassportChanged,
+
+    /// <summary>Company money paid out at or above the threshold (R07).</summary>
+    LargeCashPayment,
+
+    /// <summary>A cash count didn't match the books (always, whatever the amount: R07-05).</summary>
+    CashDifference,
 }
 
 /// <summary>

@@ -5,6 +5,7 @@ using Everest.Domain.Partners;
 using Everest.Domain.Reports;
 using Everest.Domain.Sales;
 using Everest.Domain.Students;
+using Everest.Domain.Treasury;
 using Everest.Infrastructure.Audit;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
@@ -159,6 +160,27 @@ public sealed class AlertInterceptor(IAuditActorAccessor actors, TimeProvider cl
                 "/users"));
         }
 
+        foreach (var e in tracker.Entries<CashMovement>().Where(e => e.State == EntityState.Added
+                     && e.Entity.Kind == CashMovementKind.Payment && e.Entity.Status == CashMovementStatus.Posted))
+        {
+            found.Add(new Candidate(AlertKind.LargeCashPayment,
+                Money(e.Entity.Amount, e.Entity.Currency, ("location", LocationName(tracker, e.Entity.FromId)), ("counterparty", e.Entity.Counterparty)),
+                $"/treasury/locations/{e.Entity.FromId}", e.Entity.Currency, e.Entity.Amount));
+        }
+
+        foreach (var e in tracker.Entries<CashCount>().Where(e => e.State == EntityState.Added && e.Entity.Status == CashCountStatus.Open))
+        {
+            var location = tracker.Entries<CashLocation>().Select(l => l.Entity).FirstOrDefault(l => l.Id == e.Entity.LocationId);
+            var data = Data(("location", location?.Name));
+            data["difference"] = e.Entity.Difference.ToString("0.##", CultureInfo.InvariantCulture);
+            if (location is not null)
+            {
+                data["currency"] = location.Currency.ToString();
+            }
+
+            found.Add(new Candidate(AlertKind.CashDifference, data, $"/treasury/locations/{e.Entity.LocationId}"));
+        }
+
         // Only that it changed: the number itself never goes into an alert.
         foreach (var e in tracker.Entries<Student>().Where(e => e.State == EntityState.Modified
                      && e.Property(s => s.PassportKey).OriginalValue is not null
@@ -176,6 +198,9 @@ public sealed class AlertInterceptor(IAuditActorAccessor actors, TimeProvider cl
         var p = e.Property(property);
         return p.IsModified && Equals(p.CurrentValue, value) && !Equals(p.OriginalValue, value);
     }
+
+    private static string? LocationName(ChangeTracker tracker, Guid? id) =>
+        tracker.Entries<CashLocation>().Select(l => l.Entity).FirstOrDefault(l => l.Id == id)?.Name;
 
     private static string? StudentOf(PartnerCommission pc) => pc.Application?.Student?.FullName;
 

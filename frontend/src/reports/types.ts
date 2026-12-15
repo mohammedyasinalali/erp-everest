@@ -1,3 +1,4 @@
+import type { LiquidityLine } from '../treasury/types'
 import type { Currency, Money } from '../lib/format'
 
 export type Period = 'day' | 'month' | 'year' | 'season' | 'custom'
@@ -141,7 +142,8 @@ export interface ManagementSummary {
   season: SeasonView | null
   seasons: SeasonRow[]
   dataSince: string | null
-  liquidity: { available: boolean; unavailable: string | null }
+  /** Old saved reports have no lines and say "finance": the treasury didn't exist yet. */
+  liquidity: { available: boolean; unavailable: string | null; lines?: LiquidityLine[] }
   commitments: CommitmentLine[]
   approvals: ApprovalItem[]
   receivables: { confirmed: Money[]; expected: Money[] }

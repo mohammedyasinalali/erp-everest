@@ -52,6 +52,11 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
     days: data.days !== undefined ? Number(data.days) : undefined,
     daysLeft: data.daysLeft !== undefined ? Number(data.daysLeft) : undefined,
     oldestDays: data.oldestDays !== undefined ? Number(data.oldestDays) : undefined,
+    // A cash count's difference, signed: "-$50" (R07-05).
+    differenceMoney:
+      data.difference !== undefined && data.currency
+        ? formatMoney({ amount: Number(data.difference), currency: data.currency as Currency }, lang)
+        : '',
   })
 }
 
@@ -80,6 +85,8 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   AgentTransferReviewed: { icon: 'check', tone: 'ok' },
   Alert: { icon: 'alert', tone: 'warn' },
   DailyReportReady: { icon: 'file', tone: 'info' },
+  CashTransferIncoming: { icon: 'receipt', tone: 'warn' },
+  PersonalFundingRequested: { icon: 'alert', tone: 'warn' },
 }
 
 export function iconFor(kind: string) {
