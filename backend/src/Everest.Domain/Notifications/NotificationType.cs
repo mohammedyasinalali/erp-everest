@@ -49,4 +49,10 @@ public enum NotificationType
 
     /// <summary>To the management: the day's report is ready.</summary>
     DailyReportReady,
+
+    /// <summary>To whoever holds a location: money was sent to it and waits for them to confirm it arrived (R07-02).</summary>
+    CashTransferIncoming,
+
+    /// <summary>To the deputy and the CEO: an employee put their own money into their custody (R07-02).</summary>
+    PersonalFundingRequested,
 }

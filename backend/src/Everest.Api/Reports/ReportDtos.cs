@@ -9,7 +9,8 @@ public record SeasonRow(Guid Id, string Name, DateOnly StartsOn, DateOnly EndsOn
 public record SeasonView(Guid Id, string Name, DateOnly StartsOn, DateOnly EndsOn, int Target, int Day, int Length, int DaysLeft);
 
 /// <summary>Not available until the finance module records cash and the approved monthly spending (R08-03).</summary>
-public record LiquidityView(bool Available, string? Unavailable);
+/// <summary>Liquidity per currency (R08-03). Unavailable ("noLocations") until the treasury has a location.</summary>
+public record LiquidityView(bool Available, string? Unavailable, List<Everest.Api.Treasury.LiquidityLine> Lines);
 
 /// <param name="Status">Due (approved, owed) or PayoutRequested.</param>
 public record CommitmentLine(string Status, MoneyDto Amount, int Count);

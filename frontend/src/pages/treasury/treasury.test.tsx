@@ -1,0 +1,162 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CurrentUser } from '../../auth/types'
+import type { LocationRow, LocationView, MineView, MovementRow, TreasuryOverview } from '../../treasury/types'
+import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+const slow = { timeout: 5000 }
+
+type Call = { url: string; method: string; body: unknown }
+
+const location = (over: Partial<LocationRow>): LocationRow => ({
+  id: 'safe',
+  name: 'الخزنة الرئيسية',
+  kind: 'Safe',
+  currency: 'USD',
+  holderId: '1',
+  holder: 'محمد',
+  openingBalance: 10000,
+  openedOn: '2026-11-01',
+  legacyRef: null,
+  closedOn: null,
+  balance: 7000,
+  incoming: 0,
+  sending: 3000,
+  lastCount: null,
+  countedToday: false,
+  ...over,
+})
+
+const safe = location({})
+const custody = location({ id: 'custody', name: 'عهدة سارة', kind: 'Custody', holderId: '2', holder: 'سارة', openingBalance: 0, balance: 0, incoming: 3000, sending: 0 })
+
+const transfer: MovementRow = {
+  id: 'm1',
+  kind: 'Transfer',
+  status: 'InTransit',
+  fromId: 'safe',
+  from: 'الخزنة الرئيسية',
+  toId: 'custody',
+  to: 'عهدة سارة',
+  amount: 3000,
+  currency: 'USD',
+  toAmount: null,
+  toCurrency: 'USD',
+  usdRate: 1,
+  usdEquivalent: 3000,
+  operationOn: '2026-11-16',
+  recordedAt: '2026-11-16T08:00:00Z',
+  recordedBy: 'محمد',
+  counterparty: null,
+  actualRecipient: null,
+  description: null,
+  evidenceFileId: null,
+  exceptionReason: 'تسليم باليد',
+  needsEvidence: true,
+  declineReason: null,
+  reversalOfId: null,
+  reversedById: null,
+}
+
+const overview: TreasuryOverview = {
+  today: '2026-11-16',
+  closedThrough: null,
+  liquidity: [{ currency: 'USD', available: 40000, inTransit: 3000, heldForOthers: 7000, monthlySpending: 25000, months: 1.6, warning: true }],
+  locations: [safe, custody],
+  waiting: [transfer],
+  needsEvidence: [],
+  openDifferences: [],
+  flowsFrom: '2026-11-01',
+  flows: [{ currency: 'USD', in: 1000, out: 250 }],
+  spending: { version: 1, monthly: { USD: 25000 }, setBy: 'محمد', setAt: '2026-11-15T08:00:00Z' },
+}
+
+function body(init?: RequestInit) {
+  if (init?.body instanceof FormData) return Object.fromEntries(init.body.entries())
+  return init?.body ? JSON.parse(String(init.body)) : undefined
+}
+
+function routes(calls: Call[]): Route[] {
+  return [
+    (url, method, init) => {
+      if (!url.includes('/api/treasury')) return undefined
+      calls.push({ url, method, body: body(init) })
+      if (url.endsWith('/api/treasury')) return json(overview)
+      if (url.endsWith('/api/treasury/mine')) return json({ locations: [custody], incoming: [transfer] } satisfies MineView)
+      if (url.includes('/locations/custody/counts')) {
+        return json({ id: 'c1', locationId: 'custody', location: 'عهدة سارة', currency: 'USD', countedOn: '2026-11-16', countedAt: '', by: 'سارة',
+          expected: 10000, counted: 9950, difference: -50, status: 'Open', resolution: null }, 201)
+      }
+      if (url.includes('/locations/custody')) {
+        return json({ location: custody, movements: [transfer], counts: [], today: '2026-11-16', closedThrough: null } satisfies LocationView)
+      }
+      if (url.includes('/confirm')) return json({ ...transfer, status: 'Posted' })
+      if (url.endsWith('/api/treasury/movements') && method === 'POST') return json({ ...transfer, kind: 'Payment' }, 201)
+      return undefined
+    },
+  ]
+}
+
+describe('Treasury', { timeout: 20000 }, () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows liquidity against the approved spending and what is on its way', async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/treasury')
+    const liquidity = await screen.findByRole('region', { name: 'السيولة' }, slow)
+    expect(liquidity).toHaveTextContent('$40,000')
+    expect(liquidity).toHaveTextContent('بيكفي 1.6 شهر من المصروف المعتمد · أقل من شهرين')
+    expect(liquidity).toHaveTextContent('مو محسوب: بالطريق $3,000 · أمانات للغير $7,000')
+    expect(screen.getByRole('link', { name: 'عهدة سارة' })).toHaveAttribute('href', '/treasury/locations/custody')
+    expect(screen.getByText(/ما انجردت اليوم/)).toBeInTheDocument()
+    const waiting = screen.getByRole('region', { name: 'بالطريق أو بيستنى موافقة' })
+    expect(within(waiting).getByText('بالطريق')).toBeInTheDocument()
+    // Internal moves aren't company money in or out.
+    expect(screen.getByText('داخل $1,000 · طالع $250')).toBeInTheDocument()
+  })
+
+  it('records a payment with the reason there is no proof, and never more than the location holds', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/treasury')
+    await screen.findByRole('region', { name: 'السيولة' }, slow)
+    await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'سجّل حركة' }, slow)))
+    const dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('نوع الحركة'), { target: { value: 'Payment' } }))
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: 'safe' } }))
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '8000' } }))
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('ليش ما في إثبات'), { target: { value: 'الإيصال لاحقاً' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('المكان فيه بس $7,000')
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '250' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+        kind: 'Payment', fromId: 'safe', amount: '250', exceptionReason: 'الإيصال لاحقاً', operationOn: '2026-11-16',
+      }),
+    )
+  })
+
+  it('lets whoever holds a custody confirm what arrives and count it', async () => {
+    const calls: Call[] = []
+    const holder: CurrentUser = { ...staff, position: 'SalesConsultant', permissions: ['leads.manage'], holdsCash: true }
+    mockApi({ signedIn: holder, routes: routes(calls) })
+    await renderApp('/treasury/mine')
+    expect(await screen.findByRole('link', { name: 'عهدتي' }, slow)).toHaveAttribute('href', '/treasury/mine')
+    expect(screen.queryByRole('link', { name: 'الخزنة' })).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'وصلت' }, slow)))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/movements/m1/confirm'))).toBe(true))
+
+    await act(async () => fireEvent.click(screen.getByRole('link', { name: 'عهدة سارة' })))
+    await screen.findByRole('heading', { name: 'عهدة سارة' }, slow)
+    await act(async () => fireEvent.change(await screen.findByLabelText('المعدود بالـ USD', {}, slow), { target: { value: '9950' } }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'سجّل الجرد' })))
+    expect(await screen.findByRole('status')).toHaveTextContent('في فرق -$50')
+    expect(calls.find((c) => c.url.endsWith('/counts'))?.body).toEqual({ counted: 9950 })
+    // Only finance enters company movements; the holder puts in their own money for approval.
+    expect(screen.queryByRole('button', { name: 'سجّل حركة' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'حطيت من مالي بالعهدة' })).toBeInTheDocument()
+  })
+})

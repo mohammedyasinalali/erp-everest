@@ -20,7 +20,11 @@ const summary: ManagementSummary = {
     { id: 's0', name: '2025-2026', startsOn: '2025-09-01', endsOn: '2026-08-31', target: 3000 },
   ],
   dataSince: '2026-09-01',
-  liquidity: { available: false, unavailable: 'finance' },
+  liquidity: {
+    available: true,
+    unavailable: null,
+    lines: [{ currency: 'USD', available: 40000, inTransit: 0, heldForOthers: 0, monthlySpending: 25000, months: 1.6, warning: true }],
+  },
   commitments: [{ status: 'Due', amount: { amount: 2500, currency: 'USD' }, count: 3 }],
   approvals: [
     { kind: 'PayoutsRequested', count: 2, link: '/management/payouts' },
@@ -122,7 +126,9 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     mockApi({ signedIn: admin, routes: routes(calls) })
     await renderApp('/management')
     const now = await screen.findByRole('region', { name: 'السيولة والالتزامات والموافقات' }, slow)
-    expect(now).toHaveTextContent('غير متاح')
+    // R08-03: 40000 against 25000 a month is 1.6 months, under two: a warning.
+    expect(within(now).getByRole('link', { name: '$40,000' })).toHaveAttribute('href', '/treasury')
+    expect(now).toHaveTextContent('USD: 1.6 شهر بس، أقل من شهرين')
     expect(now).toHaveTextContent('$2,500')
     expect(within(now).getByRole('link', { name: '2 دفعات للوكلاء بتستنى موافقتك' })).toHaveAttribute('href', '/management/payouts')
     // Nothing waiting isn't listed.

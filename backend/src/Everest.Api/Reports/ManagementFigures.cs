@@ -25,7 +25,7 @@ public sealed class PeriodException(string field, string message) : Exception(me
 /// The management figures (R12-01, R12-02). Each card and its details list come from the same rows, so a list
 /// always adds up to its card under the same filters.
 /// </summary>
-public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock)
+public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, Everest.Api.Treasury.TreasuryBooks treasury)
 {
     public static readonly string[] Periods = ["day", "month", "year", "season", "custom"];
 
@@ -97,7 +97,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock)
             season,
             w.Seasons.OrderByDescending(x => x.StartsOn).Select(x => new SeasonRow(x.Id, x.Name, x.StartsOn, x.EndsOn, x.Target)).ToList(),
             dataSince,
-            new LiquidityView(false, "finance"),
+            await LiquidityAsync(),
             commitments,
             await ApprovalsAsync(),
             new ReceivablesView(
@@ -422,6 +422,12 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock)
 
     // ── Waiting for a decision ───────────────────────────────────────────────
 
+    private async Task<LiquidityView> LiquidityAsync()
+    {
+        var lines = await treasury.LiquidityAsync();
+        return lines.Count == 0 ? new LiquidityView(false, "noLocations", lines) : new LiquidityView(true, null, lines);
+    }
+
     private async Task<List<ApprovalItem>> ApprovalsAsync() =>
     [
         new("CommissionsToReview", await db.PartnerCommissions.CountAsync(c => c.Status == PartnerCommissionStatus.Met), "/commissions?status=Met"),
@@ -432,5 +438,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock)
         new("LeaveRequests", await db.LeaveRequests.CountAsync(l => l.Status == LeaveStatus.Pending), "/"),
         new("ReceiptsToReview", await db.PaymentReceipts.CountAsync(p => p.Status == ReceiptStatus.Pending), "/agents"),
         new("TransfersPending", await db.AgentTransfers.CountAsync(t => t.Status == AgentTransferStatus.Pending), "/agents"),
+        new("PersonalFunding", await db.CashMovements.CountAsync(m => m.Status == Everest.Domain.Treasury.CashMovementStatus.AwaitingApproval), "/treasury"),
+        new("CashDifferences", await db.CashCounts.CountAsync(c => c.Status == Everest.Domain.Treasury.CashCountStatus.Open), "/treasury"),
     ];
 }

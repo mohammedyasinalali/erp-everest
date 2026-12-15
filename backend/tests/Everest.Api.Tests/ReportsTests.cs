@@ -88,8 +88,8 @@ public class ReportsTests(ApiFactory factory)
         Assert.All(bySeason.Metrics, m => Assert.Null(m.Previous));
         Assert.Equal("noPreviousSeason", (await SummaryAsync(ceo, $"period=season&season={older.Id}")).Comparisons.Single(c => c.Span == "Season").Unavailable);
 
-        // Liquidity waits for the finance module instead of guessing.
-        Assert.Equal((false, "finance"), (summary.Liquidity.Available, summary.Liquidity.Unavailable));
+        // Liquidity comes from the treasury only: with no location yet it says so instead of guessing.
+        Assert.Equal(summary.Liquidity.Lines.Count == 0, !summary.Liquidity.Available);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await ceo.GetAsync("/api/reports/management?period=custom&from=2026-02-01&to=2026-01-01")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await ceo.GetAsync("/api/reports/management/salaries?period=day")).StatusCode);

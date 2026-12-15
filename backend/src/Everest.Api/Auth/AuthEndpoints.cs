@@ -25,7 +25,8 @@ public record CurrentUser(
     string? Position = null,
     IReadOnlyList<string>? Permissions = null,
     bool TwoFactorEnabled = false,
-    bool MustSetUpTwoFactor = false);
+    bool MustSetUpTwoFactor = false,
+    bool HoldsCash = false);
 
 internal static class AuthEndpoints
 {
@@ -212,6 +213,8 @@ internal static class AuthEndpoints
             Permissions = Permissions.For(user.Position),
             TwoFactorEnabled = user.TwoFactorEnabled,
             MustSetUpTwoFactor = twoFactor.MustSetUp(user),
+            // Whoever holds company money sees "my custody", to confirm what's sent to them and count it (R07-02).
+            HoldsCash = await db.CashLocations.AnyAsync(l => l.HolderId == user.Id && l.ClosedOn == null),
         };
     }
 

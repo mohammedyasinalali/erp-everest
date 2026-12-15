@@ -74,6 +74,16 @@ internal static class FileEndpoints
             return true;
         }
 
+        // Proof of a money movement: the treasury, or whoever holds one of its two locations.
+        var movement = await db.CashMovements.AsNoTracking().Where(m => m.EvidenceFileId == fileId)
+            .Select(m => new { m.FromId, m.ToId }).FirstOrDefaultAsync();
+        if (movement is not null)
+        {
+            var me = http.User.UserId();
+            return http.User.Can(Permissions.ViewTreasury)
+                || await db.CashLocations.AnyAsync(l => (l.Id == movement.FromId || l.Id == movement.ToId) && l.HolderId == me);
+        }
+
         var document = await db.DocumentVersions
             .Where(v => v.FileId == fileId)
             .Select(v => new { v.Document.Category, Archived = v.Document.ArchivedAt != null })

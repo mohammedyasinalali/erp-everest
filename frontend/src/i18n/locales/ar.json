@@ -36,7 +36,9 @@
     "imports": "استيراد البيانات",
     "partners": "الجهات والاتفاقيات",
     "commissions": "عمولات إيفرست",
-    "dashboard": "لوحة الإدارة"
+    "dashboard": "لوحة الإدارة",
+    "treasury": "الخزنة",
+    "myCustody": "عهدتي"
   },
   "common": {
     "soon": "قريباً",
@@ -882,7 +884,9 @@
       "ApplicationChanged": "انعدّل طلب {{student}} ({{code}}) قبل التسجيل",
       "AgentTransferRequested": "طلب نقل حساب {{agent}} من {{from}} لـ {{to}}",
       "AgentTransferReviewed": "نقل حساب {{agent}} لـ {{to}}: {{transferStatus}}",
-      "DailyReportReady": "تقرير يوم {{date}} جاهز"
+      "DailyReportReady": "تقرير يوم {{date}} جاهز",
+      "CashTransferIncoming": "في {{money}} جاي لـ {{to}} من {{from}}: أكّد لما يوصل",
+      "PersonalFundingRequested": "{{by}} حط {{money}} من ماله بـ {{to}}: بيستنى موافقة"
     }
   },
   "settings": {
@@ -1989,7 +1993,11 @@
       "ReceiptsToReview": "{{count}} ديكونتات بتستنى مراجعة",
       "ReceiptsToReview_one": "ديكونت واحد بيستنى مراجعة",
       "TransfersPending": "{{count}} طلبات نقل وكلاء بتستنى",
-      "TransfersPending_one": "طلب نقل وكيل واحد بيستنى"
+      "TransfersPending_one": "طلب نقل وكيل واحد بيستنى",
+      "PersonalFunding": "{{count}} تمويلات شخصية بتستنى موافقة",
+      "PersonalFunding_one": "تمويل شخصي واحد بيستنى موافقة",
+      "CashDifferences": "{{count}} فروق جرد بتستنى تحقيق",
+      "CashDifferences_one": "فرق جرد واحد بيستنى تحقيق"
     },
     "metrics": {
       "applications": "الطلبات",
@@ -2093,7 +2101,7 @@
       "thresholds": "شو يعني مبلغ كبير",
       "noThresholds": "ما في حد محدد لسا.",
       "version": "النسخة {{version}} · حددها {{by}}",
-      "always": "التغييرات الحساسة بتنبّه دايماً: شطب خسارة، عمولة غير الاتفاقية، اتفاقية بلّشت تسري، تغيير منصب، تغيير جواز.",
+      "always": "التغييرات الحساسة بتنبّه دايماً: شطب خسارة، عمولة غير الاتفاقية، اتفاقية بلّشت تسري، تغيير منصب، تغيير جواز، فرق بجرد الخزنة.",
       "recent": "آخر التنبيهات",
       "none": "ما في تنبيهات لسا.",
       "invalid": "المبلغ لازم يكون أكبر من صفر.",
@@ -2108,8 +2116,197 @@
         "CommissionOverridden": "عمولة غير الاتفاقية: {{money}} · {{student}} · {{reason}}",
         "AgreementActivated": "اتفاقية {{partner}} (النسخة {{version}}) بلّشت تسري",
         "PositionChanged": "منصب {{user}} تغيّر من {{fromPosition}} لـ {{toPosition}}",
-        "PassportChanged": "جواز {{student}} تغيّر"
+        "PassportChanged": "جواز {{student}} تغيّر",
+        "LargeCashPayment": "صرف كبير: {{money}} من {{location}} · {{counterparty}}",
+        "CashDifference": "فرق جرد {{differenceMoney}} بـ {{location}}"
       }
+    },
+    "liquidity": {
+      "months": "{{currency}}: {{months}} شهر",
+      "short": "{{currency}}: {{months}} شهر بس، أقل من شهرين",
+      "noSpending": "{{currency}}: ما في مصروف معتمد",
+      "noLocations": "ما في أماكن مال بالخزنة لسا."
+    }
+  },
+  "treasury": {
+    "title": "الخزنة",
+    "subtitle": "أماكن المال وأرصدتها، الحركات، والجرد اليومي.",
+    "waiting": "بالطريق أو بيستنى موافقة",
+    "nothingWaiting": "ما في شي بالطريق.",
+    "needsProof": "حركات ناقصها إثبات",
+    "kinds": {
+      "Receipt": "قبض",
+      "Payment": "صرف",
+      "Transfer": "تحويل داخلي",
+      "Exchange": "تصريف عملة",
+      "PersonalFunding": "تمويل شخصي",
+      "Reversal": "قيد عكسي"
+    },
+    "statuses": {
+      "InTransit": "بالطريق",
+      "AwaitingApproval": "بيستنى موافقة",
+      "Posted": "مسجّلة",
+      "Cancelled": "ملغاة"
+    },
+    "locationKinds": {
+      "Safe": "خزنة",
+      "Custody": "عهدة",
+      "Bank": "بنك",
+      "ThirdParty": "أمانة للغير"
+    },
+    "liquidity": {
+      "title": "السيولة",
+      "none": "ما في أماكن مال لسا.",
+      "available": "المتاح بالـ {{currency}}",
+      "months": "بيكفي {{months}} شهر من المصروف المعتمد",
+      "noSpending": "ما في مصروف شهري معتمد لهالعملة",
+      "warning": "أقل من شهرين",
+      "apart": "مو محسوب: بالطريق {{inTransit}} · أمانات للغير {{others}}"
+    },
+    "spending": {
+      "title": "المصروف الشهري المعتمد",
+      "in": "بالشهر بالـ {{currency}}",
+      "save": "حفظ المصروف",
+      "invalid": "كل مبلغ لازم يكون أكبر من صفر.",
+      "version": "النسخة {{version}} · حددها {{by}}"
+    },
+    "locations": {
+      "title": "أماكن المال",
+      "none": "ما في أماكن لسا.",
+      "balance": "الرصيد",
+      "onTheWay": "بالطريق",
+      "count": "آخر جرد",
+      "closed": "مسكّرة",
+      "notCounted": "ما انجردت اليوم: {{names}}",
+      "notCounted_one": "ما انجردت اليوم: {{names}}"
+    },
+    "location": {
+      "add": "ضيف مكان",
+      "addNote": "خزنة أو عهدة أو بنك أو أمانة للغير، بعملة وحدة ومسؤول واحد.",
+      "save": "حفظ",
+      "edit": "تعديل",
+      "name": "الاسم",
+      "kind": "النوع",
+      "currency": "العملة",
+      "holder": "المسؤول",
+      "opening": "الرصيد الافتتاحي",
+      "openedOn": "تاريخ الافتتاح",
+      "legacyRef": "المرجع القديم",
+      "legacyNote": "مرجع الرصيد بالسجلات القديمة، مشان ما ينفات مرتين.",
+      "close": "سكّر المكان (لازم يكون فاضي)",
+      "incomplete": "عبّي الاسم والمسؤول، والرصيد صفر أو أكثر.",
+      "nameTaken": "في مكان تاني بنفس الاسم.",
+      "legacyTaken": "هالرصيد القديم انفات قبل.",
+      "notEmpty": "ما بيتسكّر إلا وهو فاضي وما في شي بالطريق.",
+      "heldBy": "مع {{name}}",
+      "incoming": "جاي لهون",
+      "sending": "طالع من هون",
+      "opened": "افتتح بـ {{money}} بتاريخ {{date}}",
+      "legacy": "مرجع قديم {{ref}}"
+    },
+    "record": {
+      "title": "سجّل حركة",
+      "save": "سجّل",
+      "kind": "نوع الحركة",
+      "from": "من",
+      "to": "لـ",
+      "amount": "المبلغ",
+      "amountIn": "المبلغ بالـ {{currency}}",
+      "received": "المستلم",
+      "receivedIn": "المستلم بالـ {{currency}}",
+      "rate": "كم {{currency}} بالدولار",
+      "on": "تاريخ العملية",
+      "todayOnly": "التاريخ اليوم. تاريخ سابق بيحتاج النائب أو المدير.",
+      "counterparty": "لمين أو من مين (صاحب الذمة)",
+      "recipient": "مين استلم فعلياً",
+      "description": "البيان",
+      "proof": "الإثبات",
+      "exception": "ليش ما في إثبات",
+      "exceptionNote": "الحركة بلا إثبات بتضل معلّمة للمتابعة لحد ما ينرفع.",
+      "incomplete": "كمّل الأماكن والمبلغ.",
+      "rateNeeded": "اكتب سعر الـ {{currency}} بالدولار لهالعملية.",
+      "proofNeeded": "ارفع الإثبات أو اكتب ليش ما في.",
+      "insufficient": "المكان فيه بس {{money}}. ما منسجّل نقد مو موجود.",
+      "personalTitle": "حطيت من مالي بالعهدة",
+      "personalNote": "بيصير دين إلك على الشركة، وما بينحسب بالعهدة لحد ما يوافق النائب أو المدير."
+    },
+    "errors": {
+      "insufficient": "المكان ما فيه هالمبلغ.",
+      "period_closed": "هالفترة مسكّرة. فتحها بيحتاج المدير.",
+      "backdate_not_allowed": "تاريخ سابق بيحتاج النائب أو المدير.",
+      "future_date": "ما فينا نسجّل بتاريخ جاي.",
+      "location_closed": "المكان مسكّر."
+    },
+    "movements": {
+      "title": "الحركات",
+      "none": "ما في حركات لسا.",
+      "day": "اليوم",
+      "what": "الحركة",
+      "amount": "المبلغ",
+      "status": "الحالة",
+      "proof": "الإثبات",
+      "open": "عرض",
+      "noProof": "بلا إثبات",
+      "attach": "ارفع إثبات",
+      "reversed": "انعكست",
+      "takenBy": "استلمها {{name}}"
+    },
+    "actions": {
+      "confirm": "وصلت",
+      "decline": "ما وصلت / رفض",
+      "approve": "موافقة",
+      "reverse": "قيد عكسي",
+      "confirmTitle": "تأكيد الاستلام",
+      "declineTitle": "رفض الحركة",
+      "approveTitle": "موافقة",
+      "reverseTitle": "عكس الحركة",
+      "reason": "السبب",
+      "reverseNote": "بتنعمل حركة معاكسة بتاريخ اليوم. الأصلية بتضل وما بتنحذف."
+    },
+    "counts": {
+      "title": "الجرد",
+      "now": "جرد هلأ",
+      "daily": "كل مكان بينجرد كل يوم.",
+      "doneToday": "انجرد اليوم. فيك تجرده مرة تانية.",
+      "counted": "المعدود بالـ {{currency}}",
+      "save": "سجّل الجرد",
+      "matched": "مطابق",
+      "difference": "فرق {{money}}",
+      "matchedNow": "الجرد مطابق للدفاتر.",
+      "openNow": "في فرق {{difference}}. بيضل معلّق للتحقيق، وما بينخصم من حدا لحاله.",
+      "open": "فروق جرد بتستنى تحقيق",
+      "line": "متوقع {{expected}} · معدود {{counted}} · فرق {{difference}}",
+      "found": "شو طلع",
+      "resolve": "سكّر الفرق"
+    },
+    "flows": {
+      "title": "الداخل والطالع من {{from}}",
+      "none": "ما في حركات هالشهر.",
+      "line": "داخل {{in}} · طالع {{out}}",
+      "note": "التحويلات بين أماكن الشركة مو محسوبة."
+    },
+    "close": {
+      "title": "إغلاق الفترة",
+      "through": "الدفاتر مسكّرة لغاية {{date}}.",
+      "open": "ما في فترة مسكّرة.",
+      "note": "ما بينسجّل شي بيوم مسكّر. النائب والمدير بيسكّروا، والمدير بس بيفتح.",
+      "day": "سكّر لغاية",
+      "why": "ملاحظة",
+      "save": "حفظ",
+      "errors": {
+        "reopen_ceo_only": "فتح أيام مسكّرة بيحتاج المدير.",
+        "pending_inside": "في مصاري بالطريق أو بتستنى موافقة بهالأيام.",
+        "unchanged": "الدفاتر مسكّرة لهاليوم أصلاً."
+      }
+    },
+    "mine": {
+      "title": "عهدتي",
+      "subtitle": "المال يلي معك للشركة. أكّد يلي بيوصلك، واجرده كل يوم.",
+      "incoming": "جاي لعندك",
+      "nothingIncoming": "ما في شي بالطريق لعندك.",
+      "held": "يلي معك",
+      "none": "ما معك شي.",
+      "countToday": "لازم ينجرد اليوم"
     }
   }
 }

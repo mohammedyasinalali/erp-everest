@@ -42,6 +42,10 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'offers.approve'
   | 'reports.view'
   | 'reports.manage'
+  | 'treasury.view'
+  | 'treasury.record'
+  | 'treasury.supervise'
+  | 'treasury.govern'
 
 export interface CurrentUser {
   id: string
@@ -59,6 +63,8 @@ export interface CurrentUser {
   twoFactorEnabled?: boolean
   /** Their position needs two-step sign-in and it isn't on yet: the app waits until it is. */
   mustSetUpTwoFactor?: boolean
+  /** Holds company money (a custody, a safe…): sees "my custody" to confirm what's sent and count it. */
+  holdsCash?: boolean
 }
 
 export function can(user: CurrentUser | null | undefined, permission: Permission): boolean {

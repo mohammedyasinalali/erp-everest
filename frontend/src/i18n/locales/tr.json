@@ -31,7 +31,9 @@
     "imports": "Veri aktarımı",
     "partners": "Kurumlar ve anlaşmalar",
     "commissions": "Everest komisyonları",
-    "dashboard": "Yönetim paneli"
+    "dashboard": "Yönetim paneli",
+    "treasury": "Kasa",
+    "myCustody": "Zimmetim"
   },
   "common": {
     "soon": "Yakında",
@@ -813,7 +815,9 @@
       "ApplicationChanged": "{{student}} başvurusu ({{code}}) kayıttan önce değiştirildi",
       "AgentTransferRequested": "{{agent}} hesabının {{from}} → {{to}} devri istendi",
       "AgentTransferReviewed": "{{agent}} hesabının {{to}} devri: {{transferStatus}}",
-      "DailyReportReady": "{{date}} raporu hazır"
+      "DailyReportReady": "{{date}} raporu hazır",
+      "CashTransferIncoming": "{{from}} kaynağından {{to}} yerine {{money}} yolda: ulaşınca onaylayın",
+      "PersonalFundingRequested": "{{by}}, {{to}} yerine kendi parasından {{money}} koydu: onay bekliyor"
     }
   },
   "settings": {
@@ -1905,7 +1909,11 @@
       "ReceiptsToReview": "İncelenecek {{count}} dekont",
       "ReceiptsToReview_one": "İncelenecek 1 dekont",
       "TransfersPending": "Bekleyen {{count}} acente devri",
-      "TransfersPending_one": "Bekleyen 1 acente devri"
+      "TransfersPending_one": "Bekleyen 1 acente devri",
+      "PersonalFunding": "Onaylanacak {{count}} kişisel fon",
+      "PersonalFunding_one": "Onaylanacak 1 kişisel fon",
+      "CashDifferences": "İncelenecek {{count}} sayım farkı",
+      "CashDifferences_one": "İncelenecek 1 sayım farkı"
     },
     "metrics": {
       "applications": "Başvurular",
@@ -2009,7 +2017,7 @@
       "thresholds": "Büyük tutar nedir",
       "noThresholds": "Henüz sınır belirlenmedi.",
       "version": "Sürüm {{version}} · belirleyen {{by}}",
-      "always": "Hassas değişiklikler her zaman uyarır: silinen kayıp, anlaşmadan farklı komisyon, yürürlüğe giren anlaşma, pozisyon değişikliği, pasaport değişikliği.",
+      "always": "Hassas değişiklikler her zaman uyarır: silinen kayıp, anlaşmadan farklı komisyon, yürürlüğe giren anlaşma, pozisyon değişikliği, pasaport değişikliği, kasa sayım farkı.",
       "recent": "Son uyarılar",
       "none": "Henüz uyarı yok.",
       "invalid": "Her tutar sıfırdan büyük olmalı.",
@@ -2024,8 +2032,197 @@
         "CommissionOverridden": "Anlaşmadan farklı komisyon: {{money}} · {{student}} · {{reason}}",
         "AgreementActivated": "{{partner}} anlaşması (sürüm {{version}}) yürürlüğe girdi",
         "PositionChanged": "{{user}} pozisyonu {{fromPosition}} → {{toPosition}} olarak değişti",
-        "PassportChanged": "{{student}} pasaportu değişti"
+        "PassportChanged": "{{student}} pasaportu değişti",
+        "LargeCashPayment": "Büyük ödeme: {{location}} yerinden {{money}} · {{counterparty}}",
+        "CashDifference": "{{location}} yerinde {{differenceMoney}} sayım farkı"
       }
+    },
+    "liquidity": {
+      "months": "{{currency}}: {{months}} ay",
+      "short": "{{currency}}: yalnızca {{months}} ay, iki aydan az",
+      "noSpending": "{{currency}}: onaylı gider yok",
+      "noLocations": "Kasada henüz para yeri yok."
+    }
+  },
+  "treasury": {
+    "title": "Kasa",
+    "subtitle": "Paranın yerleri, hareketler ve günlük sayım.",
+    "waiting": "Yolda veya onay bekliyor",
+    "nothingWaiting": "Yolda bir şey yok.",
+    "needsProof": "Belgesi eksik hareketler",
+    "kinds": {
+      "Receipt": "Tahsilat",
+      "Payment": "Ödeme",
+      "Transfer": "İç transfer",
+      "Exchange": "Döviz bozdurma",
+      "PersonalFunding": "Kişisel fon",
+      "Reversal": "Ters kayıt"
+    },
+    "statuses": {
+      "InTransit": "Yolda",
+      "AwaitingApproval": "Onay bekliyor",
+      "Posted": "Kaydedildi",
+      "Cancelled": "İptal"
+    },
+    "locationKinds": {
+      "Safe": "Kasa",
+      "Custody": "Zimmet",
+      "Bank": "Banka",
+      "ThirdParty": "Emanet"
+    },
+    "liquidity": {
+      "title": "Likidite",
+      "none": "Henüz para yeri yok.",
+      "available": "{{currency}} kullanılabilir",
+      "months": "Onaylı giderin {{months}} ayına yeter",
+      "noSpending": "Bu para birimi için onaylı aylık gider yok",
+      "warning": "iki aydan az",
+      "apart": "Sayılmaz: yolda {{inTransit}} · emanet {{others}}"
+    },
+    "spending": {
+      "title": "Onaylı aylık gider",
+      "in": "Aylık {{currency}}",
+      "save": "Gideri kaydet",
+      "invalid": "Her tutar sıfırdan büyük olmalı.",
+      "version": "Sürüm {{version}} · belirleyen {{by}}"
+    },
+    "locations": {
+      "title": "Para yerleri",
+      "none": "Henüz yer yok.",
+      "balance": "Bakiye",
+      "onTheWay": "Yolda",
+      "count": "Son sayım",
+      "closed": "kapalı",
+      "notCounted": "Bugün sayılmadı: {{names}}",
+      "notCounted_one": "Bugün sayılmadı: {{names}}"
+    },
+    "location": {
+      "add": "Yer ekle",
+      "addNote": "Tek para birimi ve tek sorumlusu olan bir kasa, zimmet, banka veya emanet.",
+      "save": "Kaydet",
+      "edit": "Düzenle",
+      "name": "Ad",
+      "kind": "Tür",
+      "currency": "Para birimi",
+      "holder": "Sorumlu",
+      "opening": "Açılış bakiyesi",
+      "openedOn": "Açılış tarihi",
+      "legacyRef": "Eski referans",
+      "legacyNote": "Bakiyenin eski kayıtlardaki referansı; iki kez girilemez.",
+      "close": "Kapat (boş olmalı)",
+      "incomplete": "Adı ve sorumluyu girin; bakiye sıfır veya daha fazla.",
+      "nameTaken": "Bu adda başka bir yer var.",
+      "legacyTaken": "Bu eski bakiye zaten girildi.",
+      "notEmpty": "Yalnızca boş ve yolda bir şeyi olmayan yer kapatılabilir.",
+      "heldBy": "{{name}} sorumlu",
+      "incoming": "Gelen",
+      "sending": "Giden",
+      "opened": "{{date}} tarihinde {{money}} ile açıldı",
+      "legacy": "eski referans {{ref}}"
+    },
+    "record": {
+      "title": "Hareket kaydet",
+      "save": "Kaydet",
+      "kind": "Tür",
+      "from": "Nereden",
+      "to": "Nereye",
+      "amount": "Tutar",
+      "amountIn": "{{currency}} tutar",
+      "received": "Alınan",
+      "receivedIn": "Alınan {{currency}}",
+      "rate": "Dolar başına {{currency}}",
+      "on": "İşlem günü",
+      "todayOnly": "Bugün. Önceki bir gün yardımcı veya CEO gerektirir.",
+      "counterparty": "Kimin için / kimden (borçlu veya alacaklı)",
+      "recipient": "Fiilen kim aldı",
+      "description": "Açıklama",
+      "proof": "Belge",
+      "exception": "Neden belge yok",
+      "exceptionNote": "Belgesiz hareket, belge eklenene kadar takipte kalır.",
+      "incomplete": "Yerleri ve tutarı seçin.",
+      "rateNeeded": "Bu işlem için {{currency}} dolar kurunu girin.",
+      "proofNeeded": "Belgeyi ekleyin veya neden olmadığını yazın.",
+      "insufficient": "Bu yerde yalnızca {{money}} var. Olmayan nakit kaydedilmez.",
+      "personalTitle": "Kendi paramı koydum",
+      "personalNote": "Şirket bunu size borçlanır. Yardımcı veya CEO onaylayınca zimmete sayılır."
+    },
+    "errors": {
+      "insufficient": "Bu yerde bu kadar para yok.",
+      "period_closed": "Bu günler kapalı. Açmak CEO gerektirir.",
+      "backdate_not_allowed": "Önceki bir gün yardımcı veya CEO gerektirir.",
+      "future_date": "Hareket ileri tarihli olamaz.",
+      "location_closed": "Bu yer kapalı."
+    },
+    "movements": {
+      "title": "Hareketler",
+      "none": "Henüz hareket yok.",
+      "day": "Gün",
+      "what": "Hareket",
+      "amount": "Tutar",
+      "status": "Durum",
+      "proof": "Belge",
+      "open": "Görüntüle",
+      "noProof": "Belgesiz",
+      "attach": "Belge ekle",
+      "reversed": "Ters kaydedildi",
+      "takenBy": "alan {{name}}"
+    },
+    "actions": {
+      "confirm": "Ulaştı",
+      "decline": "Ulaşmadı / reddet",
+      "approve": "Onayla",
+      "reverse": "Ters kayıt",
+      "confirmTitle": "Ulaştığını onayla",
+      "declineTitle": "Hareketi reddet",
+      "approveTitle": "Onayla",
+      "reverseTitle": "Hareketi ters kaydet",
+      "reason": "Neden",
+      "reverseNote": "Ters hareket bugün tarihiyle girilir. Asıl kayıt kalır; hiçbir şey silinmez."
+    },
+    "counts": {
+      "title": "Sayımlar",
+      "now": "Şimdi say",
+      "daily": "Her yer her gün sayılır.",
+      "doneToday": "Bugün sayıldı. Tekrar sayabilirsiniz.",
+      "counted": "Sayılan {{currency}}",
+      "save": "Sayımı kaydet",
+      "matched": "Tutuyor",
+      "difference": "Fark {{money}}",
+      "matchedNow": "Sayım kayıtlarla tutuyor.",
+      "openNow": "{{difference}} fark var. İncelenmek üzere açık kalır, kimseden otomatik kesilmez.",
+      "open": "İncelenecek sayım farkları",
+      "line": "beklenen {{expected}} · sayılan {{counted}} · fark {{difference}}",
+      "found": "Ne bulundu",
+      "resolve": "Farkı kapat"
+    },
+    "flows": {
+      "title": "{{from}} tarihinden beri giriş ve çıkış",
+      "none": "Bu ay hareket yok.",
+      "line": "Giriş {{in}} · çıkış {{out}}",
+      "note": "Şirket yerleri arasındaki transferler dahil değil."
+    },
+    "close": {
+      "title": "Dönem kapanışı",
+      "through": "Kayıtlar {{date}} dahil kapalı.",
+      "open": "Kapalı gün yok.",
+      "note": "Kapalı bir güne kayıt girilmez. Yardımcı ve CEO kapatır; yalnızca CEO açar.",
+      "day": "Şu güne kadar kapat",
+      "why": "Not",
+      "save": "Kaydet",
+      "errors": {
+        "reopen_ceo_only": "Kapalı günleri açmak CEO gerektirir.",
+        "pending_inside": "Bu günlerde hâlâ yolda veya onay bekleyen para var.",
+        "unchanged": "Kayıtlar zaten o güne kadar kapalı."
+      }
+    },
+    "mine": {
+      "title": "Zimmetim",
+      "subtitle": "Şirket adına elinizdeki para. Size gönderileni onaylayın ve her gün sayın.",
+      "incoming": "Size gelen",
+      "nothingIncoming": "Size gelen bir şey yok.",
+      "held": "Elinizdeki",
+      "none": "Elinizde bir şey yok.",
+      "countToday": "Bugün sayılmalı"
     }
   }
 }

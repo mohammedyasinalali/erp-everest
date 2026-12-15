@@ -153,6 +153,21 @@ public static class Permissions
     /// <summary>Sets seasons and targets, the alert thresholds, and makes a report by hand.</summary>
     public const string ManageReports = "reports.manage";
 
+    /// <summary>The treasury: locations, balances, movements and counts (R07). Finance, the deputy and the CEO.</summary>
+    public const string ViewTreasury = "treasury.view";
+
+    /// <summary>Enter money movements (R07-01: the finance officer, and the deputy and CEO). Never back-dated.</summary>
+    public const string RecordCash = "treasury.record";
+
+    /// <summary>
+    /// Supervise the treasury (R07-01, R07-05: the deputy and the CEO): open locations, enter back-dated movements,
+    /// reverse, approve personal funding, resolve count differences and close the books.
+    /// </summary>
+    public const string SuperviseTreasury = "treasury.supervise";
+
+    /// <summary>Reopen closed books and set the approved monthly spending (R07-01, R08-03: the CEO alone).</summary>
+    public const string GovernTreasury = "treasury.govern";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -161,12 +176,14 @@ public static class Permissions
             ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
             ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports, ManageReports,
+            ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
         ],
         [Positions.Deputy] =
         [
             ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
             TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements, ManageCommissions, ReviewCommissions,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports,
+            ViewTreasury, RecordCash, SuperviseTreasury,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
@@ -175,7 +192,7 @@ public static class Permissions
         [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers],
         [Positions.SalesConsultant] = [ManageLeads],
         [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
-        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions],
+        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ViewTreasury, RecordCash],
     };
 
     public static IReadOnlyList<string> For(string? position) =>

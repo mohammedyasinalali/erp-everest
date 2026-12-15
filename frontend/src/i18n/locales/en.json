@@ -35,7 +35,9 @@
     "imports": "Data import",
     "partners": "Partners & agreements",
     "commissions": "Everest commissions",
-    "dashboard": "Management dashboard"
+    "dashboard": "Management dashboard",
+    "treasury": "Treasury",
+    "myCustody": "My custody"
   },
   "common": {
     "soon": "Soon",
@@ -851,7 +853,9 @@
       "ApplicationChanged": "{{student}}’s application ({{code}}) was changed before registration",
       "AgentTransferRequested": "Transfer of {{agent}} from {{from}} to {{to}} asked for",
       "AgentTransferReviewed": "Transfer of {{agent}} to {{to}}: {{transferStatus}}",
-      "DailyReportReady": "The report of {{date}} is ready"
+      "DailyReportReady": "The report of {{date}} is ready",
+      "CashTransferIncoming": "{{money}} is on its way to {{to}} from {{from}}: confirm when it arrives",
+      "PersonalFundingRequested": "{{by}} put {{money}} of their own into {{to}}: waiting for approval"
     }
   },
   "settings": {
@@ -1949,7 +1953,11 @@
       "ReceiptsToReview": "{{count}} receipts to review",
       "ReceiptsToReview_one": "1 receipt to review",
       "TransfersPending": "{{count}} agent transfers waiting",
-      "TransfersPending_one": "1 agent transfer waiting"
+      "TransfersPending_one": "1 agent transfer waiting",
+      "PersonalFunding": "{{count}} personal fundings to approve",
+      "PersonalFunding_one": "1 personal funding to approve",
+      "CashDifferences": "{{count}} count differences to look into",
+      "CashDifferences_one": "1 count difference to look into"
     },
     "metrics": {
       "applications": "Applications",
@@ -2053,7 +2061,7 @@
       "thresholds": "What counts as large",
       "noThresholds": "No thresholds set yet.",
       "version": "Version {{version}} · set by {{by}}",
-      "always": "Sensitive changes always alert: a written-off loss, a commission other than the agreement's, an agreement coming into force, a position change, a passport change.",
+      "always": "Sensitive changes always alert: a written-off loss, a commission other than the agreement's, an agreement coming into force, a position change, a passport change, a cash count difference.",
       "recent": "Latest alerts",
       "none": "No alerts yet.",
       "invalid": "Each amount must be above zero.",
@@ -2068,8 +2076,197 @@
         "CommissionOverridden": "Commission other than the agreement's: {{money}} · {{student}} · {{reason}}",
         "AgreementActivated": "{{partner}} agreement (version {{version}}) is now in force",
         "PositionChanged": "{{user}}'s position changed from {{fromPosition}} to {{toPosition}}",
-        "PassportChanged": "{{student}}'s passport changed"
+        "PassportChanged": "{{student}}'s passport changed",
+        "LargeCashPayment": "Large payment: {{money}} from {{location}} · {{counterparty}}",
+        "CashDifference": "Count difference of {{differenceMoney}} in {{location}}"
       }
+    },
+    "liquidity": {
+      "months": "{{currency}}: {{months}} months",
+      "short": "{{currency}}: only {{months}} months, under two",
+      "noSpending": "{{currency}}: no approved spending",
+      "noLocations": "The treasury has no money locations yet."
+    }
+  },
+  "treasury": {
+    "title": "Treasury",
+    "subtitle": "Where the money is, movements, and the daily count.",
+    "waiting": "On its way or waiting for approval",
+    "nothingWaiting": "Nothing on its way.",
+    "needsProof": "Movements missing proof",
+    "kinds": {
+      "Receipt": "Receipt",
+      "Payment": "Payment",
+      "Transfer": "Transfer",
+      "Exchange": "Currency exchange",
+      "PersonalFunding": "Personal funding",
+      "Reversal": "Reversal"
+    },
+    "statuses": {
+      "InTransit": "On its way",
+      "AwaitingApproval": "Awaiting approval",
+      "Posted": "Posted",
+      "Cancelled": "Cancelled"
+    },
+    "locationKinds": {
+      "Safe": "Safe",
+      "Custody": "Custody",
+      "Bank": "Bank",
+      "ThirdParty": "Held for others"
+    },
+    "liquidity": {
+      "title": "Liquidity",
+      "none": "No money locations yet.",
+      "available": "Available in {{currency}}",
+      "months": "Lasts {{months}} months of approved spending",
+      "noSpending": "No approved monthly spending for this currency",
+      "warning": "under two months",
+      "apart": "Not counted: on its way {{inTransit}} · held for others {{others}}"
+    },
+    "spending": {
+      "title": "Approved monthly spending",
+      "in": "Per month in {{currency}}",
+      "save": "Save spending",
+      "invalid": "Each amount must be above zero.",
+      "version": "Version {{version}} · set by {{by}}"
+    },
+    "locations": {
+      "title": "Money locations",
+      "none": "No locations yet.",
+      "balance": "Balance",
+      "onTheWay": "On its way",
+      "count": "Last count",
+      "closed": "closed",
+      "notCounted": "Not counted today: {{names}}",
+      "notCounted_one": "Not counted today: {{names}}"
+    },
+    "location": {
+      "add": "Add location",
+      "addNote": "A safe, custody, bank or money held for others, in one currency with one person responsible.",
+      "save": "Save",
+      "edit": "Edit",
+      "name": "Name",
+      "kind": "Kind",
+      "currency": "Currency",
+      "holder": "Responsible",
+      "opening": "Opening balance",
+      "openedOn": "Opened on",
+      "legacyRef": "Old reference",
+      "legacyNote": "The balance's reference in the old records, so it can't come in twice.",
+      "close": "Close it (it must be empty)",
+      "incomplete": "Fill in the name and who's responsible; the balance is zero or more.",
+      "nameTaken": "Another location has this name.",
+      "legacyTaken": "This old balance was already brought in.",
+      "notEmpty": "Only an empty location with nothing on its way can be closed.",
+      "heldBy": "held by {{name}}",
+      "incoming": "Coming in",
+      "sending": "Going out",
+      "opened": "Opened with {{money}} on {{date}}",
+      "legacy": "old reference {{ref}}"
+    },
+    "record": {
+      "title": "Record a movement",
+      "save": "Record",
+      "kind": "Kind",
+      "from": "From",
+      "to": "To",
+      "amount": "Amount",
+      "amountIn": "Amount in {{currency}}",
+      "received": "Received",
+      "receivedIn": "Received in {{currency}}",
+      "rate": "{{currency}} per dollar",
+      "on": "Day it happened",
+      "todayOnly": "Today. An earlier day needs the deputy or the CEO.",
+      "counterparty": "For or from whom (who owes or is owed)",
+      "recipient": "Who actually took it",
+      "description": "Description",
+      "proof": "Proof",
+      "exception": "Why there's no proof",
+      "exceptionNote": "A movement without proof stays flagged until proof is attached.",
+      "incomplete": "Choose the locations and the amount.",
+      "rateNeeded": "Give the {{currency}} rate to the dollar for this operation.",
+      "proofNeeded": "Attach the proof or say why there's none.",
+      "insufficient": "That location holds only {{money}}. Cash that isn't there isn't recorded.",
+      "personalTitle": "I put my own money in",
+      "personalNote": "The company then owes it to you. It counts in the custody once the deputy or the CEO approves."
+    },
+    "errors": {
+      "insufficient": "That location doesn't hold this much.",
+      "period_closed": "Those days are closed. Reopening them needs the CEO.",
+      "backdate_not_allowed": "An earlier day needs the deputy or the CEO.",
+      "future_date": "A movement can't be dated in the future.",
+      "location_closed": "That location is closed."
+    },
+    "movements": {
+      "title": "Movements",
+      "none": "No movements yet.",
+      "day": "Day",
+      "what": "Movement",
+      "amount": "Amount",
+      "status": "Status",
+      "proof": "Proof",
+      "open": "View",
+      "noProof": "No proof",
+      "attach": "Attach proof",
+      "reversed": "Reversed",
+      "takenBy": "taken by {{name}}"
+    },
+    "actions": {
+      "confirm": "Arrived",
+      "decline": "Didn't arrive / refuse",
+      "approve": "Approve",
+      "reverse": "Reverse",
+      "confirmTitle": "Confirm it arrived",
+      "declineTitle": "Refuse the movement",
+      "approveTitle": "Approve",
+      "reverseTitle": "Reverse the movement",
+      "reason": "Reason",
+      "reverseNote": "The opposite movement is entered today. The original stays; nothing is deleted."
+    },
+    "counts": {
+      "title": "Counts",
+      "now": "Count now",
+      "daily": "Every location is counted every day.",
+      "doneToday": "Counted today. You can count it again.",
+      "counted": "Counted in {{currency}}",
+      "save": "Record the count",
+      "matched": "Matched",
+      "difference": "Difference {{money}}",
+      "matchedNow": "The count matches the books.",
+      "openNow": "A difference of {{difference}}. It stays open to be looked into and is never taken from anyone automatically.",
+      "open": "Count differences to look into",
+      "line": "expected {{expected}} · counted {{counted}} · difference {{difference}}",
+      "found": "What was found",
+      "resolve": "Close the difference"
+    },
+    "flows": {
+      "title": "In and out since {{from}}",
+      "none": "No movements this month.",
+      "line": "In {{in}} · out {{out}}",
+      "note": "Transfers between company locations are left out."
+    },
+    "close": {
+      "title": "Closing the books",
+      "through": "The books are closed through {{date}}.",
+      "open": "No days are closed.",
+      "note": "Nothing is entered on a closed day. The deputy and the CEO close; only the CEO reopens.",
+      "day": "Close through",
+      "why": "Note",
+      "save": "Save",
+      "errors": {
+        "reopen_ceo_only": "Reopening closed days needs the CEO.",
+        "pending_inside": "Money is still on its way or waiting for approval in those days.",
+        "unchanged": "The books are already closed through that day."
+      }
+    },
+    "mine": {
+      "title": "My custody",
+      "subtitle": "Company money you hold. Confirm what's sent to you and count it every day.",
+      "incoming": "Coming to you",
+      "nothingIncoming": "Nothing is on its way to you.",
+      "held": "What you hold",
+      "none": "You hold nothing.",
+      "countToday": "Count it today"
     }
   }
 }

@@ -1,0 +1,701 @@
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Files;
+using Everest.Api.Notifications;
+using Everest.Domain.Common;
+using Everest.Domain.Notifications;
+using Everest.Domain.Treasury;
+using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Identity;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Treasury;
+
+/// <summary>
+/// The treasury and custodies (owner spec R07-01, R07-02, R07-05) and the liquidity behind the dashboard (R08-03).
+/// Finance enters; whoever holds a location confirms what's sent to it and counts it; the deputy and the CEO
+/// supervise; only the CEO reopens closed books.
+/// </summary>
+internal static class TreasuryEndpoints
+{
+    public static void MapTreasuryEndpoints(this IEndpointRouteBuilder api)
+    {
+        var treasury = api.MapGroup("/treasury").WithTags("Treasury").RequireAuthorization(Policies.Staff);
+        var view = Policies.For(Permissions.ViewTreasury);
+        var supervise = Policies.For(Permissions.SuperviseTreasury);
+        var govern = Policies.For(Permissions.GovernTreasury);
+
+        treasury.MapGet("/", OverviewAsync).RequireAuthorization(view);
+        treasury.MapGet("/mine", MineAsync);
+        treasury.MapGet("/holders", HoldersAsync).RequireAuthorization(supervise);
+        treasury.MapPost("/locations", CreateLocationAsync).RequireAuthorization(supervise);
+        treasury.MapGet("/locations/{id:guid}", LocationAsync);
+        treasury.MapPut("/locations/{id:guid}", UpdateLocationAsync).RequireAuthorization(supervise);
+        treasury.MapPost("/locations/{id:guid}/counts", CountAsync);
+        treasury.MapPost("/movements", RecordAsync).DisableAntiforgery();
+        treasury.MapPost("/movements/{id:guid}/confirm", ConfirmAsync);
+        treasury.MapPost("/movements/{id:guid}/decline", DeclineAsync);
+        treasury.MapPost("/movements/{id:guid}/approve", ApproveAsync).RequireAuthorization(supervise);
+        treasury.MapPost("/movements/{id:guid}/reverse", ReverseAsync).RequireAuthorization(supervise);
+        treasury.MapPost("/movements/{id:guid}/evidence", EvidenceAsync).DisableAntiforgery();
+        treasury.MapPost("/counts/{id:guid}/resolve", ResolveAsync).RequireAuthorization(supervise);
+        treasury.MapGet("/closes", ClosesAsync).RequireAuthorization(view);
+        treasury.MapPost("/closes", CloseAsync).RequireAuthorization(supervise);
+        treasury.MapPut("/spending", SaveSpendingAsync).RequireAuthorization(govern);
+    }
+
+    // ── Overview ─────────────────────────────────────────────────────────────
+
+    private static async Task<Ok<TreasuryOverview>> OverviewAsync(EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        var today = clock.Today;
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var spending = await books.SpendingAsync();
+        var setBy = spending is null ? null : await db.Users.Where(u => u.Id == spending.SetById).Select(u => u.FullName).SingleOrDefaultAsync();
+        return TypedResults.Ok(new TreasuryOverview(
+            today,
+            await books.ClosedThroughAsync(),
+            await books.LiquidityAsync(),
+            await books.RowsAsync(db.CashLocations),
+            await books.MovementRowsAsync(db.CashMovements.Where(m =>
+                m.Status == CashMovementStatus.InTransit || m.Status == CashMovementStatus.AwaitingApproval)),
+            await books.MovementRowsAsync(db.CashMovements.Where(m => m.EvidenceFileId == null && m.Kind != CashMovementKind.Reversal
+                && m.Status != CashMovementStatus.Cancelled)),
+            await books.CountRowsAsync(db.CashCounts.Where(c => c.Status == CashCountStatus.Open)),
+            monthStart,
+            await books.FlowsAsync(monthStart),
+            spending is null ? null : new SpendingView(spending.Version, spending.Monthly, setBy, spending.SetAt)));
+    }
+
+    /// <summary>What an employee holds for the company, and what's on its way to them.</summary>
+    private static async Task<Ok<MineView>> MineAsync(HttpContext http, EverestDbContext db, TreasuryBooks books)
+    {
+        var me = http.User.UserId();
+        var mine = db.CashLocations.Where(l => l.HolderId == me);
+        return TypedResults.Ok(new MineView(
+            await books.RowsAsync(mine),
+            await books.MovementRowsAsync(db.CashMovements.Where(m => m.Status == CashMovementStatus.InTransit && mine.Any(l => l.Id == m.ToId)))));
+    }
+
+    private static async Task<Ok<List<HolderOption>>> HoldersAsync(EverestDbContext db) =>
+        TypedResults.Ok(await (
+                from u in db.Users
+                join ur in db.UserRoles on u.Id equals ur.UserId
+                join r in db.Roles on ur.RoleId equals r.Id
+                where u.IsActive && (r.Name == Roles.Admin || r.Name == Roles.Staff)
+                orderby u.FullName
+                select new HolderOption(u.Id, u.FullName))
+            .Distinct()
+            .ToListAsync());
+
+    // ── Locations ────────────────────────────────────────────────────────────
+
+    private static async Task<Results<Created<LocationRow>, ValidationProblem, ProblemHttpResult>> CreateLocationAsync(
+        SaveLocationRequest request, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        if (await HolderProblemAsync(db, request.HolderId) is { } holderProblem)
+        {
+            return holderProblem;
+        }
+
+        var name = request.Name?.Trim();
+        if (name is not null && await db.CashLocations.AnyAsync(l => l.Name == name))
+        {
+            return Problems.Validation("name", "Another location has this name.");
+        }
+
+        var legacy = string.IsNullOrWhiteSpace(request.LegacyRef) ? null : request.LegacyRef.Trim();
+        if (legacy is not null && await db.CashLocations.AnyAsync(l => l.LegacyRef == legacy))
+        {
+            return Problems.Validation("legacyRef", "This old balance was already brought in.");
+        }
+
+        var openedOn = request.OpenedOn ?? clock.Today;
+        if (openedOn > clock.Today)
+        {
+            return Problems.Validation("openedOn", "It can't open in the future.");
+        }
+
+        if (await books.ClosedThroughAsync() is { } closed && openedOn <= closed)
+        {
+            return Problems.Conflict("period_closed", $"The books are closed through {closed:yyyy-MM-dd}.");
+        }
+
+        CashLocation location;
+        try
+        {
+            location = new CashLocation(name!, request.Kind, request.Currency, request.HolderId, request.OpeningBalance, openedOn, legacy);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("location", ex.Message);
+        }
+
+        db.CashLocations.Add(location);
+        await db.SaveChangesAsync();
+        return TypedResults.Created($"/api/treasury/locations/{location.Id}", (await books.RowsAsync(db.CashLocations.Where(l => l.Id == location.Id))).Single());
+    }
+
+    private static async Task<Results<Ok<LocationView>, NotFound>> LocationAsync(
+        Guid id, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        var location = await db.CashLocations.AsNoTracking().SingleOrDefaultAsync(l => l.Id == id);
+        // 404 for someone who neither sees the treasury nor holds it, so ids can't be probed.
+        if (location is null || !(http.User.Can(Permissions.ViewTreasury) || location.HolderId == http.User.UserId()))
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Ok(new LocationView(
+            (await books.RowsAsync(db.CashLocations.Where(l => l.Id == id))).Single(),
+            await books.MovementRowsAsync(db.CashMovements.Where(m => m.FromId == id || m.ToId == id), 300),
+            await books.CountRowsAsync(db.CashCounts.Where(c => c.LocationId == id)),
+            clock.Today,
+            await books.ClosedThroughAsync()));
+    }
+
+    private static async Task<Results<Ok<LocationRow>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateLocationAsync(
+        Guid id, UpdateLocationRequest request, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        var location = await db.CashLocations.SingleOrDefaultAsync(l => l.Id == id);
+        if (location is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (await HolderProblemAsync(db, request.HolderId) is { } holderProblem)
+        {
+            return holderProblem;
+        }
+
+        var name = request.Name?.Trim();
+        if (name is not null && await db.CashLocations.AnyAsync(l => l.Name == name && l.Id != id))
+        {
+            return Problems.Validation("name", "Another location has this name.");
+        }
+
+        try
+        {
+            location.Update(name!, request.HolderId);
+            if (request.Close && location.ClosedOn is null)
+            {
+                var standing = await books.StandingAsync(location);
+                if (standing.Balance != 0 || standing.Incoming != 0 || standing.Sending != 0)
+                {
+                    return Problems.Conflict("not_empty", "Only an empty location with nothing on its way can be closed.");
+                }
+
+                location.Close(clock.Today);
+            }
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("location", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok((await books.RowsAsync(db.CashLocations.Where(l => l.Id == id))).Single());
+    }
+
+    private static async Task<ValidationProblem?> HolderProblemAsync(EverestDbContext db, Guid holderId)
+    {
+        var staff = await (
+                from u in db.Users
+                join ur in db.UserRoles on u.Id equals ur.UserId
+                join r in db.Roles on ur.RoleId equals r.Id
+                where u.Id == holderId && u.IsActive && (r.Name == Roles.Admin || r.Name == Roles.Staff)
+                select u.Id)
+            .AnyAsync();
+        return staff ? null : Problems.Validation("holderId", "Choose an active company account to hold it.");
+    }
+
+    // ── Movements ────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Enters a movement (R07-01). Only finance and the management enter, except an employee putting their own money
+    /// into their custody. Nothing goes on a closed day; an earlier day needs the deputy or the CEO; a location can't
+    /// pay out more than it holds: a shortfall is never covered by money that isn't there (R07-02).
+    /// </summary>
+    private static async Task<Results<Created<MovementRow>, ValidationProblem, ProblemHttpResult>> RecordAsync(
+        [FromForm] CashMovementKind kind,
+        [FromForm] Guid? fromId,
+        [FromForm] Guid? toId,
+        [FromForm] decimal amount,
+        [FromForm] decimal? toAmount,
+        [FromForm] decimal? usdRate,
+        [FromForm] DateOnly? operationOn,
+        [FromForm] string? counterparty,
+        [FromForm] string? actualRecipient,
+        [FromForm] string? description,
+        [FromForm] string? exceptionReason,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        TreasuryBooks books,
+        IFileStorage storage,
+        CompanyClock clock,
+        Notifier notifier)
+    {
+        var me = http.User.UserId();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        // Lock the paying location, so two payments at once can't both spend the same money.
+        if (fromId is not null)
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cash_locations WHERE id = {fromId} FOR UPDATE");
+        }
+
+        var from = fromId is null ? null : await db.CashLocations.SingleOrDefaultAsync(l => l.Id == fromId);
+        var to = toId is null ? null : await db.CashLocations.SingleOrDefaultAsync(l => l.Id == toId);
+        if ((fromId is not null && from is null) || (toId is not null && to is null))
+        {
+            return Problems.Validation(from is null && fromId is not null ? "fromId" : "toId", "That location doesn't exist.");
+        }
+
+        if (kind == CashMovementKind.PersonalFunding)
+        {
+            if (to is null || to.Kind != CashLocationKind.Custody || to.HolderId != me)
+            {
+                return Problems.Forbidden("own_custody_only", "Only the holder puts their own money into their custody.");
+            }
+        }
+        else if (!http.User.Can(Permissions.RecordCash))
+        {
+            return Problems.Forbidden("finance_only", "Movements are entered by finance.");
+        }
+
+        if (from?.ClosedOn is not null || to?.ClosedOn is not null)
+        {
+            return Problems.Conflict("location_closed", "That location is closed.");
+        }
+
+        var day = operationOn ?? clock.Today;
+        if (await DateProblemAsync(http, books, clock, day) is { } dateProblem)
+        {
+            return dateProblem;
+        }
+
+        if (from is not null && amount > 0)
+        {
+            var available = (await books.StandingAsync(from)).Balance;
+            if (amount > available)
+            {
+                return Problems.Conflict("insufficient", $"{from.Name} holds {available:0.##} {from.Currency}.",
+                    new Dictionary<string, object?> { ["available"] = available });
+            }
+        }
+
+        Domain.Files.StoredFile? evidence = null;
+        if (file is not null)
+        {
+            var stored = await FileUploads.SaveAsync(file, "treasury", storage);
+            if (stored.Error is { } error)
+            {
+                return Problems.Validation("file", error);
+            }
+
+            evidence = stored.File!;
+            db.StoredFiles.Add(evidence);
+        }
+
+        CashMovement movement;
+        try
+        {
+            movement = new CashMovement(
+                kind, fromId, toId, amount, from?.Currency ?? to!.Currency, toAmount, from is null ? null : to?.Currency, usdRate, day, clock.Now, me,
+                counterparty, actualRecipient, description, evidence?.Id, exceptionReason);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("movement", ex.Message);
+        }
+
+        db.CashMovements.Add(movement);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        var data = new Dictionary<string, string>
+        {
+            ["amount"] = Notifier.Amount(movement.ToAmount ?? movement.Amount),
+            ["currency"] = (movement.ToCurrency ?? movement.Currency).ToString(),
+            ["to"] = to?.Name ?? "",
+        };
+        if (from is not null)
+        {
+            data["from"] = from.Name;
+        }
+
+        if (movement.Status == CashMovementStatus.InTransit && to!.HolderId != me)
+        {
+            await notifier.ToUsersAsync([to.HolderId], NotificationType.CashTransferIncoming, data, $"/treasury/locations/{to.Id}");
+        }
+        else if (movement.Status == CashMovementStatus.AwaitingApproval)
+        {
+            data["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "";
+            await notifier.ToPositionsAsync(
+                Permissions.PositionsWith(Permissions.SuperviseTreasury), NotificationType.PersonalFundingRequested, data,
+                $"/treasury/locations/{to!.Id}", except: me);
+        }
+
+        return TypedResults.Created($"/api/treasury/movements/{movement.Id}", await RowAsync(db, movement));
+    }
+
+    /// <summary>
+    /// R07-01: nothing on a closed day; nothing in the future; an earlier day than today only by the deputy or the CEO.
+    /// </summary>
+    private static async Task<ProblemHttpResult?> DateProblemAsync(HttpContext http, TreasuryBooks books, CompanyClock clock, DateOnly day)
+    {
+        if (day > clock.Today)
+        {
+            return Problems.Conflict("future_date", "A movement can't be dated in the future.");
+        }
+
+        if (await books.ClosedThroughAsync() is { } closed && day <= closed)
+        {
+            return Problems.Conflict("period_closed", $"The books are closed through {closed:yyyy-MM-dd}.");
+        }
+
+        return day < clock.Today && !http.User.Can(Permissions.SuperviseTreasury)
+            ? Problems.Forbidden("backdate_not_allowed", "Only the deputy or the CEO enters a movement on an earlier day.")
+            : null;
+    }
+
+    /// <summary>Whoever holds the receiving location confirms the money arrived (R07-02); the deputy or the CEO can too.</summary>
+    private static async Task<Results<Ok<MovementRow>, NotFound, ProblemHttpResult>> ConfirmAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var movement = await db.CashMovements.SingleOrDefaultAsync(m => m.Id == id);
+        var to = movement?.ToId is { } toId ? await db.CashLocations.AsNoTracking().SingleAsync(l => l.Id == toId) : null;
+        if (movement is null || to is null || !CanSee(http, to))
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (to.HolderId != http.User.UserId() && !http.User.Can(Permissions.SuperviseTreasury))
+        {
+            return Problems.Forbidden("receiver_only", $"Only whoever holds {to.Name} confirms what arrives there.");
+        }
+
+        try
+        {
+            movement.Confirm(http.User.UserId(), clock.Now);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("not_in_transit", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await RowAsync(db, movement));
+    }
+
+    /// <summary>
+    /// Refuses money on its way (the receiver, the sender or a supervisor) or personal funding (a supervisor): it goes
+    /// back to where it was.
+    /// </summary>
+    private static async Task<Results<Ok<MovementRow>, NotFound, ValidationProblem, ProblemHttpResult>> DeclineAsync(
+        Guid id, ReasonRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var movement = await db.CashMovements.SingleOrDefaultAsync(m => m.Id == id);
+        var to = movement?.ToId is { } toId ? await db.CashLocations.AsNoTracking().SingleAsync(l => l.Id == toId) : null;
+        if (movement is null || to is null || !CanSee(http, to))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var me = http.User.UserId();
+        var supervisor = http.User.Can(Permissions.SuperviseTreasury);
+        var allowed = movement.Status == CashMovementStatus.AwaitingApproval
+            ? supervisor
+            : supervisor || to.HolderId == me || movement.RecordedById == me;
+        if (!allowed)
+        {
+            return Problems.Forbidden("not_yours", "You can't refuse this one.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Problems.Validation("reason", "Say why it's refused.");
+        }
+
+        try
+        {
+            movement.Decline(me, clock.Now, request.Reason);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("not_pending", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await RowAsync(db, movement));
+    }
+
+    private static async Task<Results<Ok<MovementRow>, NotFound, ProblemHttpResult>> ApproveAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var movement = await db.CashMovements.SingleOrDefaultAsync(m => m.Id == id);
+        if (movement is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (movement.RecordedById == http.User.UserId())
+        {
+            return Problems.Forbidden("own_funding", "Someone else approves your own money.");
+        }
+
+        try
+        {
+            movement.Approve(http.User.UserId(), clock.Now);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("not_awaiting", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await RowAsync(db, movement));
+    }
+
+    /// <summary>Corrects a mistake with the opposite movement, dated today (R07-05). The original stays, marked reversed.</summary>
+    private static async Task<Results<Ok<MovementRow>, NotFound, ValidationProblem, ProblemHttpResult>> ReverseAsync(
+        Guid id, ReasonRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var movement = await db.CashMovements.SingleOrDefaultAsync(m => m.Id == id);
+        if (movement is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Problems.Validation("reason", "Say why it's reversed.");
+        }
+
+        if (await DateProblemAsync(http, books, clock, clock.Today) is { } dateProblem)
+        {
+            return dateProblem;
+        }
+
+        CashMovement reversal;
+        try
+        {
+            reversal = movement.Reverse(http.User.UserId(), clock.Now, clock.Today, request.Reason);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("cannot_reverse", ex.Message);
+        }
+
+        // Undoing money that came in takes it back out: the location must still hold it.
+        if (reversal.FromId is { } payer)
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cash_locations WHERE id = {payer} FOR UPDATE");
+            var location = await db.CashLocations.AsNoTracking().SingleAsync(l => l.Id == payer);
+            var available = (await books.StandingAsync(location)).Balance;
+            if (reversal.Amount > available)
+            {
+                return Problems.Conflict("insufficient", $"{location.Name} holds {available:0.##} {location.Currency}.",
+                    new Dictionary<string, object?> { ["available"] = available });
+            }
+        }
+
+        db.CashMovements.Add(reversal);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return TypedResults.Ok(await RowAsync(db, reversal));
+    }
+
+    /// <summary>Attaches the proof a movement was entered without (R07-01): it leaves the follow-up list.</summary>
+    private static async Task<Results<Ok<MovementRow>, NotFound, ValidationProblem, ProblemHttpResult>> EvidenceAsync(
+        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        var movement = await db.CashMovements.SingleOrDefaultAsync(m => m.Id == id);
+        if (movement is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!http.User.Can(Permissions.RecordCash) && movement.RecordedById != http.User.UserId())
+        {
+            return Problems.Forbidden("finance_only", "Proof is attached by finance or whoever entered it.");
+        }
+
+        var stored = await FileUploads.SaveAsync(file, "treasury", storage);
+        if (stored.Error is { } error)
+        {
+            return Problems.Validation("file", error);
+        }
+
+        try
+        {
+            movement.AttachEvidence(stored.File!.Id);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("no_evidence", ex.Message);
+        }
+
+        db.StoredFiles.Add(stored.File);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await RowAsync(db, movement));
+    }
+
+    private static async Task<MovementRow> RowAsync(EverestDbContext db, CashMovement m)
+    {
+        var ids = new[] { m.FromId, m.ToId }.OfType<Guid>().ToList();
+        var names = await db.CashLocations.AsNoTracking().Where(l => ids.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Name);
+        var users = await db.Users.AsNoTracking().Where(u => u.Id == m.RecordedById).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        return TreasuryBooks.Row(m, names, users);
+    }
+
+    private static bool CanSee(HttpContext http, CashLocation location) =>
+        http.User.Can(Permissions.ViewTreasury) || location.HolderId == http.User.UserId();
+
+    // ── Counts ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Counts a location against its books (R07-05): its holder, finance or a supervisor. A difference stays open
+    /// for investigation and changes no balance.
+    /// </summary>
+    private static async Task<Results<Created<CountRow>, NotFound, ValidationProblem, ProblemHttpResult>> CountAsync(
+        Guid id, CountRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        var location = await db.CashLocations.SingleOrDefaultAsync(l => l.Id == id);
+        if (location is null || !CanSee(http, location))
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (location.HolderId != http.User.UserId() && !http.User.Can(Permissions.RecordCash))
+        {
+            return Problems.Forbidden("holder_only", "Its holder or finance counts it.");
+        }
+
+        if (location.ClosedOn is not null)
+        {
+            return Problems.Conflict("location_closed", "That location is closed.");
+        }
+
+        CashCount count;
+        try
+        {
+            count = new CashCount(id, clock.Today, clock.Now, http.User.UserId(), (await books.StandingAsync(location)).Balance, request.Counted);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("counted", ex.Message);
+        }
+
+        db.CashCounts.Add(count);
+        await db.SaveChangesAsync();
+        return TypedResults.Created($"/api/treasury/locations/{id}", (await books.CountRowsAsync(db.CashCounts.Where(c => c.Id == count.Id))).Single());
+    }
+
+    private static async Task<Results<Ok<CountRow>, NotFound, ValidationProblem, ProblemHttpResult>> ResolveAsync(
+        Guid id, ReasonRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        var count = await db.CashCounts.SingleOrDefaultAsync(c => c.Id == id);
+        if (count is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return Problems.Validation("reason", "Say what was found.");
+        }
+
+        try
+        {
+            count.Resolve(http.User.UserId(), clock.Now, request.Reason);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Conflict("not_open", ex.Message);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok((await books.CountRowsAsync(db.CashCounts.Where(c => c.Id == id))).Single());
+    }
+
+    // ── Closing the books, spending ──────────────────────────────────────────
+
+    private static async Task<Ok<List<CloseRow>>> ClosesAsync(EverestDbContext db) =>
+        TypedResults.Ok(await db.TreasuryCloses.AsNoTracking()
+            .OrderByDescending(c => c.At)
+            .Take(50)
+            .Select(c => new CloseRow(c.Through, db.Users.Where(u => u.Id == c.ById).Select(u => u.FullName).FirstOrDefault(), c.At, c.Note))
+            .ToListAsync());
+
+    /// <summary>
+    /// Closes the books through a day (the deputy or the CEO), or moves the date back, which reopens closed days:
+    /// the CEO alone (R07-01). Nothing still on its way or waiting for approval may be left inside the closed days.
+    /// </summary>
+    private static async Task<Results<Ok<CloseRow>, ValidationProblem, ProblemHttpResult>> CloseAsync(
+        CloseRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    {
+        if (request.Through > clock.Today)
+        {
+            return Problems.Validation("through", "Only days already over can be closed.");
+        }
+
+        var current = await books.ClosedThroughAsync();
+        if (current == request.Through)
+        {
+            return Problems.Conflict("unchanged", "The books are already closed through that day.");
+        }
+
+        if (current is { } c && request.Through < c && !http.User.Can(Permissions.GovernTreasury))
+        {
+            return Problems.Forbidden("reopen_ceo_only", "Only the CEO reopens closed days.");
+        }
+
+        if (request.Through > current || current is null)
+        {
+            var pending = await db.CashMovements.AnyAsync(m => m.OperationOn <= request.Through
+                && (m.Status == CashMovementStatus.InTransit || m.Status == CashMovementStatus.AwaitingApproval));
+            if (pending)
+            {
+                return Problems.Conflict("pending_inside", "Money is still on its way or waiting for approval in those days.");
+            }
+        }
+
+        TreasuryClose close;
+        try
+        {
+            close = new TreasuryClose(request.Through, http.User.UserId(), clock.Now, request.Note);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("note", ex.Message);
+        }
+
+        db.TreasuryCloses.Add(close);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(new CloseRow(close.Through, http.User.FindFirst(EverestClaims.FullName)?.Value, close.At, close.Note));
+    }
+
+    private static async Task<Results<Ok<SpendingView>, ValidationProblem>> SaveSpendingAsync(
+        SaveSpendingRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var version = (await db.SpendingPolicies.MaxAsync(p => (int?)p.Version) ?? 0) + 1;
+        SpendingPolicy policy;
+        try
+        {
+            policy = new SpendingPolicy(version, request.Monthly ?? [], http.User.UserId(), clock.Now);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("monthly", ex.Message);
+        }
+
+        db.SpendingPolicies.Add(policy);
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(new SpendingView(policy.Version, policy.Monthly, http.User.FindFirst(EverestClaims.FullName)?.Value, policy.SetAt));
+    }
+}
