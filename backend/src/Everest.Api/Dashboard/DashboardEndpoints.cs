@@ -95,7 +95,7 @@ internal static class DashboardEndpoints
                 r.SubmittedAt,
             })
             .ToListAsync();
-        var due = await scope.Commissions(db.Commissions).Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
+        var due = await scope.Commissions(db.Commissions).Where(c => Commissions.AgentShares.Owed.Contains(c.Status)).Select(c => c.Amount).ToListAsync();
 
         // ── Documents / contracts ─────────────────────────────────────────────
         var visible = db.DocumentIndex

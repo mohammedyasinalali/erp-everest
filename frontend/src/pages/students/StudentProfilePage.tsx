@@ -6,6 +6,7 @@ import { fileUrl } from '../../agents/api'
 import { countryName } from '../../applications/text'
 import { ApplicationsTable, NewApplicationDialog, StudentFilesCard } from '../../applications/ui'
 import ReceiptStatusPill from '../../agents/ReceiptStatusPill'
+import { commissionStatusPill } from '../../agents/types'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
@@ -220,7 +221,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                 {e.commission ? (
                   <>
                     <b dir="ltr">{formatMoney(e.commission.amount, lang)}</b>{' '}
-                    <span className={`pill ${e.commission.status === 'Paid' ? 'ok' : 'info'}`}>
+                    <span className={`pill ${commissionStatusPill[e.commission.status]}`}>
                       {e.commission.status === 'Paid'
                         ? t('students.commission.paidOn', { date: formatDate(e.commission.paidOn!, lang) })
                         : t(`commissions.${e.commission.status}`)}
@@ -231,7 +232,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                 ) : (
                   <span className="muted">{t('students.commission.none')}</span>
                 )}{' '}
-                {s.agent && e.commission?.status !== 'Paid' && (
+                {s.agent && e.commission?.status !== 'Paid' && e.commission?.status !== 'PayoutRequested' && (
                   <button type="button" className="link-btn" onClick={() => setCommissionFor(e)}>
                     {e.commission ? t('common.edit') : t('students.commission.set')}
                   </button>

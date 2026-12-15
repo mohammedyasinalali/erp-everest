@@ -111,7 +111,7 @@ internal static class AgentEndpoints
             .ToListAsync();
         var pending = await scope.Receipts(db.PaymentReceipts).CountAsync(r =>
             r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null);
-        var due = await scope.Commissions(db.Commissions).Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToListAsync();
+        var due = await scope.Commissions(db.Commissions).Where(c => Commissions.AgentShares.Owed.Contains(c.Status)).Select(c => c.Amount).ToListAsync();
 
         return TypedResults.Ok(new AgentsSummary(
             byStatus.FirstOrDefault(s => s.Key == AgentStatus.Active)?.Count ?? 0,
@@ -185,7 +185,7 @@ internal static class AgentEndpoints
         var installments = db.InstallmentsOf(agent.Id);
         var commissions = await db.Commissions.Where(c => c.AgentId == agent.Id)
             .Select(c => new { c.Status, c.Amount }).ToListAsync();
-        var due = commissions.Where(c => c.Status == CommissionStatus.Due).Select(c => c.Amount).ToList();
+        var due = commissions.Where(c => Commissions.AgentShares.Owed.Contains(c.Status)).Select(c => c.Amount).ToList();
 
         return new AgentProfile(
             agent.Id,
@@ -327,7 +327,7 @@ internal static class AgentEndpoints
     private static async Task<Dictionary<Guid, List<MoneyDto>>> DueCommissionsByAgentAsync(EverestDbContext db, List<Guid> agentIds)
     {
         var rows = await db.Commissions
-            .Where(c => c.Status == CommissionStatus.Due && agentIds.Contains(c.AgentId))
+            .Where(c => Commissions.AgentShares.Owed.Contains(c.Status) && agentIds.Contains(c.AgentId))
             .Select(c => new { c.AgentId, c.Amount })
             .ToListAsync();
         return rows.GroupBy(r => r.AgentId).ToDictionary(g => g.Key, g => MoneyTotals.Sum(g.Select(r => r.Amount)));

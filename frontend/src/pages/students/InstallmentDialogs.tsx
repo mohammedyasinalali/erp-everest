@@ -259,11 +259,21 @@ export function CommissionDialog({
         onSuccess: onClose,
         // The API answers a commission that was just paid or changed with a validation problem on
         // "amount" (or a conflict); anything else (network, server) is a plain save error.
+        // A share above Everest's commission (cap), in another currency, or entered by someone other than the agent's
+        // account owner (403) has its own message.
         onError: (err) =>
           setError(
-            err instanceof ApiError && (err.status === 409 || (err.status === 400 && 'amount' in err.errors))
-              ? t('students.commission.locked')
-              : t('common.saveError'),
+            !(err instanceof ApiError)
+              ? t('common.saveError')
+              : err.status === 403
+                ? t('students.commission.ownerOnly')
+                : err.status === 400 && 'cap' in err.errors
+                  ? t('students.commission.cap')
+                  : err.status === 400 && 'currency' in err.errors
+                    ? t('students.commission.currency')
+                    : err.status === 409 || (err.status === 400 && 'amount' in err.errors)
+                      ? t('students.commission.locked')
+                      : t('common.saveError'),
           ),
       },
     )

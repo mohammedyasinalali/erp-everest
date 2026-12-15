@@ -139,6 +139,9 @@ public class PartnerCommission : Entity
 
     public decimal Outstanding => Entitlement - CollectedTotal - Losses;
 
+    /// <summary>What Everest can still count on: the entitlement less approved losses. The agent's share never goes above it (R05-02).</summary>
+    public decimal Net => Entitlement - Losses;
+
     public CommissionClaim? OpenClaim => _claims.SingleOrDefault(c => c.Decision is null);
 
     public bool IsConfirmed => ConfirmedAmount is not null;
@@ -357,8 +360,16 @@ public class PartnerCommission : Entity
             }
         }
 
+        var before = Net;
         claim.Close(decision, decision == ClaimDecision.LossApproved ? approvedLoss : null, recoverFromAgent, note, byUserId, at);
         Status = Settled();
+
+        // A written-off loss lowers what Everest gets: keep when, so an agent's share above it shows for review (R05-02).
+        if (Net < before)
+        {
+            ReducedFrom = before;
+            ReducedOn = DateOnly.FromDateTime(at.DateTime);
+        }
     }
 
     private void Price(Agreement agreement, Money fee)

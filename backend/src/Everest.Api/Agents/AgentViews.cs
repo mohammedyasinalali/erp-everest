@@ -1,9 +1,12 @@
+using System.Security.Claims;
+using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
 using Everest.Domain.Agents;
 using Everest.Domain.Files;
 using Everest.Domain.Students;
 using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -132,6 +135,63 @@ internal static class AgentViews
 
         return rows.Select(c => new AgentCommissionRow(
             c.Id, c.Student, c.University, MoneyDto.From(c.Amount), c.Status, c.PaidOn)).ToList();
+    }
+
+    /// <summary>The agent's commissions for staff: who entered and approved each, against Everest's own commission.</summary>
+    public static async Task<StaffCommissions> StaffCommissionsAsync(EverestDbContext db, Guid agentId, ClaimsPrincipal user)
+    {
+        var rows = await db.Commissions.AsNoTracking()
+            .Where(c => c.AgentId == agentId)
+            .OrderBy(c => c.Status)
+            .ThenByDescending(c => c.Enrollment.EnrolledOn)
+            .Select(c => new
+            {
+                Commission = c,
+                StudentId = c.Enrollment.StudentId,
+                Student = c.Enrollment.Student.FullName,
+                University = c.Enrollment.University.Name,
+            })
+            .ToListAsync();
+        var userIds = rows.SelectMany(r => new[] { r.Commission.EnteredById, r.Commission.ApprovedById })
+            .OfType<Guid>().Distinct().ToList();
+        var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        var manages = user.Can(Permissions.ManageCommissions);
+        var everest = manages
+            ? await Commissions.AgentShares.EverestAsync(db, rows.Select(r => r.Commission.EnrollmentId).ToList())
+            : [];
+        var me = user.UserId();
+        var agent = await db.Agents.AsNoTracking().SingleAsync(a => a.Id == agentId);
+
+        var result = rows.Select(r =>
+        {
+            var c = r.Commission;
+            var e = everest.GetValueOrDefault(c.EnrollmentId);
+            var over = e is not null && e.Currency == c.Amount.Currency && c.Amount.Amount > e.Net
+                ? new MoneyDto(c.Amount.Amount - e.Net, c.Amount.Currency)
+                : null;
+            return new StaffCommissionRow(
+                c.Id,
+                c.EnrollmentId,
+                r.StudentId,
+                r.Student,
+                r.University,
+                MoneyDto.From(c.Amount),
+                c.Status,
+                c.PaidOn,
+                c.EnteredById is { } entered ? names.GetValueOrDefault(entered) : null,
+                c.ApprovedById is { } approved ? names.GetValueOrDefault(approved) : null,
+                manages && c.Status == CommissionStatus.Entered && c.EnteredById != me,
+                e is null ? null : new MoneyDto(e.Net, e.Currency),
+                c.Status == CommissionStatus.Paid ? null : over,
+                e?.ReducedOn,
+                e?.OpenClaim is not null);
+        }).ToList();
+
+        return new StaffCommissions(
+            result,
+            Commissions.AgentShares.CanEnter(user, agent),
+            manages,
+            user.Can(Permissions.ApprovePayouts));
     }
 
     public static async Task<AgentReport> ReportAsync(EverestDbContext db, Guid agentId, DateOnly today)

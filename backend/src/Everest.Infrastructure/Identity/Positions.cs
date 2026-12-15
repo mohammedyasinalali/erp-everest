@@ -135,13 +135,16 @@ public static class Permissions
     /// <summary>Confirm Everest's commission and decide review claims (R05-01, R05-04: the deputy and the CEO).</summary>
     public const string ReviewCommissions = "commissions.review";
 
+    /// <summary>Approve paying agents their commissions (R05-01: the CEO alone, after accounting asks).</summary>
+    public const string ApprovePayouts = "payouts.approve";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
         [
             ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
             ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
-            ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions,
+            ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
         ],
         [Positions.Deputy] =
         [

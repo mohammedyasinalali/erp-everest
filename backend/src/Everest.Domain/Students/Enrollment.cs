@@ -97,12 +97,12 @@ public class Enrollment : Entity
 
     /// <summary>Whether the whole enrollment can be deleted: no receipts and no paid commission.</summary>
     public bool CanBeDeleted =>
-        _installments.All(i => i.Receipts.Count == 0) && Commission?.Status != CommissionStatus.Paid;
+        _installments.All(i => i.Receipts.Count == 0) && Commission?.Status is not (CommissionStatus.Paid or CommissionStatus.PayoutRequested);
 
     /// <summary>Removes the commission while it's still due (e.g. it was entered by mistake).</summary>
     public void ClearCommission()
     {
-        if (Commission?.Status == CommissionStatus.Paid)
+        if (Commission?.Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested)
         {
             throw new DomainException("A paid commission cannot be removed.");
         }
@@ -150,6 +150,24 @@ public class Enrollment : Entity
         }
 
         Commission = new Commission(this, Student.AgentId.Value, amount, awaitingCertificate);
+        return Commission;
+    }
+
+    /// <summary>The agent's account owner enters (or corrects) the agent's share: it waits for accounting (R05-01).</summary>
+    public Commission EnterShare(Money amount, Guid byUserId, DateTimeOffset at)
+    {
+        if (Student.AgentId is null)
+        {
+            throw new DomainException("Student has no agent, so no commission is owed.");
+        }
+
+        if (Commission is not null)
+        {
+            Commission.Enter(amount, byUserId, at);
+            return Commission;
+        }
+
+        Commission = new Commission(this, Student.AgentId.Value, amount, byUserId, at);
         return Commission;
     }
 }

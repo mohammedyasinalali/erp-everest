@@ -40,6 +40,8 @@ internal static class StudentEndpoints
         enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync);
         enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync);
         enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync);
+        enrollments.MapPost("/{id:guid}/commission/approve", ApproveCommissionAsync)
+            .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
         enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync);
 
         var installments = api.MapGroup("/installments").WithTags("Students").RequireAuthorization(Policies.Staff)
@@ -279,9 +281,9 @@ internal static class StudentEndpoints
     // ---- Enrollments ----
 
     private static async Task<Results<Created<EnrollmentView>, NotFound, ValidationProblem>> AddEnrollmentAsync(
-        Guid id, CreateEnrollmentRequest request, EverestDbContext db, CompanyClock clock)
+        Guid id, CreateEnrollmentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        var student = await db.Students.Include(s => s.Agent).SingleOrDefaultAsync(s => s.Id == id);
         if (student is null)
         {
             return TypedResults.NotFound();
@@ -308,7 +310,12 @@ internal static class StudentEndpoints
 
             if (request.Commission is { } commission)
             {
-                enrollment.SetCommission(PositiveMoney(commission));
+                if (student.Agent is not null && !Commissions.AgentShares.CanEnter(http.User, student.Agent))
+                {
+                    return Problems.Validation("commission", "The agent's account owner enters the agent's share.");
+                }
+
+                enrollment.EnterShare(PositiveMoney(commission), http.User.UserId(), clock.Now);
             }
         }
         catch (DomainException ex)
@@ -359,24 +366,37 @@ internal static class StudentEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem>> SetCommissionAsync(
-        Guid id, SetCommissionRequest request, EverestDbContext db, CompanyClock clock)
+    /// <summary>The agent's account owner enters, corrects or removes the agent's share (R05-01).</summary>
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem, ProblemHttpResult>> SetCommissionAsync(
+        Guid id, SetCommissionRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var enrollment = await db.Enrollments.Include(e => e.Student).Include(e => e.Commission)
+        var enrollment = await db.Enrollments.Include(e => e.Student).ThenInclude(s => s.Agent).Include(e => e.Commission)
             .SingleOrDefaultAsync(e => e.Id == id);
         if (enrollment is null)
         {
             return TypedResults.NotFound();
         }
 
+        var agentId = enrollment.Commission?.AgentId ?? enrollment.Student.AgentId;
+        var agent = agentId is { } a ? await db.Agents.SingleOrDefaultAsync(x => x.Id == a) : null;
+        // A student without an agent is refused below: nobody is owed a commission.
+        if (agent is not null && !Commissions.AgentShares.CanEnter(http.User, agent))
+        {
+            return Problems.Forbidden("agent_owner_only", "The agent's account owner enters the agent's share.");
+        }
+
         try
         {
             if (request.Amount is { } amount)
             {
-                // A registration made through an application is owed only once the student certificate is in.
-                var awaitingCertificate = await db.Applications.AnyAsync(a =>
-                    a.EnrollmentId == id && a.Stage != ApplicationStage.Completed);
-                enrollment.SetCommission(PositiveMoney(amount), awaitingCertificate);
+                var share = PositiveMoney(amount);
+                var everest = await Commissions.AgentShares.EverestAsync(db, [id]);
+                if (Commissions.AgentShares.Refusal(share, everest.GetValueOrDefault(id)) is { } refusal)
+                {
+                    return Problems.Validation(refusal.Field, refusal.Message);
+                }
+
+                enrollment.EnterShare(share, http.User.UserId(), clock.Now);
             }
             else
             {
@@ -392,6 +412,42 @@ internal static class StudentEndpoints
         catch (DbUpdateConcurrencyException)
         {
             return Problems.Validation("amount", "The commission was just paid or changed. Reload and try again.");
+        }
+
+        return TypedResults.Ok(await ViewAsync(db, id, clock.Today));
+    }
+
+    /// <summary>Accounting approves the share someone else entered. Owed now, or once the student certificate is in.</summary>
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem, ProblemHttpResult>> ApproveCommissionAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var enrollment = await db.Enrollments.Include(e => e.Commission).SingleOrDefaultAsync(e => e.Id == id);
+        if (enrollment?.Commission is not { } commission)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var everest = await Commissions.AgentShares.EverestAsync(db, [id]);
+        if (Commissions.AgentShares.Refusal(commission.Amount, everest.GetValueOrDefault(id)) is { } refusal)
+        {
+            return Problems.Validation(refusal.Field, refusal.Message);
+        }
+
+        try
+        {
+            // A registration made through an application is owed only once the student certificate is in.
+            var awaitingCertificate = await db.Applications.AnyAsync(a =>
+                a.EnrollmentId == id && a.Stage != ApplicationStage.Completed);
+            commission.Approve(http.User.UserId(), clock.Now, awaitingCertificate);
+            await db.SaveChangesAsync();
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("amount", ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problems.Validation("amount", "The commission was just changed. Reload and try again.");
         }
 
         return TypedResults.Ok(await ViewAsync(db, id, clock.Today));

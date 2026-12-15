@@ -269,7 +269,10 @@ public class StudentsTests(ApiFactory factory)
 
         await ReadAsync<EnrollmentView>(await staff.PutAsJsonAsync(
             $"/api/enrollments/{enrollment.Id}/commission", new { amount = new { amount = 300m, currency = "EUR" } }));
-        Assert.Equal(HttpStatusCode.OK, (await staff.PostAsJsonAsync($"/api/agents/{agentId}/commissions/pay-due", new { })).StatusCode);
+        var admin = await factory.AdminAsync();
+        (await admin.PostAsync($"/api/enrollments/{enrollment.Id}/commission/approve", null)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/agents/{agentId}/commissions/request-payout", new { })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/agents/{agentId}/commissions/approve-payout", new { })).EnsureSuccessStatusCode();
 
         var cleared = await staff.PutAsJsonAsync($"/api/enrollments/{enrollment.Id}/commission", new { amount = (object?)null });
         Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);

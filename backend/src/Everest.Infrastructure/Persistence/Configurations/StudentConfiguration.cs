@@ -116,5 +116,10 @@ internal sealed class CommissionConfiguration : IEntityTypeConfiguration<Commiss
         builder.HasOne(c => c.Agent).WithMany().HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => c.EnrollmentId).IsUnique();
         builder.HasIndex(c => new { c.AgentId, c.Status });
+        builder.Ignore(c => c.IsOpen);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.EnteredById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.ApprovedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.PayoutRequestedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.PayoutApprovedById).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -35,9 +35,33 @@ public record AgentDocumentsResponse(List<AgentDocumentRow> Documents, List<Agen
 public record AgentCommissionRow(
     Guid Id, string StudentName, string UniversityName, MoneyDto Amount, CommissionStatus Status, DateOnly? PaidOn);
 
-public record PayDueCommissionsRequest(DateOnly? PaidOn);
+/// <summary>A row on the agent's commissions tab, for staff. Everest's own commission only for those who manage commissions.</summary>
+public record StaffCommissionRow(
+    Guid Id,
+    Guid EnrollmentId,
+    Guid StudentId,
+    string StudentName,
+    string UniversityName,
+    MoneyDto Amount,
+    CommissionStatus Status,
+    DateOnly? PaidOn,
+    string? EnteredBy,
+    string? ApprovedBy,
+    /// <summary>Accounting may approve it: entered, and by someone else.</summary>
+    bool CanApprove,
+    MoneyDto? EverestCommission,
+    /// <summary>How far the share is above Everest's commission now (R05-02): a difference to review, never a debt.</summary>
+    MoneyDto? Difference,
+    DateOnly? EverestReducedOn,
+    /// <summary>A review claim is open on Everest's commission.</summary>
+    bool EverestUnderReview);
 
-public record PayDueCommissionsResult(int Paid, List<MoneyDto> Total);
+public record StaffCommissions(List<StaffCommissionRow> Rows, bool CanEnter, bool CanRequestPayout, bool CanApprovePayout);
+
+public record ApprovePayoutRequest(DateOnly? PaidOn);
+
+/// <summary>How many were asked for or paid, their total, and how many were held for review.</summary>
+public record PayoutResult(int Count, List<MoneyDto> Total, int Held);
 
 public record RejectReceiptRequest([Required, MaxLength(500)] string Reason);
 
