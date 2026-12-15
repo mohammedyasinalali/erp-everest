@@ -67,6 +67,11 @@ export function todayIso(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date())
 }
 
+/** The company's (Istanbul) calendar day of a timestamp, as YYYY-MM-DD: a UTC slice can be the day before. */
+export function companyDay(timestamp: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(timestamp))
+}
+
 export function isToday(timestamp: string): boolean {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(timestamp)) === todayIso()
 }

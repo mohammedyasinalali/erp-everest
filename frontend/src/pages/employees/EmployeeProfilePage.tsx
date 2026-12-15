@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
@@ -23,6 +25,7 @@ export default function EmployeeProfilePage() {
 
 function Profile({ employee: e }: { employee: EmployeeProfile }) {
   const { t, i18n } = useTranslation()
+  const { state } = useAuth()
   const lang = i18n.language
   const [editing, setEditing] = useState(false)
   const [recording, setRecording] = useState(false)
@@ -99,6 +102,11 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
           </div>
         </div>
         <div className="actions">
+          {can(state.user, 'payroll.manage') && (
+            <Link className="btn" to={`/payroll/employees/${e.id}`}>
+              {t('payroll.contracts.versions')}
+            </Link>
+          )}
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>

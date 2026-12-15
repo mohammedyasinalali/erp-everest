@@ -1,0 +1,126 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ApprovalsView, ItemRow, MonthView, PayslipView } from '../../payroll/types'
+import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+type Call = { url: string; method: string; body: unknown }
+
+// The spec's own made-up figures (R09-02): 3100 for a 31-day month, from the 17th, is 1500 for 15 days.
+const item = (over: Partial<ItemRow>): ItemRow => ({
+  id: 'i1',
+  employeeId: 'e1',
+  employee: 'موظف تجريبي',
+  month: '2026-10-01',
+  kind: 'Overtime',
+  amount: 200,
+  currency: 'USD',
+  note: 'ساعات إضافية',
+  approval: 'Pending',
+  disputed: false,
+  disputeNote: null,
+  createdBy: 'النائب',
+  decisionNote: null,
+  payslipId: null,
+  ...over,
+})
+
+const month: MonthView = {
+  month: '2026-10-01',
+  today: '2026-11-16',
+  closed: false,
+  closedAt: null,
+  closedBy: null,
+  cannotClose: null,
+  lastClosed: null,
+  rows: [
+    { employeeId: 'e1', employee: 'موظف تجريبي', department: 'Admissions', currency: 'USD', daysInMonth: 31, paidDays: 15, gross: 1500, deductions: 0,
+      net: 1500, payslipId: null, dueOn: null, paid: null, problem: null },
+    { employeeId: 'e2', employee: 'بلا عقد', department: 'Sales', currency: null, daysInMonth: 31, paidDays: 0, gross: 0, deductions: 0, net: 0,
+      payslipId: null, dueOn: null, paid: null, problem: 'no_contract' },
+  ],
+  items: [item({}), item({ id: 'i2', kind: 'Incentive', amount: 500, approval: 'Approved', disputed: true, disputeNote: 'الهدف محل خلاف' })],
+}
+
+const payslip: PayslipView = {
+  id: 'p1',
+  employeeId: 'e1',
+  employee: 'موظف تجريبي',
+  jobTitle: 'موظف',
+  department: 'Admissions',
+  month: '2026-10-01',
+  currency: 'USD',
+  daysInMonth: 31,
+  paidDays: 15,
+  lines: [{ kind: 'Salary', amount: 1500, days: 15, from: '2026-10-17', to: '2026-10-31', monthlyAmount: 3100, itemId: null, note: null }],
+  gross: 1500,
+  deductions: 0,
+  net: 1500,
+  dueOn: '2026-11-05',
+  paid: 900,
+  left: 600,
+  adjustments: [],
+}
+
+function routes(calls: Call[]): Route[] {
+  return [
+    (url, method, init) => {
+      if (!url.includes('/api/payroll')) return undefined
+      calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      if (url.includes('/api/payroll/months/2026-10/close')) return json({ ...month, closed: true })
+      if (url.includes('/api/payroll/months/2026-10')) return json(month)
+      if (url.includes('/api/payroll/payslips/p1')) return json(payslip)
+      if (url.includes('/api/payroll/approvals')) return json({ contracts: [], items: [item({})], adjustments: [] } satisfies ApprovalsView)
+      if (url.includes('/decide')) return json(item({ approval: 'Approved' }))
+      return undefined
+    },
+  ]
+}
+
+describe('Payroll', { timeout: 20000 }, () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the month on its actual days, holds contested items out, and closes it', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/payroll?month=2026-10')
+
+    const [rows] = await screen.findAllByRole('table', {}, { timeout: 5000 })
+    expect(within(rows).getByText('15 من 31 يوم')).toBeInTheDocument()
+    expect(within(rows).getByText('ما في عقد معتمد')).toBeInTheDocument()
+    expect(screen.getByText('محل خلاف')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /سكّر تشرين الأول/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/رح ينعمل كشف راتب واحد/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'سكّر الشهر' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/payroll/months/2026-10/close'))).toBe(true))
+  })
+
+  it('shows an employee their own payslip: paid 900 of 1500 leaves 600', async () => {
+    mockApi({ signedIn: staff, routes: routes([]) })
+    await renderApp('/payroll/payslips/p1')
+
+    expect(await screen.findByText(/15 من 31 يوم \(/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByText('$900')).toBeInTheDocument()
+    expect(screen.getByText('$600')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'اطبع' })).toBeInTheDocument()
+    // Only the management corrects a payslip.
+    expect(screen.queryByRole('button', { name: 'تسوية' })).not.toBeInTheDocument()
+  })
+
+  it('lets the CEO approve, and refuse only with a reason', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/payroll/approvals')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'ارفض · موظف تجريبي · إضافي' }, { timeout: 5000 }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'ارفض' }))
+    expect(await within(dialog).findByText('اكتب سبب الرفض.')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/decide'))).toBe(false)
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' }))
+    fireEvent.click(screen.getByRole('button', { name: 'وافق · موظف تجريبي · إضافي' }))
+    await waitFor(() => expect(calls.find((c) => c.url.includes('/payroll/items/i1/decide'))?.body).toEqual({ approve: true }))
+  })
+})

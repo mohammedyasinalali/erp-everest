@@ -1,0 +1,159 @@
+import type { Department } from '../employees/types'
+import type { Currency } from '../lib/format'
+
+export type PayApproval = 'Pending' | 'Approved' | 'Rejected'
+export type PayItemKind = 'Overtime' | 'Incentive' | 'Deduction'
+export type PayLineKind = 'Salary' | 'Overtime' | 'Incentive' | 'Deduction'
+export type PayProblem = 'no_contract' | 'currency'
+export type CannotClose = 'not_ended' | 'previous_open' | 'later_closed'
+
+export interface ContractRow {
+  id: string
+  effectiveFrom: string
+  monthlyAmount: number
+  currency: Currency
+  payDelayDays: number
+  note: string | null
+  approval: PayApproval
+  createdBy: string | null
+  decidedBy: string | null
+  decidedAt: string | null
+  decisionNote: string | null
+}
+
+export interface ItemRow {
+  id: string
+  employeeId: string
+  employee: string
+  month: string
+  kind: PayItemKind
+  amount: number
+  currency: Currency
+  note: string
+  approval: PayApproval
+  disputed: boolean
+  disputeNote: string | null
+  createdBy: string | null
+  decisionNote: string | null
+  payslipId: string | null
+}
+
+export interface AdjustmentRow {
+  id: string
+  payslipId: string
+  employee: string
+  month: string
+  amount: number
+  currency: Currency
+  reason: string
+  approval: PayApproval
+  createdBy: string | null
+  decisionNote: string | null
+  obligationId: string | null
+  settled: number | null
+}
+
+export interface PayRow {
+  employeeId: string
+  employee: string
+  department: Department
+  currency: Currency | null
+  daysInMonth: number
+  paidDays: number
+  gross: number
+  deductions: number
+  net: number
+  payslipId: string | null
+  dueOn: string | null
+  paid: number | null
+  problem: PayProblem | null
+}
+
+export interface MonthView {
+  month: string
+  today: string
+  closed: boolean
+  closedAt: string | null
+  closedBy: string | null
+  cannotClose: CannotClose | null
+  lastClosed: string | null
+  rows: PayRow[]
+  items: ItemRow[]
+}
+
+export interface PayLine {
+  kind: PayLineKind
+  amount: number
+  days: number | null
+  from: string | null
+  to: string | null
+  monthlyAmount: number | null
+  itemId: string | null
+  note: string | null
+}
+
+export interface PayslipView {
+  id: string
+  employeeId: string
+  employee: string
+  jobTitle: string
+  department: Department
+  month: string
+  currency: Currency
+  daysInMonth: number
+  paidDays: number
+  lines: PayLine[]
+  gross: number
+  deductions: number
+  net: number
+  dueOn: string
+  paid: number
+  left: number
+  adjustments: AdjustmentRow[]
+}
+
+export interface PayslipSummary {
+  id: string
+  month: string
+  currency: Currency
+  net: number
+  dueOn: string
+  paid: number
+}
+
+export interface PendingContract {
+  employeeId: string
+  employee: string
+  contract: ContractRow
+}
+
+export interface ApprovalsView {
+  contracts: PendingContract[]
+  items: ItemRow[]
+  adjustments: AdjustmentRow[]
+}
+
+export interface SaveContract {
+  effectiveFrom: string
+  monthlyAmount: number
+  currency: Currency
+  payDelayDays: number
+  note: string | null
+}
+
+export interface SaveItem {
+  employeeId: string
+  month: string
+  kind: PayItemKind
+  amount: number
+  note: string
+}
+
+/** "2026-10-01" → "2026-10". */
+export const monthKey = (iso: string) => iso.slice(0, 7)
+
+/** The month before the one a day falls in, as "yyyy-MM": the one usually being closed. */
+export function previousMonth(today: string): string {
+  const [y, m] = today.split('-').map(Number)
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+}

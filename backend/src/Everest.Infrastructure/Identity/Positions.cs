@@ -168,6 +168,15 @@ public static class Permissions
     /// <summary>Reopen closed books and set the approved monthly spending (R07-01, R08-03: the CEO alone).</summary>
     public const string GovernTreasury = "treasury.govern";
 
+    /// <summary>
+    /// Payroll (R09-02, R09-03): pay contracts, the month's items, closing the month and payslips. Salaries are for the
+    /// management only: the deputy and the CEO.
+    /// </summary>
+    public const string ManagePayroll = "payroll.manage";
+
+    /// <summary>Approve what has a financial effect on pay: contracts, items and adjustments (the CEO alone).</summary>
+    public const string ApprovePayroll = "payroll.approve";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -177,6 +186,7 @@ public static class Permissions
             ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports, ManageReports,
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
+            ManagePayroll, ApprovePayroll,
         ],
         [Positions.Deputy] =
         [
@@ -184,6 +194,7 @@ public static class Permissions
             TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements, ManageCommissions, ReviewCommissions,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports,
             ViewTreasury, RecordCash, SuperviseTreasury,
+            ManagePayroll,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],

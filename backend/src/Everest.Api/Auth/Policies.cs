@@ -29,6 +29,7 @@ public static class Policies
         Permissions.ApprovePayouts, Permissions.ManageLeads, Permissions.SeeAllLeads, Permissions.ApproveOffers,
         Permissions.ViewReports, Permissions.ManageReports,
         Permissions.ViewTreasury, Permissions.RecordCash, Permissions.SuperviseTreasury, Permissions.GovernTreasury,
+        Permissions.ManagePayroll, Permissions.ApprovePayroll,
     ];
 }
 

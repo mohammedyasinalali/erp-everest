@@ -33,7 +33,9 @@
     "commissions": "Everest komisyonları",
     "dashboard": "Yönetim paneli",
     "treasury": "Kasa",
-    "myCustody": "Zimmetim"
+    "myCustody": "Zimmetim",
+    "payroll": "Bordro",
+    "myPayslips": "Bordrolarım"
   },
   "common": {
     "soon": "Yakında",
@@ -817,7 +819,9 @@
       "AgentTransferReviewed": "{{agent}} hesabının {{to}} devri: {{transferStatus}}",
       "DailyReportReady": "{{date}} raporu hazır",
       "CashTransferIncoming": "{{from}} kaynağından {{to}} yerine {{money}} yolda: ulaşınca onaylayın",
-      "PersonalFundingRequested": "{{by}}, {{to}} yerine kendi parasından {{money}} koydu: onay bekliyor"
+      "PersonalFundingRequested": "{{by}}, {{to}} yerine kendi parasından {{money}} koydu: onay bekliyor",
+      "PayrollApprovalNeeded": "{{employee}} için bordro onayınızı bekliyor",
+      "PayslipReady": "{{month}} bordronuz hazır"
     }
   },
   "settings": {
@@ -1913,7 +1917,9 @@
       "PersonalFunding": "Onaylanacak {{count}} kişisel fon",
       "PersonalFunding_one": "Onaylanacak 1 kişisel fon",
       "CashDifferences": "İncelenecek {{count}} sayım farkı",
-      "CashDifferences_one": "İncelenecek 1 sayım farkı"
+      "CashDifferences_one": "İncelenecek 1 sayım farkı",
+      "PayrollApprovals": "Onaylanacak {{count}} bordro kalemi",
+      "PayrollApprovals_one": "Onaylanacak 1 bordro kalemi"
     },
     "metrics": {
       "applications": "Başvurular",
@@ -2310,6 +2316,136 @@
       "Cash": "Nakit hareketinden",
       "Offset": "Mahsup",
       "Settlement": "İki taraflı mahsup"
+    }
+  },
+  "payroll": {
+    "title": "Bordro",
+    "subtitle": "Onaylı sözleşmeden ayın gerçek günlerine göre maaş ve ayı değişmeyen bordrolarla kapatma.",
+    "approvalsTitle": "Bordro onayları",
+    "approvalsHint": "Maaşa mali etkisi olan hiçbir şey siz onaylamadan sayılmaz.",
+    "nothingPending": "Onay bekleyen bir şey yok.",
+    "month": "Ay",
+    "closed": "Kapalı",
+    "open": "Açık",
+    "closedBy": "{{date}} tarihinde {{by}} kapattı",
+    "employees": "Maaş alan {{count}} çalışan",
+    "employees_one": "Maaş alan 1 çalışan",
+    "net": "Net",
+    "gross": "Brüt",
+    "deductions": "Kesintiler",
+    "paid": "Ödenen",
+    "left": "Kalan ödeme",
+    "leftOwed": "Geri alınacak",
+    "dueOn": "Ödeme tarihi",
+    "status": "Durum",
+    "employee": "Çalışan",
+    "days": "Hak edilen gün",
+    "daysOf": "{{days}} günün {{paid}} günü",
+    "rowsTitle": "Ayın maaşları",
+    "noEmployees": "Bu ay çalışan yok.",
+    "payslip": "Bordro",
+    "payslipTitle": "Bordro · {{month}}",
+    "paidOf": "{{paid}} ödendi",
+    "due": "vade {{date}}",
+    "draft": "Taslak",
+    "closeTitle": "Ayı kapat",
+    "closeHint": "Kapatma her çalışanın bordrosunu sabitler ve kasada ona borçlu olunanı açar; ödeme oradan yapılır. Sonrasında her düzeltme bordroya bağlı bir mahsuptur.",
+    "close": "{{month}} kapat",
+    "closeConfirm": "Ayı kapat",
+    "closeWarning": "{{count}} bordro oluşturulacak ve sonra düzenlenemeyecek. Devam edilsin mi?",
+    "closeWarning_one": "1 bordro oluşturulacak ve sonra düzenlenemeyecek. Devam edilsin mi?",
+    "cannotClose": {
+      "not_ended": "Ay bitmedi: son gününde veya sonrasında kapanır.",
+      "previous_open": "Önce önceki ayı kapatın.",
+      "later_closed": "Daha sonraki bir ay zaten kapalı.",
+      "closed": "Bu ay zaten kapalı.",
+      "currency": "Bir çalışanın ayında iki para birimi var."
+    },
+    "problems": {
+      "no_contract": "Onaylı sözleşme yok",
+      "currency": "Bir ayda iki para birimi"
+    },
+    "errors": {
+      "month_closed": "O ay kapalı: bordroda mahsupla düzeltin.",
+      "duplicate": "Aynı gün başlayan başka onaylı sürüm var.",
+      "no_contract": "O ay için onaylı sözleşme yok.",
+      "currencyDay": "Para birimi değişikliği ayın ilk günü başlar."
+    },
+    "approve": "Onayla",
+    "refuse": "Reddet",
+    "refuseTitle": "Reddet",
+    "reason": "Neden",
+    "reasonNeeded": "Ret nedenini yazın.",
+    "disputed": "İtirazlı",
+    "approvals": {
+      "Pending": "Onay bekliyor",
+      "Approved": "Onaylı",
+      "Rejected": "Reddedildi"
+    },
+    "itemKinds": {
+      "Overtime": "Fazla mesai",
+      "Incentive": "Teşvik",
+      "Deduction": "Kesinti"
+    },
+    "lineKinds": {
+      "Salary": "Maaş",
+      "Overtime": "Fazla mesai",
+      "Incentive": "Teşvik",
+      "Deduction": "Kesinti"
+    },
+    "lines": "Kalemler",
+    "salaryLine": "{{of}} günün {{days}} günü ({{from}} – {{to}}), aylık {{monthly}}",
+    "print": "Yazdır",
+    "items": {
+      "title": "Fazla mesai, teşvik ve kesintiler",
+      "hint": "Kalem, yalnızca onaylanmış ve itirazsızsa bordroya girer.",
+      "none": "Bu ay kalem yok.",
+      "add": "Kalem ekle",
+      "kind": "Tür",
+      "amount": "Tutar",
+      "amountIn": "Tutar ({{currency}})",
+      "note": "Ne için",
+      "contested": "İtirazlı: {{note}}",
+      "dispute": "İtirazlı işaretle",
+      "disputeHint": "İtirazlı kalem çözülene kadar bordroya aktarılmaz.",
+      "contestedWhat": "İtiraz konusu",
+      "settle": "Çözüldü",
+      "incomplete": "Çalışanı seçin, tutarı ve ne için olduğunu yazın."
+    },
+    "contracts": {
+      "title": "{{name}} maaş sözleşmesi",
+      "hired": "işe giriş {{date}}",
+      "profile": "Çalışan profili",
+      "add": "Yeni sözleşme sürümü",
+      "addHint": "Kendi gününden itibaren geçerlidir ve kapalı bir ayı değiştirmez. CEO onaylayınca sayılır.",
+      "versions": "Sözleşme sürümleri",
+      "hint": "Maaş yalnızca onaylı sürümlerden, her biri kendi gününden hesaplanır.",
+      "none": "Bu çalışan için henüz sözleşme yok.",
+      "from": "Başlangıç",
+      "monthly": "Aylık maaş",
+      "currency": "Para birimi",
+      "delay": "Ay bitiminden kaç gün sonra ödenir (1–15)",
+      "delayDays": "Aydan {{count}} gün sonra",
+      "delayDays_one": "Aydan 1 gün sonra",
+      "decidedBy": "karar: {{by}}",
+      "note": "Not",
+      "summary": "{{date}} itibarıyla {{money}} · {{count}} gün sonra ödenir",
+      "summary_one": "{{date}} itibarıyla {{money}} · 1 gün sonra ödenir",
+      "incomplete": "Günü ve maaşı girin; ödeme gecikmesi 1–15 gün olmalı."
+    },
+    "adjustments": {
+      "title": "Mahsuplar",
+      "hint": "Kapalı bordro değişmez: düzeltme ona bağlı bir mahsuptur ve onaydan sonra sayılır.",
+      "add": "Mahsup",
+      "direction": "Yön",
+      "more": "Çalışana ek",
+      "less": "Çalışandan geri alınan",
+      "incomplete": "Tutarı ve nedeni yazın."
+    },
+    "mine": {
+      "title": "Bordrolarım",
+      "subtitle": "Yalnızca sizinkiler, ay kapandıktan sonra.",
+      "none": "Henüz bordro yok."
     }
   }
 }

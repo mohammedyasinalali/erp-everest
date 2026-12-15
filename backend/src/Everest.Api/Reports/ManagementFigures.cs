@@ -440,5 +440,10 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
         new("TransfersPending", await db.AgentTransfers.CountAsync(t => t.Status == AgentTransferStatus.Pending), "/agents"),
         new("PersonalFunding", await db.CashMovements.CountAsync(m => m.Status == Everest.Domain.Treasury.CashMovementStatus.AwaitingApproval), "/treasury"),
         new("CashDifferences", await db.CashCounts.CountAsync(c => c.Status == Everest.Domain.Treasury.CashCountStatus.Open), "/treasury"),
+        new("PayrollApprovals",
+            await db.PayContracts.CountAsync(c => c.Approval == Everest.Domain.Payroll.PayApproval.Pending)
+            + await db.PayItems.CountAsync(i => i.Approval == Everest.Domain.Payroll.PayApproval.Pending)
+            + await db.PayAdjustments.CountAsync(a => a.Approval == Everest.Domain.Payroll.PayApproval.Pending),
+            "/payroll/approvals"),
     ];
 }

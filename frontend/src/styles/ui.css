@@ -1253,3 +1253,32 @@ td small.code,
 td small.sub {
   display: block;
 }
+
+/* A plain list of decisions: one row each, the action at the end. */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list > li {
+  justify-content: space-between;
+  margin-bottom: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.list > li:last-child {
+  border-bottom: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}

@@ -26,6 +26,7 @@ export default function AppLayout() {
     { to: '/', key: 'nav.home', end: true },
     { to: '/tasks', key: 'nav.tasks', badge: c?.myTasks, badgeLabel: t('nav.badges.tasks', { count: c?.myTasks ?? 0 }) },
     { to: '/my-leave', key: 'nav.myLeave' },
+    { to: '/payroll/mine', key: 'nav.myPayslips' },
   ]
 
   // HR records are admin-only; staff manage their own leave from "my leave".
@@ -44,6 +45,7 @@ export default function AppLayout() {
       : state.user?.holdsCash
         ? [{ to: '/treasury/mine', key: 'nav.myCustody' }]
         : []),
+    ...(can(state.user, 'payroll.manage') ? [{ to: '/payroll', key: 'nav.payroll', end: true }] : []),
     ...(can(state.user, 'agreements.manage') ? [{ to: '/partners', key: 'nav.partners' }] : []),
     ...(can(state.user, 'commissions.manage') ? [{ to: '/commissions', key: 'nav.commissions' }] : []),
     ...(can(state.user, 'leads.manage') ? [{ to: '/sales', key: 'nav.sales' }] : []),
