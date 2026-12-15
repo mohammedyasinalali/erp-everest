@@ -251,12 +251,16 @@ public class AgentOwnersTests(ApiFactory factory)
 
         var withCommission = await ReadAsync<EnrollmentView>(await manager.PutAsJsonAsync(
             $"/api/enrollments/{registered.EnrollmentId}/commission", new { amount = new { amount = 600m, currency = "USD" } }));
-        Assert.Equal(CommissionStatus.AwaitingCertificate, withCommission.Commission!.Status);
+        Assert.Equal(CommissionStatus.Entered, withCommission.Commission!.Status);
+        var admin = await factory.AdminAsync();
+        var approved = await ReadAsync<EnrollmentView>(
+            await admin.PostAsync($"/api/enrollments/{registered.EnrollmentId}/commission/approve", null));
+        Assert.Equal(CommissionStatus.AwaitingCertificate, approved.Commission!.Status);
 
-        // Not payable yet: "pay all due" leaves it alone.
-        var paid = await ReadAsync<PayDueCommissionsResult>(
-            await manager.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/pay-due", new { }));
-        Assert.Equal(0, paid.Paid);
+        // Not payable yet: asking for the payout leaves it alone.
+        var asked = await ReadAsync<PayoutResult>(
+            await admin.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/request-payout", new { }));
+        Assert.Equal(0, asked.Count);
 
         await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{id}/stage", Letter("Completed")));
         var profile = await ReadAsync<StudentProfile>(await manager.GetAsync($"/api/students/{student.Id}"));

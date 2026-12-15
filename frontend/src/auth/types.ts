@@ -36,6 +36,7 @@ export const managerPositions: Position[] = [
 ]
 
 export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'data.export' | 'audit.view' | 'agents.transfer' | 'agents.approve_transfer' | 'data.import' | 'agreements.manage' | 'applications.route' | 'commissions.manage' | 'commissions.review'
+  | 'payouts.approve'
 
 export interface CurrentUser {
   id: string

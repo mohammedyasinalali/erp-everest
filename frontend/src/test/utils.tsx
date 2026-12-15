@@ -28,7 +28,7 @@ export const admin: CurrentUser = {
     'agreements.manage',
     'applications.route',
     'commissions.manage',
-    'commissions.review',
+    'commissions.review', 'payouts.approve',
   ],
   twoFactorEnabled: true,
 }

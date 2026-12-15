@@ -1789,6 +1789,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("agent_id");
 
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1797,9 +1805,33 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enrollment_id");
 
+                    b.Property<DateTimeOffset?>("EnteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("entered_at");
+
+                    b.Property<Guid?>("EnteredById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entered_by_id");
+
                     b.Property<DateOnly?>("PaidOn")
                         .HasColumnType("date")
                         .HasColumnName("paid_on");
+
+                    b.Property<DateTimeOffset?>("PayoutApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payout_approved_at");
+
+                    b.Property<Guid?>("PayoutApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payout_approved_by_id");
+
+                    b.Property<DateTimeOffset?>("PayoutRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payout_requested_at");
+
+                    b.Property<Guid?>("PayoutRequestedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payout_requested_by_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1836,9 +1868,21 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_commissions");
 
+                    b.HasIndex("ApprovedById")
+                        .HasDatabaseName("ix_commissions_approved_by_id");
+
                     b.HasIndex("EnrollmentId")
                         .IsUnique()
                         .HasDatabaseName("ix_commissions_enrollment_id");
+
+                    b.HasIndex("EnteredById")
+                        .HasDatabaseName("ix_commissions_entered_by_id");
+
+                    b.HasIndex("PayoutApprovedById")
+                        .HasDatabaseName("ix_commissions_payout_approved_by_id");
+
+                    b.HasIndex("PayoutRequestedById")
+                        .HasDatabaseName("ix_commissions_payout_requested_by_id");
 
                     b.HasIndex("AgentId", "Status")
                         .HasDatabaseName("ix_commissions_agent_id_status");
@@ -3380,12 +3424,36 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_commissions_agents_agent_id");
 
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commissions_users_approved_by_id");
+
                     b.HasOne("Everest.Domain.Students.Enrollment", "Enrollment")
                         .WithOne("Commission")
                         .HasForeignKey("Everest.Domain.Students.Commission", "EnrollmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_commissions_enrollments_enrollment_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commissions_users_entered_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("PayoutApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commissions_users_payout_approved_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("PayoutRequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commissions_users_payout_requested_by_id");
 
                     b.Navigation("Agent");
 

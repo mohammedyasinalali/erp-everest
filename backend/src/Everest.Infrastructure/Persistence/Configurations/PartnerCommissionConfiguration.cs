@@ -33,6 +33,7 @@ internal sealed class PartnerCommissionConfiguration : IEntityTypeConfiguration<
         builder.Ignore(c => c.CollectedTotal);
         builder.Ignore(c => c.Losses);
         builder.Ignore(c => c.Outstanding);
+        builder.Ignore(c => c.Net);
         builder.Ignore(c => c.OpenClaim);
         builder.Ignore(c => c.IsConfirmed);
 

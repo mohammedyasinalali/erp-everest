@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { formatDate, formatMoney, formatMoneyList } from '../../lib/format'
+import { commissionStatusPill } from '../../agents/types'
 import { usePortalCommissions } from '../../portal/api'
 import PortalPageHead from './PortalPageHead'
 
@@ -56,13 +57,9 @@ export default function PortalCommissionsPage() {
                           <td>{row.universityName}</td>
                           <td>{formatMoney(row.amount, lang)}</td>
                           <td>
-                            {row.status === 'Due' ? (
-                              <span className="pill warn">{t('commissions.Due')}</span>
-                            ) : row.status === 'AwaitingCertificate' ? (
-                              <span className="pill muted">{t('commissions.AwaitingCertificate')}</span>
-                            ) : (
-                              <span className="pill ok">{t('portal.commissions.paidPill')}</span>
-                            )}
+                            <span className={`pill ${commissionStatusPill[row.status]}`}>
+                              {row.status === 'Paid' ? t('portal.commissions.paidPill') : t(`commissions.${row.status}`)}
+                            </span>
                           </td>
                         </tr>
                       ))}

@@ -44,4 +44,37 @@ public class CommissionTests
         var enrollment = new Enrollment(student, new University("Medipol", "Turkey"), new DateOnly(2026, 9, 1));
         Assert.Throws<DomainException>(() => enrollment.SetCommission(TestData.Usd(300)));
     }
+
+    [Fact]
+    public void The_share_goes_through_four_hands_and_nobody_approves_their_own()
+    {
+        var owner = Guid.NewGuid();
+        var finance = Guid.NewGuid();
+        var ceo = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.FromHours(3));
+        var enrollment = TestData.Enrollment(TestData.Agent());
+
+        var share = enrollment.EnterShare(TestData.Usd(500), owner, at);
+        Assert.Equal(CommissionStatus.Entered, share.Status);
+        Assert.Throws<DomainException>(() => share.Approve(owner, at, awaitingCertificate: false));
+        Assert.Throws<DomainException>(() => share.RequestPayout(finance, at));
+        Assert.Throws<DomainException>(() => share.MarkPaid(new DateOnly(2026, 12, 15)));
+
+        share.Approve(finance, at, awaitingCertificate: false);
+        Assert.Equal((CommissionStatus.Due, finance), (share.Status, share.ApprovedById!.Value));
+
+        // A correction after approval goes back to accounting.
+        enrollment.EnterShare(TestData.Usd(450), owner, at);
+        Assert.Equal((CommissionStatus.Entered, (Guid?)null), (share.Status, share.ApprovedById));
+        share.Approve(finance, at, awaitingCertificate: false);
+
+        Assert.Throws<DomainException>(() => share.ApprovePayout(ceo, at, new DateOnly(2026, 12, 15)));
+        share.RequestPayout(finance, at);
+        Assert.Throws<DomainException>(() => enrollment.EnterShare(TestData.Usd(400), owner, at));
+        Assert.Throws<DomainException>(() => enrollment.ClearCommission());
+        Assert.False(enrollment.CanBeDeleted);
+
+        share.ApprovePayout(ceo, at, new DateOnly(2026, 12, 15));
+        Assert.Equal((CommissionStatus.Paid, 450m, ceo), (share.Status, share.Amount.Amount, share.PayoutApprovedById!.Value));
+    }
 }

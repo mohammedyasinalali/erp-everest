@@ -5,7 +5,17 @@ export type AgentListFilter = 'All' | 'MissingReceipts' | 'Active' | 'Suspended'
 export type InstallmentStatus = 'Upcoming' | 'AwaitingReceipt' | 'PendingReview' | 'Rejected' | 'Confirmed'
 export type ReceiptStatus = 'Pending' | 'Confirmed' | 'Rejected'
 /** AwaitingCertificate: recorded, but owed only once the student certificate is uploaded. */
-export type CommissionStatus = 'Due' | 'Paid' | 'AwaitingCertificate'
+/** The agent's share: entered by the account owner, approved by accounting, asked for, then paid on the CEO's approval. */
+export type CommissionStatus = 'Entered' | 'Due' | 'AwaitingCertificate' | 'PayoutRequested' | 'Paid'
+
+/** The pill colour for each step of the agent's share. */
+export const commissionStatusPill: Record<CommissionStatus, string> = {
+  Entered: 'muted',
+  AwaitingCertificate: 'muted',
+  Due: 'warn',
+  PayoutRequested: 'info',
+  Paid: 'ok',
+}
 /** Whose book an agent is in (R03-02). */
 export type AgentPortfolio = 'Arab' | 'Iranian' | 'Founder'
 export const portfolios: AgentPortfolio[] = ['Arab', 'Iranian', 'Founder']
@@ -186,6 +196,34 @@ export interface CommissionRow {
   amount: Money
   status: CommissionStatus
   paidOn: string | null
+}
+
+/** A row on the agent's commissions tab, for staff. */
+export interface StaffCommissionRow extends CommissionRow {
+  enrollmentId: string
+  studentId: string
+  enteredBy: string | null
+  approvedBy: string | null
+  canApprove: boolean
+  /** What Everest gets on the same registration (for those who manage commissions). */
+  everestCommission: Money | null
+  /** How far the share is above Everest's commission now: a difference to review, never a debt. */
+  difference: Money | null
+  everestReducedOn: string | null
+  everestUnderReview: boolean
+}
+
+export interface StaffCommissions {
+  rows: StaffCommissionRow[]
+  canEnter: boolean
+  canRequestPayout: boolean
+  canApprovePayout: boolean
+}
+
+export interface PayoutResult {
+  count: number
+  total: Money[]
+  held: number
 }
 
 export interface ReportMonth {

@@ -10,7 +10,8 @@ import type {
   AgentsSummary,
   AgentTransferRow,
   OwnerOption,
-  CommissionRow,
+  PayoutResult,
+  StaffCommissions,
   InstallmentRow,
   SaveAgentRequest,
 } from './types'
@@ -66,7 +67,7 @@ export function useAgentDocuments(id: string) {
 export function useAgentCommissions(id: string) {
   return useQuery({
     queryKey: agentKeys.tab(id, 'commissions'),
-    queryFn: ({ signal }) => api.get<CommissionRow[]>(`/agents/${id}/commissions`, { signal }),
+    queryFn: ({ signal }) => api.get<StaffCommissions>(`/agents/${id}/commissions`, { signal }),
   })
 }
 
@@ -127,10 +128,29 @@ export function useReviewReceipt() {
   })
 }
 
-export function usePayDueCommissions(id: string) {
+/** Accounting asks for the payout of what the agent is owed (R05-01). */
+export function useRequestPayout(id: string) {
   const invalidate = useInvalidateMoney()
   return useMutation({
-    mutationFn: () => api.post<{ paid: number }>(`/agents/${id}/commissions/pay-due`, {}),
+    mutationFn: () => api.post<PayoutResult>(`/agents/${id}/commissions/request-payout`, {}),
+    onSuccess: invalidate,
+  })
+}
+
+/** The CEO approves the payouts accounting asked for: they are paid. */
+export function useApprovePayout(id: string) {
+  const invalidate = useInvalidateMoney()
+  return useMutation({
+    mutationFn: () => api.post<PayoutResult>(`/agents/${id}/commissions/approve-payout`, {}),
+    onSuccess: invalidate,
+  })
+}
+
+/** Accounting approves a share the agent's account owner entered. */
+export function useApproveShare() {
+  const invalidate = useInvalidateMoney()
+  return useMutation({
+    mutationFn: (enrollmentId: string) => api.post<unknown>(`/enrollments/${enrollmentId}/commission/approve`),
     onSuccess: invalidate,
   })
 }

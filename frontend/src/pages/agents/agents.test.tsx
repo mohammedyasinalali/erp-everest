@@ -159,12 +159,23 @@ function agentRoutes(posts: { url: string; body: unknown }[], overrides: Route[]
         : undefined,
     (url, method) =>
       url.endsWith('/ahmad/commissions') && method === 'GET'
-        ? json([
-            { id: 'c1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 450, currency: 'USD' }, status: 'Due', paidOn: null },
-            { id: 'c2', studentName: 'يوسف كردي', universityName: 'إستنبول آيدن', amount: { amount: 400, currency: 'USD' }, status: 'Paid', paidOn: '2026-09-01' },
-          ])
+        ? json({
+            rows: [
+              { id: 'c1', enrollmentId: 'e1', studentId: 's1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 450, currency: 'USD' }, status: 'Due', paidOn: null, enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null, everestReducedOn: null, everestUnderReview: false },
+              { id: 'c2', enrollmentId: 'e2', studentId: 's2', studentName: 'يوسف كردي', universityName: 'إستنبول آيدن', amount: { amount: 400, currency: 'USD' }, status: 'Paid', paidOn: '2026-09-01', enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null, everestReducedOn: null, everestUnderReview: false },
+              { id: 'c3', enrollmentId: 'e3', studentId: 's3', studentName: 'ليان حداد', universityName: 'ألتن باش', amount: { amount: 700, currency: 'USD' }, status: 'Entered', paidOn: null, enteredBy: 'مسؤول الوكيل', approvedBy: null, canApprove: true, everestCommission: { amount: 600, currency: 'USD' }, difference: { amount: 100, currency: 'USD' }, everestReducedOn: '2026-11-10', everestUnderReview: false },
+            ],
+            canEnter: true,
+            canRequestPayout: true,
+            canApprovePayout: true,
+          })
         : undefined,
-    (url) => (url.includes('/receipts/') || url.includes('/pay-due') ? json({}) : undefined),
+    (url) =>
+      url.includes('/receipts/') || url.includes('/commission/approve')
+        ? json({})
+        : url.includes('/request-payout') || url.includes('/approve-payout')
+          ? json({ count: 1, total: [{ amount: 450, currency: 'USD' }], held: 0 })
+          : undefined,
   ]
 }
 
@@ -281,21 +292,41 @@ describe('Agent profile', () => {
     expect(screen.getByText('عقد الوكالة')).toBeInTheDocument()
   })
 
-  it('pays due commissions after confirming', async () => {
+  it('asks for the payout of due commissions after confirming', async () => {
     const posts: { url: string; body: unknown }[] = []
     mockApi({ signedIn: admin, routes: agentRoutes(posts) })
     await renderApp('/agents/ahmad')
     const tab = await screen.findByRole('tab', { name: /العمولات/ })
     await act(async () => fireEvent.click(tab))
 
-    const pay = await screen.findByRole('button', { name: 'دفع العمولات المستحقة' })
-    await act(async () => fireEvent.click(pay))
+    const ask = await screen.findByRole('button', { name: 'طلب صرف المستحقة' })
+    // Nothing was asked for yet, so there is nothing for the CEO to approve.
+    expect(screen.getByRole('button', { name: 'الموافقة على الصرف' })).toBeDisabled()
+    await act(async () => fireEvent.click(ask))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('$450')
-    expect(posts.some((p) => p.url.includes('pay-due'))).toBe(false)
+    expect(dialog).not.toHaveTextContent('$700')
+    expect(posts.some((p) => p.url.includes('request-payout'))).toBe(false)
 
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
-    expect(posts.map((p) => p.url)).toContain('/api/agents/ahmad/commissions/pay-due')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إرسال الطلب' })))
+    expect(posts.map((p) => p.url)).toContain('/api/agents/ahmad/commissions/request-payout')
+  })
+
+  it("shows a share above Everest's commission as a difference and lets accounting approve it", async () => {
+    const posts: { url: string; body: unknown }[] = []
+    mockApi({ signedIn: admin, routes: agentRoutes(posts) })
+    await renderApp('/agents/ahmad')
+    const tab = await screen.findByRole('tab', { name: /العمولات/ })
+    await act(async () => fireEvent.click(tab))
+
+    const row = (await screen.findByText('ليان حداد')).closest('tr')!
+    expect(row).toHaveTextContent('بانتظار اعتماد المحاسبة')
+    expect(row).toHaveTextContent('أدخلها مسؤول الوكيل')
+    expect(row).toHaveTextContent('أعلى من عمولة إيفرست بـ $100')
+    expect(screen.getByRole('columnheader', { name: 'عمولة إيفرست' })).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'اعتماد' })))
+    expect(posts.map((p) => p.url)).toContain('/api/enrollments/e3/commission/approve')
   })
 
   it('refreshes the badges, dashboard and students after a receipt is confirmed', async () => {
@@ -317,15 +348,15 @@ describe('Agent profile', () => {
   it('keeps the pay dialog open and shows the error when paying fails', async () => {
     mockApi({
       signedIn: admin,
-      routes: agentRoutes([], [(url) => (url.includes('pay-due') ? json({ title: 'x' }, 500) : undefined)]),
+      routes: agentRoutes([], [(url) => (url.includes('request-payout') ? json({ title: 'x' }, 500) : undefined)]),
     })
     await renderApp('/agents/ahmad')
     const tab = await screen.findByRole('tab', { name: /العمولات/ })
     await act(async () => fireEvent.click(tab))
-    const pay = await screen.findByRole('button', { name: 'دفع العمولات المستحقة' })
+    const pay = await screen.findByRole('button', { name: 'طلب صرف المستحقة' })
     await act(async () => fireEvent.click(pay))
     const dialog = await screen.findByRole('dialog')
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إرسال الطلب' })))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('ما زبط الحفظ')
     expect(screen.getByRole('dialog')).toBe(dialog)

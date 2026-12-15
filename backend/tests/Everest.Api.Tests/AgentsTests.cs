@@ -352,29 +352,36 @@ public class AgentsTests(ApiFactory factory)
     // ── Commissions and report ───────────────────────────────────────────────────
 
     [Fact]
-    public async Task Paying_due_commissions_pays_only_the_due_ones()
+    public async Task Accounting_asks_for_the_payout_and_the_ceo_approves_it()
     {
         var scenario = await AgentScenario.CreateAsync(factory);
         var admin = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
         var url = $"/api/agents/{scenario.AgentId}/commissions";
 
-        var before = await GetAsync<List<AgentCommissionRow>>(admin, url);
+        var before = await GetAsync<StaffCommissions>(admin, url);
         Assert.Equal([CommissionStatus.Due, CommissionStatus.Due, CommissionStatus.Due, CommissionStatus.Paid],
-            before.Select(c => c.Status));
+            before.Rows.Select(c => c.Status));
+        Assert.True(before.CanApprovePayout);
 
-        var pay = await admin.PostAsJsonAsync($"{url}/pay-due", new { });
-        var result = (await pay.Content.ReadFromJsonAsync<PayDueCommissionsResult>(Json))!;
-        Assert.Equal(3, result.Paid);
-        Assert.Equal([Usd(850), Eur(300)], result.Total);
+        // Accounting can't approve its own payout request: that's the CEO's.
+        var asked = await PartnersTests.ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"{url}/request-payout", new { }));
+        Assert.Equal(3, asked.Count);
+        Assert.Equal([Usd(850), Eur(300)], asked.Total);
+        Assert.Equal(HttpStatusCode.Forbidden, (await finance.PostAsJsonAsync($"{url}/approve-payout", new { })).StatusCode);
+        Assert.False((await GetAsync<StaffCommissions>(finance, url)).CanApprovePayout);
+        Assert.Equal(3, (await GetAsync<StaffCommissions>(admin, url)).Rows.Count(c => c.Status == CommissionStatus.PayoutRequested));
 
-        var after = await GetAsync<List<AgentCommissionRow>>(admin, url);
+        var paid = await PartnersTests.ReadAsync<PayoutResult>(await admin.PostAsJsonAsync($"{url}/approve-payout", new { }));
+        Assert.Equal(3, paid.Count);
+
+        var after = (await GetAsync<StaffCommissions>(admin, url)).Rows;
         Assert.All(after, c => Assert.Equal(CommissionStatus.Paid, c.Status));
         Assert.Equal(3, after.Count(c => c.PaidOn == new DateOnly(2026, 11, 16)));
         Assert.Equal(new DateOnly(2026, 9, 1), Assert.Single(after, c => c.PaidOn != new DateOnly(2026, 11, 16)).PaidOn);
 
-        var again = (await (await admin.PostAsJsonAsync($"{url}/pay-due", new { })).Content
-            .ReadFromJsonAsync<PayDueCommissionsResult>(Json))!;
-        Assert.Equal(0, again.Paid);
+        var again = await PartnersTests.ReadAsync<PayoutResult>(await admin.PostAsJsonAsync($"{url}/approve-payout", new { }));
+        Assert.Equal(0, again.Count);
     }
 
     [Fact]
@@ -384,9 +391,10 @@ public class AgentsTests(ApiFactory factory)
         var admin = await factory.AdminAsync();
         var url = $"/api/agents/{scenario.AgentId}/commissions";
 
-        var pay = await admin.PostAsJsonAsync($"{url}/pay-due", new { paidOn = "2026-11-17" });
+        (await admin.PostAsJsonAsync($"{url}/request-payout", new { })).EnsureSuccessStatusCode();
+        var pay = await admin.PostAsJsonAsync($"{url}/approve-payout", new { paidOn = "2026-11-17" });
         Assert.Equal(HttpStatusCode.BadRequest, pay.StatusCode);
-        Assert.Equal(3, (await GetAsync<List<AgentCommissionRow>>(admin, url)).Count(c => c.Status == CommissionStatus.Due));
+        Assert.Equal(3, (await GetAsync<StaffCommissions>(admin, url)).Rows.Count(c => c.Status == CommissionStatus.PayoutRequested));
     }
 
     [Fact]

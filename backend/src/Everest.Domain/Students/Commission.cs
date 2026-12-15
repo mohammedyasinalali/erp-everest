@@ -3,7 +3,11 @@ using Everest.Domain.Common;
 
 namespace Everest.Domain.Students;
 
-/// <summary>What the company owes an agent for a student they enrolled. One per enrollment.</summary>
+/// <summary>
+/// What the company owes an agent for a student they enrolled (the agent's share). One per enrollment. It goes
+/// through four hands (R05-01): the agent's account owner enters it, accounting approves it, accounting asks for the
+/// payout, and the CEO approves the payout. Nobody approves what they entered themselves.
+/// </summary>
 public class Commission : Entity
 {
     public Guid EnrollmentId { get; private set; }
@@ -21,10 +25,30 @@ public class Commission : Entity
 
     public DateOnly? PaidOn { get; private set; }
 
+    public Guid? EnteredById { get; private set; }
+
+    public DateTimeOffset? EnteredAt { get; private set; }
+
+    public Guid? ApprovedById { get; private set; }
+
+    public DateTimeOffset? ApprovedAt { get; private set; }
+
+    public Guid? PayoutRequestedById { get; private set; }
+
+    public DateTimeOffset? PayoutRequestedAt { get; private set; }
+
+    public Guid? PayoutApprovedById { get; private set; }
+
+    public DateTimeOffset? PayoutApprovedAt { get; private set; }
+
+    /// <summary>Approved and not yet paid or asked for: the amount can still be corrected (and approved again).</summary>
+    public bool IsOpen => Status is CommissionStatus.Entered or CommissionStatus.Due or CommissionStatus.AwaitingCertificate;
+
     private Commission()
     {
     }
 
+    /// <summary>A commission recorded as already approved (demo data and records from before the approval chain).</summary>
     internal Commission(Enrollment enrollment, Guid agentId, Money amount, bool awaitingCertificate)
     {
         Enrollment = enrollment;
@@ -32,6 +56,49 @@ public class Commission : Entity
         AgentId = agentId;
         Amount = amount;
         Status = awaitingCertificate ? CommissionStatus.AwaitingCertificate : CommissionStatus.Due;
+    }
+
+    /// <summary>Entered by the agent's account owner: waits for accounting.</summary>
+    internal Commission(Enrollment enrollment, Guid agentId, Money amount, Guid byUserId, DateTimeOffset at)
+    {
+        Enrollment = enrollment;
+        EnrollmentId = enrollment.Id;
+        AgentId = agentId;
+        Enter(amount, byUserId, at);
+    }
+
+    /// <summary>The account owner enters or corrects the share. A change after approval needs approving again.</summary>
+    public void Enter(Money amount, Guid byUserId, DateTimeOffset at)
+    {
+        if (Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested)
+        {
+            throw new DomainException("The payout was already asked for: the commission can't be changed.");
+        }
+
+        Amount = amount;
+        Status = CommissionStatus.Entered;
+        EnteredById = byUserId;
+        EnteredAt = at;
+        ApprovedById = null;
+        ApprovedAt = null;
+    }
+
+    /// <summary>Accounting approves the entered share. It is owed now, or once the student certificate is in.</summary>
+    public void Approve(Guid byUserId, DateTimeOffset at, bool awaitingCertificate)
+    {
+        if (Status != CommissionStatus.Entered)
+        {
+            throw new DomainException("Only an entered commission waits for approval.");
+        }
+
+        if (byUserId == EnteredById)
+        {
+            throw new DomainException("Someone else approves what you entered.");
+        }
+
+        Status = awaitingCertificate ? CommissionStatus.AwaitingCertificate : CommissionStatus.Due;
+        ApprovedById = byUserId;
+        ApprovedAt = at;
     }
 
     /// <summary>The student certificate arrived: the commission is now owed.</summary>
@@ -45,7 +112,7 @@ public class Commission : Entity
 
     public void ChangeAmount(Money amount)
     {
-        if (Status == CommissionStatus.Paid)
+        if (Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested)
         {
             throw new DomainException("A paid commission cannot be changed.");
         }
@@ -53,6 +120,34 @@ public class Commission : Entity
         Amount = amount;
     }
 
+    /// <summary>Accounting asks for the payout of an owed commission (it never pays by itself).</summary>
+    public void RequestPayout(Guid byUserId, DateTimeOffset at)
+    {
+        if (Status != CommissionStatus.Due)
+        {
+            throw new DomainException("Only an approved, owed commission can be put up for payout.");
+        }
+
+        Status = CommissionStatus.PayoutRequested;
+        PayoutRequestedById = byUserId;
+        PayoutRequestedAt = at;
+    }
+
+    /// <summary>The CEO approves the payout: the commission is paid.</summary>
+    public void ApprovePayout(Guid byUserId, DateTimeOffset at, DateOnly paidOn)
+    {
+        if (Status != CommissionStatus.PayoutRequested)
+        {
+            throw new DomainException("Accounting hasn't asked for this payout.");
+        }
+
+        Status = CommissionStatus.Paid;
+        PaidOn = paidOn;
+        PayoutApprovedById = byUserId;
+        PayoutApprovedAt = at;
+    }
+
+    /// <summary>Records a payment made before the approval chain (demo data and imported history).</summary>
     public void MarkPaid(DateOnly paidOn)
     {
         if (Status == CommissionStatus.Paid)
@@ -60,7 +155,7 @@ public class Commission : Entity
             throw new DomainException("Commission is already paid.");
         }
 
-        if (Status == CommissionStatus.AwaitingCertificate)
+        if (Status is CommissionStatus.AwaitingCertificate or CommissionStatus.Entered)
         {
             throw new DomainException("The commission isn't owed until the student certificate is uploaded.");
         }

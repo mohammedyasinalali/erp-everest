@@ -166,8 +166,10 @@ internal static class PortalEndpoints
 
     private static async Task<Ok<PortalCommissions>> CommissionsAsync(HttpContext http, EverestDbContext db)
     {
-        var rows = await AgentViews.CommissionsAsync(db, http.User.AgentId()!.Value);
-        var due = rows.Where(r => r.Status == CommissionStatus.Due).ToList();
+        // The agent sees a share once accounting approved it.
+        var rows = (await AgentViews.CommissionsAsync(db, http.User.AgentId()!.Value))
+            .Where(r => r.Status != CommissionStatus.Entered).ToList();
+        var due = rows.Where(r => r.Status is CommissionStatus.Due or CommissionStatus.PayoutRequested).ToList();
         var paid = rows.Where(r => r.Status == CommissionStatus.Paid).ToList();
         var lastPaidOn = paid.Max(r => r.PaidOn);
 

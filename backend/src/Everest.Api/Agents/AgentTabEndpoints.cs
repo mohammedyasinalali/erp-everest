@@ -24,7 +24,10 @@ internal static class AgentTabEndpoints
         agents.MapGet("/{id:guid}/documents", DocumentsAsync);
         agents.MapPost("/{id:guid}/documents", UploadDocumentAsync).DisableAntiforgery();
         agents.MapGet("/{id:guid}/commissions", CommissionsAsync);
-        agents.MapPost("/{id:guid}/commissions/pay-due", PayDueCommissionsAsync);
+        agents.MapPost("/{id:guid}/commissions/request-payout", RequestPayoutAsync)
+            .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ManageCommissions));
+        agents.MapPost("/{id:guid}/commissions/approve-payout", ApprovePayoutAsync)
+            .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ApprovePayouts));
         agents.MapGet("/{id:guid}/report", ReportAsync).AuditView("Agent", AuditActions.Download);
 
         var receipts = api.MapGroup("/receipts").WithTags("Receipts").RequireAuthorization(Policies.Staff)
@@ -65,9 +68,9 @@ internal static class AgentTabEndpoints
             : TypedResults.Created($"/api/agents/{id}/documents", row);
     }
 
-    private static async Task<Results<Ok<List<AgentCommissionRow>>, NotFound>> CommissionsAsync(Guid id, EverestDbContext db) =>
+    private static async Task<Results<Ok<StaffCommissions>, NotFound>> CommissionsAsync(Guid id, HttpContext http, EverestDbContext db) =>
         await db.Agents.AnyAsync(a => a.Id == id)
-            ? TypedResults.Ok(await AgentViews.CommissionsAsync(db, id))
+            ? TypedResults.Ok(await AgentViews.StaffCommissionsAsync(db, id, http.User))
             : TypedResults.NotFound();
 
     private static async Task<Results<Ok<AgentReport>, NotFound>> ReportAsync(Guid id, EverestDbContext db, CompanyClock clock) =>
@@ -75,8 +78,42 @@ internal static class AgentTabEndpoints
             ? TypedResults.Ok(await AgentViews.ReportAsync(db, id, clock.Today))
             : TypedResults.NotFound();
 
-    private static async Task<Results<Ok<PayDueCommissionsResult>, NotFound, ValidationProblem, ProblemHttpResult>> PayDueCommissionsAsync(
-        Guid id, PayDueCommissionsRequest request, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    /// <summary>
+    /// Accounting asks for the payout of what the agent is owed (R05-01). A share now above Everest's commission, or
+    /// with a review claim open on it, is held as a difference to review.
+    /// </summary>
+    private static async Task<Results<Ok<PayoutResult>, NotFound, ProblemHttpResult>> RequestPayoutAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        if (!await db.Agents.AnyAsync(a => a.Id == id))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var due = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.Due).ToListAsync();
+        var everest = await Commissions.AgentShares.EverestAsync(db, due.Select(c => c.EnrollmentId).ToList());
+        var held = due.Where(c => Commissions.AgentShares.Held(c, everest.GetValueOrDefault(c.EnrollmentId))).ToList();
+        var asked = due.Except(held).ToList();
+        foreach (var commission in asked)
+        {
+            commission.RequestPayout(http.User.UserId(), clock.Now);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problems.Conflict("commissions_changed", "The commissions changed meanwhile. Reload and try again.");
+        }
+
+        return TypedResults.Ok(new PayoutResult(asked.Count, MoneyTotals.Sum(asked.Select(c => c.Amount)), held.Count));
+    }
+
+    /// <summary>The CEO approves the payouts accounting asked for: they are paid, and the agent is told.</summary>
+    private static async Task<Results<Ok<PayoutResult>, NotFound, ValidationProblem, ProblemHttpResult>> ApprovePayoutAsync(
+        Guid id, ApprovePayoutRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         if (!await db.Agents.AnyAsync(a => a.Id == id))
         {
@@ -89,10 +126,10 @@ internal static class AgentTabEndpoints
             return Problems.Validation("paidOn", "The payment date can't be in the future.");
         }
 
-        var due = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.Due).ToListAsync();
-        foreach (var commission in due)
+        var asked = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.PayoutRequested).ToListAsync();
+        foreach (var commission in asked)
         {
-            commission.MarkPaid(paidOn);
+            commission.ApprovePayout(http.User.UserId(), clock.Now, paidOn);
         }
 
         try
@@ -101,23 +138,23 @@ internal static class AgentTabEndpoints
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Someone paid them or changed an amount at the same moment: nothing was saved.
+            // Someone changed one at the same moment: nothing was saved.
             return Problems.Conflict("commissions_changed", "The commissions changed meanwhile. Reload and try again.");
         }
 
-        var total = MoneyTotals.Sum(due.Select(c => c.Amount));
-        if (due.Count > 0)
+        var total = MoneyTotals.Sum(asked.Select(c => c.Amount));
+        if (asked.Count > 0)
         {
             await notifier.ToAgentAsync(id, NotificationType.CommissionsPaid, new()
             {
-                ["count"] = due.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["count"] = asked.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 // e.g. "850 USD; 300 EUR": currencies are never added together.
                 ["total"] = string.Join("; ", total.Select(m =>
                     $"{Notifier.Amount(m.Amount)} {m.Currency}")),
             }, "/portal/commissions");
         }
 
-        return TypedResults.Ok(new PayDueCommissionsResult(due.Count, total));
+        return TypedResults.Ok(new PayoutResult(asked.Count, total, 0));
     }
 
     private static async Task<Results<Ok<AgentInstallmentRow>, NotFound, ProblemHttpResult>> ConfirmReceiptAsync(

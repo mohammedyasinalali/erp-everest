@@ -60,7 +60,7 @@ public class PartnersTests(ApiFactory factory)
         return await ReadAsync<PartnerDetail>(await ceo.PostAsync($"/api/agreements/{draft.Id}/activate", null));
     }
 
-    internal static async Task<ApplicationDetail> ApplicationAsync(HttpClient staff, Guid universityId, decimal fee = 10000, string program = "Computer Engineering")
+    internal static async Task<ApplicationDetail> ApplicationAsync(HttpClient staff, Guid universityId, decimal fee = 10000, string program = "Computer Engineering", Guid? agentId = null)
     {
         var created = await ProgramsTests.CreateAsync(staff, ProgramsTests.Body(universityId, name: program, annualFee: fee));
         var student = await ReadAsync<StudentProfile>(await staff.PostAsJsonAsync("/api/students", new
@@ -69,6 +69,7 @@ public class PartnersTests(ApiFactory factory)
             nationality = "سوريا",
             passportNumber = "N" + Random.Shared.NextInt64(10_000_000, 99_999_999),
             passportCountry = "SY",
+            agentId,
         }), HttpStatusCode.Created);
         return await ReadAsync<ApplicationDetail>(await staff.PostAsJsonAsync(
             $"/api/students/{student.Id}/applications", new { programId = created.Id, intakeYear = 2027, intakeTerm = "Fall" }),
