@@ -47,7 +47,10 @@ public record MovementRow(
     bool NeedsEvidence,
     string? DeclineReason,
     Guid? ReversalOfId,
-    Guid? ReversedById);
+    Guid? ReversedById,
+    Guid? CostCentreId = null,
+    SpendingClass? SpendingClass = null,
+    Guid? EnrollmentId = null);
 
 public record CountRow(
     Guid Id,
@@ -66,9 +69,11 @@ public record CountRow(
 /// <summary>
 /// One currency's liquidity (R08-03): the company's own money in safes, custodies and banks, against the approved
 /// monthly spending. Money on its way between locations and money held for others are shown apart, never counted.
+/// The monthly spending is this month's approved budgets when there are any in the currency (R08-02), else the CEO's figure.
 /// </summary>
 public record LiquidityLine(
-    Currency Currency, decimal Available, decimal InTransit, decimal HeldForOthers, decimal? MonthlySpending, decimal? Months, bool Warning);
+    Currency Currency, decimal Available, decimal InTransit, decimal HeldForOthers, decimal? MonthlySpending, decimal? Months, bool Warning,
+    bool SpendingFromBudgets = false);
 
 /// <summary>Company money in and out over a period. Transfers and exchanges between locations are left out.</summary>
 public record FlowLine(Currency Currency, decimal In, decimal Out);

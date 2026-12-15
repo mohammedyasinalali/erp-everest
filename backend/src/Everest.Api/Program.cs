@@ -125,6 +125,7 @@ api.MapLeadEndpoints();
 api.MapReportEndpoints();
 api.MapTreasuryEndpoints();
 api.MapObligationEndpoints();
+api.MapBudgetEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

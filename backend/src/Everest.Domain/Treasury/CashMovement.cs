@@ -100,6 +100,14 @@ public class CashMovement : Entity
     /// <summary>The reversal that undid this one.</summary>
     public Guid? ReversedById { get; private set; }
 
+    /// <summary>The cost centre a payment is booked to (R08-02); payments only.</summary>
+    public Guid? CostCentreId { get; private set; }
+
+    public SpendingClass? SpendingClass { get; private set; }
+
+    /// <summary>A service for one student: booked to that registration alone, never spread (R08-02).</summary>
+    public Guid? EnrollmentId { get; private set; }
+
     /// <summary>Entered without proof: stays on the follow-up list until a file is attached.</summary>
     public bool NeedsEvidence => EvidenceFileId is null && Kind != CashMovementKind.Reversal;
 
@@ -206,6 +214,17 @@ public class CashMovement : Entity
             CashMovementKind.PersonalFunding => CashMovementStatus.AwaitingApproval,
             _ => CashMovementStatus.Posted,
         };
+    }
+
+    /// <summary>Books a payment as spending (R08-02): its cost centre and class, and the registration when it's for one student.</summary>
+    public void BookTo(Guid? costCentreId, SpendingClass? spendingClass, Guid? enrollmentId)
+    {
+        if (Kind != CashMovementKind.Payment)
+        {
+            throw new DomainException("Only a payment is booked as spending.");
+        }
+
+        (CostCentreId, SpendingClass, EnrollmentId) = SpendingBooking.Check(costCentreId, spendingClass, enrollmentId);
     }
 
     /// <summary>The receiver confirms the money arrived.</summary>

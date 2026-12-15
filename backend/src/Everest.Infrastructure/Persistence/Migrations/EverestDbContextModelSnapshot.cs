@@ -3418,6 +3418,193 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Treasury.Budget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CostCentreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_centre_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("ProposedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_at");
+
+                    b.Property<Guid>("ProposedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposed_by_id");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reject_reason");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budgets");
+
+                    b.HasIndex("DecidedById")
+                        .HasDatabaseName("ix_budgets_decided_by_id");
+
+                    b.HasIndex("ProposedById")
+                        .HasDatabaseName("ix_budgets_proposed_by_id");
+
+                    b.HasIndex("CostCentreId", "Month", "Currency")
+                        .IsUnique()
+                        .HasDatabaseName("ix_budgets_cost_centre_id_month_currency")
+                        .HasFilter("status = 'Proposed'");
+
+                    b.HasIndex("Month", "CostCentreId", "Currency")
+                        .HasDatabaseName("ix_budgets_month_cost_centre_id_currency");
+
+                    b.ToTable("budgets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_budgets_amount", "amount >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Treasury.BudgetOverrun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("CostCentreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_centre_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_budget_overruns");
+
+                    b.HasIndex("CostCentreId")
+                        .HasDatabaseName("ix_budget_overruns_cost_centre_id");
+
+                    b.HasIndex("DecidedById")
+                        .HasDatabaseName("ix_budget_overruns_decided_by_id");
+
+                    b.HasIndex("RequestedById")
+                        .HasDatabaseName("ix_budget_overruns_requested_by_id");
+
+                    b.HasIndex("Month", "CostCentreId", "Currency")
+                        .HasDatabaseName("ix_budget_overruns_month_cost_centre_id_currency");
+
+                    b.ToTable("budget_overruns", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_budget_overruns_amount", "amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Treasury.CashCount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3600,6 +3787,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<Guid?>("CostCentreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_centre_id");
+
                     b.Property<string>("Counterparty")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -3632,6 +3823,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
+
+                    b.Property<Guid?>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
 
                     b.Property<Guid?>("EvidenceFileId")
                         .HasColumnType("uuid")
@@ -3678,6 +3873,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<string>("SpendingClass")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("spending_class");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -3713,6 +3913,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("DecidedById")
                         .HasDatabaseName("ix_cash_movements_decided_by_id");
 
+                    b.HasIndex("EnrollmentId")
+                        .HasDatabaseName("ix_cash_movements_enrollment_id");
+
                     b.HasIndex("EvidenceFileId")
                         .HasDatabaseName("ix_cash_movements_evidence_file_id");
 
@@ -3733,11 +3936,182 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("ToId")
                         .HasDatabaseName("ix_cash_movements_to_id");
 
+                    b.HasIndex("CostCentreId", "OperationOn")
+                        .HasDatabaseName("ix_cash_movements_cost_centre_id_operation_on");
+
                     b.ToTable("cash_movements", null, t =>
                         {
                             t.HasCheckConstraint("ck_cash_movements_amount", "amount > 0 AND (to_amount IS NULL OR to_amount > 0) AND usd_rate > 0");
 
                             t.HasCheckConstraint("ck_cash_movements_ends", "from_id IS NOT NULL OR to_id IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Treasury.CostCentre", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AllocationBase")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("allocation_base");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("department");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cost_centres");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cost_centres_code");
+
+                    b.ToTable("cost_centres", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000001"),
+                            AllocationBase = "AllRegistrations",
+                            Code = "GEN",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            Name = "General",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000002"),
+                            AllocationBase = "NotAllocated",
+                            Code = "MGT",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "Management",
+                            IsActive = true,
+                            Name = "Management",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000003"),
+                            AllocationBase = "NotAllocated",
+                            Code = "AGT",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "Agents",
+                            IsActive = true,
+                            Name = "Agents",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000004"),
+                            AllocationBase = "NotAllocated",
+                            Code = "ADM",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "Admissions",
+                            IsActive = true,
+                            Name = "Admissions",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000005"),
+                            AllocationBase = "NotAllocated",
+                            Code = "DOC",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "Documents",
+                            IsActive = true,
+                            Name = "Documents",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000006"),
+                            AllocationBase = "NotAllocated",
+                            Code = "HR",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "HumanResources",
+                            IsActive = true,
+                            Name = "Human resources",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000007"),
+                            AllocationBase = "NotAllocated",
+                            Code = "FIN",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "Finance",
+                            IsActive = true,
+                            Name = "Finance",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000008"),
+                            AllocationBase = "NotAllocated",
+                            Code = "SAL",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "Sales",
+                            IsActive = true,
+                            Name = "Sales",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-000000000009"),
+                            AllocationBase = "NotAllocated",
+                            Code = "MKT",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "Marketing",
+                            IsActive = true,
+                            Name = "Marketing",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0193c1a0-0000-7000-8000-00000000000a"),
+                            AllocationBase = "NotAllocated",
+                            Code = "IT",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Department = "IT",
+                            IsActive = true,
+                            Name = "IT",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
 
@@ -3765,6 +4139,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cancelled_by_id");
 
+                    b.Property<Guid?>("CostCentreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cost_centre_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3788,6 +4166,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("DueOn")
                         .HasColumnType("date")
                         .HasColumnName("due_on");
+
+                    b.Property<Guid?>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -3841,6 +4223,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("settled");
 
+                    b.Property<string>("SpendingClass")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("spending_class");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -3854,6 +4241,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_obligations_created_by_id");
 
+                    b.HasIndex("EnrollmentId")
+                        .HasDatabaseName("ix_obligations_enrollment_id");
+
                     b.HasIndex("LegacyRef")
                         .IsUnique()
                         .HasDatabaseName("ix_obligations_legacy_ref")
@@ -3861,6 +4251,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OriginMovementId")
                         .HasDatabaseName("ix_obligations_origin_movement_id");
+
+                    b.HasIndex("CostCentreId", "OpenedOn")
+                        .HasDatabaseName("ix_obligations_cost_centre_id_opened_on");
 
                     b.HasIndex("PartyKind", "PartyId")
                         .HasDatabaseName("ix_obligations_party_kind_party_id");
@@ -5463,6 +5856,52 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_allocations_obligations_target_id");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Treasury.Budget", b =>
+                {
+                    b.HasOne("Everest.Domain.Treasury.CostCentre", null)
+                        .WithMany()
+                        .HasForeignKey("CostCentreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_budgets_cost_centres_cost_centre_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_budgets_users_decided_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ProposedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_budgets_users_proposed_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Treasury.BudgetOverrun", b =>
+                {
+                    b.HasOne("Everest.Domain.Treasury.CostCentre", null)
+                        .WithMany()
+                        .HasForeignKey("CostCentreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_budget_overruns_cost_centres_cost_centre_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_budget_overruns_users_decided_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_budget_overruns_users_requested_by_id");
+                });
+
             modelBuilder.Entity("Everest.Domain.Treasury.CashCount", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -5498,11 +5937,23 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Everest.Domain.Treasury.CashMovement", b =>
                 {
+                    b.HasOne("Everest.Domain.Treasury.CostCentre", null)
+                        .WithMany()
+                        .HasForeignKey("CostCentreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cash_movements_cost_centres_cost_centre_id");
+
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("DecidedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_cash_movements_users_decided_by_id");
+
+                    b.HasOne("Everest.Domain.Students.Enrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cash_movements_enrollments_enrollment_id");
 
                     b.HasOne("Everest.Domain.Files.StoredFile", null)
                         .WithMany()
@@ -5544,12 +5995,24 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_obligations_users_cancelled_by_id");
 
+                    b.HasOne("Everest.Domain.Treasury.CostCentre", null)
+                        .WithMany()
+                        .HasForeignKey("CostCentreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_obligations_cost_centres_cost_centre_id");
+
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_obligations_users_created_by_id");
+
+                    b.HasOne("Everest.Domain.Students.Enrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_obligations_enrollments_enrollment_id");
 
                     b.HasOne("Everest.Domain.Treasury.CashMovement", null)
                         .WithMany()

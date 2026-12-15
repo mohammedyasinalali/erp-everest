@@ -190,6 +190,7 @@ internal static class PayrollEndpoints
         }
 
         var me = http.User.UserId();
+        var centres = await CentresAsync(db);
         db.PayrollMonths.Add(new PayrollMonth(m, clock.Today, me, clock.Now));
         var ready = new List<Payslip>();
         foreach (var (employee, draft, _) in drafts)
@@ -201,7 +202,7 @@ internal static class PayrollEndpoints
 
             var payslip = new Payslip(employee.Id, m, draft, items.Where(i => i.EmployeeId == employee.Id), me);
             db.Payslips.Add(payslip);
-            if (OwedFor(employee, draft.Net, draft.Currency, End(m), payslip.DueOn, $"Payroll {m:yyyy-MM}", me) is { } owed)
+            if (OwedFor(employee, draft.Net, draft.Currency, End(m), payslip.DueOn, $"Payroll {m:yyyy-MM}", me, centres) is { } owed)
             {
                 db.Obligations.Add(owed);
                 payslip.LinkObligation(owed.Id);
@@ -227,13 +228,36 @@ internal static class PayrollEndpoints
     /// What a payslip or an adjustment leaves owing: to the employee when positive, from them when negative. Linked to their
     /// login when they have one, so it offsets against their advances (R07-04).
     /// </summary>
-    private static Obligation? OwedFor(Employee employee, decimal net, Currency currency, DateOnly on, DateOnly? due, string reason, Guid by) =>
-        net == 0
-            ? null
-            : new Obligation(
-                ObligationKind.Debt, net > 0 ? ObligationDirection.OwedByUs : ObligationDirection.OwedToUs,
-                employee.UserId is null ? PartyKind.Other : PartyKind.Employee, employee.UserId, employee.FullName, Math.Abs(net), currency, on,
-                due is { } d && d >= on ? d : null, reason, by);
+    /// <remarks>
+    /// Pay owed to an employee is fixed spending of their department's cost centre (R08-02). It isn't held to the budget:
+    /// the CEO already approved the pay itself, so a month always closes; it shows in the budget as committed.
+    /// </remarks>
+    private static Obligation? OwedFor(
+        Employee employee, decimal net, Currency currency, DateOnly on, DateOnly? due, string reason, Guid by,
+        IReadOnlyDictionary<Department, Guid> centres)
+    {
+        if (net == 0)
+        {
+            return null;
+        }
+
+        var owed = new Obligation(
+            ObligationKind.Debt, net > 0 ? ObligationDirection.OwedByUs : ObligationDirection.OwedToUs,
+            employee.UserId is null ? PartyKind.Other : PartyKind.Employee, employee.UserId, employee.FullName, Math.Abs(net), currency, on,
+            due is { } d && d >= on ? d : null, reason, by);
+        if (net > 0 && centres.TryGetValue(employee.Department, out var centre))
+        {
+            owed.BookTo(centre, SpendingClass.Fixed, null);
+        }
+
+        return owed;
+    }
+
+    /// <summary>Each department's active cost centre (the first by code, if there are several).</summary>
+    private static async Task<Dictionary<Department, Guid>> CentresAsync(EverestDbContext db) =>
+        (await db.CostCentres.AsNoTracking().Where(c => c.IsActive && c.Department != null).OrderBy(c => c.Code).ToListAsync())
+        .GroupBy(c => c.Department!.Value)
+        .ToDictionary(g => g.Key, g => g.First().Id);
 
     private static async Task<Dictionary<Guid, decimal>> PaidAsync(EverestDbContext db, List<Payslip> slips)
     {
@@ -559,7 +583,7 @@ internal static class PayrollEndpoints
         if (http.User.Can(Permissions.ApprovePayroll))
         {
             adjustment.Decide(true, http.User.UserId(), clock.Now, null);
-            Open(db, adjustment, employee, payslip, http.User.UserId(), clock);
+            Open(db, adjustment, employee, payslip, http.User.UserId(), clock, await CentresAsync(db));
         }
 
         await db.SaveChangesAsync();
@@ -572,10 +596,12 @@ internal static class PayrollEndpoints
             (await AdjustmentRowsAsync(db, db.PayAdjustments.AsNoTracking().Where(a => a.Id == adjustment.Id))).Single());
     }
 
-    private static void Open(EverestDbContext db, PayAdjustment adjustment, Employee employee, Payslip payslip, Guid by, CompanyClock clock)
+    private static void Open(
+        EverestDbContext db, PayAdjustment adjustment, Employee employee, Payslip payslip, Guid by, CompanyClock clock,
+        IReadOnlyDictionary<Department, Guid> centres)
     {
         var owed = OwedFor(employee, adjustment.Amount, adjustment.Currency, clock.Today, null,
-            $"Payroll {payslip.Month:yyyy-MM} adjustment", by)!;
+            $"Payroll {payslip.Month:yyyy-MM} adjustment", by, centres)!;
         db.Obligations.Add(owed);
         adjustment.LinkObligation(owed.Id);
     }
@@ -602,7 +628,7 @@ internal static class PayrollEndpoints
         {
             var payslip = await db.Payslips.AsNoTracking().SingleAsync(p => p.Id == adjustment.PayslipId);
             var employee = await db.Employees.AsNoTracking().SingleAsync(e => e.Id == payslip.EmployeeId);
-            Open(db, adjustment, employee, payslip, http.User.UserId(), clock);
+            Open(db, adjustment, employee, payslip, http.User.UserId(), clock, await CentresAsync(db));
         }
 
         await db.SaveChangesAsync();

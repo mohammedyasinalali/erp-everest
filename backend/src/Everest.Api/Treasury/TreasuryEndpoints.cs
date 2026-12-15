@@ -237,6 +237,9 @@ internal static class TreasuryEndpoints
         [FromForm] string? actualRecipient,
         [FromForm] string? description,
         [FromForm] string? exceptionReason,
+        [FromForm] Guid? costCentreId,
+        [FromForm] SpendingClass? spendingClass,
+        [FromForm] string? registration,
         IFormFile? file,
         HttpContext http,
         EverestDbContext db,
@@ -283,6 +286,19 @@ internal static class TreasuryEndpoints
             return dateProblem;
         }
 
+        // A payment is booked to a cost centre, against its budget for the month (R08-02).
+        var booking = await BookingAsync(db, kind == CashMovementKind.Payment, costCentreId, spendingClass, registration);
+        if (booking.Problem is { } bookingProblem)
+        {
+            return bookingProblem;
+        }
+
+        if (costCentreId is { } centre && from is not null
+            && await BudgetLedger.CheckAsync(db, centre, day, from.Currency, amount) is { } overBudget)
+        {
+            return overBudget;
+        }
+
         if (from is not null && amount > 0)
         {
             var available = (await books.StandingAsync(from)).Balance;
@@ -312,6 +328,10 @@ internal static class TreasuryEndpoints
             movement = new CashMovement(
                 kind, fromId, toId, amount, from?.Currency ?? to!.Currency, toAmount, from is null ? null : to?.Currency, usdRate, day, clock.Now, me,
                 counterparty, actualRecipient, description, evidence?.Id, exceptionReason);
+            if (costCentreId is not null)
+            {
+                movement.BookTo(costCentreId, spendingClass, booking.EnrollmentId);
+            }
         }
         catch (DomainException ex)
         {
@@ -346,6 +366,47 @@ internal static class TreasuryEndpoints
         }
 
         return TypedResults.Created($"/api/treasury/movements/{movement.Id}", await RowAsync(db, movement));
+    }
+
+    /// <summary>
+    /// Checks what spending is booked to (R08-02): an active cost centre, and the registration of the student it's for,
+    /// found by the application's code (EVER-000123), when it's a service for one student.
+    /// </summary>
+    internal static async Task<(Guid? EnrollmentId, ValidationProblem? Problem)> BookingAsync(
+        EverestDbContext db, bool canBook, Guid? costCentreId, SpendingClass? spendingClass, string? registration)
+    {
+        var code = string.IsNullOrWhiteSpace(registration) ? null : registration.Trim().ToUpperInvariant();
+        if (costCentreId is null)
+        {
+            return spendingClass is null && code is null
+                ? (null, null)
+                : (null, Problems.Validation("costCentreId", "Choose the cost centre it's booked to."));
+        }
+
+        if (!canBook)
+        {
+            return (null, Problems.Validation("costCentreId", "Only spending is booked to a cost centre."));
+        }
+
+        if (!await db.CostCentres.AnyAsync(c => c.Id == costCentreId && c.IsActive))
+        {
+            return (null, Problems.Validation("costCentreId", "That cost centre doesn't exist or is closed."));
+        }
+
+        if (spendingClass is not { } c || !Enum.IsDefined(c))
+        {
+            return (null, Problems.Validation("spendingClass", "Say whether it's fixed, variable, seasonal or exceptional."));
+        }
+
+        if (code is null)
+        {
+            return (null, null);
+        }
+
+        var enrollmentId = await db.Applications.Where(a => a.Code == code).Select(a => a.EnrollmentId).SingleOrDefaultAsync();
+        return enrollmentId is null
+            ? (null, Problems.Validation("registration", "No registration has that application code."))
+            : (enrollmentId, null);
     }
 
     /// <summary>

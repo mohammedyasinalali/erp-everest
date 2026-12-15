@@ -78,7 +78,7 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
     {
         var locations = await db.CashLocations.AsNoTracking().Where(l => l.ClosedOn == null).ToListAsync();
         var standings = await StandingsAsync(locations);
-        var spending = (await SpendingAsync())?.Monthly ?? [];
+        var spending = await BudgetLedger.MonthlySpendingAsync(db, clock.Today, (await SpendingAsync())?.Monthly ?? []);
         return locations
             .Select(l => l.Currency)
             .Concat(spending.Keys)
@@ -90,8 +90,10 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
                 var available = own.Sum(l => standings[l.Id].Balance);
                 var inTransit = own.Sum(l => standings[l.Id].Incoming);
                 var heldForOthers = locations.Where(l => l.Currency == currency && !l.CountsAsLiquidity).Sum(l => standings[l.Id].Balance);
-                var cover = new LiquidityCover(available, spending.TryGetValue(currency, out var monthly) ? monthly : null);
-                return new LiquidityLine(currency, available, inTransit, heldForOthers, cover.MonthlySpending, cover.Months, cover.Warning);
+                var found = spending.TryGetValue(currency, out var monthly);
+                var cover = new LiquidityCover(available, found ? monthly.Amount : null);
+                return new LiquidityLine(
+                    currency, available, inTransit, heldForOthers, cover.MonthlySpending, cover.Months, cover.Warning, found && monthly.FromBudgets);
             })
             .ToList();
     }
@@ -136,7 +138,8 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
         new(m.Id, m.Kind, m.Status, m.FromId, m.FromId is { } f ? names.GetValueOrDefault(f) : null, m.ToId,
             m.ToId is { } t ? names.GetValueOrDefault(t) : null, m.Amount, m.Currency, m.ToAmount, m.ToCurrency, m.UsdRate,
             m.UsdEquivalent, m.OperationOn, m.RecordedAt, users.GetValueOrDefault(m.RecordedById), m.Counterparty, m.ActualRecipient,
-            m.Description, m.EvidenceFileId, m.ExceptionReason, m.NeedsEvidence, m.DeclineReason, m.ReversalOfId, m.ReversedById);
+            m.Description, m.EvidenceFileId, m.ExceptionReason, m.NeedsEvidence, m.DeclineReason, m.ReversalOfId, m.ReversedById,
+            m.CostCentreId, m.SpendingClass, m.EnrollmentId);
 
     public async Task<List<CountRow>> CountRowsAsync(IQueryable<CashCount> query, int take = 60)
     {
