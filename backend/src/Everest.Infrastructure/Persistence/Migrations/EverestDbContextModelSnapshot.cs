@@ -451,6 +451,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("agent_id");
 
+                    b.Property<Guid?>("AgreementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agreement_id");
+
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -489,6 +493,19 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProgramId")
                         .HasColumnType("uuid")
                         .HasColumnName("program_id");
+
+                    b.Property<string>("RouteNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("route_note");
+
+                    b.Property<DateTimeOffset?>("RouteSetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("route_set_at");
+
+                    b.Property<Guid?>("RouteSetById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("route_set_by_id");
 
                     b.Property<string>("Stage")
                         .IsRequired()
@@ -553,6 +570,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_applications");
 
+                    b.HasIndex("AgreementId")
+                        .HasDatabaseName("ix_applications_agreement_id");
+
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("ix_applications_code");
@@ -563,6 +583,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProgramId")
                         .HasDatabaseName("ix_applications_program_id");
+
+                    b.HasIndex("RouteSetById")
+                        .HasDatabaseName("ix_applications_route_set_by_id");
 
                     b.HasIndex("UniversityId")
                         .HasDatabaseName("ix_applications_university_id");
@@ -1254,6 +1277,204 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_notifications_user_id_created_at");
 
                     b.ToTable("notifications", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.Agreement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<Guid?>("ActivatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activated_by_id");
+
+                    b.Property<string>("Base")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("base");
+
+                    b.Property<string>("Collection")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("collection");
+
+                    b.Property<string>("Conditions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("conditions");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Discounts")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("discounts");
+
+                    b.Property<string>("EffectiveBasis")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("effective_basis");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Exceptions")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("exceptions");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("rate");
+
+                    b.Property<string>("RateKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("rate_kind");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("UniversityIds")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("university_ids");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agreements");
+
+                    b.HasIndex("ActivatedById")
+                        .HasDatabaseName("ix_agreements_activated_by_id");
+
+                    b.HasIndex("PartnerId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_agreements_one_draft")
+                        .HasFilter("status = 'Draft'");
+
+                    b.HasIndex("PartnerId", "Status")
+                        .HasDatabaseName("ix_agreements_partner_id_status");
+
+                    b.HasIndex("PartnerId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agreements_partner_id_version");
+
+                    b.ToTable("agreements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_agreements_dates", "ends_on IS NULL OR ends_on >= effective_from - 1");
+
+                            t.HasCheckConstraint("ck_agreements_rate", "rate >= 0 AND (rate_kind <> 'Percent' OR rate <= 100)");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.Partner", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Contact")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("contact");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_partners");
+
+                    b.HasIndex("Name")
+                        .HasDatabaseName("ix_partners_name");
+
+                    b.HasIndex("UniversityId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_partners_university_id")
+                        .HasFilter("university_id IS NOT NULL");
+
+                    b.ToTable("partners", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_partners_university", "(kind = 'University') = (university_id IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Everest.Domain.Students.Commission", b =>
@@ -2561,6 +2782,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_applications_agents_agent_id");
 
+                    b.HasOne("Everest.Domain.Partners.Agreement", "Agreement")
+                        .WithMany()
+                        .HasForeignKey("AgreementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_applications_agreements_agreement_id");
+
                     b.HasOne("Everest.Domain.Students.Enrollment", "Enrollment")
                         .WithOne()
                         .HasForeignKey("Everest.Domain.Applications.StudentApplication", "EnrollmentId")
@@ -2573,6 +2800,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_applications_programs_program_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RouteSetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_applications_users_route_set_by_id");
 
                     b.HasOne("Everest.Domain.Students.Student", "Student")
                         .WithMany()
@@ -2587,6 +2820,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_applications_universities_university_id");
+
+                    b.Navigation("Agreement");
 
                     b.Navigation("Enrollment");
 
@@ -2731,6 +2966,35 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notifications_users_user_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.Agreement", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActivatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agreements_asp_net_users_activated_by_id");
+
+                    b.HasOne("Everest.Domain.Partners.Partner", "Partner")
+                        .WithMany("Agreements")
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_agreements_partners_partner_id");
+
+                    b.Navigation("Partner");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.Partner", b =>
+                {
+                    b.HasOne("Everest.Domain.Universities.University", "University")
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_partners_universities_university_id");
+
+                    b.Navigation("University");
                 });
 
             modelBuilder.Entity("Everest.Domain.Students.Commission", b =>
@@ -3024,6 +3288,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Everest.Domain.Imports.ImportBatch", b =>
                 {
                     b.Navigation("ReviewRows");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.Partner", b =>
+                {
+                    b.Navigation("Agreements");
                 });
 
             modelBuilder.Entity("Everest.Domain.Students.Enrollment", b =>

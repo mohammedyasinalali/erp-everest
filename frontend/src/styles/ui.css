@@ -899,6 +899,37 @@ dialog.modal footer {
   min-height: 0;
 }
 
+/* A group of choices with a title: fieldset + legend, the choices in a .checks list. */
+fieldset.field {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+fieldset.field > legend {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.field .checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.field .checks label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.field .checks input {
+  width: auto;
+  min-height: 0;
+}
+
 .danger-text {
   color: #b5400c;
 }

@@ -1,3 +1,4 @@
+using Everest.Domain.Partners;
 using Everest.Domain.Imports;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
@@ -30,6 +31,14 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
 
     public DbSet<ImportReviewRow> ImportReviewRows => Set<ImportReviewRow>();
+
+
+
+    public DbSet<Partner> Partners => Set<Partner>();
+
+
+
+    public DbSet<Agreement> Agreements => Set<Agreement>();
 
     public DbSet<University> Universities => Set<University>();
 

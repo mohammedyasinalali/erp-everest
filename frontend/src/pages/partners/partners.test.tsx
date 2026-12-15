@@ -1,0 +1,220 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ApplicationDetail } from '../../applications/types'
+import type { AgreementView, PartnerDetail, PartnerRow, RouteOption } from '../../partners/types'
+import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+const slow = { timeout: 5000 }
+
+type Call = { url: string; method: string; body: unknown }
+
+const active: AgreementView = {
+  id: 'v1',
+  version: 1,
+  status: 'Active',
+  effectiveFrom: '2027-01-01',
+  effectiveBasis: 'ApplicationDate',
+  endsOn: null,
+  currency: 'USD',
+  base: 'TuitionFee',
+  rateKind: 'Percent',
+  rate: 15,
+  discounts: [{ label: 'خصم مبكر', kind: 'Percent', value: 10 }],
+  conditions: ['PaymentProof', 'EnrollmentConfirmed'],
+  collection: 'Cash',
+  universities: [],
+  exceptions: 'كلية الطب',
+  notes: null,
+  activatedBy: 'محمد',
+  activatedAt: '2026-12-15T09:00:00Z',
+  applications: 3,
+}
+
+const draft: AgreementView = { ...active, id: 'v2', version: 2, status: 'Draft', effectiveFrom: '2027-09-01', activatedBy: null, activatedAt: null, applications: 0 }
+
+const partner: PartnerDetail = {
+  id: 'pa1',
+  name: 'Bahçeşehir University',
+  kind: 'University',
+  university: { id: 'u1', name: 'Bahçeşehir University' },
+  country: 'Turkey',
+  contact: null,
+  notes: null,
+  versions: [active],
+}
+
+const rows: PartnerRow[] = [
+  { id: 'pa1', name: 'Bahçeşehir University', kind: 'University', country: 'Turkey', activeVersion: 1, activeSince: '2027-01-01', hasDraft: false, universities: 1 },
+  { id: 'pa2', name: 'شركة النور', kind: 'Company', country: 'Turkey', activeVersion: null, activeSince: null, hasDraft: true, universities: 0 },
+]
+
+function body(init?: RequestInit) {
+  return init?.body ? JSON.parse(String(init.body)) : undefined
+}
+
+function partnerRoutes(calls: Call[], current: { detail: PartnerDetail }): Route[] {
+  return [
+    (url, method, init) => {
+      if (!url.includes('/api/partners') && !url.includes('/api/agreements')) return undefined
+      calls.push({ url, method, body: body(init) })
+      if (url.includes('/calculate?fee=10000')) return json({ commission: { amount: 1350, currency: 'USD' } })
+      if (url.endsWith('/api/partners') && method === 'GET') return json(rows)
+      if (url.endsWith('/api/partners') && method === 'POST') return json(partner, 201)
+      if (url.endsWith('/api/partners/pa1/agreements')) {
+        current.detail = { ...partner, versions: [draft, active] }
+        return json(current.detail, 201)
+      }
+      if (url.endsWith('/api/agreements/v2') && method === 'PUT') return json(current.detail)
+      if (url.endsWith('/api/agreements/v2/activate')) {
+        current.detail = { ...partner, versions: [{ ...draft, status: 'Active' }, { ...active, status: 'Ended', endsOn: '2027-08-31' }] }
+        return json(current.detail)
+      }
+      if (url.endsWith('/api/partners/pa1')) return json(current.detail)
+      return undefined
+    },
+    (url) => (url.endsWith('/api/universities') ? json([{ id: 'u1', name: 'Bahçeşehir University', country: 'Turkey', city: null, students: 0 }]) : undefined),
+  ]
+}
+
+const application: ApplicationDetail = {
+  application: {
+    id: 'p1',
+    code: 'EVER-000001',
+    student: { id: 's1', name: 'عمر الشامي' },
+    studentCode: 'STU-000001',
+    university: { id: 'u1', name: 'Bahçeşehir University' },
+    program: { id: 'g1', name: 'Computer Engineering' },
+    faculty: 'Engineering',
+    degree: 'Bachelor',
+    language: 'English',
+    intakeYear: 2027,
+    intakeTerm: 'Fall',
+    fee: { amount: 10000, currency: 'USD' },
+    stage: 'PaymentUnderReview',
+    stageChangedAt: '2026-12-10T09:00:00Z',
+    stageNote: null,
+    visaStatus: 'NotStarted',
+    offerExpiresOn: null,
+    agent: null,
+    createdAt: '2026-12-10T09:00:00Z',
+  },
+  history: [],
+  files: [],
+  enrollmentId: null,
+  visaNote: null,
+  cancelReason: null,
+  nextStages: [],
+  canEdit: false,
+  canCancel: false,
+  canProcess: false,
+  route: {
+    partnerId: 'pa2',
+    partnerName: 'شركة النور',
+    kind: 'Company',
+    agreementId: 'c1',
+    version: 1,
+    status: 'Active',
+    note: null,
+    setAt: '2026-12-11T09:00:00Z',
+    expectedCommission: { amount: 1000, currency: 'USD' },
+  },
+  canChooseRoute: true,
+}
+
+const options: RouteOption[] = [
+  { agreementId: 'c1', partnerId: 'pa2', partnerName: 'شركة النور', kind: 'Company', version: 1, expectedCommission: { amount: 1000, currency: 'USD' } },
+  { agreementId: 'v1', partnerId: 'pa1', partnerName: 'Bahçeşehir University', kind: 'University', version: 1, expectedCommission: { amount: 1350, currency: 'USD' } },
+]
+
+function applicationRoutes(calls: Call[]): Route[] {
+  return [
+    (url, method, init) => {
+      if (!url.includes('/api/applications/p1')) return undefined
+      calls.push({ url, method, body: body(init) })
+      if (url.endsWith('/routes')) return json(options)
+      if (url.endsWith('/route') && method === 'PUT') {
+        const chosen = options.find((o) => o.agreementId === body(init).agreementId)!
+        return json({ ...application, route: { ...application.route!, ...chosen, note: body(init).note } })
+      }
+      return json(application)
+    },
+  ]
+}
+
+describe('partners and agreements', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists partners with the version in force and adds a university', { timeout: 15000 }, async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: partnerRoutes(calls, { detail: partner }) })
+    await renderApp('/partners')
+    expect(await screen.findByText(/^الإصدار 1 منذ/, {}, slow)).toBeInTheDocument()
+    expect(screen.getByText('لا يوجد إصدار ساري')).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'أضف جهة' })))
+    const dialog = screen.getByRole('dialog')
+    await waitFor(() => expect(within(dialog).getAllByRole('option')).toHaveLength(2))
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: 'u1' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/api/partners'))).toBe(true))
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ kind: 'University', universityId: 'u1' })
+    expect(await screen.findByRole('heading', { name: 'Bahçeşehir University', level: 1 }, slow)).toBeInTheDocument()
+  })
+
+  it('shows the terms in force with a worked example, then writes a new version and puts it in force', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: partnerRoutes(calls, { detail: partner }) })
+    await renderApp('/partners/pa1')
+    const v1 = await screen.findByRole('region', { name: 'الإصدار 1' }, slow)
+    expect(within(v1).getByText('إثبات الدفع · التثبيت')).toBeInTheDocument()
+    expect(within(v1).getByText(/خصم مبكر/)).toBeInTheDocument()
+
+    await act(async () => fireEvent.change(within(v1).getByLabelText(/مثال/), { target: { value: '10000' } }))
+    expect(await within(v1).findByText(/عمولة إيفرست/, {}, slow)).toHaveTextContent('1,350')
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'إصدار جديد' })))
+    await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حفظ' })))
+    const v2 = await screen.findByRole('region', { name: 'الإصدار 2' }, slow)
+    expect(within(v2).getByText('مسودة')).toBeInTheDocument()
+
+    await act(async () => fireEvent.change(within(v2).getByLabelText('النسبة %'), { target: { value: '18' } }))
+    await act(async () => fireEvent.click(within(v2).getByRole('button', { name: 'اعتمد واجعلها سارية' })))
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/agreements/v2/activate'))).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ rate: 18, conditions: ['PaymentProof', 'EnrollmentConfirmed'] })
+    expect(await screen.findByText('منتهي', {}, slow)).toBeInTheDocument()
+  })
+
+  it('the CEO moves a paid application to another route only with a reason', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: applicationRoutes(calls) })
+    await renderApp('/applications/p1')
+    expect(await screen.findByText('شركة النور', {}, slow)).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'تعديل' })))
+    const dialog = screen.getByRole('dialog')
+    const university = await within(dialog).findByRole('radio', { name: /Bahçeşehir University/ }, slow)
+    await act(async () => fireEvent.click(university))
+    expect(within(dialog).getByText(/الطالب دفع: تغيير المسار/)).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('لازم تكتب سبب')
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('سبب الاستثناء'), { target: { value: 'طلب الجامعة' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ agreementId: 'v1', note: 'طلب الجامعة' }))
+  })
+
+  it('is in the menu only for whoever sees agreements', async () => {
+    mockApi({ signedIn: admin, routes: partnerRoutes([], { detail: partner }) })
+    const { unmount } = await renderApp('/')
+    expect(await screen.findByRole('link', { name: 'الجهات والاتفاقيات' }, slow)).toBeInTheDocument()
+    unmount()
+    vi.unstubAllGlobals()
+
+    mockApi({ signedIn: staff, routes: [] })
+    await renderApp('/')
+    await waitFor(() => expect(screen.getByRole('link', { name: 'الرئيسية' })).toBeInTheDocument(), slow)
+    expect(screen.queryByRole('link', { name: 'الجهات والاتفاقيات' })).not.toBeInTheDocument()
+  })
+})
