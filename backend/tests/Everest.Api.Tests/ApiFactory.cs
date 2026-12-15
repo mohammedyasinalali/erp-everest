@@ -56,6 +56,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Auth:RequireTwoFactor", RequireTwoFactor ? "true" : "false");
         builder.UseSetting("Company:Email", "info@everest.test");
         builder.UseSetting("Company:Phone", "+90 212 000 00 00");
+        // Tests run the daily report by hand: the scheduler would add notifications at random moments.
+        builder.UseSetting("Reports:Scheduler", "false");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider, FixedTimeProvider>();

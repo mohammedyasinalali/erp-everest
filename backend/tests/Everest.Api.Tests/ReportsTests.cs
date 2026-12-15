@@ -1,0 +1,216 @@
+using System.Net;
+using System.Net.Http.Json;
+using Everest.Api.Applications;
+using Everest.Api.Commissions;
+using Everest.Api.Notifications;
+using Everest.Api.Reports;
+using Everest.Api.Students;
+using Everest.Domain.Notifications;
+using Microsoft.Extensions.DependencyInjection;
+using static Everest.Api.Tests.PartnersTests;
+
+namespace Everest.Api.Tests;
+
+/// <summary>The management dashboard, the daily report and instant alerts (owner spec R12-01..03).</summary>
+[Collection(ApiCollection.Name)]
+public class ReportsTests(ApiFactory factory)
+{
+    private static readonly DateOnly Today = new(2026, 11, 16);
+
+    private static async Task<SeasonRow> SeasonAsync(HttpClient ceo, string name, string from, string to, int target) =>
+        await ReadAsync<SeasonRow>(await ceo.PostAsJsonAsync("/api/reports/seasons",
+            new { name, startsOn = from, endsOn = to, target }), HttpStatusCode.Created);
+
+    private static async Task<ManagementSummary> SummaryAsync(HttpClient client, string query) =>
+        await ReadAsync<ManagementSummary>(await client.GetAsync($"/api/reports/management?{query}"));
+
+    private static async Task<DetailsPage> DetailsAsync(HttpClient client, string metric, string query) =>
+        await ReadAsync<DetailsPage>(await client.GetAsync($"/api/reports/management/{metric}?{query}"));
+
+    private static decimal Of(List<Everest.Api.Common.MoneyDto> sums, string currency = "USD") =>
+        sums.Where(s => s.Currency.ToString() == currency).Sum(s => s.Amount);
+
+    /// <summary>An application routed through a 15% agreement, its commission confirmed and invoiced: ready to collect.</summary>
+    private async Task<string> CollectableAsync(HttpClient ceo, HttpClient finance)
+    {
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
+        var application = await ApplicationAsync(admissions, universityId);
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync(
+            $"/api/applications/{application.Application.Id}/route", new { agreementId = partner.Versions[0].Id }));
+        var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!.Items.Single();
+        var url = $"/api/commissions/{row.Id}";
+        await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
+        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/invoice", new { number = $"INV-{row.Id:N}"[..20] }));
+        return url;
+    }
+
+    [Fact]
+    public async Task People_and_registrations_are_counted_apart_and_a_past_season_shows_its_shortfall()
+    {
+        var ceo = await factory.AdminAsync();
+        var older = await SeasonAsync(ceo, "2014-2015", "2014-09-01", "2015-08-31", 10);
+        var season = await SeasonAsync(ceo, "2015-2016", "2015-09-01", "2016-08-31", 10);
+
+        // Seasons never overlap, and each name is used once.
+        Assert.Equal(HttpStatusCode.BadRequest, (await ceo.PostAsJsonAsync("/api/reports/seasons",
+            new { name = "x", startsOn = "2016-08-01", endsOn = "2016-12-31", target = 5 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ceo.PostAsJsonAsync("/api/reports/seasons",
+            new { name = "2015-2016", startsOn = "2013-01-01", endsOn = "2013-06-30", target = 5 })).StatusCode);
+
+        // One student registered at two universities: two registrations, one person.
+        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { fullName = "طالب الموسم القديم" }), HttpStatusCode.Created);
+        foreach (var on in new[] { "2016-01-10", "2016-02-01" })
+        {
+            var universityId = await ProgramsTests.UniversityAsync(ceo);
+            await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments",
+                new { universityId, enrolledOn = on, program = "Medicine", installments = Array.Empty<object>() }), HttpStatusCode.Created);
+        }
+
+        var q = $"period=season&season={season.Id}";
+        var summary = await SummaryAsync(ceo, q);
+        Assert.Equal((new DateOnly(2015, 9, 1), new DateOnly(2016, 8, 31)), (summary.From, summary.To));
+        Assert.Equal((2, 1), (summary.Counts.Registrations, summary.Counts.RegisteredPeople));
+        Assert.Equal(2, (await DetailsAsync(ceo, "registrations", q)).Count);
+        Assert.Equal(1, (await DetailsAsync(ceo, "people", q)).Count);
+
+        // The season is over: no daily rate, the shortfall on each measure.
+        var target = summary.Target!;
+        Assert.True(target.Ended);
+        Assert.Equal((null, 9), (target.People.RequiredDaily, target.People.Shortfall));
+        Assert.Equal((null, 8), (target.Registrations.RequiredDaily, target.Registrations.Shortfall));
+
+        // Nothing was recorded during the season before: not available, rather than a misleading zero.
+        var bySeason = summary.Comparisons.Single(c => c.Span == "Season");
+        Assert.Equal(("noData", new DateOnly(2014, 9, 1)), (bySeason.Unavailable, bySeason.PreviousFrom));
+        Assert.All(bySeason.Metrics, m => Assert.Null(m.Previous));
+        Assert.Equal("noPreviousSeason", (await SummaryAsync(ceo, $"period=season&season={older.Id}")).Comparisons.Single(c => c.Span == "Season").Unavailable);
+
+        // Liquidity waits for the finance module instead of guessing.
+        Assert.Equal((false, "finance"), (summary.Liquidity.Available, summary.Liquidity.Unavailable));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await ceo.GetAsync("/api/reports/management?period=custom&from=2026-02-01&to=2026-01-01")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ceo.GetAsync("/api/reports/management/salaries?period=day")).StatusCode);
+    }
+
+    [Fact]
+    public void A_change_has_no_rate_when_the_earlier_figure_is_zero()
+    {
+        Assert.Equal(20m, ManagementFigures.Change("x", 120, 100).Percent);
+        var fromZero = ManagementFigures.Change("x", 5, 0);
+        Assert.Equal((5, (decimal?)null), (fromZero.Difference!.Value, fromZero.Percent));
+    }
+
+    [Fact]
+    public async Task Each_figure_opens_rows_that_add_up_to_it_and_the_target_pace_follows_the_season()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var season = await SeasonAsync(ceo, "2026-2027", "2026-09-01", "2027-08-31", 4000);
+        var q = $"period=season&season={season.Id}";
+        var before = await SummaryAsync(ceo, q);
+
+        var url = await CollectableAsync(ceo, finance);
+        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 800 }));
+        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Scholarships", amount = 300 }));
+
+        var after = await SummaryAsync(ceo, q);
+        decimal Cash(ManagementSummary s) => s.Collections.Where(c => c.Currency.ToString() == "USD").Sum(c => c.Cash);
+        decimal Total(ManagementSummary s) => s.Collections.Where(c => c.Currency.ToString() == "USD").Sum(c => c.Total);
+        Assert.Equal(800m, Cash(after) - Cash(before));
+        Assert.Equal(1100m, Total(after) - Total(before));
+        Assert.Equal(before.Counts.Applications + 1, after.Counts.Applications);
+
+        // Every card's list adds up to the card under the same filters.
+        Assert.Equal(Total(after), Of((await DetailsAsync(ceo, "collections", q)).Sums));
+        Assert.Equal(after.Counts.Applications, (await DetailsAsync(ceo, "applications", q)).Count);
+        Assert.Equal(after.Counts.Applicants, (await DetailsAsync(ceo, "applicants", q)).Count);
+        var receivables = await DetailsAsync(ceo, "receivables", q);
+        Assert.Equal(Of(after.Receivables.Confirmed) + Of(after.Receivables.Expected), Of(receivables.Sums));
+        Assert.Equal(after.Profit.Where(p => p.Currency.ToString() == "USD").Sum(p => p.Profit), Of((await DetailsAsync(ceo, "profit", q)).Sums));
+        Assert.Equal(after.Commitments.Where(c => c.Amount.Currency.ToString() == "USD").Sum(c => c.Amount.Amount),
+            Of((await DetailsAsync(ceo, "commitments", q)).Sums));
+
+        // The target's pace: what's left, divided over the days left, rounded up, for each measure.
+        var t = after.Target!;
+        var daysLeft = new DateOnly(2027, 8, 31).DayNumber - Today.DayNumber;
+        Assert.Equal((4000, daysLeft, false), (t.Target, t.DaysLeft, t.Ended));
+        Assert.Equal((4000 - t.People.Achieved + daysLeft - 1) / daysLeft, t.People.RequiredDaily);
+        Assert.Equal((4000 - t.Registrations.Achieved + daysLeft - 1) / daysLeft, t.Registrations.RequiredDaily);
+        Assert.Equal(["Day", "Month", "Year", "Season"], after.Comparisons.Select(c => c.Span));
+        Assert.Equal(new DateOnly(2026, 11, 15), after.Comparisons[0].PreviousFrom);
+        Assert.Equal((new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 16)), (after.Comparisons[1].PreviousFrom, after.Comparisons[1].PreviousTo));
+    }
+
+    [Fact]
+    public async Task The_daily_report_is_made_once_delivered_once_and_holds_no_personal_details()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var staff = await factory.NewUserAsync("Staff", position: "SalesConsultant");
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/reports/management")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await deputy.PostAsJsonAsync("/api/reports/daily", new { })).StatusCode);
+
+        // The scheduler wakes up every minute past the hour: still one report for the day.
+        var scheduler = factory.Services.GetRequiredService<DailyReportScheduler>();
+        Assert.True(await scheduler.RunDueAsync());
+        Assert.False(await scheduler.RunDueAsync());
+        var byHand = await ReadAsync<DailyReportRow>(await ceo.PostAsJsonAsync("/api/reports/daily", new { }));
+        Assert.Equal(("Scheduled", 1), (byHand.Trigger, byHand.DeliveryAttempts));
+        Assert.NotNull(byHand.DeliveredAt);
+
+        var list = (await deputy.GetFromJsonAsync<List<DailyReportRow>>("/api/reports/daily", Json))!;
+        Assert.Single(list, r => r.Date == Today);
+
+        // Delivered once: asking again sends nothing more.
+        Assert.Equal("alreadyDelivered", await CodeAsync(await ceo.PostAsJsonAsync("/api/reports/daily/2026-11-16/deliver", new { })));
+        var bell = (await deputy.GetFromJsonAsync<NotificationsResponse>("/api/notifications", Json))!;
+        Assert.Single(bell.Items, n => n.Type == NotificationType.DailyReportReady && n.Data["date"] == "2026-11-16");
+
+        var report = await deputy.GetAsync("/api/reports/daily/2026-11-16");
+        var text = await report.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        Assert.Contains("\"counts\"", text);
+        Assert.DoesNotContain("passport", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("salary", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Large_amounts_and_sensitive_changes_alert_the_management_at_once()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+
+        // Only the CEO sets what counts as large; every change is a new version.
+        Assert.Equal(HttpStatusCode.Forbidden, (await deputy.PutAsJsonAsync("/api/reports/alert-policy", new { largeAmounts = new { USD = 1 } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ceo.PutAsJsonAsync("/api/reports/alert-policy", new { largeAmounts = new { USD = -5 } })).StatusCode);
+        var policy = await ReadAsync<AlertPolicyView>(await ceo.PutAsJsonAsync("/api/reports/alert-policy", new { largeAmounts = new { USD = 1000 } }));
+        Assert.Equal(1000m, policy.LargeAmounts[Everest.Domain.Common.Currency.USD]);
+
+        var before = (await deputy.GetFromJsonAsync<List<AlertRow>>("/api/reports/alerts", Json))!;
+        var url = await CollectableAsync(ceo, finance);
+        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 200 }));
+        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 1200 }));
+
+        var raised = (await deputy.GetFromJsonAsync<List<AlertRow>>("/api/reports/alerts", Json))!
+            .Where(a => before.All(b => b.Id != a.Id)).ToList();
+        var large = Assert.Single(raised, a => a.Kind == "LargeCollection");
+        Assert.Equal(("1200", "USD", policy.Version), (large.Data["amount"], large.Data["currency"], large.PolicyVersion));
+        // An agreement coming into force always alerts, whatever the amount.
+        Assert.Contains(raised, a => a.Kind == "AgreementActivated" && a.PolicyVersion == null);
+
+        // The management hears of it at once; whoever made the change isn't told about their own step.
+        var bell = (await deputy.GetFromJsonAsync<NotificationsResponse>("/api/notifications", Json))!;
+        Assert.Contains(bell.Items, n => n.Type == NotificationType.Alert && n.Data["kind"] == "LargeCollection" && n.Data["amount"] == "1200");
+        var own = (await ceo.GetFromJsonAsync<NotificationsResponse>("/api/notifications", Json))!;
+        Assert.DoesNotContain(own.Items, n => n.Type == NotificationType.Alert && n.Data["kind"] == "AgreementActivated"
+                                              && raised.Any(a => a.Kind == "AgreementActivated" && a.Link == n.Link));
+
+        // Back to no size thresholds, so other tests' payments don't raise alerts.
+        var cleared = await ReadAsync<AlertPolicyView>(await ceo.PutAsJsonAsync("/api/reports/alert-policy", new { largeAmounts = new { } }));
+        Assert.Equal(policy.Version + 1, cleared.Version);
+    }
+}

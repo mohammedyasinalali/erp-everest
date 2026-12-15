@@ -77,7 +77,7 @@ public sealed class AuditInterceptor(IAuditActorAccessor actors, TimeProvider cl
     }
 
     private static bool Skip(EntityEntry entry) =>
-        entry.Entity is AuditEntry or Notification or IdentityUserToken<Guid>
+        entry.Entity is AuditEntry or Notification or Everest.Domain.Reports.Alert or IdentityUserToken<Guid>
         || entry.Metadata.FindPrimaryKey() is null;
 
     /// <summary>Added: the new values. Deleted: the old ones. Changed: [before, after] per changed field.</summary>

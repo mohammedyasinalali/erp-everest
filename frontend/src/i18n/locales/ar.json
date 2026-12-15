@@ -35,7 +35,8 @@
     "applications": "الطلبات",
     "imports": "استيراد البيانات",
     "partners": "الجهات والاتفاقيات",
-    "commissions": "عمولات إيفرست"
+    "commissions": "عمولات إيفرست",
+    "dashboard": "لوحة الإدارة"
   },
   "common": {
     "soon": "قريباً",
@@ -880,7 +881,8 @@
       "ApplicationStageChanged": "طلب {{student}} ({{code}}) صار «{{stage}}»",
       "ApplicationChanged": "انعدّل طلب {{student}} ({{code}}) قبل التسجيل",
       "AgentTransferRequested": "طلب نقل حساب {{agent}} من {{from}} لـ {{to}}",
-      "AgentTransferReviewed": "نقل حساب {{agent}} لـ {{to}}: {{transferStatus}}"
+      "AgentTransferReviewed": "نقل حساب {{agent}} لـ {{to}}: {{transferStatus}}",
+      "DailyReportReady": "تقرير يوم {{date}} جاهز"
     }
   },
   "settings": {
@@ -1944,6 +1946,170 @@
       "program": "اختار البرنامج.",
       "floor": "الحد الأدنى لازم يكون أكبر من صفر وما يتجاوز القسط.",
       "invalid": "في شي غلط بالمعلومات."
+    }
+  },
+  "reports": {
+    "title": "لوحة الإدارة",
+    "updated": "آخر تحديث: {{at}}",
+    "seasonLabel": "الموسم {{name}}",
+    "needSeason": "ما في موسم لسا. ضيف موسم بتاريخ بدايته ونهايته وهدفه، أو اختار فترة تانية.",
+    "badPeriod": "الفترة مو صحيحة. تأكد إن آخر يوم بعد أول يوم.",
+    "unavailable": "غير متاح",
+    "liquidityWhy": "بتحتاج وحدة المالية: النقد المتاح والمصروف الشهري المعتمد.",
+    "commitmentsNote": "مستحقة للوكلاء {{due}} · مطلوب صرفها {{requested}}",
+    "receivablesNote": "ذمم مؤكدة على الجهات. متوقعة لسا ما تأكدت: {{expected}}",
+    "noApprovals": "ما في شي بيستنى موافقة.",
+    "cashNote": "منها نقدي {{cash}}",
+    "profitNote": "عمولة الجهة بعد الخسائر، ناقص حصة الوكيل والكاش باك.",
+    "sections": {
+      "now": "السيولة والالتزامات والموافقات",
+      "period": "من {{from}} لـ {{to}}"
+    },
+    "cards": {
+      "liquidity": "السيولة",
+      "commitments": "التزامات للوكلاء",
+      "receivables": "ذمم الجهات",
+      "approvals": "بانتظار الموافقة",
+      "collections": "التحصيل",
+      "profit": "الربح التجاري"
+    },
+    "approvals": {
+      "CommissionsToReview": "{{count}} عمولات جهات بتستنى المراجعة",
+      "CommissionsToReview_one": "عمولة جهة وحدة بتستنى المراجعة",
+      "ClaimsOpen": "{{count}} مطالبات مفتوحة",
+      "ClaimsOpen_one": "مطالبة وحدة مفتوحة",
+      "SharesToApprove": "{{count}} حصص وكلاء بتستنى اعتماد المحاسبة",
+      "SharesToApprove_one": "حصة وكيل وحدة بتستنى اعتماد المحاسبة",
+      "PayoutsRequested": "{{count}} دفعات للوكلاء بتستنى موافقتك",
+      "PayoutsRequested_one": "دفعة وحدة لوكيل بتستنى موافقتك",
+      "OffersPending": "{{count}} عروض أسعار بتستنى الموافقة",
+      "OffersPending_one": "عرض سعر واحد بيستنى الموافقة",
+      "LeaveRequests": "{{count}} طلبات إجازة بتستنى",
+      "LeaveRequests_one": "طلب إجازة واحد بيستنى",
+      "ReceiptsToReview": "{{count}} ديكونتات بتستنى مراجعة",
+      "ReceiptsToReview_one": "ديكونت واحد بيستنى مراجعة",
+      "TransfersPending": "{{count}} طلبات نقل وكلاء بتستنى",
+      "TransfersPending_one": "طلب نقل وكيل واحد بيستنى"
+    },
+    "metrics": {
+      "applications": "الطلبات",
+      "applicants": "الأشخاص المتقدمين",
+      "registrations": "التسجيلات",
+      "people": "الأشخاص المسجلين",
+      "collections": "التحصيل",
+      "profit": "الربح التجاري",
+      "receivables": "ذمم الجهات",
+      "commitments": "التزامات للوكلاء",
+      "shares": "حصص بتستنى الاعتماد",
+      "payouts": "دفعات بتستنى الموافقة"
+    },
+    "target": {
+      "title": "هدف {{target}} · {{season}}",
+      "ended": "الموسم خلص.",
+      "daysLeft": "ضايل {{count}} يوم · اليوم {{day}} من {{length}}",
+      "daysLeft_one": "ضايل يوم واحد · اليوم {{day}} من {{length}}",
+      "undecided": "لسا ما انحسم إذا الهدف أشخاص أو تسجيلات، فالمقياسين معروضين جنب بعض.",
+      "reached": "وصلنا للهدف",
+      "shortfall": "نقص {{count}} عن الهدف",
+      "perDay": "المطلوب {{count}} باليوم · ضايل {{remaining}}"
+    },
+    "compare": {
+      "title": "المقارنة بنفس الفترة المنقضية",
+      "span": "الفترة",
+      "spans": {
+        "Day": "اليوم مقابل امبارح",
+        "Month": "الشهر",
+        "Year": "السنة",
+        "Season": "الموسم"
+      },
+      "against": "مقابل {{range}}",
+      "change": "كانت {{previous}} · {{percent}}",
+      "difference": "كانت {{previous}} · فرق {{difference}}",
+      "unavailable": {
+        "noData": "غير متاح: ما في بيانات مسجلة بهديك الفترة",
+        "noPreviousSeason": "غير متاح: ما في موسم قبله",
+        "notStarted": "الموسم لسا ما بلّش"
+      }
+    },
+    "filters": {
+      "season": "الموسم",
+      "period": "الفترة",
+      "from": "من",
+      "to": "لـ"
+    },
+    "periods": {
+      "day": "اليوم",
+      "month": "هالشهر",
+      "year": "هالسنة",
+      "season": "الموسم لهلأ",
+      "custom": "فترة محددة"
+    },
+    "seasons": {
+      "title": "المواسم",
+      "subtitle": "تاريخ البداية والنهاية والهدف. بتقدر تعدّلهن لحد ما ينحسموا.",
+      "add": "ضيف موسم",
+      "save": "حفظ الموسم",
+      "name": "الاسم",
+      "startsOn": "أول يوم",
+      "endsOn": "آخر يوم",
+      "target": "الهدف",
+      "targetOf": "الهدف {{target}}",
+      "overlap": "المواسم ما لازم تتداخل.",
+      "nameTaken": "في موسم تاني بنفس الاسم.",
+      "invalid": "تأكد من الاسم والتواريخ، والهدف أكبر من صفر."
+    },
+    "details": {
+      "now": "الوضع هلأ",
+      "range": "من {{from}} لـ {{to}}",
+      "count": "{{count}} سطر",
+      "count_one": "سطر واحد",
+      "total": "المجموع",
+      "none": "ما في شي بهالفترة.",
+      "more": "معروض أول {{shown}} من {{count}}."
+    },
+    "daily": {
+      "title": "التقارير اليومية",
+      "subtitle": "تقرير واحد كل يوم بينعمل لحالو الساعة 7 بتوقيت إسطنبول، وبيوصل للمدير والنائب داخل النظام.",
+      "make": "اعمل تقرير اليوم",
+      "whatsapp": "واتساب لسا مو مفعّل: بيتفعّل بعد ما ينحسم الوقت (صبح أو مسا) وتتفعّل القناة.",
+      "none": "ما في تقارير لسا.",
+      "date": "اليوم",
+      "made": "انعمل",
+      "delivery": "الإرسال",
+      "trigger": {
+        "Scheduled": "تلقائي",
+        "Manual": "يدوي"
+      },
+      "delivered": "وصل",
+      "failed": "ما وصل ({{count}} محاولات)",
+      "failed_one": "ما وصل (محاولة وحدة)",
+      "retry": "أعد المحاولة",
+      "of": "تقرير {{date}}",
+      "frozen": "الأرقام متل ما كانت لما انعمل التقرير."
+    },
+    "alerts": {
+      "title": "التنبيهات",
+      "subtitle": "المبالغ الكبيرة والتغييرات الحساسة، لحظة ما بتصير.",
+      "thresholds": "شو يعني مبلغ كبير",
+      "noThresholds": "ما في حد محدد لسا.",
+      "version": "النسخة {{version}} · حددها {{by}}",
+      "always": "التغييرات الحساسة بتنبّه دايماً: شطب خسارة، عمولة غير الاتفاقية، اتفاقية بلّشت تسري، تغيير منصب، تغيير جواز.",
+      "recent": "آخر التنبيهات",
+      "none": "ما في تنبيهات لسا.",
+      "invalid": "المبلغ لازم يكون أكبر من صفر.",
+      "largeIn": "مبلغ كبير بالـ {{currency}}",
+      "save": "حفظ الحدود",
+      "saved": "انحفظت كنسخة جديدة.",
+      "kinds": {
+        "LargeCollection": "تحصيل كبير: {{money}} ({{collectionKind}}) · {{student}}",
+        "LargePayout": "دفعة كبيرة للوكيل {{agent}}: {{money}}",
+        "LargeCashback": "كاش باك كبير انوافق عليه: {{money}} · {{name}}",
+        "LossApproved": "انشطبت خسارة {{money}} · {{student}}",
+        "CommissionOverridden": "عمولة غير الاتفاقية: {{money}} · {{student}} · {{reason}}",
+        "AgreementActivated": "اتفاقية {{partner}} (النسخة {{version}}) بلّشت تسري",
+        "PositionChanged": "منصب {{user}} تغيّر من {{fromPosition}} لـ {{toPosition}}",
+        "PassportChanged": "جواز {{student}} تغيّر"
+      }
     }
   }
 }

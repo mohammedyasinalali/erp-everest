@@ -40,6 +40,8 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'leads.manage'
   | 'leads.all'
   | 'offers.approve'
+  | 'reports.view'
+  | 'reports.manage'
 
 export interface CurrentUser {
   id: string

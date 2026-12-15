@@ -1,0 +1,174 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import StatBox from '../../components/StatBox'
+import { formatDate, formatMoneyList, type Money } from '../../lib/format'
+import type { Comparison, ManagementSummary, Metric, Pace } from '../../reports/types'
+
+/**
+ * The management figures (R12-01, R12-02), in the spec's order: liquidity, commitments and approvals first, then
+ * collections, profit, registrations and the target. With `query`, every figure opens the rows behind it; a saved
+ * daily report shows the figures as they were, without links.
+ */
+export default function ManagementView({ summary, query }: { summary: ManagementSummary; query: string | null }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const money = (list: Money[]) => formatMoneyList(list, lang)
+  const open = (metric: Metric, children: ReactNode) =>
+    query === null ? children : <Link to={`/management/${metric}?${query}`}>{children}</Link>
+
+  const due = summary.commitments.filter((c) => c.status === 'Due').map((c) => c.amount)
+  const requested = summary.commitments.filter((c) => c.status === 'PayoutRequested').map((c) => c.amount)
+  const collected = summary.collections.map((c) => ({ amount: c.total, currency: c.currency }))
+  const cash = summary.collections.map((c) => ({ amount: c.cash, currency: c.currency }))
+  const profit = summary.profit.map((p) => ({ amount: p.profit, currency: p.currency }))
+  const waiting = summary.approvals.filter((a) => a.count > 0)
+
+  return (
+    <>
+      <section className="card" aria-labelledby="mgmt-now">
+        <h2 id="mgmt-now">{t('reports.sections.now')}</h2>
+        <div className="boxes">
+          <StatBox
+            label={t('reports.cards.liquidity')}
+            value={summary.liquidity.available ? '' : t('reports.unavailable')}
+            note={<small className="muted">{t('reports.liquidityWhy')}</small>}
+          />
+          <StatBox
+            label={t('reports.cards.commitments')}
+            value={open('commitments', money([...due, ...requested]))}
+            note={
+              <small className="muted">
+                {t('reports.commitmentsNote', { due: money(due), requested: money(requested) })}
+              </small>
+            }
+          />
+          <StatBox
+            label={t('reports.cards.receivables')}
+            value={open('receivables', money(summary.receivables.confirmed))}
+            note={<small className="muted">{t('reports.receivablesNote', { expected: money(summary.receivables.expected) })}</small>}
+          />
+        </div>
+        <h3>{t('reports.cards.approvals')}</h3>
+        {waiting.length === 0 ? (
+          <p className="muted">{t('reports.noApprovals')}</p>
+        ) : (
+          <ul className="approvals" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
+            {waiting.map((a) => (
+              <li key={a.kind}>
+                {query === null ? (
+                  t(`reports.approvals.${a.kind}`, { count: a.count })
+                ) : (
+                  <Link to={a.link}>{t(`reports.approvals.${a.kind}`, { count: a.count })}</Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="mgmt-period">
+        <h2 id="mgmt-period">
+          {t('reports.sections.period', { from: formatDate(summary.from, lang, { withYear: true }), to: formatDate(summary.to, lang, { withYear: true }) })}
+        </h2>
+        <div className="boxes">
+          <StatBox
+            label={t('reports.cards.collections')}
+            value={open('collections', money(collected))}
+            note={<small className="muted">{t('reports.cashNote', { cash: money(cash) })}</small>}
+          />
+          <StatBox
+            label={t('reports.cards.profit')}
+            value={open('profit', money(profit))}
+            note={<small className="muted">{t('reports.profitNote')}</small>}
+          />
+          <StatBox label={t('reports.metrics.applications')} value={open('applications', summary.counts.applications)} />
+          <StatBox label={t('reports.metrics.applicants')} value={open('applicants', summary.counts.applicants)} />
+          <StatBox label={t('reports.metrics.registrations')} value={open('registrations', summary.counts.registrations)} />
+          <StatBox label={t('reports.metrics.people')} value={open('people', summary.counts.registeredPeople)} />
+        </div>
+      </section>
+
+      {summary.target && summary.season && (
+        <section className="card" aria-labelledby="mgmt-target">
+          <h2 id="mgmt-target">{t('reports.target.title', { target: summary.target.target, season: summary.season.name })}</h2>
+          <p className="muted">
+            {summary.target.ended
+              ? t('reports.target.ended')
+              : t('reports.target.daysLeft', { count: summary.target.daysLeft, day: summary.season.day, length: summary.season.length })}
+          </p>
+          <div className="boxes">
+            <PaceBox label={t('reports.metrics.people')} pace={summary.target.people} />
+            <PaceBox label={t('reports.metrics.registrations')} pace={summary.target.registrations} />
+          </div>
+          <p className="muted">{t('reports.target.undecided')}</p>
+        </section>
+      )}
+
+      <section className="card" aria-labelledby="mgmt-compare">
+        <h2 id="mgmt-compare">{t('reports.compare.title')}</h2>
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>{t('reports.compare.span')}</th>
+                {(['applications', 'applicants', 'registrations', 'people'] as const).map((m) => (
+                  <th key={m}>{t(`reports.metrics.${m}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {summary.comparisons.map((c) => (
+                <ComparisonRow key={c.span} comparison={c} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function PaceBox({ label, pace }: { label: string; pace: Pace }) {
+  const { t } = useTranslation()
+  const note = pace.reached
+    ? t('reports.target.reached')
+    : pace.requiredDaily === null
+      ? t('reports.target.shortfall', { count: pace.shortfall })
+      : t('reports.target.perDay', { count: pace.requiredDaily, remaining: pace.remaining })
+  return <StatBox label={label} value={pace.achieved} note={<small className="muted">{note}</small>} alert={!pace.reached && pace.requiredDaily === null} />
+}
+
+function ComparisonRow({ comparison: c }: { comparison: Comparison }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const range = (from: string, to: string) =>
+    from === to ? formatDate(from, lang, { withYear: true }) : `${formatDate(from, lang)} – ${formatDate(to, lang, { withYear: true })}`
+  return (
+    <tr>
+      <td>
+        {t(`reports.compare.spans.${c.span}`)}
+        <div>
+          <small className="muted">
+            {range(c.from, c.to)}
+            {c.previousFrom && c.previousTo && ` · ${t('reports.compare.against', { range: range(c.previousFrom, c.previousTo) })}`}
+          </small>
+        </div>
+      </td>
+      {c.metrics.map((m) => (
+        <td key={m.metric}>
+          <strong>{m.current}</strong>
+          <div>
+            <small className="muted">
+              {c.unavailable
+                ? t(`reports.compare.unavailable.${c.unavailable}`)
+                : m.percent !== null
+                  ? t('reports.compare.change', { previous: m.previous, percent: `${m.percent > 0 ? '+' : ''}${m.percent}%` })
+                  : t('reports.compare.difference', { previous: m.previous, difference: `${(m.difference ?? 0) > 0 ? '+' : ''}${m.difference}` })}
+            </small>
+          </div>
+        </td>
+      ))}
+    </tr>
+  )
+}

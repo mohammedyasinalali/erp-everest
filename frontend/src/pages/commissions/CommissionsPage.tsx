@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import QueryState from '../../components/QueryState'
 import { useCommissions, type CommissionFilter } from '../../commissions/api'
@@ -38,7 +38,14 @@ function Summary({ totals }: { totals: CommissionTotal[] }) {
 export default function CommissionsPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const [filter, setFilter] = useState<CommissionFilter>({ status: 'open', search: '', page: 1 })
+  // The management dashboard links straight to a status (e.g. ?status=Met).
+  const [params] = useSearchParams()
+  const linked = params.get('status') as CommissionStatus | null
+  const [filter, setFilter] = useState<CommissionFilter>({
+    status: linked && commissionStatuses.includes(linked) ? linked : 'open',
+    search: '',
+    page: 1,
+  })
   const query = useCommissions(filter)
 
   return (

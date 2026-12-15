@@ -30,7 +30,8 @@
     "applications": "Başvurular",
     "imports": "Veri aktarımı",
     "partners": "Kurumlar ve anlaşmalar",
-    "commissions": "Everest komisyonları"
+    "commissions": "Everest komisyonları",
+    "dashboard": "Yönetim paneli"
   },
   "common": {
     "soon": "Yakında",
@@ -811,7 +812,8 @@
       "ApplicationStageChanged": "{{student}} başvurusu ({{code}}) artık “{{stage}}”",
       "ApplicationChanged": "{{student}} başvurusu ({{code}}) kayıttan önce değiştirildi",
       "AgentTransferRequested": "{{agent}} hesabının {{from}} → {{to}} devri istendi",
-      "AgentTransferReviewed": "{{agent}} hesabının {{to}} devri: {{transferStatus}}"
+      "AgentTransferReviewed": "{{agent}} hesabının {{to}} devri: {{transferStatus}}",
+      "DailyReportReady": "{{date}} raporu hazır"
     }
   },
   "settings": {
@@ -1860,6 +1862,170 @@
       "program": "Programı seçin.",
       "floor": "Alt sınır sıfırdan büyük olmalı ve ücreti aşmamalı.",
       "invalid": "Bilgilerde bir sorun var."
+    }
+  },
+  "reports": {
+    "title": "Yönetim paneli",
+    "updated": "Son güncelleme: {{at}}",
+    "seasonLabel": "Sezon {{name}}",
+    "needSeason": "Henüz sezon yok. Başlangıç, bitiş ve hedefiyle bir sezon ekleyin ya da başka bir dönem seçin.",
+    "badPeriod": "Dönem geçerli değil. Son günün ilk günden sonra olduğundan emin olun.",
+    "unavailable": "Mevcut değil",
+    "liquidityWhy": "Finans modülü gerekli: kullanılabilir nakit ve onaylı aylık gider.",
+    "commitmentsNote": "Acentelere borç {{due}} · ödeme talebi {{requested}}",
+    "receivablesNote": "Kurumlardan onaylı alacak. Henüz onaylanmamış beklenen: {{expected}}",
+    "noApprovals": "Onay bekleyen bir şey yok.",
+    "cashNote": "Nakit {{cash}}",
+    "profitNote": "Kayıplar sonrası kurum komisyonu, eksi acente payı ve nakit iade.",
+    "sections": {
+      "now": "Likidite, yükümlülükler ve onaylar",
+      "period": "{{from}} – {{to}}"
+    },
+    "cards": {
+      "liquidity": "Likidite",
+      "commitments": "Acentelere borç",
+      "receivables": "Kurumlardan alacak",
+      "approvals": "Onay bekleyenler",
+      "collections": "Tahsilat",
+      "profit": "Ticari kâr"
+    },
+    "approvals": {
+      "CommissionsToReview": "İncelenecek {{count}} kurum komisyonu",
+      "CommissionsToReview_one": "İncelenecek 1 kurum komisyonu",
+      "ClaimsOpen": "{{count}} açık talep",
+      "ClaimsOpen_one": "1 açık talep",
+      "SharesToApprove": "Muhasebe onayı bekleyen {{count}} acente payı",
+      "SharesToApprove_one": "Muhasebe onayı bekleyen 1 acente payı",
+      "PayoutsRequested": "Onayınızı bekleyen {{count}} acente ödemesi",
+      "PayoutsRequested_one": "Onayınızı bekleyen 1 acente ödemesi",
+      "OffersPending": "Onaylanacak {{count}} fiyat teklifi",
+      "OffersPending_one": "Onaylanacak 1 fiyat teklifi",
+      "LeaveRequests": "Bekleyen {{count}} izin talebi",
+      "LeaveRequests_one": "Bekleyen 1 izin talebi",
+      "ReceiptsToReview": "İncelenecek {{count}} dekont",
+      "ReceiptsToReview_one": "İncelenecek 1 dekont",
+      "TransfersPending": "Bekleyen {{count}} acente devri",
+      "TransfersPending_one": "Bekleyen 1 acente devri"
+    },
+    "metrics": {
+      "applications": "Başvurular",
+      "applicants": "Başvuran kişiler",
+      "registrations": "Kayıtlar",
+      "people": "Kayıtlı kişiler",
+      "collections": "Tahsilat",
+      "profit": "Ticari kâr",
+      "receivables": "Kurumlardan alacak",
+      "commitments": "Acentelere borç",
+      "shares": "Onay bekleyen paylar",
+      "payouts": "Onay bekleyen ödemeler"
+    },
+    "target": {
+      "title": "Hedef {{target}} · {{season}}",
+      "ended": "Sezon bitti.",
+      "daysLeft": "{{count}} gün kaldı · {{length}} günün {{day}}. günü",
+      "daysLeft_one": "1 gün kaldı · {{length}} günün {{day}}. günü",
+      "undecided": "Hedefin kişi mi kayıt mı sayacağı henüz kararlaştırılmadı; ikisi de gösteriliyor.",
+      "reached": "Hedefe ulaşıldı",
+      "shortfall": "Hedefin {{count}} altında",
+      "perDay": "Günde {{count}} gerekli · {{remaining}} kaldı"
+    },
+    "compare": {
+      "title": "Geçen aynı dönemle karşılaştırma",
+      "span": "Dönem",
+      "spans": {
+        "Day": "Bugün – dün",
+        "Month": "Ay",
+        "Year": "Yıl",
+        "Season": "Sezon"
+      },
+      "against": "karşısında {{range}}",
+      "change": "önceki {{previous}} · {{percent}}",
+      "difference": "önceki {{previous}} · fark {{difference}}",
+      "unavailable": {
+        "noData": "Mevcut değil: o dönemde kayıt yok",
+        "noPreviousSeason": "Mevcut değil: önceki sezon yok",
+        "notStarted": "Sezon henüz başlamadı"
+      }
+    },
+    "filters": {
+      "season": "Sezon",
+      "period": "Dönem",
+      "from": "Başlangıç",
+      "to": "Bitiş"
+    },
+    "periods": {
+      "day": "Bugün",
+      "month": "Bu ay",
+      "year": "Bu yıl",
+      "season": "Sezon başından beri",
+      "custom": "Özel tarihler"
+    },
+    "seasons": {
+      "title": "Sezonlar",
+      "subtitle": "Başlangıç, bitiş ve hedef. Kesinleşene kadar düzenlenebilir.",
+      "add": "Sezon ekle",
+      "save": "Sezonu kaydet",
+      "name": "Ad",
+      "startsOn": "İlk gün",
+      "endsOn": "Son gün",
+      "target": "Hedef",
+      "targetOf": "hedef {{target}}",
+      "overlap": "Sezonlar çakışamaz.",
+      "nameTaken": "Bu adda başka bir sezon var.",
+      "invalid": "Adı ve tarihleri kontrol edin; hedef sıfırdan büyük olmalı."
+    },
+    "details": {
+      "now": "Şu anki durum",
+      "range": "{{from}} – {{to}}",
+      "count": "{{count}} satır",
+      "count_one": "1 satır",
+      "total": "Toplam",
+      "none": "Bu dönemde bir şey yok.",
+      "more": "{{count}} satırın ilk {{shown}} tanesi gösteriliyor."
+    },
+    "daily": {
+      "title": "Günlük raporlar",
+      "subtitle": "Her gün bir rapor; İstanbul saatiyle 07:00'de hazırlanır ve sistem içinde CEO ile yardımcısına ulaşır.",
+      "make": "Bugünün raporunu hazırla",
+      "whatsapp": "WhatsApp henüz açık değil: saat (sabah mı akşam mı) kararlaştırılıp kanal açılınca gelecek.",
+      "none": "Henüz rapor yok.",
+      "date": "Gün",
+      "made": "Hazırlandı",
+      "delivery": "Gönderim",
+      "trigger": {
+        "Scheduled": "otomatik",
+        "Manual": "elle"
+      },
+      "delivered": "Ulaştı",
+      "failed": "Ulaşmadı ({{count}} deneme)",
+      "failed_one": "Ulaşmadı (1 deneme)",
+      "retry": "Tekrar dene",
+      "of": "{{date}} raporu",
+      "frozen": "Rakamlar raporun hazırlandığı andaki gibidir."
+    },
+    "alerts": {
+      "title": "Uyarılar",
+      "subtitle": "Büyük tutarlar ve hassas değişiklikler, anında.",
+      "thresholds": "Büyük tutar nedir",
+      "noThresholds": "Henüz sınır belirlenmedi.",
+      "version": "Sürüm {{version}} · belirleyen {{by}}",
+      "always": "Hassas değişiklikler her zaman uyarır: silinen kayıp, anlaşmadan farklı komisyon, yürürlüğe giren anlaşma, pozisyon değişikliği, pasaport değişikliği.",
+      "recent": "Son uyarılar",
+      "none": "Henüz uyarı yok.",
+      "invalid": "Her tutar sıfırdan büyük olmalı.",
+      "largeIn": "{{currency}} cinsinden büyük tutar",
+      "save": "Sınırları kaydet",
+      "saved": "Yeni sürüm olarak kaydedildi.",
+      "kinds": {
+        "LargeCollection": "Büyük tahsilat: {{money}} ({{collectionKind}}) · {{student}}",
+        "LargePayout": "{{agent}} acentesine büyük ödeme: {{money}}",
+        "LargeCashback": "Büyük nakit iade onaylandı: {{money}} · {{name}}",
+        "LossApproved": "{{money}} kayıp silindi · {{student}}",
+        "CommissionOverridden": "Anlaşmadan farklı komisyon: {{money}} · {{student}} · {{reason}}",
+        "AgreementActivated": "{{partner}} anlaşması (sürüm {{version}}) yürürlüğe girdi",
+        "PositionChanged": "{{user}} pozisyonu {{fromPosition}} → {{toPosition}} olarak değişti",
+        "PassportChanged": "{{student}} pasaportu değişti"
+      }
     }
   }
 }

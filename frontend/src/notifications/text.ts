@@ -33,7 +33,9 @@ export function messageText(t: TFunction, kind: string, data: Record<string, str
 }
 
 function sentence(t: TFunction, kind: string, data: Record<string, string>, lang: string): string {
-  return t(`notifications.types.${kind}`, {
+  // An alert's wording depends on what it is about (R12-03).
+  const key = kind === 'Alert' ? `reports.alerts.kinds.${data.kind}` : `notifications.types.${kind}`
+  return t(key, {
     ...data,
     money: money(data, lang),
     total: totals(data.total, lang),
@@ -42,6 +44,9 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
     date: data.date ? formatDate(data.date, lang, { withYear: true }) : '',
     leaveType: data.type ? t(`leave.types.${data.type}`) : '',
     stage: data.stage ? t(`applications.stages.${data.stage}`) : '',
+    collectionKind: data.collectionKind ? t(`partners.collections.${data.collectionKind}`) : '',
+    fromPosition: data.from && kind === 'Alert' ? t(`positions.${data.from}`, { defaultValue: data.from }) : '',
+    toPosition: data.to && kind === 'Alert' ? t(`positions.${data.to}`, { defaultValue: data.to }) : '',
     transferStatus: data.status ? t(`agents.owner.statuses.${data.status}`) : '',
     count: data.count !== undefined ? Number(data.count) : data.days !== undefined ? Number(data.days) : undefined,
     days: data.days !== undefined ? Number(data.days) : undefined,
@@ -73,6 +78,8 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   ApplicationChanged: { icon: 'alert', tone: 'warn' },
   AgentTransferRequested: { icon: 'alert', tone: 'warn' },
   AgentTransferReviewed: { icon: 'check', tone: 'ok' },
+  Alert: { icon: 'alert', tone: 'warn' },
+  DailyReportReady: { icon: 'file', tone: 'info' },
 }
 
 export function iconFor(kind: string) {

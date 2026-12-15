@@ -80,6 +80,14 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    public DbSet<Everest.Domain.Reports.Season> Seasons => Set<Everest.Domain.Reports.Season>();
+
+    public DbSet<Everest.Domain.Reports.DailyReport> DailyReports => Set<Everest.Domain.Reports.DailyReport>();
+
+    public DbSet<Everest.Domain.Reports.Alert> Alerts => Set<Everest.Domain.Reports.Alert>();
+
+    public DbSet<Everest.Domain.Reports.AlertPolicy> AlertPolicies => Set<Everest.Domain.Reports.AlertPolicy>();
+
     public DbSet<WorkWeek> WorkWeeks => Set<WorkWeek>();
 
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();

@@ -19,10 +19,12 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<IAuditActorAccessor, SystemActorAccessor>();
         services.AddScoped<AuditInterceptor>();
+        services.AddScoped<Reports.AlertInterceptor>();
         services.AddDbContext<EverestDbContext>((provider, options) => options
             .UseNpgsql(connectionString)
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(provider.GetRequiredService<AuditInterceptor>()));
+            // Alerts first: the alerts and notifications they add aren't audit lines of their own.
+            .AddInterceptors(provider.GetRequiredService<Reports.AlertInterceptor>(), provider.GetRequiredService<AuditInterceptor>()));
 
         var storageRoot = configuration["Storage:Root"] ?? Path.Combine(AppContext.BaseDirectory, "App_Data", "files");
         services.AddSingleton<IFileStorage>(new LocalFileStorage(storageRoot));

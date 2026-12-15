@@ -1,0 +1,221 @@
+import type { Currency, Money } from '../lib/format'
+
+export type Period = 'day' | 'month' | 'year' | 'season' | 'custom'
+
+export const periods: Period[] = ['day', 'month', 'year', 'season', 'custom']
+
+export type Metric =
+  | 'applications'
+  | 'applicants'
+  | 'registrations'
+  | 'people'
+  | 'collections'
+  | 'profit'
+  | 'receivables'
+  | 'commitments'
+  | 'shares'
+  | 'payouts'
+
+export const metrics: Metric[] = [
+  'applications',
+  'applicants',
+  'registrations',
+  'people',
+  'collections',
+  'profit',
+  'receivables',
+  'commitments',
+  'shares',
+  'payouts',
+]
+
+export interface PeriodFilter {
+  period?: Period
+  season?: string
+  from?: string
+  to?: string
+}
+
+export interface SeasonRow {
+  id: string
+  name: string
+  startsOn: string
+  endsOn: string
+  target: number
+}
+
+export interface SeasonView extends SeasonRow {
+  day: number
+  length: number
+  daysLeft: number
+}
+
+export interface CommitmentLine {
+  status: 'Due' | 'PayoutRequested'
+  amount: Money
+  count: number
+}
+
+export type ApprovalKind =
+  | 'CommissionsToReview'
+  | 'ClaimsOpen'
+  | 'SharesToApprove'
+  | 'PayoutsRequested'
+  | 'OffersPending'
+  | 'LeaveRequests'
+  | 'ReceiptsToReview'
+  | 'TransfersPending'
+
+export interface ApprovalItem {
+  kind: ApprovalKind
+  count: number
+  link: string
+}
+
+export interface CollectionLine {
+  currency: Currency
+  cash: number
+  restrictedBalance: number
+  scholarships: number
+  total: number
+}
+
+export interface ProfitLine {
+  currency: Currency
+  partner: number
+  confirmed: number
+  agentShares: number
+  cashback: number
+  profit: number
+}
+
+export interface Counts {
+  applications: number
+  applicants: number
+  registrations: number
+  registeredPeople: number
+}
+
+export interface Pace {
+  achieved: number
+  remaining: number
+  requiredDaily: number | null
+  shortfall: number
+  reached: boolean
+}
+
+export interface TargetView {
+  target: number
+  daysLeft: number
+  ended: boolean
+  people: Pace
+  registrations: Pace
+}
+
+export type ComparedMetric = 'applications' | 'applicants' | 'registrations' | 'people'
+
+export interface MetricChange {
+  metric: ComparedMetric
+  current: number
+  previous: number | null
+  difference: number | null
+  percent: number | null
+}
+
+export interface Comparison {
+  span: 'Day' | 'Month' | 'Year' | 'Season'
+  from: string
+  to: string
+  previousFrom: string | null
+  previousTo: string | null
+  unavailable: 'noData' | 'noPreviousSeason' | 'notStarted' | null
+  metrics: MetricChange[]
+}
+
+export interface ManagementSummary {
+  generatedAt: string
+  today: string
+  period: Period
+  from: string
+  to: string
+  season: SeasonView | null
+  seasons: SeasonRow[]
+  dataSince: string | null
+  liquidity: { available: boolean; unavailable: string | null }
+  commitments: CommitmentLine[]
+  approvals: ApprovalItem[]
+  receivables: { confirmed: Money[]; expected: Money[] }
+  collections: CollectionLine[]
+  profit: ProfitLine[]
+  counts: Counts
+  target: TargetView | null
+  comparisons: Comparison[]
+}
+
+export interface DetailRow {
+  title: string
+  subtitle: string | null
+  date: string | null
+  amount: Money | null
+  link: string
+}
+
+export interface DetailsPage {
+  metric: Metric
+  from: string
+  to: string
+  count: number
+  sums: Money[]
+  rows: DetailRow[]
+}
+
+export interface DailyReportRow {
+  id: string
+  date: string
+  trigger: 'Scheduled' | 'Manual'
+  generatedAt: string
+  deliveredAt: string | null
+  deliveryAttempts: number
+  deliveryError: string | null
+}
+
+export interface DailyReportView {
+  report: DailyReportRow
+  content: ManagementSummary
+}
+
+export interface AlertRow {
+  id: string
+  kind: string
+  data: Record<string, string>
+  link: string | null
+  at: string
+  by: string | null
+  policyVersion: number | null
+}
+
+export interface AlertPolicy {
+  version: number
+  largeAmounts: Partial<Record<Currency, number>>
+  setBy: string | null
+  setAt: string | null
+}
+
+export interface SaveSeason {
+  name: string
+  startsOn: string
+  endsOn: string
+  target: number
+}
+
+/** Query string for a filter, leaving out what isn't set. */
+export function filterQuery(f: PeriodFilter): string {
+  const params = new URLSearchParams()
+  if (f.period) params.set('period', f.period)
+  if (f.season) params.set('season', f.season)
+  if (f.period === 'custom') {
+    if (f.from) params.set('from', f.from)
+    if (f.to) params.set('to', f.to)
+  }
+  return params.toString()
+}

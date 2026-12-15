@@ -1,0 +1,121 @@
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
+import QueryState from '../../components/QueryState'
+import { ApiError } from '../../lib/api'
+import { useManagement } from '../../reports/api'
+import { filterQuery, periods, type Period, type PeriodFilter } from '../../reports/types'
+import ManagementView from './ManagementView'
+import SeasonsDialog from './SeasonsDialog'
+
+function formatDateTime(iso: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+}
+
+/** Ali's dashboard (R12-01, R12-02): the season, the period and its filters, then the figures. */
+export default function ManagementPage() {
+  const { t, i18n } = useTranslation()
+  const { state } = useAuth()
+  const manages = can(state.user, 'reports.manage')
+  const [params, setParams] = useSearchParams()
+  const [seasons, setSeasons] = useState(false)
+  const filter: PeriodFilter = {
+    period: (params.get('period') as Period | null) ?? undefined,
+    season: params.get('season') ?? undefined,
+    from: params.get('from') ?? undefined,
+    to: params.get('to') ?? undefined,
+  }
+  const query = useManagement(filter)
+  const set = (change: Partial<PeriodFilter>) => {
+    const next = { ...filter, ...change }
+    setParams(new URLSearchParams(filterQuery(next)), { replace: true })
+  }
+  const data = query.data
+  const period = data?.period ?? filter.period ?? 'month'
+  const noSeason = query.error instanceof ApiError && query.error.errors.season
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{t('reports.title')}</h1>
+          {data && (
+            <p>
+              {t('reports.updated', { at: formatDateTime(data.generatedAt, i18n.language) })}
+              {data.season && ` · ${t('reports.seasonLabel', { name: data.season.name })}`}
+            </p>
+          )}
+        </div>
+        <div className="actions">
+          <Link className="btn" to="/reports">
+            {t('reports.daily.title')}
+          </Link>
+          <Link className="btn" to="/reports/alerts">
+            {t('reports.alerts.title')}
+          </Link>
+          {manages && (
+            <button type="button" className="btn" onClick={() => setSeasons(true)}>
+              {t('reports.seasons.title')}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <section className="card">
+        <div className="toolbar">
+          <label className="field">
+            <span>{t('reports.filters.season')}</span>
+            <select value={data?.season?.id ?? filter.season ?? ''} onChange={(e) => set({ season: e.target.value || undefined })}>
+              {!data?.season && <option value="">—</option>}
+              {(data?.seasons ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('reports.filters.period')}</span>
+            <select value={period} onChange={(e) => set({ period: e.target.value as Period })}>
+              {periods.map((p) => (
+                <option key={p} value={p}>
+                  {t(`reports.periods.${p}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {period === 'custom' && (
+            <>
+              <label className="field">
+                <span>{t('reports.filters.from')}</span>
+                <input type="date" value={filter.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} />
+              </label>
+              <label className="field">
+                <span>{t('reports.filters.to')}</span>
+                <input type="date" value={filter.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
+              </label>
+            </>
+          )}
+        </div>
+        {noSeason && (
+          <p className="notice" role="alert">
+            {t('reports.needSeason')}
+          </p>
+        )}
+        {query.error instanceof ApiError && !noSeason && query.error.status === 400 && (
+          <p className="notice" role="alert">
+            {t('reports.badPeriod')}
+          </p>
+        )}
+      </section>
+
+      {!(query.error instanceof ApiError && query.error.status === 400) && (
+        <QueryState query={query}>{(summary) => <ManagementView summary={summary} query={filterQuery({ ...filter, period: summary.period, season: summary.season?.id })} />}</QueryState>
+      )}
+
+      <SeasonsDialog open={seasons} seasons={data?.seasons ?? []} onClose={() => setSeasons(false)} />
+    </>
+  )
+}

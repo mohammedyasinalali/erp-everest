@@ -1,0 +1,436 @@
+using Everest.Api.Common;
+using Everest.Domain.Agents;
+using Everest.Domain.Applications;
+using Everest.Domain.Common;
+using Everest.Domain.Employees;
+using Everest.Domain.Partners;
+using Everest.Domain.Reports;
+using Everest.Domain.Sales;
+using Everest.Domain.Students;
+using Everest.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Everest.Api.Reports;
+
+/// <summary>Which days the dashboard covers: a named period, or custom dates.</summary>
+public record PeriodQuery(string? Period, Guid? Season, DateOnly? From, DateOnly? To);
+
+/// <summary>Thrown for a period the dashboard can't show (bad dates, unknown season or metric).</summary>
+public sealed class PeriodException(string field, string message) : Exception(message)
+{
+    public string Field { get; } = field;
+}
+
+/// <summary>
+/// The management figures (R12-01, R12-02). Each card and its details list come from the same rows, so a list
+/// always adds up to its card under the same filters.
+/// </summary>
+public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock)
+{
+    public static readonly string[] Periods = ["day", "month", "year", "season", "custom"];
+
+    public static readonly string[] Metrics =
+        ["applications", "applicants", "registrations", "people", "collections", "profit", "receivables", "commitments", "shares", "payouts"];
+
+    private const int MaxDays = 800;
+
+    private const int MaxRows = 500;
+
+    private static readonly CommissionStatus[] Committed = [CommissionStatus.Due, CommissionStatus.PayoutRequested];
+
+    private record Range(DateOnly From, DateOnly To);
+
+    private record Window(string Period, DateOnly From, DateOnly To, Season? Season, List<Season> Seasons);
+
+    // ── The dashboard ────────────────────────────────────────────────────────
+
+    public async Task<ManagementSummary> SummaryAsync(PeriodQuery query)
+    {
+        var today = clock.Today;
+        var w = await WindowAsync(query, today);
+        var range = new Range(w.From, w.To);
+        var dataSince = await DataSinceAsync();
+
+        var commitments = (await CommissionRowsAsync(Committed))
+            .GroupBy(r => (r.Status, r.Currency))
+            .OrderBy(g => g.Key.Status).ThenBy(g => g.Key.Currency)
+            .Select(g => new CommitmentLine(g.Key.Status.ToString(), new MoneyDto(g.Sum(r => r.Amount), g.Key.Currency), g.Count()))
+            .ToList();
+
+        var receivables = await ReceivableRowsAsync();
+        var collections = (await CollectionRowsAsync(range))
+            .GroupBy(c => c.Currency)
+            .OrderBy(g => g.Key)
+            .Select(g => new CollectionLine(
+                g.Key,
+                g.Where(c => c.Kind == CollectionType.Cash).Sum(c => c.Amount),
+                g.Where(c => c.Kind == CollectionType.RestrictedBalance).Sum(c => c.Amount),
+                g.Where(c => c.Kind == CollectionType.Scholarships).Sum(c => c.Amount),
+                g.Sum(c => c.Amount)))
+            .ToList();
+        var profit = (await ProfitRowsAsync(range))
+            .GroupBy(p => p.Currency)
+            .OrderBy(g => g.Key)
+            .Select(g => new ProfitLine(
+                g.Key, g.Sum(p => p.Partner), g.Sum(p => p.Confirmed), g.Sum(p => p.Agent), g.Sum(p => p.Cashback), g.Sum(p => p.Profit)))
+            .ToList();
+
+        TargetView? target = null;
+        SeasonView? season = null;
+        if (w.Season is { } s)
+        {
+            var asOf = today < s.EndsOn ? today : s.EndsOn;
+            season = new SeasonView(s.Id, s.Name, s.StartsOn, s.EndsOn, s.Target, s.DaysElapsed(today), s.DaysElapsed(s.EndsOn), s.DaysLeft(today));
+            var achieved = asOf < s.StartsOn ? new CountsView(0, 0, 0, 0) : await CountsAsync(new Range(s.StartsOn, asOf));
+            var daysLeft = s.DaysLeft(today);
+            target = new TargetView(s.Target, daysLeft, daysLeft == 0,
+                Pace(new TargetPace(s.Target, achieved.RegisteredPeople, daysLeft)),
+                Pace(new TargetPace(s.Target, achieved.Registrations, daysLeft)));
+        }
+
+        return new ManagementSummary(
+            clock.Now,
+            today,
+            w.Period,
+            w.From,
+            w.To,
+            season,
+            w.Seasons.OrderByDescending(x => x.StartsOn).Select(x => new SeasonRow(x.Id, x.Name, x.StartsOn, x.EndsOn, x.Target)).ToList(),
+            dataSince,
+            new LiquidityView(false, "finance"),
+            commitments,
+            await ApprovalsAsync(),
+            new ReceivablesView(
+                Sum(receivables.Where(r => r.Confirmed).Select(r => (r.Currency, r.Amount))),
+                Sum(receivables.Where(r => !r.Confirmed).Select(r => (r.Currency, r.Amount)))),
+            collections,
+            profit,
+            await CountsAsync(range),
+            target,
+            await ComparisonsAsync(today, w, dataSince));
+    }
+
+    private static PaceView Pace(TargetPace p) => new(p.Achieved, p.Remaining, p.RequiredDaily, p.Shortfall, p.Reached);
+
+    // ── Details behind a card ────────────────────────────────────────────────
+
+    public async Task<DetailsPage> DetailsAsync(string metric, PeriodQuery query)
+    {
+        if (!Metrics.Contains(metric))
+        {
+            throw new PeriodException("metric", "Unknown figure.");
+        }
+
+        var w = await WindowAsync(query, clock.Today);
+        var range = new Range(w.From, w.To);
+        List<(DetailRow Row, Currency? Currency, decimal Amount)> rows = metric switch
+        {
+            "applications" => (await ApplicationRowsAsync(range))
+                .Select(a => (new DetailRow(a.Code, $"{a.Student} · {a.University}", a.On, null, $"/applications/{a.Id}"), (Currency?)null, 0m)).ToList(),
+            "applicants" => (await ApplicationRowsAsync(range)).GroupBy(a => a.StudentId)
+                .Select(g => (new DetailRow(g.First().Student, string.Join(" · ", g.Select(a => a.Code)), g.Min(a => a.On), null, $"/students/{g.Key}"), (Currency?)null, 0m)).ToList(),
+            "registrations" => (await RegistrationRowsAsync(range))
+                .Select(r => (new DetailRow(r.Student, r.University, r.On, null, $"/students/{r.StudentId}"), (Currency?)null, 0m)).ToList(),
+            "people" => (await RegistrationRowsAsync(range)).GroupBy(r => r.StudentId)
+                .Select(g => (new DetailRow(g.First().Student, string.Join(" · ", g.Select(r => r.University)), g.Min(r => r.On), null, $"/students/{g.Key}"), (Currency?)null, 0m)).ToList(),
+            "collections" => (await CollectionRowsAsync(range))
+                .Select(c => (new DetailRow(c.Student, c.Code, c.On, new MoneyDto(c.Amount, c.Currency), $"/commissions/{c.CommissionId}"), (Currency?)c.Currency, c.Amount)).ToList(),
+            "profit" => (await ProfitRowsAsync(range))
+                .Select(p => (new DetailRow(p.Student, p.University, p.On, new MoneyDto(p.Profit, p.Currency), $"/students/{p.StudentId}"), (Currency?)p.Currency, p.Profit)).ToList(),
+            "receivables" => (await ReceivableRowsAsync())
+                .Select(r => (new DetailRow(r.Student, r.Code, null, new MoneyDto(r.Amount, r.Currency), $"/commissions/{r.Id}"), (Currency?)r.Currency, r.Amount)).ToList(),
+            "commitments" => Commission(await CommissionRowsAsync(Committed)),
+            "shares" => Commission(await CommissionRowsAsync([CommissionStatus.Entered])),
+            _ => Commission(await CommissionRowsAsync([CommissionStatus.PayoutRequested])),
+        };
+
+        return new DetailsPage(
+            metric, w.From, w.To, rows.Count,
+            Sum(rows.Where(r => r.Currency is not null).Select(r => (r.Currency!.Value, r.Amount))),
+            rows.Take(MaxRows).Select(r => r.Row).ToList());
+    }
+
+    private static List<(DetailRow, Currency?, decimal)> Commission(List<CommissionRow> rows) =>
+        rows.Select(c => (new DetailRow(c.Agent, c.Student, null, new MoneyDto(c.Amount, c.Currency), $"/agents/{c.AgentId}"), (Currency?)c.Currency, c.Amount)).ToList();
+
+    private static List<MoneyDto> Sum(IEnumerable<(Currency Currency, decimal Amount)> amounts) =>
+        amounts.GroupBy(a => a.Currency).OrderBy(g => g.Key).Select(g => new MoneyDto(g.Sum(a => a.Amount), g.Key)).ToList();
+
+    // ── The period ───────────────────────────────────────────────────────────
+
+    private async Task<Window> WindowAsync(PeriodQuery q, DateOnly today)
+    {
+        var seasons = await db.Seasons.AsNoTracking().OrderBy(s => s.StartsOn).ToListAsync();
+        Season? season;
+        if (q.Season is { } id)
+        {
+            season = seasons.SingleOrDefault(s => s.Id == id) ?? throw new PeriodException("season", "Unknown season.");
+        }
+        else
+        {
+            season = seasons.FirstOrDefault(s => s.StartsOn <= today && s.EndsOn >= today)
+                     ?? seasons.LastOrDefault(s => s.StartsOn <= today)
+                     ?? seasons.FirstOrDefault();
+        }
+
+        var period = q.Period ?? (season is null ? "month" : "season");
+        if (!Periods.Contains(period))
+        {
+            throw new PeriodException("period", "Unknown period.");
+        }
+
+        (DateOnly from, DateOnly to) = period switch
+        {
+            "day" => (today, today),
+            "month" => (new DateOnly(today.Year, today.Month, 1), today),
+            "year" => (new DateOnly(today.Year, 1, 1), today),
+            "season" when season is null => throw new PeriodException("season", "Set up a season first."),
+            "season" => (season.StartsOn, today < season.EndsOn ? today : season.EndsOn),
+            _ => (q.From ?? throw new PeriodException("from", "Pick the first day."), q.To ?? throw new PeriodException("to", "Pick the last day.")),
+        };
+        if (to < from)
+        {
+            throw new PeriodException("to", "The last day comes after the first.");
+        }
+
+        if (to.DayNumber - from.DayNumber > MaxDays)
+        {
+            throw new PeriodException("to", "Pick a shorter period.");
+        }
+
+        return new Window(period, from, to, season, seasons);
+    }
+
+    /// <summary>The first day anything was recorded: comparing with days before it says "not available", not zero.</summary>
+    private async Task<DateOnly?> DataSinceAsync()
+    {
+        var firstApplication = await Submissions.MinAsync(c => (DateTimeOffset?)c.At);
+        var firstEnrollment = await db.Enrollments.MinAsync(e => (DateOnly?)e.EnrolledOn);
+        DateOnly? fromApplication = firstApplication is { } at ? clock.DayOf(at) : null;
+        return (fromApplication, firstEnrollment) switch
+        {
+            (null, null) => null,
+            ({ } a, null) => a,
+            (null, { } e) => e,
+            ({ } a, { } e) => a < e ? a : e,
+        };
+    }
+
+    // ── Comparisons (R12-02) ─────────────────────────────────────────────────
+
+    private async Task<List<ComparisonView>> ComparisonsAsync(DateOnly today, Window w, DateOnly? dataSince)
+    {
+        var spans = new List<(string Span, Range Current, Range? Previous, string? Why)>
+        {
+            ("Day", new Range(today, today), new Range(today.AddDays(-1), today.AddDays(-1)), null),
+        };
+
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var lastMonth = monthStart.AddMonths(-1);
+        spans.Add(("Month", new Range(monthStart, today),
+            new Range(lastMonth, lastMonth.AddDays(Math.Min(today.Day, DateTime.DaysInMonth(lastMonth.Year, lastMonth.Month)) - 1)), null));
+
+        var yearStart = new DateOnly(today.Year, 1, 1);
+        var sameDayLastYear = today.Month == 2 && today.Day == 29 ? new DateOnly(today.Year - 1, 2, 28) : today.AddYears(-1);
+        spans.Add(("Year", new Range(yearStart, today), new Range(yearStart.AddYears(-1), sameDayLastYear), null));
+
+        if (w.Season is { } s)
+        {
+            var elapsed = s.DaysElapsed(today);
+            var current = new Range(s.StartsOn, s.StartsOn.AddDays(Math.Max(elapsed, 1) - 1));
+            var previous = w.Seasons.LastOrDefault(x => x.StartsOn < s.StartsOn);
+            if (elapsed == 0)
+            {
+                spans.Add(("Season", current, null, "notStarted"));
+            }
+            else if (previous is null)
+            {
+                spans.Add(("Season", current, null, "noPreviousSeason"));
+            }
+            else
+            {
+                var days = Math.Min(elapsed, previous.DaysElapsed(previous.EndsOn));
+                spans.Add(("Season", current, new Range(previous.StartsOn, previous.StartsOn.AddDays(days - 1)), null));
+            }
+        }
+
+        var result = new List<ComparisonView>();
+        foreach (var (span, current, previous, why) in spans)
+        {
+            var now = why == "notStarted" ? new CountsView(0, 0, 0, 0) : await CountsAsync(current);
+            var reason = why ?? (previous is null || dataSince is null || previous.From < dataSince ? "noData" : null);
+            var before = reason is null ? await CountsAsync(previous!) : null;
+            result.Add(new ComparisonView(span, current.From, current.To, previous?.From, previous?.To, reason,
+            [
+                Change("applications", now.Applications, before?.Applications),
+                Change("applicants", now.Applicants, before?.Applicants),
+                Change("registrations", now.Registrations, before?.Registrations),
+                Change("people", now.RegisteredPeople, before?.RegisteredPeople),
+            ]));
+        }
+
+        return result;
+    }
+
+    /// <summary>The spec's comparison rule: the change over the earlier figure; no rate when that is zero.</summary>
+    public static MetricChange Change(string metric, int current, int? previous) =>
+        previous is not { } p
+            ? new MetricChange(metric, current, null, null, null)
+            : new MetricChange(metric, current, p, current - p, p > 0 ? Math.Round((current - p) * 100m / p, 1) : null);
+
+    // ── Counts ───────────────────────────────────────────────────────────────
+
+    /// <summary>When each application was submitted: its first stage, on the business clock.</summary>
+    private IQueryable<ApplicationStageChange> Submissions => db.ApplicationStageChanges.AsNoTracking().Where(c => c.From == null);
+
+    private IQueryable<StudentApplication> ApplicationsIn(Range r)
+    {
+        var from = clock.StartOf(r.From);
+        var to = clock.StartOf(r.To.AddDays(1));
+        var submitted = Submissions.Where(c => c.At >= from && c.At < to).Select(c => c.ApplicationId);
+        return db.Applications.AsNoTracking().Where(a => submitted.Contains(a.Id));
+    }
+
+    private IQueryable<Enrollment> RegistrationsIn(Range r) =>
+        db.Enrollments.AsNoTracking().Where(e => e.EnrolledOn >= r.From && e.EnrolledOn <= r.To);
+
+    private async Task<CountsView> CountsAsync(Range r) => new(
+        await ApplicationsIn(r).CountAsync(),
+        await ApplicationsIn(r).Select(a => a.StudentId).Distinct().CountAsync(),
+        await RegistrationsIn(r).CountAsync(),
+        await RegistrationsIn(r).Select(e => e.StudentId).Distinct().CountAsync());
+
+    private record ApplicationRow(Guid Id, string Code, Guid StudentId, string Student, string University, DateOnly On);
+
+    private async Task<List<ApplicationRow>> ApplicationRowsAsync(Range r) =>
+        (await (from a in ApplicationsIn(r)
+                join c in Submissions on a.Id equals c.ApplicationId
+                orderby c.At
+                select new { a.Id, a.Code, a.StudentId, Student = a.Student.FullName, University = a.University.Name, c.At })
+            .ToListAsync())
+        .Select(a => new ApplicationRow(a.Id, a.Code, a.StudentId, a.Student, a.University, clock.DayOf(a.At)))
+        .ToList();
+
+    private record RegistrationRow(Guid StudentId, string Student, string University, DateOnly On);
+
+    private Task<List<RegistrationRow>> RegistrationRowsAsync(Range r) =>
+        RegistrationsIn(r)
+            .OrderBy(e => e.EnrolledOn)
+            .Select(e => new RegistrationRow(e.StudentId, e.Student.FullName, e.University.Name, e.EnrolledOn))
+            .ToListAsync();
+
+    // ── Money ────────────────────────────────────────────────────────────────
+
+    private record CollectionRow(Guid CommissionId, string Code, string Student, Currency Currency, CollectionType Kind, decimal Amount, DateOnly On);
+
+    private Task<List<CollectionRow>> CollectionRowsAsync(Range r) =>
+        (from c in db.Set<CommissionCollection>().AsNoTracking()
+         join pc in db.PartnerCommissions on c.CommissionId equals pc.Id
+         where c.ReceivedOn >= r.From && c.ReceivedOn <= r.To
+         orderby c.ReceivedOn
+         select new CollectionRow(pc.Id, pc.Application.Code, pc.Application.Student.FullName, pc.Currency, c.Kind, c.Amount, c.ReceivedOn))
+        .ToListAsync();
+
+    private record ReceivableRow(Guid Id, string Code, string Student, Currency Currency, decimal Amount, bool Confirmed);
+
+    /// <summary>What partners still owe on open commissions (positive only), split by whether it was confirmed.</summary>
+    private async Task<List<ReceivableRow>> ReceivableRowsAsync()
+    {
+        var rows = await db.PartnerCommissions.AsNoTracking()
+            .Where(pc => pc.Status != PartnerCommissionStatus.Closed && pc.Status != PartnerCommissionStatus.Collected)
+            .Select(pc => new
+            {
+                pc.Id,
+                pc.Application.Code,
+                Student = pc.Application.Student.FullName,
+                pc.Currency,
+                Entitlement = pc.ConfirmedAmount ?? (pc.Gross - pc.Tax + pc.Bonus),
+                Collected = db.Set<CommissionCollection>().Where(c => c.CommissionId == pc.Id).Sum(c => (decimal?)c.Amount) ?? 0,
+                Losses = db.CommissionClaims.Where(c => c.CommissionId == pc.Id).Sum(c => c.ApprovedLoss) ?? 0,
+                Confirmed = pc.ConfirmedAmount != null,
+            })
+            .ToListAsync();
+        return rows
+            .Select(r => new ReceivableRow(r.Id, r.Code, r.Student, r.Currency, r.Entitlement - r.Collected - r.Losses, r.Confirmed))
+            .Where(r => r.Amount > 0)
+            .OrderBy(r => r.Code)
+            .ToList();
+    }
+
+    private record CommissionRow(Guid AgentId, string Agent, string Student, CommissionStatus Status, Currency Currency, decimal Amount);
+
+    private Task<List<CommissionRow>> CommissionRowsAsync(CommissionStatus[] statuses) =>
+        db.Commissions.AsNoTracking()
+            .Where(c => statuses.Contains(c.Status))
+            .OrderBy(c => c.Agent.FullName)
+            .Select(c => new CommissionRow(c.AgentId, c.Agent.FullName, c.Enrollment.Student.FullName, c.Status, c.Amount.Currency, c.Amount.Amount))
+            .ToListAsync();
+
+    private record ProfitRow(Guid StudentId, string Student, string University, DateOnly On, Currency Currency, decimal Partner, decimal Confirmed, decimal Agent, decimal Cashback)
+    {
+        public decimal Profit => Partner - Agent - Cashback;
+    }
+
+    /// <summary>One row per registration and currency: what Everest earns on it, less the agent and the cashback.</summary>
+    private async Task<List<ProfitRow>> ProfitRowsAsync(Range r)
+    {
+        var enrollments = await RegistrationsIn(r)
+            .Select(e => new { e.Id, e.StudentId, Student = e.Student.FullName, University = e.University.Name, e.EnrolledOn })
+            .ToListAsync();
+        var ids = enrollments.Select(e => e.Id).ToList();
+
+        var partner = await db.PartnerCommissions.AsNoTracking()
+            .Where(pc => pc.Application.EnrollmentId != null && ids.Contains(pc.Application.EnrollmentId!.Value))
+            .Select(pc => new
+            {
+                EnrollmentId = pc.Application.EnrollmentId!.Value,
+                pc.Currency,
+                Net = (pc.ConfirmedAmount ?? (pc.Gross - pc.Tax + pc.Bonus))
+                      - (db.CommissionClaims.Where(c => c.CommissionId == pc.Id).Sum(c => c.ApprovedLoss) ?? 0),
+                Confirmed = pc.ConfirmedAmount != null,
+            })
+            .ToListAsync();
+        var agent = await db.Commissions.AsNoTracking()
+            .Where(c => ids.Contains(c.EnrollmentId))
+            .Select(c => new { c.EnrollmentId, c.Amount.Currency, c.Amount.Amount })
+            .ToListAsync();
+        var cashback = await (
+                from o in db.Offers.AsNoTracking()
+                join a in db.Applications on o.ApplicationId equals a.Id
+                where o.Status == OfferStatus.Approved && o.Cashback > 0 && a.EnrollmentId != null && ids.Contains(a.EnrollmentId!.Value)
+                select new { EnrollmentId = a.EnrollmentId!.Value, o.Currency, o.Cashback })
+            .ToListAsync();
+
+        var keys = partner.Select(p => (p.EnrollmentId, p.Currency))
+            .Concat(agent.Select(a => (a.EnrollmentId, a.Currency)))
+            .Concat(cashback.Select(c => (c.EnrollmentId, c.Currency)))
+            .Distinct();
+        var byId = enrollments.ToDictionary(e => e.Id);
+        return keys
+            .Select(k =>
+            {
+                var e = byId[k.EnrollmentId];
+                return new ProfitRow(e.StudentId, e.Student, e.University, e.EnrolledOn, k.Currency,
+                    partner.Where(p => p.EnrollmentId == k.EnrollmentId && p.Currency == k.Currency).Sum(p => p.Net),
+                    partner.Where(p => p.EnrollmentId == k.EnrollmentId && p.Currency == k.Currency && p.Confirmed).Sum(p => p.Net),
+                    agent.Where(a => a.EnrollmentId == k.EnrollmentId && a.Currency == k.Currency).Sum(a => a.Amount),
+                    cashback.Where(c => c.EnrollmentId == k.EnrollmentId && c.Currency == k.Currency).Sum(c => c.Cashback));
+            })
+            .OrderBy(p => p.On).ThenBy(p => p.Student)
+            .ToList();
+    }
+
+    // ── Waiting for a decision ───────────────────────────────────────────────
+
+    private async Task<List<ApprovalItem>> ApprovalsAsync() =>
+    [
+        new("CommissionsToReview", await db.PartnerCommissions.CountAsync(c => c.Status == PartnerCommissionStatus.Met), "/commissions?status=Met"),
+        new("ClaimsOpen", await db.PartnerCommissions.CountAsync(c => c.Status == PartnerCommissionStatus.UnderReview), "/commissions?status=UnderReview"),
+        new("SharesToApprove", await db.Commissions.CountAsync(c => c.Status == CommissionStatus.Entered), "/management/shares"),
+        new("PayoutsRequested", await db.Commissions.CountAsync(c => c.Status == CommissionStatus.PayoutRequested), "/management/payouts"),
+        new("OffersPending", await db.Offers.CountAsync(o => o.Status == OfferStatus.PendingApproval), "/sales?view=offers"),
+        new("LeaveRequests", await db.LeaveRequests.CountAsync(l => l.Status == LeaveStatus.Pending), "/"),
+        new("ReceiptsToReview", await db.PaymentReceipts.CountAsync(p => p.Status == ReceiptStatus.Pending), "/agents"),
+        new("TransfersPending", await db.AgentTransfers.CountAsync(t => t.Status == AgentTransferStatus.Pending), "/agents"),
+    ];
+}
