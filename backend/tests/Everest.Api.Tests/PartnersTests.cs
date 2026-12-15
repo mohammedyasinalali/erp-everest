@@ -15,24 +15,24 @@ namespace Everest.Api.Tests;
 [Collection(ApiCollection.Name)]
 public class PartnersTests(ApiFactory factory)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
+    internal static async Task<T> ReadAsync<T>(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
     {
         Assert.True(expected == response.StatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<T>(Json))!;
     }
 
-    private static async Task<string?> CodeAsync(HttpResponseMessage response)
+    internal static async Task<string?> CodeAsync(HttpResponseMessage response)
     {
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 
-    private static object Terms(decimal rate, string from = "2027-01-01", Guid[]? universities = null, object[]? discounts = null) => new
+    internal static object Terms(decimal rate, string from = "2027-01-01", Guid[]? universities = null, object[]? discounts = null) => new
     {
         effectiveFrom = from,
         effectiveBasis = "ApplicationDate",
@@ -50,7 +50,7 @@ public class PartnersTests(ApiFactory factory)
     };
 
     /// <summary>A partner with a version in force: the university's own, or a company covering it.</summary>
-    private static async Task<PartnerDetail> InForceAsync(HttpClient ceo, object create, object terms)
+    internal static async Task<PartnerDetail> InForceAsync(HttpClient ceo, object create, object terms)
     {
         var partner = await ReadAsync<PartnerDetail>(await ceo.PostAsJsonAsync("/api/partners", create), HttpStatusCode.Created);
         partner = await ReadAsync<PartnerDetail>(await ceo.PostAsJsonAsync(
@@ -60,9 +60,9 @@ public class PartnersTests(ApiFactory factory)
         return await ReadAsync<PartnerDetail>(await ceo.PostAsync($"/api/agreements/{draft.Id}/activate", null));
     }
 
-    private static async Task<ApplicationDetail> ApplicationAsync(HttpClient staff, Guid universityId, decimal fee = 10000)
+    internal static async Task<ApplicationDetail> ApplicationAsync(HttpClient staff, Guid universityId, decimal fee = 10000, string program = "Computer Engineering")
     {
-        var program = await ProgramsTests.CreateAsync(staff, ProgramsTests.Body(universityId, annualFee: fee));
+        var created = await ProgramsTests.CreateAsync(staff, ProgramsTests.Body(universityId, name: program, annualFee: fee));
         var student = await ReadAsync<StudentProfile>(await staff.PostAsJsonAsync("/api/students", new
         {
             fullName = "طالب اختبار",
@@ -71,7 +71,7 @@ public class PartnersTests(ApiFactory factory)
             passportCountry = "SY",
         }), HttpStatusCode.Created);
         return await ReadAsync<ApplicationDetail>(await staff.PostAsJsonAsync(
-            $"/api/students/{student.Id}/applications", new { programId = program.Id, intakeYear = 2027, intakeTerm = "Fall" }),
+            $"/api/students/{student.Id}/applications", new { programId = created.Id, intakeYear = 2027, intakeTerm = "Fall" }),
             HttpStatusCode.Created);
     }
 

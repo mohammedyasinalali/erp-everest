@@ -119,6 +119,18 @@ internal static class ApplicationViews
                     g.PartnerId, g.Partner.Name, g.Partner.Kind, g.Id, g.Version, g.Status, a.RouteNote, a.RouteSetAt,
                     user.Can(Permissions.ManageAgreements) && g.Calculate(a.Fee) is { } expected ? MoneyDto.From(expected) : null)
                 : null,
-            !a.IsClosed && user.Can(Permissions.ChooseRoute));
+            !a.IsClosed && user.Can(Permissions.ChooseRoute),
+            user.Can(Permissions.ManageCommissions) ? await CommissionAsync(db, a.Id) : null);
+    }
+
+    private static async Task<Everest.Api.Commissions.ApplicationCommission?> CommissionAsync(EverestDbContext db, Guid applicationId)
+    {
+        var c = await db.PartnerCommissions.AsNoTracking().Include(x => x.Collections).Include(x => x.Claims)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(x => x.ApplicationId == applicationId);
+        return c is null
+            ? null
+            : new Everest.Api.Commissions.ApplicationCommission(
+                c.Id, c.Status, new MoneyDto(c.Entitlement, c.Currency), new MoneyDto(c.Outstanding, c.Currency));
     }
 }

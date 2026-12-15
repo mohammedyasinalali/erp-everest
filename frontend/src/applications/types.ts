@@ -1,3 +1,4 @@
+import type { ApplicationCommission } from '../commissions/types'
 import type { ApplicationRoute } from '../partners/types'
 import type { Degree, StudyLanguage } from '../programs/types'
 import type { Money } from '../lib/format'
@@ -117,6 +118,8 @@ export interface ApplicationDetail {
   route?: ApplicationRoute | null
   /** The CEO chooses the route. */
   canChooseRoute?: boolean
+  /** Everest's commission on it, for those who manage commissions. */
+  commission?: ApplicationCommission | null
 }
 
 export interface ApplicationsPage {

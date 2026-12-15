@@ -1,0 +1,605 @@
+import { useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { useTranslation } from 'react-i18next'
+import Dialog from '../../components/Dialog'
+import QueryState from '../../components/QueryState'
+import {
+  useCollect,
+  useCommission,
+  useConfirm,
+  useDecideClaim,
+  useInvoice,
+  useOpenClaim,
+  useSaveAmounts,
+  useSetConditions,
+} from '../../commissions/api'
+import { beforeConfirmation, commissionPill, type ClaimDecision, type ClaimReason, type ClaimRow, type CommissionDetail } from '../../commissions/types'
+import { ApiError } from '../../lib/api'
+import { formatDate, formatMoney, parseAmount, todayIso } from '../../lib/format'
+import { collectionTypes, type CollectionType, type EligibilityCondition } from '../../partners/types'
+import NotFoundPage from '../NotFoundPage'
+
+/** Tax and additions are often nothing: empty or 0 is fine. */
+function amountOrZero(value: string): number | null {
+  return /^\s*0*(\.0*)?\s*$/.test(value) ? 0 : parseAmount(value)
+}
+
+function formatDateTime(iso: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+}
+
+function errorText(err: unknown, t: (key: string) => string): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'stale') return t('partnerCommissions.errors.stale')
+    if (err.status === 403) return t('partnerCommissions.errors.forbidden')
+    if (err.errors.reason) return t('partnerCommissions.errors.reason')
+    if (err.errors.note) return t('partnerCommissions.errors.note')
+    if (err.status === 400) return t('partnerCommissions.errors.invalid')
+  }
+  return t('common.saveError')
+}
+
+function Problem({ text }: { text: string | null }) {
+  return text ? (
+    <p className="notice" role="alert">
+      {text}
+    </p>
+  ) : null
+}
+
+export default function CommissionPage() {
+  const { id = '' } = useParams()
+  const query = useCommission(id)
+  if (query.error instanceof ApiError && query.error.status === 404) return <NotFoundPage />
+  return <QueryState query={query}>{(c) => <Commission c={c} />}</QueryState>
+}
+
+function Commission({ c }: { c: CommissionDetail }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const money = (amount: number) => <bdi>{formatMoney({ amount, currency: c.currency }, lang)}</bdi>
+  const openClaim = c.claims.find((x) => x.decision === null) ?? null
+  const editable = beforeConfirmation.includes(c.status)
+  const collecting = c.status === 'Confirmed' || c.status === 'Invoiced' || c.status === 'PartlyCollected'
+  const settled = c.status === 'Collected' || c.status === 'Closed'
+  const [dialog, setDialog] = useState<null | 'amounts' | 'confirm' | 'invoice' | 'collect' | 'claim' | 'decide'>(null)
+  const close = () => setDialog(null)
+
+  return (
+    <>
+      <nav className="crumbs" aria-label={t('common.breadcrumb')}>
+        <Link to="/commissions">{t('partnerCommissions.title')}</Link>
+        <span aria-hidden="true">›</span>
+        <span dir="ltr">{c.applicationCode}</span>
+      </nav>
+      <div className="page-head">
+        <div>
+          <h1 style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            {t('partnerCommissions.heading', { code: c.applicationCode })}
+            <span className={`pill ${commissionPill[c.status]}`}>{t(`partnerCommissions.status.${c.status}`)}</span>
+          </h1>
+          <p>
+            <Link to={`/students/${c.student.id}`} dir="auto">
+              {c.student.name}
+            </Link>
+            {' · '}
+            <span dir="auto">{c.university}</span>
+            {' · '}
+            <Link to={`/applications/${c.applicationId}`}>{t('partnerCommissions.openApplication')}</Link>
+          </p>
+        </div>
+      </div>
+
+      {openClaim && (
+        <p className="notice" role="status">
+          {t('partnerCommissions.claims.open')}
+        </p>
+      )}
+
+      <section className="card" aria-label={t('partnerCommissions.amount.title')}>
+        <h2>{t('partnerCommissions.amount.title')}</h2>
+        <dl className="app-facts">
+          <Fact label={t('partnerCommissions.amount.agreement')}>
+            <Link to={`/partners/${c.partnerId}`} dir="auto">
+              {c.partner}
+            </Link>{' '}
+            <small className="muted">· {t('partners.version', { version: c.version })}</small>
+          </Fact>
+          <Fact label={t('partnerCommissions.amount.fee')}>
+            <bdi>{formatMoney(c.fee, lang)}</bdi>
+          </Fact>
+          <Fact label={t('partnerCommissions.amount.calculated')}>{c.calculated === null ? t('partnerCommissions.amount.manual') : money(c.calculated)}</Fact>
+          <Fact label={t('partnerCommissions.amount.gross')}>{money(c.gross)}</Fact>
+          {c.tax > 0 && <Fact label={t('partnerCommissions.amount.tax')}>{money(c.tax)}</Fact>}
+          {c.bonus > 0 && <Fact label={t('partnerCommissions.amount.bonus')}>{money(c.bonus)}</Fact>}
+          <Fact label={t('partnerCommissions.amount.total')}>
+            <b>{money(c.total)}</b>
+          </Fact>
+          {c.exceptionReason && <Fact label={t('partnerCommissions.amount.reason')}>{c.exceptionReason}</Fact>}
+          {c.expectedOn && <Fact label={t('partnerCommissions.amount.expectedOn')}>{formatDate(c.expectedOn, lang, { withYear: true })}</Fact>}
+          {c.enteredBy && c.enteredAt && (
+            <Fact label={t('partnerCommissions.amount.enteredBy')}>
+              {c.enteredBy} <small className="muted">· {formatDateTime(c.enteredAt, lang)}</small>
+            </Fact>
+          )}
+          {c.reducedFrom !== null && c.reducedOn && (
+            <Fact label={t('partnerCommissions.amount.reduced')}>
+              {t('partnerCommissions.amount.reducedText', { date: formatDate(c.reducedOn, lang, { withYear: true }) })} {money(c.reducedFrom)}
+            </Fact>
+          )}
+        </dl>
+        {editable && !openClaim && (
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setDialog('amounts')}>
+              {t('partnerCommissions.amount.edit')}
+            </button>
+          </div>
+        )}
+      </section>
+
+      <Conditions c={c} editable={editable && !openClaim} />
+
+      <section className="card" aria-label={t('partnerCommissions.review.title')}>
+        <h2>{t('partnerCommissions.review.title')}</h2>
+        {c.confirmedAmount !== null ? (
+          <dl className="app-facts">
+            <Fact label={t('partnerCommissions.review.amount')}>
+              <b>{money(c.confirmedAmount)}</b>
+            </Fact>
+            {c.confirmNote && <Fact label={t('partnerCommissions.review.note')}>{c.confirmNote}</Fact>}
+            {c.confirmedBy && c.confirmedAt && (
+              <Fact label={t('partnerCommissions.review.by')}>
+                {c.confirmedBy} <small className="muted">· {formatDateTime(c.confirmedAt, lang)}</small>
+              </Fact>
+            )}
+          </dl>
+        ) : (
+          <p className="muted">{c.status === 'Met' ? t('partnerCommissions.review.waiting') : t('partnerCommissions.review.notYet')}</p>
+        )}
+        {c.status === 'Met' && c.canReview && (
+          <div className="actions">
+            <button type="button" className="btn primary" onClick={() => setDialog('confirm')}>
+              {t('partnerCommissions.review.confirm')}
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="card" aria-label={t('partnerCommissions.collect.title')}>
+        <h2>{t('partnerCommissions.collect.title')}</h2>
+        <dl className="app-facts">
+          <Fact label={t('partnerCommissions.collect.entitlement')}>{money(c.entitlement)}</Fact>
+          {c.collectedByKind.map((k) => (
+            <Fact key={k.kind} label={t(`partners.collections.${k.kind}`)}>
+              {money(k.amount)}
+            </Fact>
+          ))}
+          {c.losses > 0 && <Fact label={t('partnerCommissions.collect.losses')}>{money(c.losses)}</Fact>}
+          <Fact label={t('partnerCommissions.collect.outstanding')}>
+            <b>{money(c.outstanding)}</b>
+          </Fact>
+          {c.invoiceNumber && (
+            <Fact label={t('partnerCommissions.collect.invoice')}>
+              <span dir="ltr">{c.invoiceNumber}</span>
+              {c.invoicedOn && <small className="muted"> · {formatDate(c.invoicedOn, lang, { withYear: true })}</small>}
+            </Fact>
+          )}
+        </dl>
+        {c.collections.length > 0 && (
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>{t('partnerCommissions.collect.date')}</th>
+                  <th>{t('partnerCommissions.collect.kind')}</th>
+                  <th>{t('partnerCommissions.collect.amount')}</th>
+                  <th className="hide-sm">{t('partnerCommissions.collect.note')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.collections.map((x) => (
+                  <tr key={x.id}>
+                    <td>{formatDate(x.receivedOn, lang, { withYear: true })}</td>
+                    <td>{t(`partners.collections.${x.kind}`)}</td>
+                    <td>{money(x.amount)}</td>
+                    <td className="hide-sm">
+                      {x.note}
+                      {x.recordedBy && <small className="muted"> · {x.recordedBy}</small>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {collecting && (
+          <div className="actions">
+            {c.status === 'Confirmed' && (
+              <button type="button" className="btn" onClick={() => setDialog('invoice')}>
+                {t('partnerCommissions.collect.invoiceAction')}
+              </button>
+            )}
+            <button type="button" className="btn primary" onClick={() => setDialog('collect')}>
+              {t('partnerCommissions.collect.add')}
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="card" aria-label={t('partnerCommissions.claims.title')}>
+        <h2>{t('partnerCommissions.claims.title')}</h2>
+        {c.claims.length === 0 ? <p className="muted">{t('partnerCommissions.claims.none')}</p> : c.claims.map((x) => <Claim key={x.id} c={c} claim={x} />)}
+        <div className="actions">
+          {openClaim && c.canReview && (
+            <button type="button" className="btn primary" onClick={() => setDialog('decide')}>
+              {t('partnerCommissions.claims.decide')}
+            </button>
+          )}
+          {!openClaim && !settled && (
+            <button type="button" className="btn" onClick={() => setDialog('claim')}>
+              {t('partnerCommissions.claims.openAction')}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {dialog === 'amounts' && <AmountsDialog c={c} onClose={close} />}
+      {dialog === 'confirm' && <ConfirmDialog c={c} onClose={close} />}
+      {dialog === 'invoice' && <InvoiceDialog c={c} onClose={close} />}
+      {dialog === 'collect' && <CollectDialog c={c} onClose={close} />}
+      {dialog === 'claim' && <ClaimDialog c={c} onClose={close} />}
+      {dialog === 'decide' && openClaim && <DecideDialog c={c} claim={openClaim} onClose={close} />}
+    </>
+  )
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+/** The agreement's eligibility conditions: ticking them moves the commission from expected to met. */
+function Conditions({ c, editable }: { c: CommissionDetail; editable: boolean }) {
+  const { t } = useTranslation()
+  const save = useSetConditions(c.id)
+  const [error, setError] = useState<string | null>(null)
+  const toggle = (condition: EligibilityCondition, on: boolean) => {
+    setError(null)
+    const met = on ? [...c.met, condition] : c.met.filter((m) => m !== condition)
+    save.mutate(met, { onError: (e) => setError(errorText(e, t)) })
+  }
+  return (
+    <section className="card" aria-label={t('partnerCommissions.conditions.title')}>
+      <h2>{t('partnerCommissions.conditions.title')}</h2>
+      {c.required.length === 0 ? (
+        <p className="muted">{t('partnerCommissions.conditions.none')}</p>
+      ) : (
+        <fieldset className="field" disabled={!editable || save.isPending}>
+          <legend>{t('partnerCommissions.conditions.hint')}</legend>
+          <div className="checks">
+            {c.required.map((condition) => (
+              <label key={condition}>
+                <input type="checkbox" checked={c.met.includes(condition)} onChange={(e) => toggle(condition, e.target.checked)} />
+                {t(`partners.conditions.${condition}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <Problem text={error} />
+    </section>
+  )
+}
+
+function Claim({ c, claim: x }: { c: CommissionDetail; claim: ClaimRow }) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  return (
+    <dl className="app-facts" aria-label={t(`partnerCommissions.claims.reasons.${x.reason}`)}>
+      <Fact label={t(`partnerCommissions.claims.reasons.${x.reason}`)}>
+        <span dir="auto">{x.details}</span>
+        <div>
+          <small className="muted">
+            {x.openedBy ?? t('partnerCommissions.claims.system')} · {formatDateTime(x.openedAt, lang)}
+          </small>
+        </div>
+      </Fact>
+      <Fact label={t('partnerCommissions.claims.decision')}>
+        {x.decision === null ? (
+          <span className="pill rejected">{t('partnerCommissions.claims.pending')}</span>
+        ) : (
+          <>
+            {t(`partnerCommissions.claims.decisions.${x.decision}`)}
+            {x.approvedLoss !== null && (
+              <>
+                {' · '}
+                <bdi>{formatMoney({ amount: x.approvedLoss, currency: c.currency }, lang)}</bdi>
+              </>
+            )}
+            {x.recoverFromAgent && <small className="muted"> · {t('partnerCommissions.claims.recover')}</small>}
+            {x.decisionNote && <div dir="auto">{x.decisionNote}</div>}
+            <div>
+              <small className="muted">
+                {x.decidedBy} · {x.decidedAt && formatDateTime(x.decidedAt, lang)}
+              </small>
+            </div>
+          </>
+        )}
+      </Fact>
+    </dl>
+  )
+}
+
+function AmountField({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input inputMode="decimal" dir="ltr" required={required} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  )
+}
+
+function AmountsDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const save = useSaveAmounts(c.id)
+  const [gross, setGross] = useState(String(c.gross))
+  const [tax, setTax] = useState(String(c.tax))
+  const [bonus, setBonus] = useState(String(c.bonus))
+  const [expectedOn, setExpectedOn] = useState(c.expectedOn ?? '')
+  const [reason, setReason] = useState(c.exceptionReason ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const g = parseAmount(gross)
+  const differs = c.calculated !== null && g !== null && g !== c.calculated
+
+  const submit = () => {
+    const values = [g, amountOrZero(tax), amountOrZero(bonus)]
+    if (values.some((v) => v === null)) return setError(t('partnerCommissions.errors.invalid'))
+    if (differs && !reason.trim()) return setError(t('partnerCommissions.errors.reason'))
+    const [grossValue, taxValue, bonusValue] = values as number[]
+    save.mutate(
+      { gross: grossValue, tax: taxValue, bonus: bonusValue, expectedOn: expectedOn || null, reason: differs ? reason.trim() : null },
+      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
+    )
+  }
+
+  return (
+    <Dialog open title={t('partnerCommissions.amount.edit')} submitLabel={t('common.save')} subtitle={t('partnerCommissions.amount.hint')} submitting={save.isPending} onSubmit={submit} onClose={onClose}>
+      {c.calculated !== null && (
+        <p className="muted">
+          {t('partnerCommissions.amount.agreementGives')} <bdi>{formatMoney({ amount: c.calculated, currency: c.currency }, i18n.language)}</bdi>
+        </p>
+      )}
+      <AmountField label={t('partnerCommissions.amount.gross')} value={gross} onChange={setGross} required />
+      <AmountField label={t('partnerCommissions.amount.tax')} value={tax} onChange={setTax} />
+      <AmountField label={t('partnerCommissions.amount.bonus')} value={bonus} onChange={setBonus} />
+      <label className="field">
+        <span>{t('partnerCommissions.amount.expectedOn')}</span>
+        <input type="date" value={expectedOn} onChange={(e) => setExpectedOn(e.target.value)} />
+      </label>
+      {differs && (
+        <label className="field">
+          <span>{t('partnerCommissions.amount.reason')}</span>
+          <textarea rows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
+      <Problem text={error} />
+    </Dialog>
+  )
+}
+
+function ConfirmDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void }) {
+  const { t } = useTranslation()
+  const confirm = useConfirm(c.id)
+  const [amount, setAmount] = useState(String(c.total))
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const value = parseAmount(amount)
+  const differs = value !== null && value !== c.total
+
+  const submit = () => {
+    if (value === null || value <= 0) return setError(t('partnerCommissions.errors.invalid'))
+    if (differs && !note.trim()) return setError(t('partnerCommissions.errors.note'))
+    confirm.mutate(
+      { amount: value, note: note.trim() || null },
+      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
+    )
+  }
+
+  return (
+    <Dialog
+      open
+      title={t('partnerCommissions.review.confirm')}
+      subtitle={t('partnerCommissions.review.hint')}
+      submitLabel={t('partnerCommissions.review.confirm')}
+      submitting={confirm.isPending}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <AmountField label={t('partnerCommissions.review.amount')} value={amount} onChange={setAmount} required />
+      <label className="field">
+        <span>{differs ? t('partnerCommissions.review.noteRequired') : t('partnerCommissions.review.note')}</span>
+        <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <Problem text={error} />
+    </Dialog>
+  )
+}
+
+function InvoiceDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void }) {
+  const { t } = useTranslation()
+  const invoice = useInvoice(c.id)
+  const [number, setNumber] = useState('')
+  const [on, setOn] = useState(todayIso())
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <Dialog
+      open
+      title={t('partnerCommissions.collect.invoiceAction')}
+      submitLabel={t('common.save')}
+      submitting={invoice.isPending}
+      onSubmit={() => invoice.mutate({ number: number.trim(), invoicedOn: on }, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })}
+      onClose={onClose}
+    >
+      <label className="field">
+        <span>{t('partnerCommissions.collect.invoice')}</span>
+        <input dir="ltr" required maxLength={64} value={number} onChange={(e) => setNumber(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t('partnerCommissions.collect.date')}</span>
+        <input type="date" required value={on} onChange={(e) => setOn(e.target.value)} />
+      </label>
+      <Problem text={error} />
+    </Dialog>
+  )
+}
+
+function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const collect = useCollect(c.id)
+  const [kind, setKind] = useState<CollectionType>('Cash')
+  const [amount, setAmount] = useState(String(c.outstanding))
+  const [on, setOn] = useState(todayIso())
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = () => {
+    const value = parseAmount(amount)
+    if (value === null || value <= 0) return setError(t('partnerCommissions.errors.invalid'))
+    if (value > c.outstanding) return setError(t('partnerCommissions.errors.tooMuch'))
+    collect.mutate(
+      { kind, amount: value, receivedOn: on, note: note.trim() || null },
+      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
+    )
+  }
+
+  return (
+    <Dialog open title={t('partnerCommissions.collect.add')} submitLabel={t('common.save')} subtitle={t('partnerCommissions.collect.hint')} submitting={collect.isPending} onSubmit={submit} onClose={onClose}>
+      <p className="muted">
+        {t('partnerCommissions.collect.outstanding')}: <bdi>{formatMoney({ amount: c.outstanding, currency: c.currency }, i18n.language)}</bdi>
+      </p>
+      <label className="field">
+        <span>{t('partnerCommissions.collect.kind')}</span>
+        <select value={kind} onChange={(e) => setKind(e.target.value as CollectionType)}>
+          {collectionTypes.map((k) => (
+            <option key={k} value={k}>
+              {t(`partners.collections.${k}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <AmountField label={t('partnerCommissions.collect.amount')} value={amount} onChange={setAmount} required />
+      <label className="field">
+        <span>{t('partnerCommissions.collect.date')}</span>
+        <input type="date" required max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t('partnerCommissions.collect.note')}</span>
+        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <Problem text={error} />
+    </Dialog>
+  )
+}
+
+const openReasons: ClaimReason[] = ['PartnerRejected', 'PartnerDisputed']
+
+function ClaimDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void }) {
+  const { t } = useTranslation()
+  const open = useOpenClaim(c.id)
+  const [reason, setReason] = useState<ClaimReason>('PartnerRejected')
+  const [details, setDetails] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <Dialog
+      open
+      title={t('partnerCommissions.claims.openAction')}
+      submitLabel={t('common.save')}
+      subtitle={t('partnerCommissions.claims.hint')}
+      submitting={open.isPending}
+      onSubmit={() =>
+        details.trim()
+          ? open.mutate({ reason, details: details.trim() }, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })
+          : setError(t('partnerCommissions.errors.details'))
+      }
+      onClose={onClose}
+    >
+      <fieldset className="field">
+        <legend>{t('partnerCommissions.claims.reason')}</legend>
+        <div className="checks">
+          {openReasons.map((r) => (
+            <label key={r}>
+              <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} />
+              {t(`partnerCommissions.claims.reasons.${r}`)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="field">
+        <span>{t('partnerCommissions.claims.details')}</span>
+        <textarea rows={3} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
+      </label>
+      <Problem text={error} />
+    </Dialog>
+  )
+}
+
+const decisions: ClaimDecision[] = ['Restored', 'LossApproved']
+
+function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: ClaimRow; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const decide = useDecideClaim(c.id)
+  const [decision, setDecision] = useState<ClaimDecision>('Restored')
+  const [loss, setLoss] = useState(String(c.outstanding))
+  const [recover, setRecover] = useState(false)
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = () => {
+    const value = decision === 'LossApproved' ? parseAmount(loss) : null
+    if (decision === 'LossApproved' && (value === null || value <= 0 || value > c.outstanding)) return setError(t('partnerCommissions.errors.loss'))
+    if (!note.trim()) return setError(t('partnerCommissions.errors.decision'))
+    decide.mutate(
+      { claimId: claim.id, decision, approvedLoss: value, recoverFromAgent: decision === 'LossApproved' && recover, note: note.trim() },
+      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
+    )
+  }
+
+  return (
+    <Dialog open title={t('partnerCommissions.claims.decide')} submitLabel={t('common.save')} subtitle={claim.details} submitting={decide.isPending} onSubmit={submit} onClose={onClose}>
+      <fieldset className="field">
+        <legend>{t('partnerCommissions.claims.decision')}</legend>
+        <div className="checks">
+          {decisions.map((d) => (
+            <label key={d}>
+              <input type="radio" name="decision" checked={decision === d} onChange={() => setDecision(d)} />
+              {t(`partnerCommissions.claims.decisions.${d}`)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {decision === 'LossApproved' && (
+        <>
+          <AmountField label={t('partnerCommissions.claims.loss')} value={loss} onChange={setLoss} required />
+          <p className="muted">
+            {t('partnerCommissions.collect.outstanding')}: <bdi>{formatMoney({ amount: c.outstanding, currency: c.currency }, i18n.language)}</bdi>
+          </p>
+          <div className="field checks">
+            <label>
+              <input type="checkbox" checked={recover} onChange={(e) => setRecover(e.target.checked)} />
+              {t('partnerCommissions.claims.recover')}
+            </label>
+          </div>
+        </>
+      )}
+      <label className="field">
+        <span>{t('partnerCommissions.claims.decisionNote')}</span>
+        <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <Problem text={error} />
+    </Dialog>
+  )
+}

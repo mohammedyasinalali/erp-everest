@@ -49,7 +49,9 @@ public record ApplicationDetail(
     /// <summary>The agreement version it goes through (staff only).</summary>
     Everest.Api.Partners.ApplicationRoute? Route = null,
     /// <summary>The CEO chooses the route (R04-01).</summary>
-    bool CanChooseRoute = false);
+    bool CanChooseRoute = false,
+    /// <summary>Everest's commission on it, for those who manage commissions.</summary>
+    Everest.Api.Commissions.ApplicationCommission? Commission = null);
 
 public record ApplicationsPage(List<ApplicationRow> Items, bool HasMore, Dictionary<ApplicationStage, int> Counts);
 

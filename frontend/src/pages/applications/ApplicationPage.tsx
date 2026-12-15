@@ -160,6 +160,15 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
                       </small>
                     )}
                     {d.route.note && <small className="muted"> · {d.route.note}</small>}
+                    {d.commission && (
+                      <div>
+                        <Link to={`/commissions/${d.commission.id}`}>{t('partnerCommissions.onApplication')}</Link>
+                        <small className="muted">
+                          {' '}
+                          · {t(`partnerCommissions.status.${d.commission.status}`)} · <bdi>{formatMoney(d.commission.entitlement, lang)}</bdi>
+                        </small>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <span className="muted">{t('applications.route.none')}</span>
