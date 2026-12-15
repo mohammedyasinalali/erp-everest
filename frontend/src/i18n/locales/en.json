@@ -37,7 +37,9 @@
     "commissions": "Everest commissions",
     "dashboard": "Management dashboard",
     "treasury": "Treasury",
-    "myCustody": "My custody"
+    "myCustody": "My custody",
+    "payroll": "Payroll",
+    "myPayslips": "My payslips"
   },
   "common": {
     "soon": "Soon",
@@ -855,7 +857,9 @@
       "AgentTransferReviewed": "Transfer of {{agent}} to {{to}}: {{transferStatus}}",
       "DailyReportReady": "The report of {{date}} is ready",
       "CashTransferIncoming": "{{money}} is on its way to {{to}} from {{from}}: confirm when it arrives",
-      "PersonalFundingRequested": "{{by}} put {{money}} of their own into {{to}}: waiting for approval"
+      "PersonalFundingRequested": "{{by}} put {{money}} of their own into {{to}}: waiting for approval",
+      "PayrollApprovalNeeded": "Payroll for {{employee}} is waiting for your approval",
+      "PayslipReady": "Your payslip for {{month}} is ready"
     }
   },
   "settings": {
@@ -1957,7 +1961,9 @@
       "PersonalFunding": "{{count}} personal fundings to approve",
       "PersonalFunding_one": "1 personal funding to approve",
       "CashDifferences": "{{count}} count differences to look into",
-      "CashDifferences_one": "1 count difference to look into"
+      "CashDifferences_one": "1 count difference to look into",
+      "PayrollApprovals": "{{count}} payroll items to approve",
+      "PayrollApprovals_one": "1 payroll item to approve"
     },
     "metrics": {
       "applications": "Applications",
@@ -2354,6 +2360,136 @@
       "Cash": "From a cash movement",
       "Offset": "Offset",
       "Settlement": "Two-party settlement"
+    }
+  },
+  "payroll": {
+    "title": "Payroll",
+    "subtitle": "Pay on the month's actual days from the approved contract, and closing the month into payslips that never change.",
+    "approvalsTitle": "Payroll approvals",
+    "approvalsHint": "Nothing with a financial effect on pay counts until you approve it.",
+    "nothingPending": "Nothing is waiting for approval.",
+    "month": "Month",
+    "closed": "Closed",
+    "open": "Open",
+    "closedBy": "Closed by {{by}} on {{date}}",
+    "employees": "{{count}} employees paid",
+    "employees_one": "1 employee paid",
+    "net": "Net",
+    "gross": "Gross",
+    "deductions": "Deductions",
+    "paid": "Paid",
+    "left": "Left to pay",
+    "leftOwed": "Owed back",
+    "dueOn": "Pay date",
+    "status": "Status",
+    "employee": "Employee",
+    "days": "Days due",
+    "daysOf": "{{paid}} of {{days}} days",
+    "rowsTitle": "The month's pay",
+    "noEmployees": "No employees this month.",
+    "payslip": "Payslip",
+    "payslipTitle": "Payslip · {{month}}",
+    "paidOf": "{{paid}} paid",
+    "due": "due {{date}}",
+    "draft": "Draft",
+    "closeTitle": "Close the month",
+    "closeHint": "Closing fixes every employee's payslip and opens what they're owed in the treasury, to be paid from there. After that, any correction is an adjustment linked to the payslip.",
+    "close": "Close {{month}}",
+    "closeConfirm": "Close the month",
+    "closeWarning": "{{count}} payslips will be made and can't be edited afterwards. Go ahead?",
+    "closeWarning_one": "1 payslip will be made and can't be edited afterwards. Go ahead?",
+    "cannotClose": {
+      "not_ended": "The month hasn't ended: it closes on its last day or after.",
+      "previous_open": "Close the month before first.",
+      "later_closed": "A later month is already closed.",
+      "closed": "This month is already closed.",
+      "currency": "An employee's month mixes two currencies."
+    },
+    "problems": {
+      "no_contract": "No approved contract",
+      "currency": "Two currencies in one month"
+    },
+    "errors": {
+      "month_closed": "That month is closed: correct it with an adjustment on the payslip.",
+      "duplicate": "Another approved version starts that day.",
+      "no_contract": "There's no approved contract for that month.",
+      "currencyDay": "A change of currency starts on the first of a month."
+    },
+    "approve": "Approve",
+    "refuse": "Refuse",
+    "refuseTitle": "Refuse",
+    "reason": "Reason",
+    "reasonNeeded": "Say why it's refused.",
+    "disputed": "Contested",
+    "approvals": {
+      "Pending": "Waiting for approval",
+      "Approved": "Approved",
+      "Rejected": "Refused"
+    },
+    "itemKinds": {
+      "Overtime": "Overtime",
+      "Incentive": "Incentive",
+      "Deduction": "Deduction"
+    },
+    "lineKinds": {
+      "Salary": "Salary",
+      "Overtime": "Overtime",
+      "Incentive": "Incentive",
+      "Deduction": "Deduction"
+    },
+    "lines": "Lines",
+    "salaryLine": "{{days}} of {{of}} days ({{from}} – {{to}}) at {{monthly}} a month",
+    "print": "Print",
+    "items": {
+      "title": "Overtime, incentives and deductions",
+      "hint": "An item goes into the payslip only once approved and not contested.",
+      "none": "No items this month.",
+      "add": "Add an item",
+      "kind": "Kind",
+      "amount": "Amount",
+      "amountIn": "Amount in {{currency}}",
+      "note": "What it's for",
+      "contested": "Contested: {{note}}",
+      "dispute": "Mark as contested",
+      "disputeHint": "A contested item isn't carried into the payslip until it's settled.",
+      "contestedWhat": "What's contested",
+      "settle": "Settled",
+      "incomplete": "Pick the employee, and give the amount and what it's for."
+    },
+    "contracts": {
+      "title": "{{name}}'s pay contract",
+      "hired": "hired {{date}}",
+      "profile": "Employee profile",
+      "add": "New contract version",
+      "addHint": "It takes over from its day and never changes a closed month. It counts once the CEO approves it.",
+      "versions": "Contract versions",
+      "hint": "Pay is worked out from approved versions only, each from its own day.",
+      "none": "No contract for this employee yet.",
+      "from": "From",
+      "monthly": "Monthly salary",
+      "currency": "Currency",
+      "delay": "Paid this many days after the month (1–15)",
+      "delayDays": "{{count}} days after the month",
+      "delayDays_one": "1 day after the month",
+      "decidedBy": "decided by {{by}}",
+      "note": "Note",
+      "summary": "{{money}} from {{date}} · paid {{count}} days after",
+      "summary_one": "{{money}} from {{date}} · paid 1 day after",
+      "incomplete": "Give the day and the salary, and a pay delay of 1 to 15 days."
+    },
+    "adjustments": {
+      "title": "Adjustments",
+      "hint": "A closed payslip never changes: a correction is an adjustment linked to it, counted once approved.",
+      "add": "Adjustment",
+      "direction": "Direction",
+      "more": "More for the employee",
+      "less": "Recovered from them",
+      "incomplete": "Give the amount and the reason."
+    },
+    "mine": {
+      "title": "My payslips",
+      "subtitle": "Yours only, once the month is closed.",
+      "none": "No payslips yet."
     }
   }
 }

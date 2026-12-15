@@ -2,6 +2,7 @@ using Everest.Api.Partners;
 using Everest.Api.Commissions;
 using Everest.Api.Sales;
 using Everest.Api.Reports;
+using Everest.Api.Payroll;
 using Everest.Api.Treasury;
 using Everest.Api.Imports;
 using Everest.Api.Applications;
@@ -124,6 +125,7 @@ api.MapLeadEndpoints();
 api.MapReportEndpoints();
 api.MapTreasuryEndpoints();
 api.MapObligationEndpoints();
+api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

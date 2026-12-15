@@ -46,6 +46,8 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'treasury.record'
   | 'treasury.supervise'
   | 'treasury.govern'
+  | 'payroll.manage'
+  | 'payroll.approve'
 
 export interface CurrentUser {
   id: string

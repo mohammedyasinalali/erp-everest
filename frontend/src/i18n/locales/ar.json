@@ -38,7 +38,9 @@
     "commissions": "عمولات إيفرست",
     "dashboard": "لوحة الإدارة",
     "treasury": "الخزنة",
-    "myCustody": "عهدتي"
+    "myCustody": "عهدتي",
+    "payroll": "الرواتب",
+    "myPayslips": "كشوف راتبي"
   },
   "common": {
     "soon": "قريباً",
@@ -886,7 +888,9 @@
       "AgentTransferReviewed": "نقل حساب {{agent}} لـ {{to}}: {{transferStatus}}",
       "DailyReportReady": "تقرير يوم {{date}} جاهز",
       "CashTransferIncoming": "في {{money}} جاي لـ {{to}} من {{from}}: أكّد لما يوصل",
-      "PersonalFundingRequested": "{{by}} حط {{money}} من ماله بـ {{to}}: بيستنى موافقة"
+      "PersonalFundingRequested": "{{by}} حط {{money}} من ماله بـ {{to}}: بيستنى موافقة",
+      "PayrollApprovalNeeded": "في شي بالرواتب لـ {{employee}} بيستنى موافقتك",
+      "PayslipReady": "كشف راتبك لشهر {{month}} جاهز"
     }
   },
   "settings": {
@@ -1997,7 +2001,9 @@
       "PersonalFunding": "{{count}} تمويلات شخصية بتستنى موافقة",
       "PersonalFunding_one": "تمويل شخصي واحد بيستنى موافقة",
       "CashDifferences": "{{count}} فروق جرد بتستنى تحقيق",
-      "CashDifferences_one": "فرق جرد واحد بيستنى تحقيق"
+      "CashDifferences_one": "فرق جرد واحد بيستنى تحقيق",
+      "PayrollApprovals": "{{count}} بنود رواتب بتستنى موافقة",
+      "PayrollApprovals_one": "بند رواتب واحد بيستنى موافقة"
     },
     "metrics": {
       "applications": "الطلبات",
@@ -2394,6 +2400,136 @@
       "Cash": "من حركة نقد",
       "Offset": "مقاصة",
       "Settlement": "تسوية بين طرفين"
+    }
+  },
+  "payroll": {
+    "title": "الرواتب",
+    "subtitle": "الراتب على أيام الشهر الفعلية من العقد المعتمد، وإغلاق الشهر لكشوف ما بتتغير.",
+    "approvalsTitle": "موافقات الرواتب",
+    "approvalsHint": "كل شي إله أثر مالي على الراتب ما بينحسب لحتى توافق عليه.",
+    "nothingPending": "ما في شي بيستنى موافقة.",
+    "month": "الشهر",
+    "closed": "مسكّر",
+    "open": "مفتوح",
+    "closedBy": "سكّره {{by}} بـ {{date}}",
+    "employees": "{{count}} موظفين إلهن راتب",
+    "employees_one": "موظف واحد إله راتب",
+    "net": "الصافي",
+    "gross": "الإجمالي",
+    "deductions": "الخصومات",
+    "paid": "المدفوع",
+    "left": "الباقي إله",
+    "leftOwed": "الباقي علي",
+    "dueOn": "موعد الدفع",
+    "status": "الحالة",
+    "employee": "الموظف",
+    "days": "أيام الاستحقاق",
+    "daysOf": "{{paid}} من {{days}} يوم",
+    "rowsTitle": "رواتب الشهر",
+    "noEmployees": "ما في موظفين بهالشهر.",
+    "payslip": "كشف الراتب",
+    "payslipTitle": "كشف راتب {{month}}",
+    "paidOf": "اندفع {{paid}}",
+    "due": "بيندفع بـ {{date}}",
+    "draft": "مسودة",
+    "closeTitle": "إغلاق الشهر",
+    "closeHint": "الإغلاق بيثبّت كشف كل موظف، وبيفتح بالخزنة المبلغ المستحق إله لينْدفع منها. بعد الإغلاق أي تصحيح بيصير تسوية مربوطة بالكشف.",
+    "close": "سكّر {{month}}",
+    "closeConfirm": "سكّر الشهر",
+    "closeWarning": "رح ينعمل {{count}} كشوف راتب وما بقى فيك تعدّلها. متأكد؟",
+    "closeWarning_one": "رح ينعمل كشف راتب واحد وما بقى فيك تعدّله. متأكد؟",
+    "cannotClose": {
+      "not_ended": "الشهر لسا ما خلص: بيتسكّر بآخر يوم فيه أو بعده.",
+      "previous_open": "سكّر الشهر اللي قبله أول.",
+      "later_closed": "في شهر بعده مسكّر.",
+      "closed": "هالشهر مسكّر من قبل.",
+      "currency": "راتب موظف بهالشهر فيه عملتين."
+    },
+    "problems": {
+      "no_contract": "ما في عقد معتمد",
+      "currency": "عملتين بنفس الشهر"
+    },
+    "errors": {
+      "month_closed": "هالشهر مسكّر: صحّحه بتسوية على الكشف.",
+      "duplicate": "في نسخة معتمدة تانية بتبدأ بنفس اليوم.",
+      "no_contract": "ما في عقد معتمد لهالشهر.",
+      "currencyDay": "تغيير العملة لازم يبدأ بأول الشهر."
+    },
+    "approve": "وافق",
+    "refuse": "ارفض",
+    "refuseTitle": "رفض",
+    "reason": "السبب",
+    "reasonNeeded": "اكتب سبب الرفض.",
+    "disputed": "محل خلاف",
+    "approvals": {
+      "Pending": "بيستنى موافقة",
+      "Approved": "معتمد",
+      "Rejected": "مرفوض"
+    },
+    "itemKinds": {
+      "Overtime": "إضافي",
+      "Incentive": "حافز",
+      "Deduction": "خصم"
+    },
+    "lineKinds": {
+      "Salary": "الراتب",
+      "Overtime": "إضافي",
+      "Incentive": "حافز",
+      "Deduction": "خصم"
+    },
+    "lines": "البنود",
+    "salaryLine": "{{days}} من {{of}} يوم ({{from}} – {{to}}) على راتب {{monthly}} بالشهر",
+    "print": "اطبع",
+    "items": {
+      "title": "إضافي وحوافز وخصومات",
+      "hint": "البند ما بيدخل الكشف إلا إذا انعتمد وما كان محل خلاف.",
+      "none": "ما في بنود بهالشهر.",
+      "add": "زيد بند",
+      "kind": "النوع",
+      "amount": "المبلغ",
+      "amountIn": "المبلغ {{currency}}",
+      "note": "شو هو",
+      "contested": "محل خلاف: {{note}}",
+      "dispute": "علّمه محل خلاف",
+      "disputeHint": "البند اللي محل خلاف ما بيترحّل للكشف لحتى ينحل.",
+      "contestedWhat": "شو الخلاف",
+      "settle": "انحل الخلاف",
+      "incomplete": "اختار الموظف واكتب المبلغ وشو هو."
+    },
+    "contracts": {
+      "title": "عقد راتب {{name}}",
+      "hired": "تعيّن بـ {{date}}",
+      "profile": "ملف الموظف",
+      "add": "نسخة عقد جديدة",
+      "addHint": "بتبدأ من يومها وما بتغيّر شهر مسكّر. ما بتنحسب لحتى المدير التنفيذي يوافق.",
+      "versions": "نسخ العقد",
+      "hint": "الراتب بينحسب من النسخ المعتمدة بس، وكل نسخة بتمشي من يومها.",
+      "none": "ما في عقد لهالموظف لسا.",
+      "from": "من يوم",
+      "monthly": "الراتب الشهري",
+      "currency": "العملة",
+      "delay": "بيندفع بعد آخر الشهر بـ (1–15 يوم)",
+      "delayDays": "بعد الشهر بـ {{count}} أيام",
+      "delayDays_one": "بعد الشهر بيوم",
+      "decidedBy": "قرّر {{by}}",
+      "note": "ملاحظة",
+      "summary": "{{money}} من {{date}} · بيندفع بعد {{count}} أيام",
+      "summary_one": "{{money}} من {{date}} · بيندفع بعد يوم",
+      "incomplete": "حط اليوم والراتب، والدفع بين يوم و15 يوم."
+    },
+    "adjustments": {
+      "title": "التسويات",
+      "hint": "الكشف المسكّر ما بيتغير: التصحيح تسوية مربوطة فيه، بتنحسب بعد الموافقة.",
+      "add": "تسوية",
+      "direction": "الاتجاه",
+      "more": "زيادة للموظف",
+      "less": "استرداد منه",
+      "incomplete": "اكتب المبلغ والسبب."
+    },
+    "mine": {
+      "title": "كشوف راتبي",
+      "subtitle": "كشوفك انت بس، بعد ما يتسكّر الشهر.",
+      "none": "ما في كشوف لسا."
     }
   }
 }

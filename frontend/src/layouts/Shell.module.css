@@ -199,3 +199,16 @@
   display: grid;
   place-items: center;
 }
+
+/* A payslip prints on its own: no navigation or language bar. */
+@media print {
+  .side,
+  .topbar {
+    display: none;
+  }
+
+  .shell,
+  .main {
+    display: block;
+  }
+}

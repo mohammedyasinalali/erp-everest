@@ -102,6 +102,16 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Treasury.Allocation> Allocations => Set<Everest.Domain.Treasury.Allocation>();
 
+    public DbSet<Everest.Domain.Payroll.PayContract> PayContracts => Set<Everest.Domain.Payroll.PayContract>();
+
+    public DbSet<Everest.Domain.Payroll.PayItem> PayItems => Set<Everest.Domain.Payroll.PayItem>();
+
+    public DbSet<Everest.Domain.Payroll.Payslip> Payslips => Set<Everest.Domain.Payroll.Payslip>();
+
+    public DbSet<Everest.Domain.Payroll.PayAdjustment> PayAdjustments => Set<Everest.Domain.Payroll.PayAdjustment>();
+
+    public DbSet<Everest.Domain.Payroll.PayrollMonth> PayrollMonths => Set<Everest.Domain.Payroll.PayrollMonth>();
+
     public DbSet<WorkWeek> WorkWeeks => Set<WorkWeek>();
 
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();

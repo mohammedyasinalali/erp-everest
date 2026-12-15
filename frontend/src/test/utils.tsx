@@ -30,6 +30,7 @@ export const admin: CurrentUser = {
     'commissions.manage',
     'commissions.review', 'payouts.approve', 'leads.manage', 'leads.all', 'offers.approve', 'reports.view', 'reports.manage',
     'treasury.view', 'treasury.record', 'treasury.supervise', 'treasury.govern',
+    'payroll.manage', 'payroll.approve',
   ],
   twoFactorEnabled: true,
 }

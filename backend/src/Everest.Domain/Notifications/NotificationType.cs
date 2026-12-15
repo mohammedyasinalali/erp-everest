@@ -55,4 +55,10 @@ public enum NotificationType
 
     /// <summary>To the deputy and the CEO: an employee put their own money into their custody (R07-02).</summary>
     PersonalFundingRequested,
+
+    /// <summary>To the CEO: a pay contract, item or adjustment waits for approval. Never carries the amount.</summary>
+    PayrollApprovalNeeded,
+
+    /// <summary>To an employee: their payslip for a month is ready.</summary>
+    PayslipReady,
 }

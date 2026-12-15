@@ -19,7 +19,7 @@ public class ObligationTests(ApiFactory factory)
 {
     private const string Today = "2026-11-16";
 
-    private static async Task<Guid> IdOfAsync(HttpClient client) =>
+    internal static async Task<Guid> IdOfAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<Everest.Api.Auth.CurrentUser>("/api/auth/me", Json))!.Id;
 
     private Task<HttpClient> FinanceAsync() => factory.NewUserAsync("Staff", position: "FinanceOfficer");
@@ -55,7 +55,7 @@ public class ObligationTests(ApiFactory factory)
             originMovementId = origin,
         }), HttpStatusCode.Created);
 
-    private static MultipartFormDataContent Allocate(Guid target, decimal amount, Guid? movement = null, Guid? source = null, bool file = false)
+    internal static MultipartFormDataContent Allocate(Guid target, decimal amount, Guid? movement = null, Guid? source = null, bool file = false)
     {
         var form = new MultipartFormDataContent
         {
@@ -85,7 +85,7 @@ public class ObligationTests(ApiFactory factory)
     private static async Task<ObligationView> ViewAsync(HttpClient client, Guid id) =>
         await ReadAsync<ObligationView>(await client.GetAsync($"/api/treasury/obligations/{id}"));
 
-    private static async Task<MovementRow> MoveAsync(HttpClient client, string kind, Guid location, decimal amount)
+    internal static async Task<MovementRow> MoveAsync(HttpClient client, string kind, Guid location, decimal amount)
     {
         var form = new MultipartFormDataContent
         {
@@ -97,7 +97,7 @@ public class ObligationTests(ApiFactory factory)
         return await ReadAsync<MovementRow>(await client.PostAsync("/api/treasury/movements", form), HttpStatusCode.Created);
     }
 
-    private static async Task<LocationRow> SafeAsync(HttpClient ceo, Guid holder, decimal opening) =>
+    internal static async Task<LocationRow> SafeAsync(HttpClient ceo, Guid holder, decimal opening) =>
         await ReadAsync<LocationRow>(await ceo.PostAsJsonAsync("/api/treasury/locations", new
         {
             name = $"Safe {Guid.NewGuid():N}"[..30],
