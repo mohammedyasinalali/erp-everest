@@ -1737,5 +1737,129 @@
       "UnderReview": "İncelemede",
       "Closed": "Zararla kapatıldı"
     }
+  },
+  "sales": {
+    "title": "Satış",
+    "subtitleMine": "Talepleriniz, takipleri ve fiyat teklifleri",
+    "subtitleAll": "Tüm danışmanların talepleri, takipleri ve fiyat teklifleri",
+    "add": "+ Yeni talep",
+    "searchHint": "Ad veya telefonla ara",
+    "none": "Burada talep yok.",
+    "unattributed": "Kaynağa bağlanmadı",
+    "details": "Ayrıntılar",
+    "reopen": "Yeniden aç",
+    "convertedTo": "Öğrenci oldu:",
+    "stats": {
+      "followUps": "Takibi gelenler",
+      "offers": "Onay bekleyen teklifler"
+    },
+    "views": {
+      "open": "Açık",
+      "mine": "Benimkiler",
+      "followups": "Takip edilecek",
+      "offers": "Onaylanacak teklifler",
+      "all": "Tümü"
+    },
+    "fields": {
+      "name": "Ad",
+      "phone": "Telefon",
+      "source": "Kaynak",
+      "status": "Durum",
+      "interest": "İlgi",
+      "followUpOn": "Takip tarihi",
+      "consultant": "Danışman",
+      "broadcastRef": "Yayın kimliği",
+      "referrer": "Yönlendiren",
+      "createdAt": "Eklendi",
+      "lostReason": "Kayıp nedeni"
+    },
+    "source": {
+      "Referral": "Yönlendirme",
+      "Broadcast": "Yayın",
+      "Social": "Sosyal medya",
+      "Website": "Web sitesi",
+      "WalkIn": "Ofis ziyareti",
+      "PhoneCall": "Telefon",
+      "Other": "Diğer"
+    },
+    "status": {
+      "New": "Yeni",
+      "Contacted": "İletişime geçildi",
+      "Negotiating": "Pazarlık",
+      "Converted": "Öğrenci oldu",
+      "Lost": "Kaybedildi"
+    },
+    "form": {
+      "newTitle": "Yeni talep",
+      "editTitle": "Talebi düzenle",
+      "me": "Ben",
+      "broadcastHint": "Yayın kimliği olmadan hiçbir yayına sayılmaz."
+    },
+    "notes": {
+      "title": "Takip",
+      "text": "Ne oldu",
+      "next": "Sonraki takip",
+      "add": "Takibi kaydet",
+      "none": "Henüz takip yok."
+    },
+    "convert": {
+      "action": "Öğrenciye dönüştür",
+      "title": "Öğrenciye dönüştür",
+      "subtitle": "{{name}}: ad ve telefon aktarılır.",
+      "submit": "Dönüştür",
+      "passport": "Pasaport numarası",
+      "country": "Pasaport ülkesi (2 harf)",
+      "nationality": "Uyruk",
+      "birthDate": "Doğum tarihi",
+      "hint": "Pasaport zaten kayıtlıysa talep yeni öğrenci açmadan o öğrenciye bağlanır."
+    },
+    "lost": {
+      "action": "Kaybedildi",
+      "title": "Talebi kaybedildi olarak işaretle",
+      "submit": "Onayla"
+    },
+    "offer": {
+      "title": "Fiyat teklifi",
+      "none": "Henüz teklif yok.",
+      "make": "Teklif ver",
+      "revise": "Teklifi güncelle",
+      "program": "Program",
+      "base": "Taban fiyat",
+      "minimum": "Alt sınır",
+      "first": "İlk teklif",
+      "final": "Son fiyat",
+      "discount": "{{amount}} indirim",
+      "cashback": "Nakit iade",
+      "validUntil": "Geçerlilik",
+      "exception": "İstisna",
+      "offeredBy": "Teklif veren",
+      "application": "Başvuru",
+      "limits": "Taban {{base}}; onaysız alt sınır {{minimum}}.",
+      "floor": "Program alt sınırı",
+      "setFloor": "Alt sınırı kaydet",
+      "willWait": "Bu teklif satış müdürünün onayını bekleyecek: alt sınırın altında, nakit iadeli veya istisnalı.",
+      "pendingWhy": "Teklif satış müdürünün onayını bekliyor.",
+      "approve": "Onayla",
+      "reject": "Reddet",
+      "rejectTitle": "Teklifi reddet",
+      "rejectNote": "Neden",
+      "status": {
+        "label": "Onay",
+        "Approved": "Onaylandı",
+        "PendingApproval": "Onay bekliyor",
+        "Rejected": "Reddedildi"
+      }
+    },
+    "errors": {
+      "required": "Ad ve telefonu girin.",
+      "stale": "Talep az önce değişti. Sayfayı yenileyin.",
+      "forbidden": "Bu adımı atamazsınız.",
+      "consultant": "Talebi başka danışmana yalnızca satış müdürü verir.",
+      "price": "Fiyat sıfırdan büyük ve tabanı aşmamalı; nakit iade fiyattan az olmalı.",
+      "passport": "Pasaport numarasını ve ülkesini (2 harf) girin.",
+      "program": "Programı seçin.",
+      "floor": "Alt sınır sıfırdan büyük olmalı ve ücreti aşmamalı.",
+      "invalid": "Bilgilerde bir sorun var."
+    }
   }
 }

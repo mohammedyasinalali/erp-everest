@@ -46,6 +46,8 @@ internal sealed class UniversityProgramConfiguration : IEntityTypeConfiguration<
         builder.Property(p => p.DurationYears).HasPrecision(3, 1);
         builder.Ignore(p => p.EffectiveFee);
         builder.Ignore(p => p.Fees);
+        builder.Ignore(p => p.MinimumPrice);
+        builder.Property(p => p.SalesFloor).HasPrecision(12, 2);
         // The unique "same program" index is an expression index (lower(name), coalesce(thesis)),
         // created in the AddProgramsAndLogos migration as ux_programs_identity.
         builder.HasIndex(p => p.UniversityId);

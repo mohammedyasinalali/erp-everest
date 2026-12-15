@@ -1,5 +1,6 @@
 using Everest.Api.Partners;
 using Everest.Api.Commissions;
+using Everest.Api.Sales;
 using Everest.Api.Imports;
 using Everest.Api.Applications;
 using Everest.Api.Agents;
@@ -112,6 +113,7 @@ api.MapProgramEndpoints().MapProgramPdfEndpoint().MapProgramImportEndpoints();
 api.MapImportEndpoints();
 api.MapPartnerEndpoints();
 api.MapCommissionEndpoints();
+api.MapLeadEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

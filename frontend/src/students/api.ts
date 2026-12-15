@@ -42,6 +42,7 @@ export function useStudentsSummary() {
 
 export function useStudent(id: string) {
   return useQuery({
+    enabled: id !== '',
     queryKey: studentKeys.detail(id),
     queryFn: ({ signal }) => api.get<StudentProfile>(`/students/${id}`, { signal }),
   })

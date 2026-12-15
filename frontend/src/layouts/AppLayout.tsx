@@ -6,7 +6,7 @@ import QuickSearch from '../components/QuickSearch'
 import { api } from '../lib/api'
 import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
 
-const comingSoon = ['nav.finance', 'nav.sales', 'nav.marketing', 'nav.it']
+const comingSoon = ['nav.finance', 'nav.marketing', 'nav.it']
 
 /** Shell for company users (Admin and Staff). */
 export default function AppLayout() {
@@ -40,6 +40,7 @@ export default function AppLayout() {
     { to: '/programs', key: 'nav.programs' },
     ...(can(state.user, 'agreements.manage') ? [{ to: '/partners', key: 'nav.partners' }] : []),
     ...(can(state.user, 'commissions.manage') ? [{ to: '/commissions', key: 'nav.commissions' }] : []),
+    ...(can(state.user, 'leads.manage') ? [{ to: '/sales', key: 'nav.sales' }] : []),
     {
       to: '/agents',
       key: 'nav.agents',

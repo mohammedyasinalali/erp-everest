@@ -54,6 +54,26 @@ public class UniversityProgram : Entity
     /// <summary>What the student pays: the advance-payment price when there is one.</summary>
     public decimal EffectiveFee => AdvancePaymentFee ?? AnnualFee;
 
+    /// <summary>The lowest price sales may offer without the sales manager's approval (R02-02). None: the fee itself.</summary>
+    public decimal? SalesFloor { get; private set; }
+
+    /// <summary>The floor in force: never above the fee.</summary>
+    public decimal MinimumPrice => Math.Min(SalesFloor ?? EffectiveFee, EffectiveFee);
+
+    public void SetSalesFloor(decimal? floor)
+    {
+        if (floor is { } value)
+        {
+            _ = new Money(value, Currency);
+            if (value <= 0 || value > EffectiveFee)
+            {
+                throw new DomainException("The minimum price must be more than zero and not above the fee.");
+            }
+        }
+
+        SalesFloor = floor;
+    }
+
     public ProgramFees Fees => new(Currency, AnnualFee, AdvancePaymentFee, PrepSchoolFee, Deposit, FeesNote);
 
     private UniversityProgram()

@@ -138,6 +138,15 @@ public static class Permissions
     /// <summary>Approve paying agents their commissions (R05-01: the CEO alone, after accounting asks).</summary>
     public const string ApprovePayouts = "payouts.approve";
 
+    /// <summary>Inquiries and price offers (R02-01, R02-02). A consultant sees only their own inquiries.</summary>
+    public const string ManageLeads = "leads.manage";
+
+    /// <summary>See and reassign every consultant's inquiries (the sales manager, the deputy and the CEO).</summary>
+    public const string SeeAllLeads = "leads.all";
+
+    /// <summary>Approve offers below the minimum, cashback and exceptions, and set programs' minimum price (R02-02).</summary>
+    public const string ApproveOffers = "offers.approve";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -145,17 +154,20 @@ public static class Permissions
             ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
             ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
             ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
+            ManageLeads, SeeAllLeads, ApproveOffers,
         ],
         [Positions.Deputy] =
         [
             ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
             TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements, ManageCommissions, ReviewCommissions,
+            ManageLeads, SeeAllLeads, ApproveOffers,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner],
         [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
-        [Positions.SalesManager] = [Export],
+        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers],
+        [Positions.SalesConsultant] = [ManageLeads],
         [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
         [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions],
     };
