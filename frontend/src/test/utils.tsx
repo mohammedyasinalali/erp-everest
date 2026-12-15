@@ -27,6 +27,8 @@ export const admin: CurrentUser = {
     'data.import',
     'agreements.manage',
     'applications.route',
+    'commissions.manage',
+    'commissions.review',
   ],
   twoFactorEnabled: true,
 }

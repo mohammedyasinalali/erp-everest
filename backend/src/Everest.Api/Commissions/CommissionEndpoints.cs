@@ -1,0 +1,315 @@
+using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Students;
+using Everest.Domain.Applications;
+using Everest.Domain.Common;
+using Everest.Domain.Partners;
+using Everest.Infrastructure.Identity;
+using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Everest.Api.Commissions;
+
+/// <summary>
+/// Everest's commission from partners (R05-01, R05-03, R05-04): finance enters amounts, conditions, invoices and
+/// collections; the deputy or the CEO confirms the amount and decides review claims.
+/// </summary>
+internal static class CommissionEndpoints
+{
+    private const int PageSize = 50;
+
+    private static readonly PartnerCommissionStatus[] Settled = [PartnerCommissionStatus.Collected, PartnerCommissionStatus.Closed];
+
+    public static void MapCommissionEndpoints(this IEndpointRouteBuilder api)
+    {
+        var review = Policies.For(Permissions.ReviewCommissions);
+        var commissions = api.MapGroup("/commissions").WithTags("Commissions")
+            .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
+        commissions.MapGet("/", ListAsync);
+        commissions.MapGet("/{id:guid}", GetAsync);
+        commissions.MapPut("/{id:guid}", SaveAmountsAsync);
+        commissions.MapPut("/{id:guid}/conditions", SetConditionsAsync);
+        commissions.MapPost("/{id:guid}/confirm", ConfirmAsync).RequireAuthorization(review);
+        commissions.MapPost("/{id:guid}/invoice", InvoiceAsync);
+        commissions.MapPost("/{id:guid}/collections", CollectAsync);
+        commissions.MapPost("/{id:guid}/claims", OpenClaimAsync);
+        commissions.MapPost("/claims/{id:guid}/decide", DecideAsync).RequireAuthorization(review);
+    }
+
+    private static async Task<Ok<CommissionsPage>> ListAsync(
+        EverestDbContext db, PartnerCommissionStatus? status = null, bool all = false, string? search = null, int page = 1)
+    {
+        page = Math.Clamp(page, 1, 10_000);
+        var query = db.PartnerCommissions.AsNoTracking();
+        if (status is { } s)
+        {
+            query = query.Where(c => c.Status == s);
+        }
+        else if (!all)
+        {
+            query = query.Where(c => !Settled.Contains(c.Status));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = StudentViews.LikePattern(search);
+            query = query.Where(c => EF.Functions.ILike(c.Application.Code, pattern)
+                                     || EF.Functions.ILike(c.Application.Student.FullName, pattern));
+        }
+
+        var items = await query
+            .Include(c => c.Application).ThenInclude(a => a.Student)
+            .Include(c => c.Application).ThenInclude(a => a.University)
+            .Include(c => c.Agreement).ThenInclude(a => a.Partner)
+            .Include(c => c.Collections)
+            .Include(c => c.Claims)
+            .AsSplitQuery()
+            .OrderBy(c => c.ExpectedOn == null).ThenBy(c => c.ExpectedOn).ThenByDescending(c => c.CreatedAt)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize + 1)
+            .ToListAsync();
+
+        var totals = await db.PartnerCommissions
+            .GroupBy(c => new { c.Status, c.Currency })
+            .Select(g => new CommissionTotal(g.Key.Status, g.Key.Currency, g.Count(),
+                g.Sum(c => c.ConfirmedAmount ?? c.Gross - c.Tax + c.Bonus)))
+            .ToListAsync();
+
+        return TypedResults.Ok(new CommissionsPage(
+            items.Take(PageSize).Select(c => new CommissionRow(
+                c.Id,
+                c.ApplicationId,
+                c.Application.Code,
+                new NamedRef(c.Application.StudentId, c.Application.Student.FullName),
+                c.Application.University.Name,
+                c.Agreement.Partner.Name,
+                c.Agreement.Version,
+                c.Status,
+                new MoneyDto(c.Entitlement, c.Currency),
+                new MoneyDto(c.CollectedTotal, c.Currency),
+                new MoneyDto(c.Outstanding, c.Currency),
+                c.ExpectedOn,
+                c.ReducedOn)).ToList(),
+            items.Count > PageSize,
+            totals.OrderBy(t => t.Status).ThenBy(t => t.Currency).ToList()));
+    }
+
+    private static async Task<Results<Ok<CommissionDetail>, NotFound>> GetAsync(Guid id, HttpContext http, EverestDbContext db)
+    {
+        var commission = await LoadAsync(db, id);
+        return commission is null ? TypedResults.NotFound() : TypedResults.Ok(await DetailAsync(db, commission, http));
+    }
+
+    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SaveAmountsAsync(
+        Guid id, SaveAmountsRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
+        ChangeAsync(db, http, id, "gross", c => c.SetAmounts(
+            request.Gross, request.Tax, request.Bonus, request.ExpectedOn, request.Reason, http.User.UserId(), clock.Now, clock.Today));
+
+    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SetConditionsAsync(
+        Guid id, SetConditionsRequest request, HttpContext http, EverestDbContext db) =>
+        ChangeAsync(db, http, id, "met", c => c.SetConditions(request.Met ?? []));
+
+    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ConfirmAsync(
+        Guid id, ConfirmRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
+        ChangeAsync(db, http, id, "amount", c => c.Confirm(request.Amount, request.Note, http.User.UserId(), clock.Now, clock.Today));
+
+    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> InvoiceAsync(
+        Guid id, InvoiceRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
+        ChangeAsync(db, http, id, "number", c => c.Invoice(request.Number, request.InvoicedOn ?? clock.Today));
+
+    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CollectAsync(
+        Guid id, CollectRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var on = request.ReceivedOn ?? clock.Today;
+        return on > clock.Today
+            ? Task.FromResult<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>>(
+                Problems.Validation("receivedOn", "The date can't be in the future."))
+            : ChangeAsync(db, http, id, "amount", c =>
+            {
+                var collection = c.Collect(request.Kind, request.Amount, on, request.Note, http.User.UserId(), clock.Now);
+                db.Add(collection);
+            });
+    }
+
+    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> OpenClaimAsync(
+        Guid id, OpenClaimRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
+        ChangeAsync(db, http, id, "details", c =>
+        {
+            var claim = c.OpenReview(request.Reason, request.Details, http.User.UserId(), clock.Now);
+            db.Add(claim);
+        });
+
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> DecideAsync(
+        Guid id, DecideClaimRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var commissionId = await db.CommissionClaims.Where(c => c.Id == id).Select(c => (Guid?)c.CommissionId).SingleOrDefaultAsync();
+        if (commissionId is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return await ChangeAsync(db, http, commissionId.Value, "note", c => c.Decide(
+            c.Claims.Single(claim => claim.Id == id), request.Decision, request.ApprovedLoss, request.RecoverFromAgent,
+            request.Note, http.User.UserId(), clock.Now));
+    }
+
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ChangeAsync(
+        EverestDbContext db, HttpContext http, Guid id, string field, Action<PartnerCommission> change)
+    {
+        var commission = await LoadAsync(db, id);
+        if (commission is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            change(commission);
+        }
+        catch (CommissionReasonRequired ex)
+        {
+            return Problems.Validation(field is "amount" ? "note" : "reason", ex.Message);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation(field, ex.Message);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problems.Conflict("stale", "This commission changed meanwhile. Reload and try again.");
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Problems.Conflict("stale", "This commission changed meanwhile. Reload and try again.");
+        }
+
+        return TypedResults.Ok(await DetailAsync(db, commission, http));
+    }
+
+    private static Task<PartnerCommission?> LoadAsync(EverestDbContext db, Guid id) =>
+        db.PartnerCommissions
+            .Include(c => c.Application).ThenInclude(a => a.Student)
+            .Include(c => c.Application).ThenInclude(a => a.University)
+            .Include(c => c.Agreement).ThenInclude(a => a.Partner)
+            .Include(c => c.Collections)
+            .Include(c => c.Claims)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(c => c.Id == id);
+
+    private static async Task<CommissionDetail> DetailAsync(EverestDbContext db, PartnerCommission c, HttpContext http)
+    {
+        var userIds = new[] { c.EnteredById, c.ConfirmedById }
+            .Concat(c.Collections.Select(x => (Guid?)x.RecordedById))
+            .Concat(c.Claims.SelectMany(x => new[] { x.OpenedById, x.DecidedById }))
+            .OfType<Guid>().Distinct().ToList();
+        var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        string? Name(Guid? id) => id is { } g && names.TryGetValue(g, out var n) ? n : null;
+
+        return new CommissionDetail(
+            c.Id,
+            c.ApplicationId,
+            c.Application.Code,
+            c.Application.Stage,
+            new NamedRef(c.Application.StudentId, c.Application.Student.FullName),
+            c.Application.University.Name,
+            MoneyDto.From(c.Application.Fee),
+            c.Agreement.PartnerId,
+            c.Agreement.Partner.Name,
+            c.AgreementId,
+            c.Agreement.Version,
+            c.Status,
+            c.Currency,
+            c.Calculated,
+            c.Gross,
+            c.Tax,
+            c.Bonus,
+            c.Total,
+            c.ExceptionReason,
+            Name(c.EnteredById),
+            c.EnteredAt,
+            c.ExpectedOn,
+            c.Required,
+            c.MetConditions,
+            c.ConfirmedAmount,
+            c.ConfirmNote,
+            Name(c.ConfirmedById),
+            c.ConfirmedAt,
+            c.InvoiceNumber,
+            c.InvoicedOn,
+            c.Entitlement,
+            c.CollectedTotal,
+            c.Collections.GroupBy(x => x.Kind).OrderBy(g => g.Key).Select(g => new CollectedByKind(g.Key, g.Sum(x => x.Amount))).ToList(),
+            c.Losses,
+            c.Outstanding,
+            c.ReducedFrom,
+            c.ReducedOn,
+            c.Collections.OrderBy(x => x.ReceivedOn).ThenBy(x => x.RecordedAt)
+                .Select(x => new CollectionRow(x.Id, x.Kind, x.Amount, x.ReceivedOn, x.Note, Name(x.RecordedById), x.RecordedAt)).ToList(),
+            c.Claims.OrderByDescending(x => x.OpenedAt)
+                .Select(x => new ClaimRow(x.Id, x.Reason, x.Details, x.StatusBefore, Name(x.OpenedById), x.OpenedAt, x.Decision,
+                    x.ApprovedLoss, x.RecoverFromAgent, x.DecisionNote, Name(x.DecidedById), x.DecidedAt)).ToList(),
+            http.User.Can(Permissions.ReviewCommissions));
+    }
+}
+
+/// <summary>Keeps Everest's commission in step with its application.</summary>
+internal static class CommissionHooks
+{
+    /// <summary>The route was chosen or changed: open the commission, or price it again from the new agreement.</summary>
+    public static async Task RouteChosenAsync(EverestDbContext db, StudentApplication application, Agreement agreement, DateOnly today)
+    {
+        var commission = await db.PartnerCommissions.Include(c => c.Claims).Include(c => c.Collections)
+            .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
+        if (commission is null)
+        {
+            db.PartnerCommissions.Add(PartnerCommission.Open(application, agreement));
+        }
+        else
+        {
+            commission.Reroute(agreement, application.Fee, today);
+        }
+    }
+
+    /// <summary>The fee changed: an unconfirmed commission follows it.</summary>
+    public static async Task FeeChangedAsync(EverestDbContext db, StudentApplication application, DateOnly today)
+    {
+        var commission = await db.PartnerCommissions.Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections)
+            .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
+        commission?.Reprice(application.Fee, today);
+    }
+
+    /// <summary>
+    /// The application was rejected or cancelled. If the student had paid, or the commission was confirmed, a review
+    /// claim is opened for the deputy (R05-04: never settled automatically). Otherwise it was only a forecast and goes.
+    /// </summary>
+    public static async Task ApplicationClosedAsync(EverestDbContext db, StudentApplication application, bool wasPaid, string? why, DateTimeOffset now)
+    {
+        var commission = await db.PartnerCommissions.Include(c => c.Claims).Include(c => c.Collections)
+            .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
+        if (commission is null || commission.OpenClaim is not null || commission.Status is PartnerCommissionStatus.Closed)
+        {
+            return;
+        }
+
+        if (!wasPaid && !commission.IsConfirmed && commission.Collections.Count == 0 && commission.Claims.Count == 0)
+        {
+            db.PartnerCommissions.Remove(commission);
+            return;
+        }
+
+        if (commission.Status is PartnerCommissionStatus.Collected)
+        {
+            return;
+        }
+
+        var details = $"{application.Stage}: {why}".Trim().TrimEnd(':');
+        db.Add(commission.OpenReview(ClaimReason.ApplicationClosed, details.Length > 2000 ? details[..2000] : details, null, now));
+    }
+}

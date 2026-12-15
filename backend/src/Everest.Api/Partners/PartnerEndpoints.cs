@@ -315,6 +315,7 @@ internal static class PartnerEndpoints
         try
         {
             application.SetRoute(agreement, request.Note, http.User.UserId(), clock.Now);
+            await Commissions.CommissionHooks.RouteChosenAsync(db, application, agreement, clock.Today);
         }
         catch (RouteExceptionRequired ex)
         {
@@ -330,6 +331,10 @@ internal static class PartnerEndpoints
             await db.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)
+        {
+            return Problems.Conflict("stale", "The application changed meanwhile. Reload and try again.");
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return Problems.Conflict("stale", "The application changed meanwhile. Reload and try again.");
         }

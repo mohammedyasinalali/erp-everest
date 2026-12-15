@@ -33,7 +33,8 @@
     "audit": "Activity log",
     "applications": "Applications",
     "imports": "Data import",
-    "partners": "Partners & agreements"
+    "partners": "Partners & agreements",
+    "commissions": "Everest commissions"
   },
   "common": {
     "soon": "Soon",
@@ -1642,6 +1643,124 @@
       "stale": "Someone changed it meanwhile. Reload and try again.",
       "rate": "Enter the commission as a number.",
       "invalid": "Check the terms: commission set, percent between 0 and 100, the company's universities chosen, and the version starting after earlier ones."
+    }
+  },
+  "partnerCommissions": {
+    "title": "Everest commissions",
+    "subtitle": "What universities and companies owe Everest on each application, from forecast to collection.",
+    "summary": "Summary by status",
+    "filter": "Status",
+    "open": "Open",
+    "everything": "All",
+    "searchHint": "Search by application code or student name",
+    "none": "No commissions here. A commission opens when the CEO chooses the application’s route.",
+    "cols": {
+      "application": "Application",
+      "partner": "Partner",
+      "status": "Status",
+      "entitlement": "Owed",
+      "outstanding": "Outstanding",
+      "expectedOn": "Expected on"
+    },
+    "reducedOn": "Went down on {{date}}",
+    "heading": "Commission {{code}}",
+    "openApplication": "Open the application",
+    "onApplication": "Everest commission",
+    "amount": {
+      "title": "Amount",
+      "agreement": "Agreement",
+      "fee": "Fee",
+      "calculated": "Per the agreement",
+      "manual": "Entered by hand",
+      "gross": "Commission",
+      "tax": "Tax",
+      "bonus": "Additions (bonus)",
+      "total": "Total",
+      "reason": "Why it differs from the agreement",
+      "expectedOn": "Expected on",
+      "enteredBy": "Last entered",
+      "reduced": "Entitlement went down",
+      "reducedText": "On {{date}} it was",
+      "edit": "Edit the amount",
+      "hint": "The commission before tax, then tax and additions. Anything different from the agreement needs a reason.",
+      "agreementGives": "The agreement gives"
+    },
+    "conditions": {
+      "title": "Eligibility conditions",
+      "hint": "Tick the conditions that are met",
+      "none": "The agreement has no conditions: the commission is met."
+    },
+    "review": {
+      "title": "Deputy’s review",
+      "amount": "Confirmed amount",
+      "note": "Note",
+      "noteRequired": "Why it differs (required)",
+      "by": "Confirmed by",
+      "confirm": "Confirm the commission",
+      "waiting": "Every condition is met. Waiting for the deputy’s review.",
+      "notYet": "Reviewed once every condition is met.",
+      "hint": "Once confirmed, the amount and conditions are locked and collection starts."
+    },
+    "collect": {
+      "title": "Invoice and collection",
+      "entitlement": "Owed",
+      "losses": "Approved loss",
+      "outstanding": "Outstanding",
+      "invoice": "Invoice number",
+      "invoiceAction": "Record an invoice",
+      "add": "Record a collection",
+      "hint": "Cash, restricted balance or scholarships. Never more than what is outstanding: record any extra as an advance or a difference for review.",
+      "date": "Date",
+      "kind": "Type",
+      "amount": "Amount",
+      "note": "Note"
+    },
+    "claims": {
+      "title": "Review claims",
+      "none": "No claims.",
+      "open": "A review claim is open: the commission waits until the deputy or the CEO decides.",
+      "openAction": "Open a review claim",
+      "hint": "When the partner refuses or disputes. Nothing is settled automatically: the deputy or the CEO decides.",
+      "reason": "Reason",
+      "details": "What happened?",
+      "decide": "Decide",
+      "decision": "Decision",
+      "decisionNote": "Explain the decision",
+      "loss": "Approved loss",
+      "recover": "Recover from the agent per their agreement",
+      "pending": "Waiting for a decision",
+      "system": "System",
+      "reasons": {
+        "PartnerRejected": "The partner refused",
+        "PartnerDisputed": "The partner disputes it",
+        "ApplicationClosed": "Rejected or cancelled after payment"
+      },
+      "decisions": {
+        "Restored": "The commission stands",
+        "LossApproved": "Loss approved"
+      }
+    },
+    "errors": {
+      "stale": "Someone changed this commission at the same time. Reload and try again.",
+      "forbidden": "This step is for the deputy or the CEO.",
+      "reason": "The amount differs from the agreement: write the reason.",
+      "note": "The confirmed amount differs from the entered one: write the reason.",
+      "invalid": "Check the amounts and details.",
+      "tooMuch": "That is more than what is outstanding. Record the extra as an advance or a difference for review.",
+      "details": "Write what happened.",
+      "loss": "The loss must be above zero and no more than what is outstanding.",
+      "decision": "Explain the decision."
+    },
+    "status": {
+      "Expected": "Expected",
+      "Conditional": "Conditional",
+      "Met": "Conditions met",
+      "Confirmed": "Confirmed",
+      "Invoiced": "Invoiced",
+      "PartlyCollected": "Partly collected",
+      "Collected": "Collected",
+      "UnderReview": "Under review",
+      "Closed": "Closed with a loss"
     }
   }
 }

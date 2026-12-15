@@ -40,6 +40,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Agreement> Agreements => Set<Agreement>();
 
+    public DbSet<PartnerCommission> PartnerCommissions => Set<PartnerCommission>();
+
+    public DbSet<CommissionClaim> CommissionClaims => Set<CommissionClaim>();
+
     public DbSet<University> Universities => Set<University>();
 
     public DbSet<UniversityProgram> Programs => Set<UniversityProgram>();

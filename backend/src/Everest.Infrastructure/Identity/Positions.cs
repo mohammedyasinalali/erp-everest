@@ -126,18 +126,27 @@ public static class Permissions
     /// <summary>Choose the route an application goes through (R04-01: the CEO alone).</summary>
     public const string ChooseRoute = "applications.route";
 
+    /// <summary>
+    /// Everest's commission from partners: amounts, conditions met, invoices, collections and opening review claims
+    /// (R05-01, R05-03). Finance enters; it never confirms or settles.
+    /// </summary>
+    public const string ManageCommissions = "commissions.manage";
+
+    /// <summary>Confirm Everest's commission and decide review claims (R05-01, R05-04: the deputy and the CEO).</summary>
+    public const string ReviewCommissions = "commissions.review";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
         [
             ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
             ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
-            ManageAgreements, ChooseRoute,
+            ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions,
         ],
         [Positions.Deputy] =
         [
             ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
-            TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements,
+            TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements, ManageCommissions, ReviewCommissions,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
@@ -145,7 +154,7 @@ public static class Permissions
         [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
         [Positions.SalesManager] = [Export],
         [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
-        [Positions.FinanceOfficer] = [ManageAgreements],
+        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions],
     };
 
     public static IReadOnlyList<string> For(string? position) =>

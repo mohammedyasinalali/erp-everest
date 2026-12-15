@@ -133,7 +133,7 @@ internal static class ApplicationEndpoints
     /// after registration only the deputy or the CEO may. Every version stays in the activity log.
     /// </summary>
     private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        Guid id, UpdateApplicationRequest request, HttpContext http, EverestDbContext db, Notifier notifier)
+        Guid id, UpdateApplicationRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var application = await ApplicationViews.LoadAsync(db, id);
         if (application is null)
@@ -163,6 +163,7 @@ internal static class ApplicationEndpoints
         try
         {
             application.Change(program, request.IntakeYear, request.IntakeTerm, new Money(request.Fee, program.Currency));
+            await Commissions.CommissionHooks.FeeChangedAsync(db, application, clock.Today);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -224,6 +225,7 @@ internal static class ApplicationEndpoints
             return Problems.Conflict("stage_not_allowed", $"The application can't go from {application.Stage} to {stage}.");
         }
 
+        var wasPaid = application.IsPaid;
         var stored = default(Everest.Domain.Files.StoredFile);
         if (file is not null && StudentApplication.RequiredFile(stage) is { } kind)
         {
@@ -245,6 +247,11 @@ internal static class ApplicationEndpoints
             else
             {
                 application.MoveTo(stage, note, http.User.UserId(), clock.Now, offerExpiresOn);
+            }
+
+            if (application.IsClosed)
+            {
+                await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
             }
 
             await db.SaveChangesAsync();
@@ -356,7 +363,9 @@ internal static class ApplicationEndpoints
 
         try
         {
+            var wasPaid = application.IsPaid;
             application.Cancel(request.Reason, request.Notes, http.User.UserId(), clock.Now);
+            await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, request.Reason, clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)

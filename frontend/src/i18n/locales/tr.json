@@ -29,7 +29,8 @@
     "audit": "Etkinlik kaydı",
     "applications": "Başvurular",
     "imports": "Veri aktarımı",
-    "partners": "Kurumlar ve anlaşmalar"
+    "partners": "Kurumlar ve anlaşmalar",
+    "commissions": "Everest komisyonları"
   },
   "common": {
     "soon": "Yakında",
@@ -1599,6 +1600,124 @@
       "stale": "Bu arada biri değiştirdi. Sayfayı yenileyip tekrar deneyin.",
       "rate": "Komisyonu sayı olarak girin.",
       "invalid": "Koşulları kontrol edin: komisyon girilmiş, yüzde 0-100 arası, şirketin üniversiteleri seçilmiş ve sürüm öncekilerden sonra başlıyor."
+    }
+  },
+  "partnerCommissions": {
+    "title": "Everest komisyonları",
+    "subtitle": "Üniversitelerin ve şirketlerin her başvuru için Everest’e borcu, tahminden tahsilata.",
+    "summary": "Duruma göre özet",
+    "filter": "Durum",
+    "open": "Açık",
+    "everything": "Tümü",
+    "searchHint": "Başvuru kodu veya öğrenci adıyla ara",
+    "none": "Burada komisyon yok. Komisyon, CEO başvurunun yolunu seçtiğinde açılır.",
+    "cols": {
+      "application": "Başvuru",
+      "partner": "Kurum",
+      "status": "Durum",
+      "entitlement": "Alacak",
+      "outstanding": "Kalan",
+      "expectedOn": "Beklenen tarih"
+    },
+    "reducedOn": "{{date}} tarihinde düştü",
+    "heading": "{{code}} komisyonu",
+    "openApplication": "Başvuruyu aç",
+    "onApplication": "Everest komisyonu",
+    "amount": {
+      "title": "Tutar",
+      "agreement": "Anlaşma",
+      "fee": "Ücret",
+      "calculated": "Anlaşmaya göre",
+      "manual": "Elle girilir",
+      "gross": "Komisyon",
+      "tax": "Vergi",
+      "bonus": "Ekler (bonus)",
+      "total": "Toplam",
+      "reason": "Anlaşmadan farkın nedeni",
+      "expectedOn": "Beklenen tarih",
+      "enteredBy": "Son giriş",
+      "reduced": "Alacak düştü",
+      "reducedText": "{{date}} tarihinde",
+      "edit": "Tutarı düzenle",
+      "hint": "Vergiden önceki komisyon, sonra vergi ve ekler. Anlaşmadan farklı her tutar bir neden ister.",
+      "agreementGives": "Anlaşmaya göre"
+    },
+    "conditions": {
+      "title": "Hak ediş koşulları",
+      "hint": "Sağlanan koşulları işaretleyin",
+      "none": "Anlaşmada koşul yok: komisyon hak edildi."
+    },
+    "review": {
+      "title": "Müdür yardımcısı incelemesi",
+      "amount": "Onaylanan tutar",
+      "note": "Not",
+      "noteRequired": "Farkın nedeni (zorunlu)",
+      "by": "Onaylayan",
+      "confirm": "Komisyonu onayla",
+      "waiting": "Tüm koşullar sağlandı. Müdür yardımcısının incelemesi bekleniyor.",
+      "notYet": "Tüm koşullar sağlandığında incelenir.",
+      "hint": "Onaydan sonra tutar ve koşullar kilitlenir, tahsilat başlar."
+    },
+    "collect": {
+      "title": "Fatura ve tahsilat",
+      "entitlement": "Alacak",
+      "losses": "Onaylanan zarar",
+      "outstanding": "Kalan",
+      "invoice": "Fatura numarası",
+      "invoiceAction": "Fatura kaydet",
+      "add": "Tahsilat kaydet",
+      "hint": "Nakit, kısıtlı bakiye veya burs. Kalandan fazlası kabul edilmez: fazlası avans veya inceleme farkı olarak kaydedilir.",
+      "date": "Tarih",
+      "kind": "Tür",
+      "amount": "Tutar",
+      "note": "Not"
+    },
+    "claims": {
+      "title": "İnceleme talepleri",
+      "none": "Talep yok.",
+      "open": "Açık bir inceleme talebi var: müdür yardımcısı veya CEO karar verene kadar komisyon bekler.",
+      "openAction": "İnceleme talebi aç",
+      "hint": "Kurum reddettiğinde veya itiraz ettiğinde. Hiçbir şey otomatik kapatılmaz: müdür yardımcısı veya CEO karar verir.",
+      "reason": "Neden",
+      "details": "Ne oldu?",
+      "decide": "Karar ver",
+      "decision": "Karar",
+      "decisionNote": "Kararı açıklayın",
+      "loss": "Onaylanan zarar",
+      "recover": "Anlaşmasına göre acenteden geri alınacak",
+      "pending": "Karar bekleniyor",
+      "system": "Sistem",
+      "reasons": {
+        "PartnerRejected": "Kurum reddetti",
+        "PartnerDisputed": "Kurum itiraz ediyor",
+        "ApplicationClosed": "Ödemeden sonra reddedildi veya iptal edildi"
+      },
+      "decisions": {
+        "Restored": "Komisyon geçerli",
+        "LossApproved": "Zarar onaylandı"
+      }
+    },
+    "errors": {
+      "stale": "Bu komisyon aynı anda değiştirildi. Sayfayı yenileyip tekrar deneyin.",
+      "forbidden": "Bu adım müdür yardımcısı veya CEO içindir.",
+      "reason": "Tutar anlaşmadan farklı: nedenini yazın.",
+      "note": "Onaylanan tutar girilenden farklı: nedenini yazın.",
+      "invalid": "Tutarları ve bilgileri kontrol edin.",
+      "tooMuch": "Bu tutar kalandan fazla. Fazlasını avans veya inceleme farkı olarak kaydedin.",
+      "details": "Ne olduğunu yazın.",
+      "loss": "Zarar sıfırdan büyük olmalı ve kalanı aşmamalı.",
+      "decision": "Kararı açıklayın."
+    },
+    "status": {
+      "Expected": "Beklenen",
+      "Conditional": "Koşullu",
+      "Met": "Koşullar sağlandı",
+      "Confirmed": "Onaylandı",
+      "Invoiced": "Faturalandı",
+      "PartlyCollected": "Kısmen tahsil edildi",
+      "Collected": "Tahsil edildi",
+      "UnderReview": "İncelemede",
+      "Closed": "Zararla kapatıldı"
     }
   }
 }
