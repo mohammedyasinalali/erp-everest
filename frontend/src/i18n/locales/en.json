@@ -1781,5 +1781,129 @@
       "UnderReview": "Under review",
       "Closed": "Closed with a loss"
     }
+  },
+  "sales": {
+    "title": "Sales",
+    "subtitleMine": "Your inquiries, follow-ups and price offers",
+    "subtitleAll": "Every consultant's inquiries, follow-ups and price offers",
+    "add": "+ New inquiry",
+    "searchHint": "Search by name or phone",
+    "none": "No inquiries here.",
+    "unattributed": "Unattributed",
+    "details": "Details",
+    "reopen": "Reopen",
+    "convertedTo": "Became a student:",
+    "stats": {
+      "followUps": "Follow-ups due",
+      "offers": "Offers awaiting approval"
+    },
+    "views": {
+      "open": "Open",
+      "mine": "Mine",
+      "followups": "To follow up",
+      "offers": "Offers to approve",
+      "all": "All"
+    },
+    "fields": {
+      "name": "Name",
+      "phone": "Phone",
+      "source": "Source",
+      "status": "Status",
+      "interest": "Interest",
+      "followUpOn": "Follow-up",
+      "consultant": "Consultant",
+      "broadcastRef": "Broadcast ID",
+      "referrer": "Referred by",
+      "createdAt": "Added",
+      "lostReason": "Reason lost"
+    },
+    "source": {
+      "Referral": "Referral",
+      "Broadcast": "Broadcast",
+      "Social": "Social media",
+      "Website": "Website",
+      "WalkIn": "Office visit",
+      "PhoneCall": "Phone call",
+      "Other": "Other"
+    },
+    "status": {
+      "New": "New",
+      "Contacted": "Contacted",
+      "Negotiating": "Negotiating",
+      "Converted": "Became a student",
+      "Lost": "Lost"
+    },
+    "form": {
+      "newTitle": "New inquiry",
+      "editTitle": "Edit inquiry",
+      "me": "Me",
+      "broadcastHint": "Without the broadcast ID it isn't counted for any broadcast."
+    },
+    "notes": {
+      "title": "Follow-up",
+      "text": "What happened",
+      "next": "Next follow-up",
+      "add": "Save follow-up",
+      "none": "No follow-ups yet."
+    },
+    "convert": {
+      "action": "Convert to student",
+      "title": "Convert to student",
+      "subtitle": "{{name}}: name and phone carry over.",
+      "submit": "Convert",
+      "passport": "Passport number",
+      "country": "Passport country (2 letters)",
+      "nationality": "Nationality",
+      "birthDate": "Date of birth",
+      "hint": "If the passport is already on file, the inquiry links that student instead of creating another."
+    },
+    "lost": {
+      "action": "Lost",
+      "title": "Mark inquiry lost",
+      "submit": "Confirm"
+    },
+    "offer": {
+      "title": "Price offer",
+      "none": "No offer yet.",
+      "make": "Make an offer",
+      "revise": "Revise offer",
+      "program": "Program",
+      "base": "Base price",
+      "minimum": "Minimum",
+      "first": "First offer",
+      "final": "Final price",
+      "discount": "{{amount}} off",
+      "cashback": "Cashback",
+      "validUntil": "Valid until",
+      "exception": "Exception",
+      "offeredBy": "Offered by",
+      "application": "Application",
+      "limits": "Base {{base}}; minimum without approval {{minimum}}.",
+      "floor": "Program minimum",
+      "setFloor": "Save minimum",
+      "willWait": "This offer will wait for the sales manager: below the minimum, with cashback or an exception.",
+      "pendingWhy": "The offer is waiting for the sales manager's approval.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "rejectTitle": "Reject offer",
+      "rejectNote": "Reason",
+      "status": {
+        "label": "Approval",
+        "Approved": "Approved",
+        "PendingApproval": "Awaiting approval",
+        "Rejected": "Rejected"
+      }
+    },
+    "errors": {
+      "required": "Enter the name and phone.",
+      "stale": "The inquiry just changed. Reload the page.",
+      "forbidden": "You can't take this step.",
+      "consultant": "Only the sales manager hands an inquiry to another consultant.",
+      "price": "The price must be above zero and not above the base; cashback must be less than the price.",
+      "passport": "Enter the passport number and its country (2 letters).",
+      "program": "Pick the program.",
+      "floor": "The minimum must be above zero and not above the fee.",
+      "invalid": "Something in the details isn't right."
+    }
   }
 }

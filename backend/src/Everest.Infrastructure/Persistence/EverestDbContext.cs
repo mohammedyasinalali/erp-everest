@@ -44,6 +44,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<CommissionClaim> CommissionClaims => Set<CommissionClaim>();
 
+    public DbSet<Everest.Domain.Sales.Lead> Leads => Set<Everest.Domain.Sales.Lead>();
+
+    public DbSet<Everest.Domain.Sales.Offer> Offers => Set<Everest.Domain.Sales.Offer>();
+
     public DbSet<University> Universities => Set<University>();
 
     public DbSet<UniversityProgram> Programs => Set<UniversityProgram>();

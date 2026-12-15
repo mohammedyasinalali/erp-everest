@@ -166,8 +166,8 @@ internal static class AgentViews
         {
             var c = r.Commission;
             var e = everest.GetValueOrDefault(c.EnrollmentId);
-            var over = e is not null && e.Currency == c.Amount.Currency && c.Amount.Amount > e.Net
-                ? new MoneyDto(c.Amount.Amount - e.Net, c.Amount.Currency)
+            var over = e is not null && e.Commission.Currency == c.Amount.Currency && c.Amount.Amount > e.Room
+                ? new MoneyDto(c.Amount.Amount - e.Room, c.Amount.Currency)
                 : null;
             return new StaffCommissionRow(
                 c.Id,
@@ -181,10 +181,10 @@ internal static class AgentViews
                 c.EnteredById is { } entered ? names.GetValueOrDefault(entered) : null,
                 c.ApprovedById is { } approved ? names.GetValueOrDefault(approved) : null,
                 manages && c.Status == CommissionStatus.Entered && c.EnteredById != me,
-                e is null ? null : new MoneyDto(e.Net, e.Currency),
+                e is null ? null : new MoneyDto(e.Room, e.Commission.Currency),
                 c.Status == CommissionStatus.Paid ? null : over,
-                e?.ReducedOn,
-                e?.OpenClaim is not null);
+                e?.Commission.ReducedOn,
+                e?.Commission.OpenClaim is not null);
         }).ToList();
 
         return new StaffCommissions(
