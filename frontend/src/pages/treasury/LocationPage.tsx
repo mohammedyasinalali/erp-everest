@@ -94,6 +94,7 @@ function Location({ view }: { view: LocationView }) {
           rows={view.movements}
           rights={{ holds: holder ? [l.id] : [], me: user?.id ?? '', supervise, record }}
           empty={t('treasury.movements.none')}
+          today={view.today}
         />
       </section>
 

@@ -85,7 +85,8 @@ public record TreasuryOverview(
     List<CountRow> OpenDifferences,
     DateOnly FlowsFrom,
     List<FlowLine> Flows,
-    SpendingView? Spending);
+    SpendingView? Spending,
+    List<ObligationTotal> Obligations);
 
 public record LocationView(LocationRow Location, List<MovementRow> Movements, List<CountRow> Counts, DateOnly Today, DateOnly? ClosedThrough);
 

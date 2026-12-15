@@ -2061,7 +2061,7 @@
       "thresholds": "What counts as large",
       "noThresholds": "No thresholds set yet.",
       "version": "Version {{version}} · set by {{by}}",
-      "always": "Sensitive changes always alert: a written-off loss, a commission other than the agreement's, an agreement coming into force, a position change, a passport change, a cash count difference.",
+      "always": "Sensitive changes always alert: a written-off loss, a commission other than the agreement's, an agreement coming into force, a position change, a passport change, a cash count difference, a two-party settlement.",
       "recent": "Latest alerts",
       "none": "No alerts yet.",
       "invalid": "Each amount must be above zero.",
@@ -2078,7 +2078,8 @@
         "PositionChanged": "{{user}}'s position changed from {{fromPosition}} to {{toPosition}}",
         "PassportChanged": "{{student}}'s passport changed",
         "LargeCashPayment": "Large payment: {{money}} from {{location}} · {{counterparty}}",
-        "CashDifference": "Count difference of {{differenceMoney}} in {{location}}"
+        "CashDifference": "Count difference of {{differenceMoney}} in {{location}}",
+        "TwoPartySettlement": "Two-party settlement of {{money}}: {{from}} → {{to}}"
       }
     },
     "liquidity": {
@@ -2267,6 +2268,92 @@
       "held": "What you hold",
       "none": "You hold nothing.",
       "countToday": "Count it today"
+    },
+    "obligations": {
+      "title": "Debts and advances",
+      "subtitle": "What people owe the company and what it owes them, with open advances both ways.",
+      "add": "Add a debt or advance",
+      "addNote": "It only goes down through allocations: from a cash movement, or against one owed the other way.",
+      "fromMovement": "From a posted {{kind}}: the amount and currency come from it.",
+      "save": "Save",
+      "direction": "Direction",
+      "kind": "Kind",
+      "partyKind": "With",
+      "party": "Who owes or is owed",
+      "partyName": "Name",
+      "find": "Search by name",
+      "amount": "Amount",
+      "settled": "Settled",
+      "left": "Left",
+      "openedOn": "Opened on",
+      "dueOn": "Due on",
+      "due": "due {{date}}",
+      "reason": "Reason",
+      "incomplete": "Choose who it's with and give the amount and the reason.",
+      "everyone": "Both",
+      "everyKind": "Every kind",
+      "showSettled": "Show settled ones too",
+      "list": "List",
+      "none": "No open debts or advances.",
+      "what": "What",
+      "count": "{{count}} open",
+      "count_one": "1 open",
+      "late": "{{count}} late",
+      "late_one": "1 late",
+      "overdue": "{{count}} days late",
+      "overdue_one": "1 day late",
+      "open": "Advance or debt from it",
+      "openedBy": "Opened from a {{kind}}, so it isn't paid again.",
+      "cancel": "Cancel it",
+      "cancelled": "Cancelled: {{reason}}",
+      "cannotCancel": "Reverse its allocations first.",
+      "apart": "Advances and debts are kept apart from commissions and never count as liquidity."
+    },
+    "allocations": {
+      "title": "Allocations",
+      "none": "Nothing allocated yet.",
+      "add": "Allocate",
+      "save": "Allocate",
+      "addNote": "{{money}} left. Allocating pays nothing again.",
+      "from": "From",
+      "against": "Against one owed the other way",
+      "leftOf": "{{money}} left",
+      "amountIn": "Amount in {{currency}}",
+      "most": "At most {{money}}",
+      "how": "How",
+      "incomplete": "Choose where it comes from and the amount.",
+      "exceeds": "Only {{money}} is left to allocate.",
+      "offsetNote": "An offset with the same party: both go down, the treasury doesn't change.",
+      "settlementNote": "A settlement between two different parties: both go down by the same amount and the treasury doesn't change. It needs the signed authorization.",
+      "authorization": "Authorization",
+      "authorizationNeeded": "A settlement between two parties needs the signed authorization.",
+      "reversed": "Reversed: {{reason}}",
+      "reverseTitle": "Reverse the allocation"
+    },
+    "directions": {
+      "OwedToUs": "Owed to us",
+      "OwedByUs": "Owed by us"
+    },
+    "obligationKinds": {
+      "Debt": "Debt",
+      "Advance": "Advance"
+    },
+    "partyKinds": {
+      "Agent": "Agent",
+      "Partner": "Partner",
+      "Student": "Student",
+      "Employee": "Employee",
+      "Other": "Someone outside"
+    },
+    "obligationStatuses": {
+      "Open": "Open",
+      "Settled": "Settled",
+      "Cancelled": "Cancelled"
+    },
+    "allocationKinds": {
+      "Cash": "From a cash movement",
+      "Offset": "Offset",
+      "Settlement": "Two-party settlement"
     }
   }
 }

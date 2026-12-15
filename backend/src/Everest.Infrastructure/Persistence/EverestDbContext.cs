@@ -98,6 +98,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Treasury.SpendingPolicy> SpendingPolicies => Set<Everest.Domain.Treasury.SpendingPolicy>();
 
+    public DbSet<Everest.Domain.Treasury.Obligation> Obligations => Set<Everest.Domain.Treasury.Obligation>();
+
+    public DbSet<Everest.Domain.Treasury.Allocation> Allocations => Set<Everest.Domain.Treasury.Allocation>();
+
     public DbSet<WorkWeek> WorkWeeks => Set<WorkWeek>();
 
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();

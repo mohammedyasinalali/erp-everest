@@ -123,6 +123,7 @@ api.MapCommissionEndpoints();
 api.MapLeadEndpoints();
 api.MapReportEndpoints();
 api.MapTreasuryEndpoints();
+api.MapObligationEndpoints();
 
 await app.InitializeDatabaseAsync();
 await app.RunAsync();

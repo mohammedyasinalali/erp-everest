@@ -2017,7 +2017,7 @@
       "thresholds": "Büyük tutar nedir",
       "noThresholds": "Henüz sınır belirlenmedi.",
       "version": "Sürüm {{version}} · belirleyen {{by}}",
-      "always": "Hassas değişiklikler her zaman uyarır: silinen kayıp, anlaşmadan farklı komisyon, yürürlüğe giren anlaşma, pozisyon değişikliği, pasaport değişikliği, kasa sayım farkı.",
+      "always": "Hassas değişiklikler her zaman uyarır: silinen kayıp, anlaşmadan farklı komisyon, yürürlüğe giren anlaşma, pozisyon değişikliği, pasaport değişikliği, kasa sayım farkı, iki taraflı mahsup.",
       "recent": "Son uyarılar",
       "none": "Henüz uyarı yok.",
       "invalid": "Her tutar sıfırdan büyük olmalı.",
@@ -2034,7 +2034,8 @@
         "PositionChanged": "{{user}} pozisyonu {{fromPosition}} → {{toPosition}} olarak değişti",
         "PassportChanged": "{{student}} pasaportu değişti",
         "LargeCashPayment": "Büyük ödeme: {{location}} yerinden {{money}} · {{counterparty}}",
-        "CashDifference": "{{location}} yerinde {{differenceMoney}} sayım farkı"
+        "CashDifference": "{{location}} yerinde {{differenceMoney}} sayım farkı",
+        "TwoPartySettlement": "{{money}} iki taraflı mahsup: {{from}} → {{to}}"
       }
     },
     "liquidity": {
@@ -2223,6 +2224,92 @@
       "held": "Elinizdeki",
       "none": "Elinizde bir şey yok.",
       "countToday": "Bugün sayılmalı"
+    },
+    "obligations": {
+      "title": "Borçlar ve avanslar",
+      "subtitle": "Şirketin alacakları ve borçları, iki yönde açık avanslar.",
+      "add": "Borç veya avans ekle",
+      "addNote": "Yalnızca tahsislerle azalır: bir nakit hareketinden veya ters yöndeki bir borca karşılık.",
+      "fromMovement": "Kaydedilmiş bir {{kind}} hareketinden: tutar ve para birimi oradan gelir.",
+      "save": "Kaydet",
+      "direction": "Yön",
+      "kind": "Tür",
+      "partyKind": "Kiminle",
+      "party": "Borçlu / alacaklı",
+      "partyName": "Ad",
+      "find": "Ada göre ara",
+      "amount": "Tutar",
+      "settled": "Kapanan",
+      "left": "Kalan",
+      "openedOn": "Açılış tarihi",
+      "dueOn": "Vade",
+      "due": "vade {{date}}",
+      "reason": "Neden",
+      "incomplete": "Kiminle olduğunu seçin, tutarı ve nedeni yazın.",
+      "everyone": "Hepsi",
+      "everyKind": "Her tür",
+      "showSettled": "Kapananları da göster",
+      "list": "Liste",
+      "none": "Açık borç veya avans yok.",
+      "what": "Ne",
+      "count": "{{count}} açık",
+      "count_one": "1 açık",
+      "late": "{{count}} gecikmiş",
+      "late_one": "1 gecikmiş",
+      "overdue": "{{count}} gün gecikmiş",
+      "overdue_one": "1 gün gecikmiş",
+      "open": "Bundan avans veya borç",
+      "openedBy": "Bir {{kind}} hareketinden açıldı, tekrar ödenmez.",
+      "cancel": "İptal et",
+      "cancelled": "İptal: {{reason}}",
+      "cannotCancel": "Önce tahsislerini geri alın.",
+      "apart": "Avans ve borçlar komisyonlardan ayrı tutulur ve likiditeye sayılmaz."
+    },
+    "allocations": {
+      "title": "Tahsisler",
+      "none": "Henüz tahsis yok.",
+      "add": "Tahsis et",
+      "save": "Tahsis et",
+      "addNote": "Kalan {{money}}. Tahsis hiçbir şeyi yeniden ödemez.",
+      "from": "Kaynak",
+      "against": "Ters yöndeki bir borca karşılık",
+      "leftOf": "kalan {{money}}",
+      "amountIn": "{{currency}} tutar",
+      "most": "En fazla {{money}}",
+      "how": "Nasıl",
+      "incomplete": "Kaynağı ve tutarı seçin.",
+      "exceeds": "Tahsis için yalnızca {{money}} kaldı.",
+      "offsetNote": "Aynı tarafla mahsup: ikisi de azalır, kasa değişmez.",
+      "settlementNote": "İki farklı taraf arasında mahsup: ikisi de aynı tutarda azalır ve kasa değişmez. İmzalı yetki belgesi gerekir.",
+      "authorization": "Yetki belgesi",
+      "authorizationNeeded": "İki taraf arasında mahsup imzalı yetki belgesi gerektirir.",
+      "reversed": "Geri alındı: {{reason}}",
+      "reverseTitle": "Tahsisi geri al"
+    },
+    "directions": {
+      "OwedToUs": "Alacak",
+      "OwedByUs": "Borç"
+    },
+    "obligationKinds": {
+      "Debt": "Borç",
+      "Advance": "Avans"
+    },
+    "partyKinds": {
+      "Agent": "Acente",
+      "Partner": "Kurum",
+      "Student": "Öğrenci",
+      "Employee": "Çalışan",
+      "Other": "Dışarıdan biri"
+    },
+    "obligationStatuses": {
+      "Open": "Açık",
+      "Settled": "Kapandı",
+      "Cancelled": "İptal"
+    },
+    "allocationKinds": {
+      "Cash": "Nakit hareketinden",
+      "Offset": "Mahsup",
+      "Settlement": "İki taraflı mahsup"
     }
   }
 }

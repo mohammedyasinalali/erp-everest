@@ -1,0 +1,116 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ObligationRow, ObligationsView, ObligationView } from '../../treasury/types'
+import { admin, json, mockApi, renderApp, type Route } from '../../test/utils'
+
+const slow = { timeout: 5000 }
+
+type Call = { url: string; method: string; body: unknown }
+
+const row = (over: Partial<ObligationRow>): ObligationRow => ({
+  id: 'adv',
+  kind: 'Advance',
+  direction: 'OwedToUs',
+  partyKind: 'Agent',
+  partyId: 'agent-a',
+  partyName: 'وكيل أ',
+  amount: 20000,
+  currency: 'USD',
+  settled: 4500,
+  balance: 15500,
+  status: 'Open',
+  openedOn: '2026-11-01',
+  dueOn: null,
+  daysOverdue: null,
+  reason: 'سلفة على عمولات الموسم',
+  legacyRef: null,
+  originMovementId: 'pay',
+  originKind: 'Payment',
+  createdBy: 'محمد',
+  cancelReason: null,
+  ...over,
+})
+
+const advance = row({})
+const sameAgent = row({ id: 'owed-a', kind: 'Debt', direction: 'OwedByUs', amount: 3000, settled: 0, balance: 3000, reason: 'عمولة', originMovementId: null, originKind: null })
+const otherParty = row({ id: 'owed-p', kind: 'Debt', direction: 'OwedByUs', partyKind: 'Partner', partyId: 'partner-b', partyName: 'جهة ب', amount: 15000, settled: 0, balance: 15000, originMovementId: null, originKind: null })
+
+const view: ObligationView = {
+  obligation: advance,
+  allocations: [
+    { id: 'a1', kind: 'Offset', movementId: null, movementKind: null, movementLocation: null, otherId: 'old', otherParty: 'وكيل أ', amount: 1500,
+      currency: 'USD', on: '2026-11-10', by: 'سارة', at: '', note: null, authorizationFileId: null, reversedAt: null, reverseReason: null },
+  ],
+  cashSources: [],
+  counterparts: [sameAgent, otherParty],
+  today: '2026-11-16',
+  closedThrough: null,
+}
+
+function body(init?: RequestInit) {
+  if (init?.body instanceof FormData) return Object.fromEntries([...init.body.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : 'file']))
+  return init?.body ? JSON.parse(String(init.body)) : undefined
+}
+
+function routes(calls: Call[]): Route[] {
+  return [
+    (url, method, init) => {
+      if (!url.includes('/api/treasury')) return undefined
+      calls.push({ url, method, body: body(init) })
+      if (url.includes('/api/treasury/obligations/adv')) return json(view)
+      if (url.includes('/api/treasury/obligations')) {
+        return json({
+          totals: [{ direction: 'OwedToUs', kind: 'Advance', currency: 'USD', balance: 15500, count: 1, overdue: 0 }],
+          items: [advance, row({ id: 'late', kind: 'Debt', partyName: 'طالب متأخر', partyKind: 'Student', dueOn: '2026-11-01', daysOverdue: 15, originKind: null })],
+        } satisfies ObligationsView)
+      }
+      if (url.endsWith('/api/treasury/allocations')) return json({ ...view.allocations[0], id: 'new' }, 201)
+      if (url.endsWith('/api/treasury')) return json({ today: '2026-11-16' })
+      return undefined
+    },
+  ]
+}
+
+describe('Debts and advances', { timeout: 20000 }, () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists what is open with what is late', async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/treasury/obligations')
+    // A box per direction, kind and currency.
+    expect((await screen.findAllByText('إلنا · سلفة', {}, slow)).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$15,500').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'وكيل أ' })).toHaveAttribute('href', '/treasury/obligations/adv')
+    expect(screen.getByText('متأخرة 15 يوم')).toBeInTheDocument()
+  })
+
+  it('offsets an advance against the same agent and needs the authorization for another party', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/treasury/obligations/adv')
+    expect(await screen.findByRole('heading', { name: 'وكيل أ' }, slow)).toBeInTheDocument()
+    expect(screen.getByText('انفتحت من صرف، فما بتندفع مرة تانية.')).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'خصّص' })))
+    const dialog = screen.getByRole('dialog')
+    // The same agent comes first: an offset.
+    expect(within(dialog).getByText(/مقاصة مع نفس الطرف/)).toBeInTheDocument()
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '3500' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'خصّص' })))
+    // Never more than what's left on the other side.
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('ما بيضل غير $3,000 للتخصيص.')
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '2000' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'خصّص' })))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ targetId: 'adv', sourceId: 'owed-a', amount: '2000' }))
+
+    // Another party: a settlement, which needs the signed authorization first.
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'خصّص' })))
+    const again = screen.getByRole('dialog')
+    await act(async () => fireEvent.change(within(again).getByLabelText('من وين'), { target: { value: 'o:owed-p' } }))
+    expect(within(again).getByText(/لازم مستند التفويض الموقّع/)).toBeInTheDocument()
+    await act(async () => fireEvent.change(within(again).getByLabelText('المبلغ بالـ USD'), { target: { value: '1000' } }))
+    await act(async () => fireEvent.click(within(again).getByRole('button', { name: 'خصّص' })))
+    expect(within(again).getByRole('alert')).toHaveTextContent('التسوية بين طرفين بدها مستند التفويض الموقّع.')
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+  })
+})

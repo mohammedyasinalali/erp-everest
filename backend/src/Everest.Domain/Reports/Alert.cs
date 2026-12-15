@@ -34,6 +34,9 @@ public enum AlertKind
 
     /// <summary>A cash count didn't match the books (always, whatever the amount: R07-05).</summary>
     CashDifference,
+
+    /// <summary>Two parties' obligations were settled against each other without cash (always: R07-03).</summary>
+    TwoPartySettlement,
 }
 
 /// <summary>

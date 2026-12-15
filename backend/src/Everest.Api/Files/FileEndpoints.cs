@@ -74,6 +74,12 @@ internal static class FileEndpoints
             return true;
         }
 
+        // A third party's authorization behind a settlement: the treasury only.
+        if (await db.Allocations.AsNoTracking().AnyAsync(a => a.AuthorizationFileId == fileId))
+        {
+            return http.User.Can(Permissions.ViewTreasury);
+        }
+
         // Proof of a money movement: the treasury, or whoever holds one of its two locations.
         var movement = await db.CashMovements.AsNoTracking().Where(m => m.EvidenceFileId == fileId)
             .Select(m => new { m.FromId, m.ToId }).FirstOrDefaultAsync();
