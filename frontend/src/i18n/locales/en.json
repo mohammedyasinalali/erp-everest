@@ -32,7 +32,8 @@
     "menu": "Menu",
     "audit": "Activity log",
     "applications": "Applications",
-    "imports": "Data import"
+    "imports": "Data import",
+    "partners": "Partners & agreements"
   },
   "common": {
     "soon": "Soon",
@@ -1463,6 +1464,20 @@
       "ownerDirect": "Came directly, without an agent.",
       "agent": "This student is already registered with Everest. Contact admissions.",
       "open": "Open the file"
+    },
+    "route": {
+      "title": "Route",
+      "none": "Not chosen yet",
+      "choose": "Choose the route",
+      "hint": "The agreement Everest's commission is worked out from. Only the CEO chooses the route.",
+      "options": "Agreements in force for this university",
+      "noOptions": "No agreement in force covers this university. Add one on Partners & agreements.",
+      "pick": "Choose an agreement.",
+      "paidHint": "The student has paid: changing the route now is an exception; write the reason.",
+      "reason": "Reason for the exception",
+      "note": "Note (optional)",
+      "reasonRequired": "The student has paid, so write why the route changes.",
+      "notCovered": "That agreement doesn't cover this university or is no longer in force."
     }
   },
   "imports": {
@@ -1524,6 +1539,109 @@
       "sheet_missing": "The file has no sheet named STUDENTS.",
       "columns_missing": "The STUDENTS sheet is missing the Student Name or Student ID column.",
       "already_imported": "This file was already imported."
+    }
+  },
+  "partners": {
+    "title": "Partners & agreements",
+    "subtitle": "Universities and intermediary companies that pay Everest, and the version of each one's agreement.",
+    "add": "Add partner",
+    "none": "No partners yet.",
+    "noneInForce": "No version in force",
+    "cols": {
+      "name": "Name",
+      "kind": "Type",
+      "inForce": "Version in force",
+      "country": "Country"
+    },
+    "kinds": {
+      "University": "University",
+      "Company": "Intermediary company"
+    },
+    "coversCount_one": "1 university",
+    "coversCount_other": "{{count}} universities",
+    "versionSince": "Version {{version}} since {{date}}",
+    "version": "Version {{version}}",
+    "status": {
+      "Draft": "Draft",
+      "Active": "In force",
+      "Ended": "Ended"
+    },
+    "university": "University",
+    "contact": "Contact",
+    "firstVersion": "Add the agreement",
+    "newVersion": "New version",
+    "newVersionHint": "Copies the terms of version {{version}} for you to change. The version in force stays until you put the new one in force.",
+    "noVersions": "No agreement for this partner yet.",
+    "open": "open",
+    "draftHint": "A draft can be changed freely. Once put in force it is locked; any later change is a new version.",
+    "terms": {
+      "commission": "Commission",
+      "discounts": "Discounts, in order",
+      "conditions": "Eligibility conditions",
+      "basis": "Applies by",
+      "collection": "Paid as",
+      "universities": "Universities covered",
+      "exceptions": "Exceptions",
+      "notes": "Notes",
+      "from": "Starts",
+      "endsOn": "Ends (optional)",
+      "rateKind": "Type",
+      "percent": "Percent %",
+      "amount": "Amount per student",
+      "currency": "Currency",
+      "base": "Worked out from"
+    },
+    "bases": {
+      "TuitionFee": "on the fee",
+      "AmountPaid": "on the amount paid"
+    },
+    "bases2": {
+      "ApplicationDate": "Application date",
+      "PaymentDate": "Payment date",
+      "RegistrationDate": "Registration date"
+    },
+    "rateKinds": {
+      "Percent": "Percent",
+      "FixedAmount": "Fixed amount"
+    },
+    "collections": {
+      "Cash": "Cash",
+      "RestrictedBalance": "Restricted balance",
+      "Scholarships": "Scholarships"
+    },
+    "conditions": {
+      "PaymentProof": "Proof of payment",
+      "AcceptanceCode": "Acceptance code",
+      "EnrollmentConfirmed": "Enrollment confirmed",
+      "LanguagePassed": "Language passed",
+      "FirstYearOnly": "First year only",
+      "Reconciled": "Reconciled with the partner"
+    },
+    "discountsHint": "Taken off the base in this order, then the commission is worked out.",
+    "addDiscount": "+ Add discount",
+    "discountLabel": "Discount {{n}}",
+    "discountValue": "Value",
+    "example": "Example: a fee in {{currency}}",
+    "exampleResult": "Everest's commission: {{amount}}",
+    "exampleNone": "Can't be worked out here (another currency, or on the amount paid).",
+    "activatedBy": "Put in force by",
+    "applications": "Applications on this version",
+    "end": "End the agreement",
+    "endHint": "The version stays on file for the applications that went through it.",
+    "lastDay": "Last day",
+    "saveDraft": "Save draft",
+    "activate": "Put in force",
+    "deleteDraft": "Delete draft",
+    "saved": "Draft saved.",
+    "errors": {
+      "chooseUniversity": "Choose the university.",
+      "name": "Enter the company's name.",
+      "universityTaken": "This university is already a partner.",
+      "draftExists": "There's an open draft: finish or delete it first.",
+      "notDraft": "A version in force can't be changed: make a new version.",
+      "stale": "Someone changed it meanwhile. Reload and try again.",
+      "rate": "Enter the commission as a number.",
+      "invalid": "Check the terms: commission set, percent between 0 and 100, the company's universities chosen, and the version starting after earlier ones."
     }
   }
 }

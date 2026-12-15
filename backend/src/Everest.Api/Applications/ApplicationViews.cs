@@ -59,6 +59,7 @@ internal static class ApplicationViews
     public static Task<StudentApplication?> LoadAsync(EverestDbContext db, Guid id) =>
         db.Applications.WithParts()
             .Include(a => a.Enrollment).ThenInclude(e => e!.Commission)
+            .Include(a => a.Agreement).ThenInclude(g => g!.Partner)
             .Include(a => a.History)
             .Include(a => a.Files).ThenInclude(f => f.File)
             .AsSplitQuery()
@@ -112,6 +113,12 @@ internal static class ApplicationViews
             process ? a.NextStages.ToList() : [],
             !a.IsClosed && (a.IsRegistered ? registered : process),
             !a.IsClosed && (a.IsRegistered ? registered : process),
-            process);
+            process,
+            a.Agreement is { } g
+                ? new Everest.Api.Partners.ApplicationRoute(
+                    g.PartnerId, g.Partner.Name, g.Partner.Kind, g.Id, g.Version, g.Status, a.RouteNote, a.RouteSetAt,
+                    user.Can(Permissions.ManageAgreements) && g.Calculate(a.Fee) is { } expected ? MoneyDto.From(expected) : null)
+                : null,
+            !a.IsClosed && user.Can(Permissions.ChooseRoute));
     }
 }

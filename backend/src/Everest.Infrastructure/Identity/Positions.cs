@@ -117,24 +117,35 @@ public static class Permissions
     /// <summary>Bring in the old Excel files (CEO and deputy): a one-off move of the company's records.</summary>
     public const string ImportData = "data.import";
 
+    /// <summary>
+    /// Partners and their agreement versions: terms, commission and conditions (R04-02, R04-03). Commission rates are
+    /// management and finance data, so seeing them comes with this permission only.
+    /// </summary>
+    public const string ManageAgreements = "agreements.manage";
+
+    /// <summary>Choose the route an application goes through (R04-01: the CEO alone).</summary>
+    public const string ChooseRoute = "applications.route";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
         [
             ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
             ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
+            ManageAgreements, ChooseRoute,
         ],
         [Positions.Deputy] =
         [
             ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
-            TransferAgents, ApproveAgentTransfers, ImportData,
+            TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
         [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner],
         [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
         [Positions.SalesManager] = [Export],
-        [Positions.UniversityRelationsManager] = [Export],
+        [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
+        [Positions.FinanceOfficer] = [ManageAgreements],
     };
 
     public static IReadOnlyList<string> For(string? position) =>

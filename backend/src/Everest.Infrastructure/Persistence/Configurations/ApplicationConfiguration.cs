@@ -26,6 +26,10 @@ internal sealed class StudentApplicationConfiguration : IEntityTypeConfiguration
         builder.Property(a => a.StageNote).HasMaxLength(2000);
         builder.Property(a => a.VisaNote).HasMaxLength(500);
         builder.Property(a => a.CancelReason).HasMaxLength(500);
+        builder.Property(a => a.RouteNote).HasMaxLength(1000);
+        builder.HasOne(a => a.Agreement).WithMany().HasForeignKey(a => a.AgreementId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Everest.Infrastructure.Identity.ApplicationUser>().WithMany().HasForeignKey(a => a.RouteSetById)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.MapMoney(a => a.Fee, "fee");
         // Two people moving the same application at once: only one wins.
         builder.Property<uint>("Version").IsRowVersion();

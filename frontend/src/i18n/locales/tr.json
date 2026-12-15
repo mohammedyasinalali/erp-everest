@@ -28,7 +28,8 @@
     "menu": "Menü",
     "audit": "Etkinlik kaydı",
     "applications": "Başvurular",
-    "imports": "Veri aktarımı"
+    "imports": "Veri aktarımı",
+    "partners": "Kurumlar ve anlaşmalar"
   },
   "common": {
     "soon": "Yakında",
@@ -1420,6 +1421,20 @@
       "ownerDirect": "Doğrudan geldi, acentesiz.",
       "agent": "Bu öğrenci zaten Everest'te kayıtlı. Kabul birimiyle iletişime geçin.",
       "open": "Dosyayı aç"
+    },
+    "route": {
+      "title": "Başvuru yolu",
+      "none": "Henüz seçilmedi",
+      "choose": "Yolu seç",
+      "hint": "Everest komisyonunun hesaplandığı anlaşma. Yolu yalnızca CEO seçer.",
+      "options": "Bu üniversite için yürürlükteki anlaşmalar",
+      "noOptions": "Bu üniversiteyi kapsayan yürürlükte anlaşma yok. Kurumlar ve anlaşmalar sayfasından ekleyin.",
+      "pick": "Bir anlaşma seçin.",
+      "paidHint": "Öğrenci ödeme yaptı: yolu şimdi değiştirmek bir istisnadır; nedenini yazın.",
+      "reason": "İstisna nedeni",
+      "note": "Not (isteğe bağlı)",
+      "reasonRequired": "Öğrenci ödeme yaptı, yolun neden değiştiğini yazın.",
+      "notCovered": "Bu anlaşma bu üniversiteyi kapsamıyor veya artık yürürlükte değil."
     }
   },
   "imports": {
@@ -1481,6 +1496,109 @@
       "sheet_missing": "Dosyada STUDENTS adlı bir sayfa yok.",
       "columns_missing": "STUDENTS sayfasında Student Name veya Student ID sütunu eksik.",
       "already_imported": "Bu dosya daha önce aktarıldı."
+    }
+  },
+  "partners": {
+    "title": "Kurumlar ve anlaşmalar",
+    "subtitle": "Everest'e ödeme yapan üniversiteler ve aracı şirketler, her birinin anlaşma sürümü.",
+    "add": "Kurum ekle",
+    "none": "Henüz kurum yok.",
+    "noneInForce": "Yürürlükte sürüm yok",
+    "cols": {
+      "name": "Ad",
+      "kind": "Tür",
+      "inForce": "Yürürlükteki sürüm",
+      "country": "Ülke"
+    },
+    "kinds": {
+      "University": "Üniversite",
+      "Company": "Aracı şirket"
+    },
+    "coversCount_one": "1 üniversite",
+    "coversCount_other": "{{count}} üniversite",
+    "versionSince": "Sürüm {{version}}, {{date}} itibarıyla",
+    "version": "Sürüm {{version}}",
+    "status": {
+      "Draft": "Taslak",
+      "Active": "Yürürlükte",
+      "Ended": "Sona erdi"
+    },
+    "university": "Üniversite",
+    "contact": "İletişim",
+    "firstVersion": "Anlaşmayı ekle",
+    "newVersion": "Yeni sürüm",
+    "newVersionHint": "Sürüm {{version}} koşullarını değiştirmeniz için kopyalar. Yürürlükteki sürüm, yenisini yürürlüğe koyana kadar geçerli kalır.",
+    "noVersions": "Bu kurum için henüz anlaşma yok.",
+    "open": "açık",
+    "draftHint": "Taslak serbestçe değiştirilebilir. Yürürlüğe girince kilitlenir; sonraki her değişiklik yeni bir sürümdür.",
+    "terms": {
+      "commission": "Komisyon",
+      "discounts": "Sırasıyla indirimler",
+      "conditions": "Hak ediş koşulları",
+      "basis": "Yürürlük esası",
+      "collection": "Tahsilat türü",
+      "universities": "Kapsanan üniversiteler",
+      "exceptions": "İstisnalar",
+      "notes": "Notlar",
+      "from": "Başlangıç",
+      "endsOn": "Bitiş (isteğe bağlı)",
+      "rateKind": "Tür",
+      "percent": "Yüzde %",
+      "amount": "Öğrenci başına tutar",
+      "currency": "Para birimi",
+      "base": "Hesaplama esası"
+    },
+    "bases": {
+      "TuitionFee": "ücret üzerinden",
+      "AmountPaid": "ödenen tutar üzerinden"
+    },
+    "bases2": {
+      "ApplicationDate": "Başvuru tarihi",
+      "PaymentDate": "Ödeme tarihi",
+      "RegistrationDate": "Kayıt tarihi"
+    },
+    "rateKinds": {
+      "Percent": "Yüzde",
+      "FixedAmount": "Sabit tutar"
+    },
+    "collections": {
+      "Cash": "Nakit",
+      "RestrictedBalance": "Kısıtlı bakiye",
+      "Scholarships": "Burslar"
+    },
+    "conditions": {
+      "PaymentProof": "Ödeme kanıtı",
+      "AcceptanceCode": "Kabul kodu",
+      "EnrollmentConfirmed": "Kayıt onayı",
+      "LanguagePassed": "Dil yeterliliği",
+      "FirstYearOnly": "Yalnızca ilk yıl",
+      "Reconciled": "Kurumla mutabakat"
+    },
+    "discountsHint": "Bu sırayla esastan düşülür, ardından komisyon hesaplanır.",
+    "addDiscount": "+ İndirim ekle",
+    "discountLabel": "İndirim {{n}}",
+    "discountValue": "Değer",
+    "example": "Örnek: {{currency}} cinsinden ücret",
+    "exampleResult": "Everest komisyonu: {{amount}}",
+    "exampleNone": "Burada hesaplanamaz (farklı para birimi veya ödenen tutar üzerinden).",
+    "activatedBy": "Yürürlüğe koyan",
+    "applications": "Bu sürümdeki başvurular",
+    "end": "Anlaşmayı sonlandır",
+    "endHint": "Sürüm, içinden geçen başvurular için kayıtlı kalır.",
+    "lastDay": "Son gün",
+    "saveDraft": "Taslağı kaydet",
+    "activate": "Yürürlüğe koy",
+    "deleteDraft": "Taslağı sil",
+    "saved": "Taslak kaydedildi.",
+    "errors": {
+      "chooseUniversity": "Üniversiteyi seçin.",
+      "name": "Şirketin adını girin.",
+      "universityTaken": "Bu üniversite zaten kurum olarak ekli.",
+      "draftExists": "Açık bir taslak var: önce tamamlayın veya silin.",
+      "notDraft": "Yürürlükteki sürüm değiştirilemez: yeni sürüm oluşturun.",
+      "stale": "Bu arada biri değiştirdi. Sayfayı yenileyip tekrar deneyin.",
+      "rate": "Komisyonu sayı olarak girin.",
+      "invalid": "Koşulları kontrol edin: komisyon girilmiş, yüzde 0-100 arası, şirketin üniversiteleri seçilmiş ve sürüm öncekilerden sonra başlıyor."
     }
   }
 }

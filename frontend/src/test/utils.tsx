@@ -25,6 +25,8 @@ export const admin: CurrentUser = {
     'data.export',
     'audit.view',
     'data.import',
+    'agreements.manage',
+    'applications.route',
   ],
   twoFactorEnabled: true,
 }

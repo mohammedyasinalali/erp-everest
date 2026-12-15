@@ -1,5 +1,6 @@
 using Everest.Domain.Common;
 using Everest.Domain.Files;
+using Everest.Domain.Partners;
 using Everest.Domain.Students;
 using Everest.Domain.Universities;
 
@@ -58,6 +59,24 @@ public class StudentApplication : Entity
     public Enrollment? Enrollment { get; private set; }
 
     public string? CancelReason { get; private set; }
+
+    /// <summary>
+    /// The route (مسار التقديم, R04-01): the agreement version the application goes through, directly with the
+    /// university or through a company. Chosen by the CEO; the commission is worked out from this version.
+    /// </summary>
+    public Guid? AgreementId { get; private set; }
+
+    public Agreement? Agreement { get; private set; }
+
+    /// <summary>Why the route was changed after payment (the documented exception), or the CEO's note.</summary>
+    public string? RouteNote { get; private set; }
+
+    public Guid? RouteSetById { get; private set; }
+
+    public DateTimeOffset? RouteSetAt { get; private set; }
+
+    /// <summary>The student has paid (or a receipt is in): moving the route now is an exception.</summary>
+    public bool IsPaid => Stage is ApplicationStage.PaymentUnderReview or ApplicationStage.FinalAcceptance or ApplicationStage.Completed;
 
     public IReadOnlyCollection<ApplicationStageChange> History => _history;
 
@@ -221,6 +240,45 @@ public class StudentApplication : Entity
         CancelReason = Guard.Required(reason, "reason");
         var note = Guard.Optional(notes) is { } n ? $"{CancelReason}\n{n}" : CancelReason;
         Record(ApplicationStage.Cancelled, note, byUserId, now);
+    }
+
+    /// <summary>
+    /// Ties the application to an agreement version in force that covers its university. Once the student has
+    /// paid, moving it to another route needs a written reason (R04-01: a documented exception).
+    /// </summary>
+    public void SetRoute(Agreement agreement, string? note, Guid byUserId, DateTimeOffset at)
+    {
+        if (IsClosed)
+        {
+            throw new DomainException("A rejected or cancelled application keeps its route.");
+        }
+
+        if (agreement.Status != AgreementStatus.Active)
+        {
+            throw new DomainException("Choose a version that is in force.");
+        }
+
+        if (!agreement.Partner.Covers(agreement, UniversityId))
+        {
+            throw new DomainException("That agreement doesn't cover this university.");
+        }
+
+        if (AgreementId == agreement.Id)
+        {
+            return;
+        }
+
+        note = Guard.Optional(note);
+        if (AgreementId is not null && IsPaid && note is null)
+        {
+            throw new RouteExceptionRequired();
+        }
+
+        Agreement = agreement;
+        AgreementId = agreement.Id;
+        RouteNote = note;
+        RouteSetById = byUserId;
+        RouteSetAt = at;
     }
 
     public void SetVisa(VisaStatus status, string? note)

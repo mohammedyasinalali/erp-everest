@@ -1,3 +1,4 @@
+import type { ApplicationRoute } from '../partners/types'
 import type { Degree, StudyLanguage } from '../programs/types'
 import type { Money } from '../lib/format'
 import type { NamedRef } from '../students/types'
@@ -112,6 +113,10 @@ export interface ApplicationDetail {
   canEdit: boolean
   canCancel: boolean
   canProcess: boolean
+  /** The agreement version it goes through (staff only). */
+  route?: ApplicationRoute | null
+  /** The CEO chooses the route. */
+  canChooseRoute?: boolean
 }
 
 export interface ApplicationsPage {

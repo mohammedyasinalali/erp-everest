@@ -45,7 +45,11 @@ public record ApplicationDetail(
     bool CanEdit,
     bool CanCancel,
     /// <summary>Staff who move stages, upload letters and follow up the visa.</summary>
-    bool CanProcess = false);
+    bool CanProcess = false,
+    /// <summary>The agreement version it goes through (staff only).</summary>
+    Everest.Api.Partners.ApplicationRoute? Route = null,
+    /// <summary>The CEO chooses the route (R04-01).</summary>
+    bool CanChooseRoute = false);
 
 public record ApplicationsPage(List<ApplicationRow> Items, bool HasMore, Dictionary<ApplicationStage, int> Counts);
 

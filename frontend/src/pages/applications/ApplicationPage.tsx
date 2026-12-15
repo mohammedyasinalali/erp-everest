@@ -26,6 +26,7 @@ import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import { formatDate, formatMoney, parseAmount } from '../../lib/format'
+import { useRoutes, useSetRoute } from '../../partners/api'
 import NotFoundPage from '../NotFoundPage'
 
 export default function ApplicationPage() {
@@ -54,6 +55,7 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
   const [visaOpen, setVisaOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [routing, setRouting] = useState(false)
 
   return (
     <>
@@ -140,6 +142,36 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
               ) : null}
             </dd>
           </div>
+          {(d.route || d.canChooseRoute) && (
+            <div>
+              <dt>{t('applications.route.title')}</dt>
+              <dd>
+                {d.route ? (
+                  <>
+                    {d.route.partnerName}
+                    <small className="muted">
+                      {' '}
+                      · {t(`partners.kinds.${d.route.kind}`)} · {t('partners.version', { version: d.route.version })}
+                    </small>
+                    {d.route.expectedCommission && (
+                      <small className="muted">
+                        {' '}
+                        · <bdi>{formatMoney(d.route.expectedCommission, lang)}</bdi>
+                      </small>
+                    )}
+                    {d.route.note && <small className="muted"> · {d.route.note}</small>}
+                  </>
+                ) : (
+                  <span className="muted">{t('applications.route.none')}</span>
+                )}{' '}
+                {d.canChooseRoute && (
+                  <button type="button" className="link-btn" onClick={() => setRouting(true)}>
+                    {d.route ? t('common.edit') : t('applications.route.choose')}
+                  </button>
+                )}
+              </dd>
+            </div>
+          )}
           {d.enrollmentId && (
             <div>
               <dt>{t('applications.registration')}</dt>
@@ -184,6 +216,7 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
       <VisaDialog detail={d} open={visaOpen} onClose={() => setVisaOpen(false)} />
       <EditDialog detail={d} open={editing} onClose={() => setEditing(false)} />
       <CancelDialog detail={d} open={cancelling} onClose={() => setCancelling(false)} />
+      {d.canChooseRoute && <RouteDialog detail={d} open={routing} onClose={() => setRouting(false)} />}
     </>
   )
 }
@@ -446,6 +479,93 @@ function CancelDialog({ detail, open, onClose }: { detail: ApplicationDetail; op
         <span>{t('applications.cancel.notes')}</span>
         <textarea rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
+    </Dialog>
+  )
+}
+
+/** R04-01: the CEO picks the agreement version the application goes through; after payment, with the reason. */
+function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; open: boolean; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const a = detail.application
+  const options = useRoutes(a.id, open)
+  const setRoute = useSetRoute(a.id)
+  const [agreementId, setAgreementId] = useState(detail.route?.agreementId ?? '')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [wasOpen, setWasOpen] = useState(false)
+  const paid = a.stage === 'PaymentUnderReview' || a.stage === 'FinalAcceptance' || a.stage === 'Completed'
+  const moving = detail.route !== null && detail.route !== undefined && agreementId !== detail.route.agreementId
+  const needsReason = paid && moving
+
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setAgreementId(detail.route?.agreementId ?? '')
+      setNote('')
+      setError(null)
+    }
+  }
+
+  function submit() {
+    if (!agreementId) return setError(t('applications.route.pick'))
+    if (needsReason && !note.trim()) return setError(t('applications.route.reasonRequired'))
+    setRoute.mutate(
+      { agreementId, note: note.trim() || null },
+      {
+        onSuccess: onClose,
+        onError: (err) =>
+          setError(
+            err instanceof ApiError && err.errors.note
+              ? t('applications.route.reasonRequired')
+              : err instanceof ApiError && err.status === 400
+                ? t('applications.route.notCovered')
+                : t('common.saveError'),
+          ),
+      },
+    )
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title={t('applications.route.title')}
+      subtitle={t('applications.route.hint')}
+      submitLabel={t('common.save')}
+      submitting={setRoute.isPending}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      {options.isPending && <p className="muted">{t('common.loading')}</p>}
+      {options.data && options.data.length === 0 && <p className="notice">{t('applications.route.noOptions')}</p>}
+      {options.data && options.data.length > 0 && (
+        <fieldset className="field">
+          <legend>{t('applications.route.options')}</legend>
+          <div className="checks" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+            {options.data.map((o) => (
+              <label key={o.agreementId}>
+                <input type="radio" name="route" checked={agreementId === o.agreementId} onChange={() => setAgreementId(o.agreementId)} />{' '}
+                {o.partnerName} <small className="muted">· {t(`partners.kinds.${o.kind}`)} · {t('partners.version', { version: o.version })}</small>
+                {o.expectedCommission && (
+                  <small>
+                    {' '}
+                    · <bdi>{formatMoney(o.expectedCommission, i18n.language)}</bdi>
+                  </small>
+                )}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {needsReason && <p className="notice">{t('applications.route.paidHint')}</p>}
+      <label className="field">
+        <span>{needsReason ? t('applications.route.reason') : t('applications.route.note')}</span>
+        <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
     </Dialog>
   )
 }
