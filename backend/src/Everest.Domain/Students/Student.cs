@@ -22,6 +22,12 @@ public class Student : Entity
 
     public DateOnly? BirthDate { get; private set; }
 
+    /// <summary>
+    /// The student's ID in the old Excel files (e.g. ST-1043). Links the old ST code to the new STU code, so a
+    /// file imported again doesn't make the student twice. Set once.
+    /// </summary>
+    public string? LegacyCode { get; private set; }
+
     public string? Phone { get; private set; }
 
     public string? Email { get; private set; }
@@ -90,6 +96,24 @@ public class Student : Entity
         var key = Guard.Optional(number) is { } n ? Passports.Key(n) : null;
         return key != PassportKey
                || !string.Equals(Guard.Optional(country), PassportCountry, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void SetLegacyCode(string legacyCode)
+    {
+        legacyCode = Guard.Required(legacyCode, nameof(LegacyCode));
+        if (LegacyCode is not null && LegacyCode != legacyCode)
+        {
+            throw new DomainException("This student is already linked to another code from the old files.");
+        }
+
+        LegacyCode = legacyCode;
+    }
+
+    /// <summary>An import only fills what is empty; it never replaces what is on file.</summary>
+    public void FillBlanks(string? nationality, DateOnly? birthDate)
+    {
+        Nationality ??= Guard.Optional(nationality);
+        BirthDate ??= birthDate;
     }
 
     public void AssignAgent(Agent? agent)

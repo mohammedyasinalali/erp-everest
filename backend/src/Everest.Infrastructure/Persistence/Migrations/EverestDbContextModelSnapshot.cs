@@ -1083,6 +1083,128 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Imports.ImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AlreadyImported")
+                        .HasColumnType("integer")
+                        .HasColumnName("already_imported");
+
+                    b.Property<int>("Created")
+                        .HasColumnType("integer")
+                        .HasColumnName("created");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("FileHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("file_hash")
+                        .IsFixedLength();
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("imported_at");
+
+                    b.Property<Guid>("ImportedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("imported_by_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Matched")
+                        .HasColumnType("integer")
+                        .HasColumnName("matched");
+
+                    b.Property<string>("Sheet")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("sheet");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_import_batches");
+
+                    b.HasIndex("ImportedAt")
+                        .HasDatabaseName("ix_import_batches_imported_at");
+
+                    b.HasIndex("ImportedById")
+                        .HasDatabaseName("ix_import_batches_imported_by_id");
+
+                    b.HasIndex("Kind", "FileHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_import_batches_kind_file_hash");
+
+                    b.ToTable("import_batches", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Imports.ImportReviewRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LegacyCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("legacy_code");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("RowNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("row_number");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.HasKey("Id")
+                        .HasName("pk_import_review_rows");
+
+                    b.HasIndex("BatchId", "RowNumber")
+                        .HasDatabaseName("ix_import_review_rows_batch_id_row_number");
+
+                    b.ToTable("import_review_rows", (string)null);
+                });
+
             modelBuilder.Entity("Everest.Domain.Notifications.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1459,6 +1581,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("full_name");
 
+                    b.Property<string>("LegacyCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("legacy_code");
+
                     b.Property<string>("Nationality")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1501,6 +1628,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FullName")
                         .HasDatabaseName("ix_students_full_name");
+
+                    b.HasIndex("LegacyCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_students_legacy_code")
+                        .HasFilter("legacy_code IS NOT NULL");
 
                     b.HasIndex("PassportCountry", "PassportKey")
                         .IsUnique()
@@ -2569,6 +2701,28 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Imports.ImportBatch", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ImportedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_import_batches_users_imported_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Imports.ImportReviewRow", b =>
+                {
+                    b.HasOne("Everest.Domain.Imports.ImportBatch", "Batch")
+                        .WithMany("ReviewRows")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_import_review_rows_import_batches_batch_id");
+
+                    b.Navigation("Batch");
+                });
+
             modelBuilder.Entity("Everest.Domain.Notifications.Notification", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -2865,6 +3019,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Everest.Domain.Employees.Employee", b =>
                 {
                     b.Navigation("LeaveRequests");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Imports.ImportBatch", b =>
+                {
+                    b.Navigation("ReviewRows");
                 });
 
             modelBuilder.Entity("Everest.Domain.Students.Enrollment", b =>

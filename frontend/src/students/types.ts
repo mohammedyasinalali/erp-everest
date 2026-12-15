@@ -72,6 +72,8 @@ export interface StudentProfile {
   files: StudentFile[]
   applications: ApplicationRow[]
   canChangePassport: boolean
+  /** The student's ID in the old Excel files, when they came from an import. */
+  legacyCode?: string | null
 }
 
 export interface SaveStudentRequest {

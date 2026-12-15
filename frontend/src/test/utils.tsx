@@ -24,6 +24,7 @@ export const admin: CurrentUser = {
     'agents.approve_transfer',
     'data.export',
     'audit.view',
+    'data.import',
   ],
   twoFactorEnabled: true,
 }

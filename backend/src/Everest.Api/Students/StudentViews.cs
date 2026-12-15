@@ -45,7 +45,8 @@ internal static class StudentViews
             s.BirthDate,
             await Applications.StudentRecords.FilesAsync(db, s.Id),
             await Applications.StudentRecords.ApplicationsAsync(db, s.Id),
-            user.Can(Everest.Infrastructure.Identity.Permissions.ChangePassport));
+            user.Can(Everest.Infrastructure.Identity.Permissions.ChangePassport),
+            s.LegacyCode);
     }
 
     public static EnrollmentView ToView(Enrollment e, DateOnly today)

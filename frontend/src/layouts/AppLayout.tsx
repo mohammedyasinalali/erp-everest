@@ -60,6 +60,7 @@ export default function AppLayout() {
   const systemLinks = [
     ...(can(state.user, 'users.manage') ? [{ to: '/users', key: 'nav.users' }] : []),
     ...(can(state.user, 'audit.view') ? [{ to: '/audit', key: 'nav.audit' }] : []),
+    ...(can(state.user, 'data.import') ? [{ to: '/imports', key: 'nav.imports' }] : []),
     { to: '/settings', key: 'nav.settings' },
   ]
 

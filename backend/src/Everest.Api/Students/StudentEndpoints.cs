@@ -74,6 +74,7 @@ internal static class StudentEndpoints
             query = query.Where(s =>
                 EF.Functions.ILike(s.FullName, pattern)
                 || EF.Functions.ILike(s.Code, pattern)
+                || EF.Functions.ILike(s.LegacyCode!, pattern)
                 || EF.Functions.ILike(s.PassportNumber!, pattern)
                 || EF.Functions.ILike(s.Phone!, pattern)
                 || EF.Functions.ILike(s.Email!, pattern));

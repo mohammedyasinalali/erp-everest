@@ -79,7 +79,9 @@ public record StudentProfile(
     List<Everest.Api.Applications.StudentFileRow> Files,
     List<Everest.Api.Applications.ApplicationRow> Applications,
     /// <summary>The signed-in user may change a passport already on file.</summary>
-    bool CanChangePassport);
+    bool CanChangePassport,
+    /// <summary>The student's ID in the old Excel files, when they came from an import.</summary>
+    string? LegacyCode = null);
 
 public record SaveStudentRequest(
     [Required, MaxLength(200)] string FullName,

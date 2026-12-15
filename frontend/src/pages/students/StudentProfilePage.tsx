@@ -88,6 +88,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
               {s.fullName}
               <small className="muted" dir="ltr" style={{ fontSize: 14 }}>
                 {s.code}
+                {s.legacyCode && <span title={t('students.legacyCode')}> · {s.legacyCode}</span>}
               </small>
               {!s.agent && (
                 <span className="pill muted" style={{ fontSize: 13 }}>
