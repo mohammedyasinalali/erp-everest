@@ -37,6 +37,9 @@ export default function TreasuryPage() {
           <Link to="/treasury/obligations" className="btn">
             {t('treasury.obligations.title')}
           </Link>
+          <Link to="/treasury/budgets" className="btn">
+            {t('budgets.title')}
+          </Link>
           {can(user, 'treasury.supervise') && (
             <button type="button" className="btn" onClick={() => setAdding(true)}>
               {t('treasury.location.add')}
@@ -222,6 +225,7 @@ function LiquidityBox({ line }: { line: LiquidityLine }) {
         <small className="muted">
           {line.months === null ? t('treasury.liquidity.noSpending') : t('treasury.liquidity.months', { months: line.months })}
           {line.warning && ` · ${t('treasury.liquidity.warning')}`}
+          {line.spendingFromBudgets && ` · ${t('budgets.fromBudgets')}`}
           {(line.inTransit > 0 || line.heldForOthers > 0) &&
             ` · ${t('treasury.liquidity.apart', { inTransit: money(line.inTransit), others: money(line.heldForOthers) })}`}
         </small>

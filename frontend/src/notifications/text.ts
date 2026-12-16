@@ -34,7 +34,10 @@ export function messageText(t: TFunction, kind: string, data: Record<string, str
 
 function sentence(t: TFunction, kind: string, data: Record<string, string>, lang: string): string {
   // An alert's wording depends on what it is about (R12-03).
-  const key = kind === 'Alert' ? `reports.alerts.kinds.${data.kind}` : `notifications.types.${kind}`
+  const key = kind === 'Alert' ? `reports.alerts.kinds.${data.kind}`
+    // A budget or an overrun the CEO decided reads differently approved or rejected (R08-02).
+    : kind === 'BudgetDecided' || kind === 'OverrunDecided' ? `notifications.types.${kind}_${data.approved === 'true' ? 'approved' : 'rejected'}`
+      : `notifications.types.${kind}`
   return t(key, {
     ...data,
     money: money(data, lang),
@@ -87,6 +90,10 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   DailyReportReady: { icon: 'file', tone: 'info' },
   CashTransferIncoming: { icon: 'receipt', tone: 'warn' },
   PersonalFundingRequested: { icon: 'alert', tone: 'warn' },
+  BudgetApprovalNeeded: { icon: 'alert', tone: 'warn' },
+  BudgetDecided: { icon: 'check', tone: 'ok' },
+  OverrunRequested: { icon: 'alert', tone: 'warn' },
+  OverrunDecided: { icon: 'check', tone: 'ok' },
 }
 
 export function iconFor(kind: string) {

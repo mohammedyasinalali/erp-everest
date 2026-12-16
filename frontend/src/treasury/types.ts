@@ -63,6 +63,9 @@ export interface MovementRow {
   declineReason: string | null
   reversalOfId: string | null
   reversedById: string | null
+  costCentreId?: string | null
+  spendingClass?: SpendingClass | null
+  enrollmentId?: string | null
 }
 
 export interface CountRow {
@@ -88,6 +91,8 @@ export interface LiquidityLine {
   monthlySpending: number | null
   months: number | null
   warning: boolean
+  /** The monthly spending is this month's approved budgets (R08-02), not the figure entered by hand. */
+  spendingFromBudgets?: boolean
 }
 
 export interface SpendingView {
@@ -179,6 +184,9 @@ export interface ObligationRow {
   originKind: MovementKind | null
   createdBy: string | null
   cancelReason: string | null
+  costCentreId?: string | null
+  spendingClass?: SpendingClass | null
+  enrollmentId?: string | null
 }
 
 export interface AllocationRow {
@@ -251,9 +259,139 @@ export interface SaveObligation {
   reason: string
   legacyRef: string | null
   originMovementId: string | null
+  costCentreId?: string | null
+  spendingClass?: SpendingClass | null
+  registration?: string | null
 }
 
 /** The same agent, partner, student or employee, or the same outside name: setting them against each other is an offset. */
 export function sameParty(a: ObligationRow, b: ObligationRow) {
   return a.partyKind === b.partyKind && (a.partyId !== null ? a.partyId === b.partyId : a.partyName.toLowerCase() === b.partyName.toLowerCase())
+}
+
+// ── Budgets and cost centres (R08-02) ─────────────────────────────────────
+
+export type SpendingClass = 'Fixed' | 'Variable' | 'Seasonal' | 'Exceptional'
+export const spendingClasses: SpendingClass[] = ['Fixed', 'Variable', 'Seasonal', 'Exceptional']
+export type AllocationBase = 'NotAllocated' | 'AllRegistrations' | 'AgentRegistrations' | 'DirectRegistrations'
+export const allocationBases: AllocationBase[] = ['NotAllocated', 'AllRegistrations', 'AgentRegistrations', 'DirectRegistrations']
+export type Department = 'Management' | 'Agents' | 'Admissions' | 'Documents' | 'HumanResources' | 'Finance' | 'Sales' | 'Marketing' | 'IT'
+export type OverrunStatus = 'Pending' | 'Approved' | 'Rejected'
+
+/** What spending is booked to: a cost centre, its class, and the application code when it's a service for one student. */
+export interface Booking {
+  costCentreId: string
+  spendingClass: SpendingClass | ''
+  registration: string
+}
+
+export interface CostCentreRow {
+  id: string
+  code: string
+  name: string
+  department: Department | null
+  allocationBase: AllocationBase
+  isActive: boolean
+  isGeneral: boolean
+}
+
+export interface PendingBudget {
+  id: string
+  amount: number
+  note: string | null
+  by: string | null
+  at: string
+}
+
+export interface BudgetRow {
+  costCentreId: string
+  code: string
+  name: string
+  department: Department | null
+  currency: Currency
+  budgetId: string | null
+  budget: number | null
+  approvedBy: string | null
+  overruns: number
+  spent: number
+  committed: number
+  limit: number | null
+  remaining: number | null
+  consumption: number | null
+  over: boolean
+  unbudgeted: boolean
+  byClass: Partial<Record<SpendingClass, number>>
+  pending: PendingBudget | null
+}
+
+export interface OverrunRow {
+  id: string
+  costCentreId: string
+  costCentre: string
+  month: string
+  currency: Currency
+  amount: number
+  reason: string
+  status: OverrunStatus
+  requestedBy: string | null
+  requestedAt: string
+  decidedBy: string | null
+  decidedAt: string | null
+  decisionNote: string | null
+}
+
+export interface BudgetMonthView {
+  month: string
+  today: string
+  rows: BudgetRow[]
+  overruns: OverrunRow[]
+  costCentres: CostCentreRow[]
+}
+
+export interface CentreAllocation {
+  costCentreId: string
+  code: string
+  name: string
+  isGeneral: boolean
+  allocationBase: AllocationBase
+  total: number
+  direct: number
+  spread: number
+  unallocated: number
+  registrations: number
+}
+
+export interface RegistrationCost {
+  enrollmentId: string
+  application: string | null
+  student: string
+  university: string
+  enrolledOn: string
+  viaAgent: boolean
+  direct: number
+  departments: number
+  general: number
+  total: number
+}
+
+export interface AllocationView {
+  from: string
+  to: string
+  currency: Currency
+  total: number
+  direct: number
+  spread: number
+  unallocated: number
+  balanced: boolean
+  centres: CentreAllocation[]
+  registrations: RegistrationCost[]
+}
+
+/** How much of a budget is used, as a tone: under 80% fine, up to 100% careful, past it over. */
+export function consumptionTone(row: Pick<BudgetRow, 'consumption' | 'over' | 'unbudgeted'>): 'ok' | 'warn' | 'bad' | 'muted' {
+  if (row.over) return 'bad'
+  if (row.unbudgeted) return 'warn'
+  if (row.consumption === null) return 'muted'
+  if (row.consumption > 100) return 'bad'
+  return row.consumption >= 80 ? 'warn' : 'ok'
 }

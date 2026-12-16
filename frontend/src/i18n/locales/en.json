@@ -859,7 +859,13 @@
       "CashTransferIncoming": "{{money}} is on its way to {{to}} from {{from}}: confirm when it arrives",
       "PersonalFundingRequested": "{{by}} put {{money}} of their own into {{to}}: waiting for approval",
       "PayrollApprovalNeeded": "Payroll for {{employee}} is waiting for your approval",
-      "PayslipReady": "Your payslip for {{month}} is ready"
+      "PayslipReady": "Your payslip for {{month}} is ready",
+      "BudgetApprovalNeeded": "{{by}} proposed a {{money}} budget for {{centre}} in {{month}}: waiting for your approval",
+      "BudgetDecided_approved": "The CEO approved the {{centre}} budget for {{month}} ({{money}})",
+      "BudgetDecided_rejected": "The CEO rejected the {{centre}} budget for {{month}} ({{money}})",
+      "OverrunRequested": "{{by}} asked to overrun the {{centre}} budget for {{month}} by {{money}}",
+      "OverrunDecided_approved": "The {{money}} overrun on {{centre}} for {{month}} was allowed",
+      "OverrunDecided_rejected": "The {{money}} overrun on {{centre}} for {{month}} was refused"
     }
   },
   "settings": {
@@ -2490,6 +2496,118 @@
       "title": "My payslips",
       "subtitle": "Yours only, once the month is closed.",
       "none": "No payslips yet."
+    }
+  },
+  "budgets": {
+    "title": "Budgets",
+    "subtitle": "Each cost centre's budget per month and currency, against what is spent and committed. Going over needs the CEO's approval.",
+    "month": "Month",
+    "centres": "Cost centres this month",
+    "none": "No budgets or booked spending this month.",
+    "howCounted": "Spent: payments booked to the centre and what is settled of its debts. Committed: what is still open on debts booked to it. A payment that settles a booked debt is never counted twice.",
+    "set": "Set a budget",
+    "propose": "Propose a budget",
+    "setNote": "Your budget is in force at once.",
+    "proposeNote": "The budget is in force only once the CEO approves it.",
+    "note": "Note",
+    "incomplete": "Fill in the required fields.",
+    "pending": "Proposed: {{money}} by {{by}}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectTitle": "Reject the proposed budget",
+    "reason": "Reason",
+    "reasonNeeded": "Say why it is rejected.",
+    "unbudgeted": "No budget",
+    "over": "Over",
+    "overrunsAllowed": "{{money}} overrun allowed",
+    "fromBudgets": "monthly spending from this month's budgets",
+    "columns": {
+      "centre": "Cost centre",
+      "budget": "Budget",
+      "spent": "Spent",
+      "committed": "Committed",
+      "remaining": "Remaining",
+      "consumption": "Used",
+      "byClass": "By class"
+    },
+    "classes": {
+      "Fixed": "Fixed",
+      "Variable": "Variable",
+      "Seasonal": "Seasonal",
+      "Exceptional": "Exceptional"
+    },
+    "bases": {
+      "NotAllocated": "Not spread (until a rule is set)",
+      "AllRegistrations": "Over all registrations",
+      "AgentRegistrations": "Over agent registrations",
+      "DirectRegistrations": "Over direct registrations"
+    },
+    "booking": {
+      "title": "Booking the spending",
+      "centre": "Cost centre",
+      "none": "Not spending",
+      "class": "Class",
+      "registration": "Application code (student service)",
+      "note": "When it is for one student, enter their application code so it counts on their registration only.",
+      "classNeeded": "Choose the class: fixed, variable, seasonal or exceptional."
+    },
+    "errors": {
+      "overBudget": "This passes the budget by {{money}} and needs the CEO's leave first.",
+      "askLeave": "Ask for an overrun",
+      "pendingExists": "A proposed budget for this centre and month is already waiting for the CEO."
+    },
+    "overruns": {
+      "title": "Overruns",
+      "ask": "Ask for an overrun",
+      "askNote": "The CEO decides. Once approved, the month's limit grows by this amount.",
+      "send": "Send",
+      "amount": "Overrun amount",
+      "reason": "Why the budget is not enough",
+      "requestedBy": "Asked by",
+      "status": "Status",
+      "rejectTitle": "Refuse the overrun",
+      "statuses": {
+        "Pending": "Waiting",
+        "Approved": "Allowed",
+        "Rejected": "Refused"
+      }
+    },
+    "costCentres": {
+      "title": "Cost centres",
+      "add": "New cost centre",
+      "code": "Code",
+      "name": "Name",
+      "department": "Department",
+      "general": "General (whole company)",
+      "rule": "Allocation rule",
+      "ruleNote": "The rule says which registrations the centre's spending is spread over. The code and department stay.",
+      "closed": "Closed",
+      "active": "Active"
+    },
+    "allocation": {
+      "title": "Spending per registration",
+      "subtitle": "A student service counts once, on its registration; a department's spending by its rule; the general over all. What has no rule is shown apart.",
+      "from": "From",
+      "to": "To",
+      "total": "Total",
+      "direct": "Student services",
+      "spread": "Spread",
+      "unallocated": "Not spread",
+      "unallocatedNote": "Department spending with no rule yet, or no registrations to spread it over.",
+      "unbalanced": "The shares do not add back to the spending. Tell the development team.",
+      "byCentre": "By cost centre",
+      "nothing": "No booked spending in this period.",
+      "over_one": "over 1 registration",
+      "over": "over {{count}} registrations",
+      "byRegistration": "By registration",
+      "noRegistrations": "No registrations in this period.",
+      "student": "Student",
+      "registeredOn": "Registered on",
+      "channel": "Channel",
+      "departments": "Departments",
+      "general": "General",
+      "viaAgent": "Through an agent",
+      "directChannel": "Direct"
     }
   }
 }
