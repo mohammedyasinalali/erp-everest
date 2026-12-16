@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ApiError } from '../../lib/api'
-import { formatMoney, type Currency } from '../../lib/format'
+import { formatMoney, isolated, type Currency } from '../../lib/format'
 import { useCostCentres } from '../../treasury/api'
+import { overrunLink } from '../../treasury/booking'
 import { spendingClasses, type Booking, type SpendingClass } from '../../treasury/types'
 
 /**
@@ -59,17 +61,25 @@ export default function BookingFields({ value, onChange }: { value: Booking; onC
   )
 }
 
-/** Spending past the budget is refused until the CEO allows it: says by how much, and where to ask. */
+/**
+ * Spending past the budget is refused until the CEO allows it: says by how much, and links to the overrun request
+ * already filled in. It shows at the top of a long form, so it brings itself into view when it appears.
+ */
 export function OverBudget({ error }: { error: unknown }) {
   const { t, i18n } = useTranslation()
-  if (!(error instanceof ApiError) || error.code !== 'over_budget') return null
-  const d = error.details as { overBy?: number; currency?: Currency; month?: string }
+  const ref = useRef<HTMLParagraphElement>(null)
+  const over = error instanceof ApiError && error.code === 'over_budget' ? error : null
+  useEffect(() => {
+    if (over) ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [over])
+  if (!over) return null
+  const d = over.details as { costCentreId?: string; overBy?: number; currency?: Currency; month?: string }
   return (
-    <p className="notice" role="alert">
+    <p className="notice" role="alert" ref={ref}>
       {t('budgets.errors.overBudget', {
-        money: d.overBy !== undefined && d.currency ? formatMoney({ amount: d.overBy, currency: d.currency }, i18n.language) : '',
+        money: d.overBy !== undefined && d.currency ? isolated(formatMoney({ amount: d.overBy, currency: d.currency }, i18n.language)) : '',
       })}{' '}
-      <Link to={`/treasury/budgets${d.month ? `?month=${d.month.slice(0, 7)}` : ''}`}>{t('budgets.errors.askLeave')}</Link>
+      <Link to={overrunLink(d)}>{t('budgets.errors.askLeave')}</Link>
     </p>
   )
 }

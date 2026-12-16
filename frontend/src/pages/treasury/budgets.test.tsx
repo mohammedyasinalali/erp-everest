@@ -111,7 +111,8 @@ describe('Budgets', { timeout: 20000 }, () => {
     expect(marketing).toHaveTextContent('موسمي: $900')
     const general = within(table).getByText('GEN').closest('tr')!
     expect(general).toHaveTextContent('بلا موازنة')
-    expect(general).toHaveTextContent('مقترحة: $2,500 من نائب المدير')
+    // Money inside a sentence is direction-isolated, so "$2,500" can't turn into "2,500$" in Arabic.
+    expect(general).toHaveTextContent('مقترحة: ⁨$2,500⁩ من نائب المدير')
 
     await act(async () => fireEvent.click(within(general).getByRole('button', { name: 'موافقة' })))
     await waitFor(() => expect(calls.find((c) => c.url.endsWith('/budgets/p1/decide'))?.body).toEqual({ approve: true, note: null }))
@@ -120,7 +121,7 @@ describe('Budgets', { timeout: 20000 }, () => {
   it('books a payment to a cost centre and says when it passes the budget', async () => {
     const calls: Call[] = []
     const over = () =>
-      json({ title: 'over', status: 409, code: 'over_budget', overBy: 150, currency: 'USD', month: '2026-11-01' }, 409)
+      json({ title: 'over', status: 409, code: 'over_budget', costCentreId: 'mkt', overBy: 150, currency: 'USD', month: '2026-11-01' }, 409)
     mockApi({ signedIn: finance, routes: routes(calls, over) })
     await renderApp('/treasury')
     expect(await screen.findByText(/المصروف الشهري من موازنات هالشهر/, {}, slow)).toBeInTheDocument()
@@ -147,8 +148,27 @@ describe('Budgets', { timeout: 20000 }, () => {
       }),
     )
     const refused = await within(dialog).findByRole('alert')
-    expect(refused).toHaveTextContent('بيتجاوز الموازنة بـ $150')
-    expect(within(refused).getByRole('link', { name: 'اطلب تفويض تجاوز' })).toHaveAttribute('href', '/treasury/budgets?month=2026-11')
+    expect(refused).toHaveTextContent('بيتجاوز الموازنة بـ ⁨$150⁩')
+    // The link opens the overrun request already filled in.
+    expect(within(refused).getByRole('link', { name: 'اطلب تفويض تجاوز' })).toHaveAttribute(
+      'href',
+      '/treasury/budgets?month=2026-11&ask=mkt&currency=USD&amount=150',
+    )
+  })
+
+  it('opens the overrun request filled in from a refused payment link', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: finance, routes: routes(calls) })
+    const { router } = await renderApp('/treasury/budgets?month=2026-11&ask=mkt&currency=EUR&amount=150')
+    const dialog = await screen.findByRole('dialog', { name: 'طلب تفويض تجاوز' }, slow)
+    await waitFor(() => expect(within(dialog).getByLabelText('مركز التكلفة')).toHaveValue('mkt'))
+    expect(within(dialog).getByLabelText('قيمة التجاوز')).toHaveValue('150')
+    expect(within(dialog).getByDisplayValue('EUR')).toBeInTheDocument()
+
+    // Closing it takes the request off the address, so a reload doesn't open it again.
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' })))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(router.state.location.search).toBe('?month=2026-11')
   })
 
   it('spreads the spending over registrations and shows what has no rule apart', async () => {

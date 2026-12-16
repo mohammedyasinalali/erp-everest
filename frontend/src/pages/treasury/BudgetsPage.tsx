@@ -6,7 +6,7 @@ import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
-import { currencies, formatDate, formatMoney, parseAmount, type Currency } from '../../lib/format'
+import { currencies, formatDate, formatMoney, isolated, parseAmount, type Currency } from '../../lib/format'
 import {
   useBudgetMonth,
   useDecideBudget,
@@ -15,6 +15,7 @@ import {
   useRequestOverrun,
   useSaveCostCentre,
 } from '../../treasury/api'
+import { overrunAsked } from '../../treasury/booking'
 import {
   allocationBases,
   consumptionTone,
@@ -43,7 +44,8 @@ export default function BudgetsPage() {
   const month = /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? params.get('month')! : thisMonth
   const query = useBudgetMonth(`${month}-01`)
   const [proposing, setProposing] = useState<{ centreId?: string; currency?: Currency } | null>(null)
-  const [asking, setAsking] = useState<{ centreId?: string; currency?: Currency } | null>(null)
+  // A refused payment links here with the overrun request ready: its centre, currency and how much more.
+  const [asking, setAsking] = useState<{ centreId?: string; currency?: Currency; amount?: string } | null>(() => overrunAsked(params))
   const [editing, setEditing] = useState<CostCentreRow | 'new' | null>(null)
   const governs = can(user, 'treasury.govern')
 
@@ -106,7 +108,17 @@ export default function BudgetsPage() {
             {proposing && (
               <ProposeDialog centres={v.costCentres} month={month} preset={proposing} governs={governs} onClose={() => setProposing(null)} />
             )}
-            {asking && <OverrunDialog centres={v.costCentres} month={month} preset={asking} onClose={() => setAsking(null)} />}
+            {asking && (
+              <OverrunDialog
+                centres={v.costCentres}
+                month={month}
+                preset={asking}
+                onClose={() => {
+                  setAsking(null)
+                  if (params.has('ask')) setParams({ month }, { replace: true })
+                }}
+              />
+            )}
             {editing && <CentreDialog centre={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
           </>
         )}
@@ -146,12 +158,12 @@ function BudgetTable({ rows, governs, onAsk }: { rows: BudgetRow[]; governs: boo
                 <td>
                   {money(r.budget, r.currency)}
                   {r.overruns > 0 && (
-                    <small className="muted"> + {t('budgets.overrunsAllowed', { money: money(r.overruns, r.currency) })}</small>
+                    <small className="muted"> + {t('budgets.overrunsAllowed', { money: isolated(money(r.overruns, r.currency)) })}</small>
                   )}
                   {r.pending && (
                     <div>
                       <small className="pill info">
-                        {t('budgets.pending', { money: money(r.pending.amount, r.currency), by: r.pending.by ?? '—' })}
+                        {t('budgets.pending', { money: isolated(money(r.pending.amount, r.currency)), by: r.pending.by ?? '—' })}
                       </small>
                       {governs && (
                         <span className="inline-actions">
@@ -396,7 +408,7 @@ function OverrunDialog({
 }: {
   centres: CostCentreRow[]
   month: string
-  preset: { centreId?: string; currency?: Currency }
+  preset: { centreId?: string; currency?: Currency; amount?: string }
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -404,7 +416,7 @@ function OverrunDialog({
   const [centreId, setCentreId] = useState(preset.centreId ?? '')
   const [currency, setCurrency] = useState<Currency>(preset.currency ?? 'USD')
   const [forMonth, setForMonth] = useState(month)
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(preset.amount ?? '')
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
 

@@ -188,15 +188,15 @@ internal sealed class CostCentreConfiguration : IEntityTypeConfiguration<CostCen
     /// <summary>The general centre, shared by the whole company, and one per department: seeded, so payments can be booked from day one.</summary>
     public static readonly (Guid Id, string Code, string Name, Everest.Domain.Employees.Department? Department)[] Seed =
     [
-        (new("0193c1a0-0000-7000-8000-000000000001"), "GEN", "General", null),
-        (new("0193c1a0-0000-7000-8000-000000000002"), "MGT", "Management", Everest.Domain.Employees.Department.Management),
-        (new("0193c1a0-0000-7000-8000-000000000003"), "AGT", "Agents", Everest.Domain.Employees.Department.Agents),
-        (new("0193c1a0-0000-7000-8000-000000000004"), "ADM", "Admissions", Everest.Domain.Employees.Department.Admissions),
-        (new("0193c1a0-0000-7000-8000-000000000005"), "DOC", "Documents", Everest.Domain.Employees.Department.Documents),
-        (new("0193c1a0-0000-7000-8000-000000000006"), "HR", "Human resources", Everest.Domain.Employees.Department.HumanResources),
-        (new("0193c1a0-0000-7000-8000-000000000007"), "FIN", "Finance", Everest.Domain.Employees.Department.Finance),
-        (new("0193c1a0-0000-7000-8000-000000000008"), "SAL", "Sales", Everest.Domain.Employees.Department.Sales),
-        (new("0193c1a0-0000-7000-8000-000000000009"), "MKT", "Marketing", Everest.Domain.Employees.Department.Marketing),
+        (new("0193c1a0-0000-7000-8000-000000000001"), "GEN", "العام", null),
+        (new("0193c1a0-0000-7000-8000-000000000002"), "MGT", "الإدارة", Everest.Domain.Employees.Department.Management),
+        (new("0193c1a0-0000-7000-8000-000000000003"), "AGT", "الوكلاء", Everest.Domain.Employees.Department.Agents),
+        (new("0193c1a0-0000-7000-8000-000000000004"), "ADM", "القبولات", Everest.Domain.Employees.Department.Admissions),
+        (new("0193c1a0-0000-7000-8000-000000000005"), "DOC", "المستندات", Everest.Domain.Employees.Department.Documents),
+        (new("0193c1a0-0000-7000-8000-000000000006"), "HR", "الموارد البشرية", Everest.Domain.Employees.Department.HumanResources),
+        (new("0193c1a0-0000-7000-8000-000000000007"), "FIN", "المالية", Everest.Domain.Employees.Department.Finance),
+        (new("0193c1a0-0000-7000-8000-000000000008"), "SAL", "المبيعات", Everest.Domain.Employees.Department.Sales),
+        (new("0193c1a0-0000-7000-8000-000000000009"), "MKT", "التسويق", Everest.Domain.Employees.Department.Marketing),
         (new("0193c1a0-0000-7000-8000-00000000000a"), "IT", "IT", Everest.Domain.Employees.Department.IT),
     ];
 
