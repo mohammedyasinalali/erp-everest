@@ -95,6 +95,14 @@ public class Obligation : Entity
 
     public string? CancelReason { get; private set; }
 
+    /// <summary>The cost centre a debt the company owes is booked to (R08-02): spent as it's settled, committed until then.</summary>
+    public Guid? CostCentreId { get; private set; }
+
+    public SpendingClass? SpendingClass { get; private set; }
+
+    /// <summary>A service for one student: booked to that registration alone (R08-02).</summary>
+    public Guid? EnrollmentId { get; private set; }
+
     public decimal Balance => Amount - Settled;
 
     public ObligationStatus Status =>
@@ -172,6 +180,17 @@ public class Obligation : Entity
         OpenedOn = openedOn;
         DueOn = dueOn;
         CreatedById = createdById;
+    }
+
+    /// <summary>Books a debt the company owes as spending (R08-02).</summary>
+    public void BookTo(Guid? costCentreId, SpendingClass? spendingClass, Guid? enrollmentId)
+    {
+        if (costCentreId is not null && (Direction != ObligationDirection.OwedByUs || Kind != ObligationKind.Debt))
+        {
+            throw new DomainException("Only a debt the company owes is booked as spending.");
+        }
+
+        (CostCentreId, SpendingClass, EnrollmentId) = SpendingBooking.Check(costCentreId, spendingClass, enrollmentId);
     }
 
     /// <summary>The same agent, partner, student or employee, or the same outside name.</summary>

@@ -79,6 +79,12 @@ export function isToday(timestamp: string): boolean {
 export const currencies: Currency[] = ['USD', 'EUR', 'TRY']
 
 /**
+ * Text put inside a translated sentence with its direction isolated, like <bdi>: "$200" in an Arabic line stays "$200"
+ * instead of turning into "200$" where the line wraps.
+ */
+export const isolated = (text: string) => `⁨${text}⁩`
+
+/**
  * A money amount typed by the user: more than zero with at most two decimals, or null.
  * The decimals are checked on the text, not with `n * 100`, which floating point gets wrong (19.99 * 100 ≠ 1999).
  */

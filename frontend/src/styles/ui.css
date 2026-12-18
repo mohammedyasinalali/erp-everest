@@ -1282,3 +1282,11 @@ td small.sub {
     break-inside: avoid;
   }
 }
+
+/* Small buttons beside a value in a table cell (approve / reject). */
+.inline-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-inline-start: 8px;
+  vertical-align: middle;
+}

@@ -3,7 +3,13 @@ import { api } from '../lib/api'
 import type { Currency } from '../lib/format'
 import type {
   AllocationRow,
+  AllocationBase,
+  AllocationView,
+  BudgetMonthView,
+  BudgetRow,
+  CostCentreRow,
   CountRow,
+  OverrunRow,
   HolderOption,
   LocationRow,
   LocationView,
@@ -158,5 +164,71 @@ export function useAllocate() {
 export function useReverseAllocation() {
   return useTreasuryMutation(({ id, reason }: { id: string; reason: string }) =>
     api.post<AllocationRow>(`/treasury/allocations/${id}/reverse`, { reason }),
+  )
+}
+
+// ── Budgets and cost centres (R08-02) ─────────────────────────────────────
+
+export function useBudgetMonth(month: string) {
+  return useQuery({
+    queryKey: ['treasury', 'budgets', month],
+    queryFn: ({ signal }) => api.get<BudgetMonthView>(`/treasury/budgets?month=${month}`, { signal }),
+  })
+}
+
+export function useCostCentres(enabled: boolean) {
+  return useQuery({
+    queryKey: ['treasury', 'cost-centres'],
+    queryFn: ({ signal }) => api.get<CostCentreRow[]>('/treasury/budgets/cost-centres', { signal }),
+    enabled,
+    staleTime: 60_000,
+  })
+}
+
+export function useAllocation(from: string, to: string, currency: Currency) {
+  return useQuery({
+    queryKey: ['treasury', 'allocation', from, to, currency],
+    queryFn: ({ signal }) =>
+      api.get<AllocationView>(`/treasury/budgets/allocation?from=${from}&to=${to}&currency=${currency}`, { signal }),
+  })
+}
+
+export interface SaveCostCentre {
+  code?: string
+  name: string
+  department?: string | null
+  allocationBase: AllocationBase
+  isActive: boolean
+}
+
+export function useSaveCostCentre() {
+  return useTreasuryMutation(({ id, body }: { id?: string; body: SaveCostCentre }) =>
+    id ? api.put<CostCentreRow>(`/treasury/budgets/cost-centres/${id}`, body) : api.post<CostCentreRow>('/treasury/budgets/cost-centres', body),
+  )
+}
+
+export function useProposeBudget() {
+  return useTreasuryMutation(
+    (body: { costCentreId: string; month: string; currency: Currency; amount: number; note: string | null }) =>
+      api.post<BudgetRow>('/treasury/budgets', body),
+  )
+}
+
+export function useDecideBudget() {
+  return useTreasuryMutation(({ id, approve, note }: { id: string; approve: boolean; note?: string }) =>
+    api.post(`/treasury/budgets/${id}/decide`, { approve, note: note ?? null }),
+  )
+}
+
+export function useRequestOverrun() {
+  return useTreasuryMutation(
+    (body: { costCentreId: string; month: string; currency: Currency; amount: number; reason: string }) =>
+      api.post<OverrunRow>('/treasury/budgets/overruns', body),
+  )
+}
+
+export function useDecideOverrun() {
+  return useTreasuryMutation(({ id, approve, note }: { id: string; approve: boolean; note?: string }) =>
+    api.post<OverrunRow>(`/treasury/budgets/overruns/${id}/decide`, { approve, note: note ?? null }),
   )
 }

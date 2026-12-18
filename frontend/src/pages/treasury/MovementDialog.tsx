@@ -5,7 +5,9 @@ import FileDrop from '../../components/FileDrop'
 import { ApiError } from '../../lib/api'
 import { formatMoney, parseAmount } from '../../lib/format'
 import { useRecordMovement } from '../../treasury/api'
-import { enteredKinds, type LocationRow, type MovementKind } from '../../treasury/types'
+import { enteredKinds, type Booking, type LocationRow, type MovementKind } from '../../treasury/types'
+import BookingFields, { OverBudget } from './BookingFields'
+import { appendBooking, bookingIncomplete, noBooking } from '../../treasury/booking'
 
 const needsFrom = (k: MovementKind) => k === 'Payment' || k === 'Transfer' || k === 'Exchange'
 const needsTo = (k: MovementKind) => k !== 'Payment'
@@ -46,6 +48,7 @@ export default function MovementDialog({
   const [file, setFile] = useState<File | null>(null)
   const [exception, setException] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [booking, setBooking] = useState<Booking>(noBooking)
 
   const open_ = locations.filter((l) => !l.closedOn)
   const from = needsFrom(kind) ? open_.find((l) => l.id === fromId) : undefined
@@ -78,6 +81,10 @@ export default function MovementDialog({
       setError(t('treasury.record.proofNeeded'))
       return
     }
+    if (kind === 'Payment' && bookingIncomplete(booking)) {
+      setError(t('budgets.booking.classNeeded'))
+      return
+    }
     if (from && value > from.balance) {
       setError(t('treasury.record.insufficient', { money: formatMoney({ amount: from.balance, currency: from.currency }, i18n.language) }))
       return
@@ -95,11 +102,14 @@ export default function MovementDialog({
     if (description.trim()) form.append('description', description.trim())
     if (exception.trim()) form.append('exceptionReason', exception.trim())
     if (file) form.append('file', file)
+    if (kind === 'Payment') appendBooking(form, booking)
     setError(null)
+    record.reset()
     record.mutate(form, {
       onSuccess: onClose,
       onError: (e) => {
         const code = e instanceof ApiError ? e.code : undefined
+        if (code === 'over_budget') return
         setError(code && ['insufficient', 'period_closed', 'backdate_not_allowed', 'future_date', 'location_closed'].includes(code)
           ? t(`treasury.errors.${code}`)
           : e instanceof ApiError && e.status === 400 ? Object.values(e.errors).flat()[0] ?? t('common.saveError') : t('common.saveError'))
@@ -122,6 +132,7 @@ export default function MovementDialog({
           {error}
         </p>
       )}
+      <OverBudget error={record.error} />
       {!personal && (
         <label className="field">
           <span>{t('treasury.record.kind')}</span>
@@ -193,6 +204,7 @@ export default function MovementDialog({
           <input value={recipient} maxLength={200} onChange={(e) => setRecipient(e.target.value)} />
         </label>
       </div>
+      {kind === 'Payment' && !personal && <BookingFields value={booking} onChange={setBooking} />}
       <label className="field">
         <span>{t('treasury.record.description')}</span>
         <input value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />

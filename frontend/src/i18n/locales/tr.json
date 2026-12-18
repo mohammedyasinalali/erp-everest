@@ -821,7 +821,13 @@
       "CashTransferIncoming": "{{from}} kaynağından {{to}} yerine {{money}} yolda: ulaşınca onaylayın",
       "PersonalFundingRequested": "{{by}}, {{to}} yerine kendi parasından {{money}} koydu: onay bekliyor",
       "PayrollApprovalNeeded": "{{employee}} için bordro onayınızı bekliyor",
-      "PayslipReady": "{{month}} bordronuz hazır"
+      "PayslipReady": "{{month}} bordronuz hazır",
+      "BudgetApprovalNeeded": "{{by}}, {{month}} için {{centre}} adına {{money}} bütçe önerdi: onayınızı bekliyor",
+      "BudgetDecided_approved": "CEO, {{month}} için {{centre}} bütçesini onayladı ({{money}})",
+      "BudgetDecided_rejected": "CEO, {{month}} için {{centre}} bütçesini reddetti ({{money}})",
+      "OverrunRequested": "{{by}}, {{month}} için {{centre}} bütçesini {{money}} aşmak için izin istedi",
+      "OverrunDecided_approved": "{{month}} için {{centre}} üzerindeki {{money}} aşım onaylandı",
+      "OverrunDecided_rejected": "{{month}} için {{centre}} üzerindeki {{money}} aşım reddedildi"
     }
   },
   "settings": {
@@ -2446,6 +2452,118 @@
       "title": "Bordrolarım",
       "subtitle": "Yalnızca sizinkiler, ay kapandıktan sonra.",
       "none": "Henüz bordro yok."
+    }
+  },
+  "budgets": {
+    "title": "Bütçeler",
+    "subtitle": "Her masraf merkezinin aylık ve para birimi bazında bütçesi; harcanan ve taahhüt edilenle karşılaştırılır. Aşım CEO onayı gerektirir.",
+    "month": "Ay",
+    "centres": "Bu ayın masraf merkezleri",
+    "none": "Bu ay bütçe ya da kaydedilmiş harcama yok.",
+    "howCounted": "Harcanan: merkeze kaydedilen ödemeler ve borçlarının kapanan kısmı. Taahhüt: ona kaydedilen borçların açık kalan kısmı. Kayıtlı bir borcu kapatan ödeme iki kez sayılmaz.",
+    "set": "Bütçe belirle",
+    "propose": "Bütçe öner",
+    "setNote": "Bütçeniz hemen yürürlüğe girer.",
+    "proposeNote": "Bütçe ancak CEO onaylayınca yürürlüğe girer.",
+    "note": "Not",
+    "incomplete": "Gerekli alanları doldurun.",
+    "pending": "Önerilen: {{money}} ({{by}})",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "rejectTitle": "Önerilen bütçeyi reddet",
+    "reason": "Gerekçe",
+    "reasonNeeded": "Ret gerekçesini yazın.",
+    "unbudgeted": "Bütçesiz",
+    "over": "Aşıldı",
+    "overrunsAllowed": "{{money}} aşım izni",
+    "fromBudgets": "aylık harcama bu ayın bütçelerinden",
+    "columns": {
+      "centre": "Masraf merkezi",
+      "budget": "Bütçe",
+      "spent": "Harcanan",
+      "committed": "Taahhüt",
+      "remaining": "Kalan",
+      "consumption": "Kullanım",
+      "byClass": "Türe göre"
+    },
+    "classes": {
+      "Fixed": "Sabit",
+      "Variable": "Değişken",
+      "Seasonal": "Sezonluk",
+      "Exceptional": "İstisnai"
+    },
+    "bases": {
+      "NotAllocated": "Dağıtılmaz (kural belirlenene kadar)",
+      "AllRegistrations": "Tüm kayıtlara",
+      "AgentRegistrations": "Acente kayıtlarına",
+      "DirectRegistrations": "Doğrudan kayıtlara"
+    },
+    "booking": {
+      "title": "Harcama kaydı",
+      "centre": "Masraf merkezi",
+      "none": "Harcama değil",
+      "class": "Harcama türü",
+      "registration": "Başvuru kodu (öğrenci hizmeti)",
+      "note": "Tek bir öğrenci içinse, yalnızca onun kaydına yazılması için başvuru kodunu girin.",
+      "classNeeded": "Türü seçin: sabit, değişken, sezonluk ya da istisnai."
+    },
+    "errors": {
+      "overBudget": "Bu harcama bütçeyi {{money}} aşıyor; önce CEO izni gerekir.",
+      "askLeave": "Aşım izni iste",
+      "pendingExists": "Bu merkez ve ay için önerilen bir bütçe zaten CEO onayını bekliyor."
+    },
+    "overruns": {
+      "title": "Aşım izinleri",
+      "ask": "Aşım izni iste",
+      "askNote": "CEO karar verir. Onaylanınca ayın limiti bu tutar kadar artar.",
+      "send": "Gönder",
+      "amount": "Aşım tutarı",
+      "reason": "Bütçe neden yetmiyor",
+      "requestedBy": "İsteyen",
+      "status": "Durum",
+      "rejectTitle": "Aşımı reddet",
+      "statuses": {
+        "Pending": "Bekliyor",
+        "Approved": "Onaylandı",
+        "Rejected": "Reddedildi"
+      }
+    },
+    "costCentres": {
+      "title": "Masraf merkezleri",
+      "add": "Yeni masraf merkezi",
+      "code": "Kod",
+      "name": "Ad",
+      "department": "Departman",
+      "general": "Genel (tüm şirket)",
+      "rule": "Dağıtım kuralı",
+      "ruleNote": "Kural, merkezin harcamasının hangi kayıtlara dağıtılacağını belirler. Kod ve departman değişmez.",
+      "closed": "Kapalı",
+      "active": "Aktif"
+    },
+    "allocation": {
+      "title": "Kayıt başına harcama",
+      "subtitle": "Öğrenci hizmeti kendi kaydına bir kez yazılır; departman harcaması kuralına göre, genel harcama tüm kayıtlara dağıtılır. Kuralı olmayan ayrı gösterilir.",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "total": "Toplam",
+      "direct": "Öğrenci hizmetleri",
+      "spread": "Dağıtılan",
+      "unallocated": "Dağıtılmayan",
+      "unallocatedNote": "Henüz kuralı olmayan departman harcaması ya da dağıtılacak kayıt yok.",
+      "unbalanced": "Paylar harcamaya eşit değil. Geliştirme ekibine bildirin.",
+      "byCentre": "Masraf merkezine göre",
+      "nothing": "Bu dönemde kayıtlı harcama yok.",
+      "over_one": "1 kayda",
+      "over": "{{count}} kayda",
+      "byRegistration": "Kayda göre",
+      "noRegistrations": "Bu dönemde kayıt yok.",
+      "student": "Öğrenci",
+      "registeredOn": "Kayıt tarihi",
+      "channel": "Kanal",
+      "departments": "Departmanlar",
+      "general": "Genel",
+      "viaAgent": "Acente üzerinden",
+      "directChannel": "Doğrudan"
     }
   }
 }

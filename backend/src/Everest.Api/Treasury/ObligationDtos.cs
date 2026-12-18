@@ -23,7 +23,10 @@ public record ObligationRow(
     Guid? OriginMovementId,
     CashMovementKind? OriginKind,
     string? CreatedBy,
-    string? CancelReason);
+    string? CancelReason,
+    Guid? CostCentreId = null,
+    SpendingClass? SpendingClass = null,
+    Guid? EnrollmentId = null);
 
 /// <summary>One allocation as seen from an obligation: what settled it, and what was on the other side.</summary>
 public record AllocationRow(
@@ -74,4 +77,7 @@ public record SaveObligationRequest(
     DateOnly? DueOn,
     string? Reason,
     string? LegacyRef,
-    Guid? OriginMovementId);
+    Guid? OriginMovementId,
+    Guid? CostCentreId = null,
+    SpendingClass? SpendingClass = null,
+    string? Registration = null);

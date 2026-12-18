@@ -63,6 +63,11 @@ internal sealed class CashMovementConfiguration : IEntityTypeConfiguration<CashM
         // A movement is undone once.
         builder.HasIndex(m => m.ReversalOfId).IsUnique().HasFilter("reversal_of_id IS NOT NULL");
         builder.HasIndex(m => m.OperationOn);
+        builder.Property(m => m.SpendingClass).HasEnumAsString();
+        builder.HasOne<CostCentre>().WithMany().HasForeignKey(m => m.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Everest.Domain.Students.Enrollment>().WithMany().HasForeignKey(m => m.EnrollmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(m => new { m.CostCentreId, m.OperationOn });
+        builder.HasIndex(m => m.EnrollmentId);
     }
 }
 
@@ -142,6 +147,11 @@ internal sealed class ObligationConfiguration : IEntityTypeConfiguration<Obligat
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.CancelledById).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(o => new { o.PartyKind, o.PartyId });
         builder.HasIndex(o => o.OriginMovementId);
+        builder.Property(o => o.SpendingClass).HasEnumAsString();
+        builder.HasOne<CostCentre>().WithMany().HasForeignKey(o => o.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Everest.Domain.Students.Enrollment>().WithMany().HasForeignKey(o => o.EnrollmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(o => new { o.CostCentreId, o.OpenedOn });
+        builder.HasIndex(o => o.EnrollmentId);
     }
 }
 
@@ -170,5 +180,87 @@ internal sealed class AllocationConfiguration : IEntityTypeConfiguration<Allocat
         builder.HasIndex(a => a.MovementId);
         builder.HasIndex(a => a.SourceId);
         builder.HasIndex(a => a.TargetId);
+    }
+}
+
+internal sealed class CostCentreConfiguration : IEntityTypeConfiguration<CostCentre>
+{
+    /// <summary>The general centre, shared by the whole company, and one per department: seeded, so payments can be booked from day one.</summary>
+    public static readonly (Guid Id, string Code, string Name, Everest.Domain.Employees.Department? Department)[] Seed =
+    [
+        (new("0193c1a0-0000-7000-8000-000000000001"), "GEN", "العام", null),
+        (new("0193c1a0-0000-7000-8000-000000000002"), "MGT", "الإدارة", Everest.Domain.Employees.Department.Management),
+        (new("0193c1a0-0000-7000-8000-000000000003"), "AGT", "الوكلاء", Everest.Domain.Employees.Department.Agents),
+        (new("0193c1a0-0000-7000-8000-000000000004"), "ADM", "القبولات", Everest.Domain.Employees.Department.Admissions),
+        (new("0193c1a0-0000-7000-8000-000000000005"), "DOC", "المستندات", Everest.Domain.Employees.Department.Documents),
+        (new("0193c1a0-0000-7000-8000-000000000006"), "HR", "الموارد البشرية", Everest.Domain.Employees.Department.HumanResources),
+        (new("0193c1a0-0000-7000-8000-000000000007"), "FIN", "المالية", Everest.Domain.Employees.Department.Finance),
+        (new("0193c1a0-0000-7000-8000-000000000008"), "SAL", "المبيعات", Everest.Domain.Employees.Department.Sales),
+        (new("0193c1a0-0000-7000-8000-000000000009"), "MKT", "التسويق", Everest.Domain.Employees.Department.Marketing),
+        (new("0193c1a0-0000-7000-8000-00000000000a"), "IT", "IT", Everest.Domain.Employees.Department.IT),
+    ];
+
+    public void Configure(EntityTypeBuilder<CostCentre> builder)
+    {
+        builder.ToTable("cost_centres");
+        builder.Property(c => c.Code).HasMaxLength(CostCentre.MaxCodeLength);
+        builder.HasIndex(c => c.Code).IsUnique();
+        builder.Property(c => c.Name).HasMaxLength(CostCentre.MaxNameLength);
+        builder.Property(c => c.Department).HasEnumAsString();
+        builder.Property(c => c.AllocationBase).HasEnumAsString();
+        builder.Ignore(c => c.IsGeneral);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        var at = new DateTimeOffset(2026, 12, 15, 0, 0, 0, TimeSpan.Zero);
+        builder.HasData(Seed.Select(c => new
+        {
+            c.Id,
+            c.Code,
+            c.Name,
+            c.Department,
+            // The acceptance rule: the general centre's spending is spread over every registration. A department's
+            // waits for the management to choose its rule, and is shown apart until then.
+            AllocationBase = c.Department is null ? AllocationBase.AllRegistrations : AllocationBase.NotAllocated,
+            IsActive = true,
+            CreatedAt = at,
+            UpdatedAt = at,
+        }));
+    }
+}
+
+internal sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
+{
+    public void Configure(EntityTypeBuilder<Budget> builder)
+    {
+        builder.ToTable("budgets", t => t.HasCheckConstraint("ck_budgets_amount", "amount >= 0"));
+        builder.Property(b => b.Currency).HasConversion<string>().HasMaxLength(3);
+        builder.Property(b => b.Amount).HasPrecision(18, 2);
+        builder.Property(b => b.Status).HasEnumAsString();
+        builder.Property(b => b.Note).HasMaxLength(Budgets.MaxNoteLength);
+        builder.Property(b => b.RejectReason).HasMaxLength(Budgets.MaxNoteLength);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        builder.HasOne<CostCentre>().WithMany().HasForeignKey(b => b.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(b => b.ProposedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(b => b.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(b => new { b.Month, b.CostCentreId, b.Currency });
+        // One proposal at a time per centre, month and currency.
+        builder.HasIndex(b => new { b.CostCentreId, b.Month, b.Currency }).IsUnique().HasFilter("status = 'Proposed'");
+    }
+}
+
+internal sealed class BudgetOverrunConfiguration : IEntityTypeConfiguration<BudgetOverrun>
+{
+    public void Configure(EntityTypeBuilder<BudgetOverrun> builder)
+    {
+        builder.ToTable("budget_overruns", t => t.HasCheckConstraint("ck_budget_overruns_amount", "amount > 0"));
+        builder.Property(o => o.Currency).HasConversion<string>().HasMaxLength(3);
+        builder.Property(o => o.Amount).HasPrecision(18, 2);
+        builder.Property(o => o.Status).HasEnumAsString();
+        builder.Property(o => o.Reason).HasMaxLength(Budgets.MaxNoteLength);
+        builder.Property(o => o.DecisionNote).HasMaxLength(Budgets.MaxNoteLength);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        builder.HasOne<CostCentre>().WithMany().HasForeignKey(o => o.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.RequestedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(o => o.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(o => new { o.Month, o.CostCentreId, o.Currency });
     }
 }

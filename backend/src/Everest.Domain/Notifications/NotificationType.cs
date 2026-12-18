@@ -61,4 +61,16 @@ public enum NotificationType
 
     /// <summary>To an employee: their payslip for a month is ready.</summary>
     PayslipReady,
+
+    /// <summary>To the CEO: a cost centre's budget for a month waits for approval (R08-02).</summary>
+    BudgetApprovalNeeded,
+
+    /// <summary>To whoever proposed a budget: the CEO approved or rejected it.</summary>
+    BudgetDecided,
+
+    /// <summary>To the CEO: spending would pass a budget and waits for leave to overrun it (R08-02).</summary>
+    OverrunRequested,
+
+    /// <summary>To whoever asked: the CEO allowed or refused an overrun.</summary>
+    OverrunDecided,
 }

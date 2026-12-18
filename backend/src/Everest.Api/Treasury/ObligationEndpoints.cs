@@ -178,7 +178,7 @@ internal static class ObligationEndpoints
             o.Id, o.Kind, o.Direction, o.PartyKind, o.PartyId, o.PartyName, o.Amount, o.Currency, o.Settled, o.Balance, o.Status, o.OpenedOn,
             o.DueOn, o.DaysOverdue(today), o.Reason, o.LegacyRef, o.OriginMovementId,
             o.OriginMovementId is { } m ? origins.GetValueOrDefault(m) : null,
-            users.GetValueOrDefault(o.CreatedById), o.CancelReason)).ToList();
+            users.GetValueOrDefault(o.CreatedById), o.CancelReason, o.CostCentreId, o.SpendingClass, o.EnrollmentId)).ToList();
     }
 
     // ── Entering ─────────────────────────────────────────────────────────────
@@ -223,12 +223,28 @@ internal static class ObligationEndpoints
             used = (await books.UsedAsync([originId])).GetValueOrDefault(originId);
         }
 
+        // A debt the company owes is booked to a cost centre, against its budget for the month it opens (R08-02).
+        var booking = await TreasuryEndpoints.BookingAsync(db,
+            request.Direction == ObligationDirection.OwedByUs && request.Kind == ObligationKind.Debt,
+            request.CostCentreId, request.SpendingClass, request.Registration);
+        if (booking.Problem is { } bookingProblem)
+        {
+            return bookingProblem;
+        }
+
+        if (request.CostCentreId is { } centre && request.Amount > 0
+            && await BudgetLedger.CheckAsync(db, centre, day, request.Currency, request.Amount) is { } overBudget)
+        {
+            return overBudget;
+        }
+
         Obligation obligation;
         try
         {
             obligation = new Obligation(request.Kind, request.Direction, request.PartyKind,
                 request.PartyKind == PartyKind.Other ? null : request.PartyId, name, request.Amount, request.Currency, day, request.DueOn,
                 request.Reason, http.User.UserId(), legacy, origin, used);
+            obligation.BookTo(request.CostCentreId, request.SpendingClass, booking.EnrollmentId);
         }
         catch (AllocationExceedsBalance ex)
         {

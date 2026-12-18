@@ -12,8 +12,11 @@ import {
   type MovementRow,
   type ObligationDirection,
   type ObligationKind,
+  type Booking,
   type PartyKind,
 } from '../../treasury/types'
+import BookingFields, { OverBudget } from './BookingFields'
+import { bookingBody, bookingIncomplete, noBooking } from '../../treasury/booking'
 
 /**
  * Enters what someone owes the company or what it owes them, or an open advance (R07-03, R07-04). Opened from a posted
@@ -52,6 +55,9 @@ export default function ObligationDialog({
   const [reason, setReason] = useState(origin?.description ?? '')
   const [legacyRef, setLegacyRef] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [booking, setBooking] = useState<Booking>(noBooking)
+  // Only a debt the company owes is spending (R08-02).
+  const bookable = direction === 'OwedByUs' && kind === 'Debt' && !origin
   const parties = useParties(partyKind, search.trim(), open)
 
   function submit() {
@@ -61,7 +67,12 @@ export default function ObligationDialog({
       setError(t('treasury.obligations.incomplete'))
       return
     }
+    if (bookable && bookingIncomplete(booking)) {
+      setError(t('budgets.booking.classNeeded'))
+      return
+    }
     setError(null)
+    save.reset()
     save.mutate(
       {
         kind,
@@ -76,6 +87,7 @@ export default function ObligationDialog({
         reason: reason.trim(),
         legacyRef: legacyRef.trim() || null,
         originMovementId: origin?.id ?? null,
+        ...(bookable ? bookingBody(booking) : bookingBody(noBooking)),
       },
       {
         onSuccess: (row) => {
@@ -86,10 +98,12 @@ export default function ObligationDialog({
           const field = e instanceof ApiError ? Object.keys(e.errors)[0] : undefined
           const code = e instanceof ApiError ? e.code : undefined
           const available = e instanceof ApiError ? Number(e.details?.available) : NaN
+          if (code === 'over_budget') return
           setError(
             code === 'exceeds' && Number.isFinite(available)
               ? t('treasury.allocations.exceeds', { money: formatMoney({ amount: available, currency }, i18n.language) })
               : field === 'legacyRef' ? t('treasury.location.legacyTaken')
+                : field && ['costCentreId', 'spendingClass', 'registration'].includes(field) ? (e as ApiError).errors[field][0]
                 : code && ['period_closed', 'backdate_not_allowed', 'future_date'].includes(code) ? t(`treasury.errors.${code}`)
                   : t('common.saveError'),
           )
@@ -113,6 +127,7 @@ export default function ObligationDialog({
           {error}
         </p>
       )}
+      <OverBudget error={save.error} />
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.obligations.direction')}</span>
@@ -205,6 +220,7 @@ export default function ObligationDialog({
         <span>{t('treasury.obligations.reason')}</span>
         <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
+      {bookable && <BookingFields value={booking} onChange={setBooking} />}
       {!origin && (
         <>
           <label className="field">
