@@ -4,9 +4,11 @@ using System.Text.Json;
 using Everest.Api.Auth;
 using Everest.Api.Delegations;
 using Everest.Api.Employees;
+using Everest.Api.Notifications;
 using Everest.Api.Tasks;
 using Everest.Domain.Access;
 using Everest.Domain.Employees;
+using Everest.Domain.Notifications;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using static Everest.Api.Tests.PartnersTests;
@@ -306,5 +308,51 @@ public class DeparturesTests(ApiFactory factory)
         var done = await ReadAsync<DepartureFile>(await ceo.PostAsJsonAsync($"/api/departures/{second.Id}/complete", new { }));
         Assert.Equal(DepartureStatus.Completed, done.Status);
         Assert.Equal(HttpStatusCode.NotFound, (await ceo.GetAsync($"/api/departures/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    private static async Task<List<NotificationDto>> ToldAsync(HttpClient client, NotificationType type) =>
+        (await client.GetFromJsonAsync<NotificationsResponse>("/api/notifications", Json))!.Items.Where(n => n.Type == type).ToList();
+
+    [Fact]
+    public async Task The_right_people_are_told_and_leaving_goes_through_the_file()
+    {
+        var ceo = await factory.AdminAsync();
+        var (leaver, _, leaverId, employeeId) = await EmployeeAsync(ceo, "Staff", "SalesConsultant");
+        var (hr, _, _, _) = await EmployeeAsync(ceo, "Staff", "Employee", "HumanResources");
+        var colleague = await factory.NewUserAsync("Staff", position: "SalesConsultant");
+        var colleagueId = (await MeAsync(colleague)).Id;
+        await TaskAsync(ceo, "متابعة", leaverId);
+
+        // Someone with an account doesn't just "leave": the management decides on the account first.
+        var direct = await ceo.PostAsJsonAsync($"/api/employees/{employeeId}/left", new { leftOn = Today });
+        Assert.Equal((HttpStatusCode.Conflict, "departure_required"), (direct.StatusCode, await CodeAsync(direct)));
+        var holder = await ReadAsync<EmployeeProfile>(await ceo.PostAsJsonAsync("/api/employees", new
+        {
+            fullName = "حامل مفتاح", jobTitle = "حارس", department = "Management", phone = "+90 555", email = (string?)null,
+            hiredOn = "2025-01-01", annualLeaveDays = 14, notes = (string?)null, userId = (Guid?)null,
+        }), HttpStatusCode.Created);
+        await ReadAsync<AssetRow>(await ceo.PostAsJsonAsync($"/api/employees/{holder.Id}/assets", new { kind = "Key", name = "مفتاح" }), HttpStatusCode.Created);
+        Assert.Equal("departure_required", await CodeAsync(await ceo.PostAsJsonAsync($"/api/employees/{holder.Id}/left", new { leftOn = Today })));
+
+        // HR opens the file: the management is told, the employee's page points to it.
+        var file = await ReadAsync<DepartureFile>(await OpenAsync(hr, employeeId), HttpStatusCode.Created);
+        var link = $"/departures/{file.Id}";
+        var opened = Assert.Single(await ToldAsync(ceo, NotificationType.DepartureOpened), n => n.Link == link);
+        Assert.Equal("2026-11-26", opened.Data["date"]);
+        Assert.Equal(file.Employee.Name, opened.Data["employee"]);
+        Assert.Equal(file.Id, (await ceo.GetFromJsonAsync<EmployeeProfile>($"/api/employees/{employeeId}", Json))!.OpenDepartureId);
+
+        // The decision: HR is told, and the employee how long their account stays.
+        await ReadAsync<DepartureFile>(await ceo.PostAsJsonAsync($"{("/api" + link)}/handover", new { until = Now.AddDays(2) }));
+        var decided = Assert.Single(await ToldAsync(hr, NotificationType.DepartureDecided), n => n.Link == link);
+        Assert.Equal("Handover", decided.Data["decision"]);
+        var mine = Assert.Single(await ToldAsync(leaver, NotificationType.DepartureDecided));
+        Assert.Equal(("true", null), (mine.Data["mine"], mine.Link));
+        Assert.Equal(Now.AddDays(2), DateTimeOffset.Parse(mine.Data["until"], System.Globalization.CultureInfo.InvariantCulture));
+
+        // Whoever gets their tasks is told how many.
+        await ReadAsync<DepartureFile>(await hr.PostAsJsonAsync($"/api{link}/tasks/reassign", new { toUserId = colleagueId }));
+        var handed = Assert.Single(await ToldAsync(colleague, NotificationType.DepartureTasksHandedOver));
+        Assert.Equal(("1", "/tasks"), (handed.Data["count"], handed.Link));
     }
 }

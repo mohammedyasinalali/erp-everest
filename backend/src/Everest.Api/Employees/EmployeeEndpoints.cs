@@ -129,7 +129,8 @@ internal static class EmployeeEndpoints
             : null,
         EmployeeViews.Away(e, today),
         EmployeeViews.Balance(e, today.Year, calendar),
-        await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests));
+        await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests),
+        await db.Departures.Where(d => d.EmployeeId == e.Id && d.Status == DepartureStatus.Open).Select(d => (Guid?)d.Id).SingleOrDefaultAsync());
 
     private static async Task<Results<Created<EmployeeProfile>, ValidationProblem>> CreateAsync(
         SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock, CalendarService calendars)
@@ -259,13 +260,25 @@ internal static class EmployeeEndpoints
         return TypedResults.Ok(rows);
     }
 
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> MarkLeftAsync(
+    /// <summary>
+    /// The short way, for someone with nothing to settle. Whoever has an account or holds something of the company
+    /// leaves through a departure file, where the management decides on the account (R09-04).
+    /// </summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> MarkLeftAsync(
         Guid id, MarkLeftRequest request, EverestDbContext db)
     {
         var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == id);
         if (employee is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (employee.UserId is not null
+            || await db.EmployeeAssets.AnyAsync(a => a.EmployeeId == id && a.ReturnedOn == null)
+            || await db.Departures.AnyAsync(d => d.EmployeeId == id && d.Status == DepartureStatus.Open))
+        {
+            return Problems.Conflict(
+                "departure_required", "This employee has an account or holds company property: open a departure file instead.");
         }
 
         try

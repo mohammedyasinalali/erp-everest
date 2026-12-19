@@ -2,11 +2,13 @@ using System.Security.Claims;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Notifications;
 using Everest.Api.Students;
 using Everest.Api.Tasks;
 using Everest.Domain.Access;
 using Everest.Domain.Common;
 using Everest.Domain.Employees;
+using Everest.Domain.Notifications;
 using Everest.Domain.Tasks;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
@@ -210,7 +212,7 @@ internal static class DepartureEndpoints
     }
 
     private static async Task<Results<Created<DepartureFile>, NotFound, ValidationProblem, ProblemHttpResult>> OpenAsync(
-        Guid employeeId, OpenDepartureRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+        Guid employeeId, OpenDepartureRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var employee = await db.Employees.AsNoTracking().SingleOrDefaultAsync(e => e.Id == employeeId);
         if (employee is null)
@@ -250,12 +252,16 @@ internal static class DepartureEndpoints
             return Problems.Conflict("departure_open", "This employee already has a departure file open.");
         }
 
+        // The management decides on the account; the one leaving isn't asked about their own departure.
+        await notifier.ToPositionsAsync([Positions.Ceo, Positions.Deputy], NotificationType.DepartureOpened,
+            new Dictionary<string, string> { ["employee"] = employee.FullName, ["date"] = departure.LastDay.ToString("yyyy-MM-dd") },
+            $"/departures/{departure.Id}", employee.UserId ?? http.User.UserId());
         return TypedResults.Created($"/api/departures/{departure.Id}", await FileAsync(db, http.User, clock.Now, departure));
     }
 
     /// <summary>The account stops at once, and so does everything lent to it or by it.</summary>
     private static async Task<Results<Ok<DepartureFile>, NotFound, ValidationProblem, ProblemHttpResult>> StopAsync(
-        Guid id, StopAccessRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+        Guid id, StopAccessRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var departure = await db.Departures.SingleOrDefaultAsync(d => d.Id == id);
         if (departure is null)
@@ -291,6 +297,7 @@ internal static class DepartureEndpoints
             return Changed;
         }
 
+        await NotifyDecisionAsync(db, notifier, departure, http.User.UserId(), null);
         return TypedResults.Ok(await FileAsync(db, http.User, clock.Now, departure));
     }
 
@@ -299,7 +306,7 @@ internal static class DepartureEndpoints
     /// itself: nothing has to be done at the end.
     /// </summary>
     private static async Task<Results<Ok<DepartureFile>, NotFound, ValidationProblem, ProblemHttpResult>> AllowHandoverAsync(
-        Guid id, AllowHandoverRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+        Guid id, AllowHandoverRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var departure = await db.Departures.SingleOrDefaultAsync(d => d.Id == id);
         if (departure is null)
@@ -346,12 +353,13 @@ internal static class DepartureEndpoints
             return Changed;
         }
 
+        await NotifyDecisionAsync(db, notifier, departure, http.User.UserId(), user.Id);
         return TypedResults.Ok(await FileAsync(db, http.User, clock.Now, departure));
     }
 
     /// <summary>Hands the employee's unfinished tasks to someone else.</summary>
     private static async Task<Results<Ok<DepartureFile>, NotFound, ValidationProblem, ProblemHttpResult>> ReassignTasksAsync(
-        Guid id, ReassignTasksRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+        Guid id, ReassignTasksRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var departure = await db.Departures.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id);
         if (departure is null)
@@ -395,6 +403,14 @@ internal static class DepartureEndpoints
         catch (DbUpdateConcurrencyException)
         {
             return Changed;
+        }
+
+        if (tasks.Count > 0 && request.ToUserId != http.User.UserId())
+        {
+            var name = await db.Employees.Where(e => e.Id == departure.EmployeeId).Select(e => e.FullName).SingleAsync();
+            await notifier.ToUsersAsync([request.ToUserId], NotificationType.DepartureTasksHandedOver,
+                new Dictionary<string, string> { ["employee"] = name, ["count"] = tasks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                "/tasks");
         }
 
         return TypedResults.Ok(await FileAsync(db, http.User, clock.Now, departure));
@@ -493,6 +509,25 @@ internal static class DepartureEndpoints
         }
 
         return TypedResults.Ok(await FileAsync(db, http.User, clock.Now, departure));
+    }
+
+    /// <summary>Tells whoever opened the file, and for a handover the employee: how long their account stays.</summary>
+    private static async Task NotifyDecisionAsync(EverestDbContext db, Notifier notifier, Departure departure, Guid byId, Guid? handoverUserId)
+    {
+        var name = await db.Employees.Where(e => e.Id == departure.EmployeeId).Select(e => e.FullName).SingleAsync();
+        var data = new Dictionary<string, string> { ["employee"] = name, ["decision"] = departure.Decision.ToString() };
+        if (departure.HandoverUntil is { } until)
+        {
+            data["until"] = until.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var to = new List<Guid> { departure.OpenedById }.Where(u => u != byId && u != handoverUserId).ToList();
+        await notifier.ToUsersAsync(to, NotificationType.DepartureDecided, data, $"/departures/{departure.Id}");
+        if (handoverUserId is { } account)
+        {
+            // Their own file isn't theirs to open: the link goes nowhere.
+            await notifier.ToUsersAsync([account], NotificationType.DepartureDecided, new Dictionary<string, string>(data) { ["mine"] = "true" }, null);
+        }
     }
 
     private static ProblemHttpResult Closed => Problems.Conflict("already_closed", "This departure is already closed.");
