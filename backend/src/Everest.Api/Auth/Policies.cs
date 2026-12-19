@@ -45,6 +45,12 @@ public static class EverestClaims
     /// <summary>A permission lent to the user by a delegation in force right now (R11-03); added on each request.</summary>
     public const string Delegated = "everest:delegated";
 
+    /// <summary>The account belongs to a leaving employee in their handover time (R09-04); added on each request.</summary>
+    public const string Handover = "everest:handover";
+
+    /// <summary>One of the few permissions a handover leaves the account.</summary>
+    public const string HandoverPermission = "everest:handover_permission";
+
     /// <summary>The position requires two-step sign-in and the user hasn't turned it on yet.</summary>
     public const string MustSetUpTwoFactor = "everest:must_set_up_2fa";
 }
@@ -64,9 +70,8 @@ internal static class ClaimsPrincipalExtensions
         user.FindFirst(EverestClaims.Position)?.Value;
 
     public static bool Can(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
-        Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.Delegated, permission);
+        user.HasClaim(c => c.Type == EverestClaims.Handover)
+            ? user.HasClaim(EverestClaims.HandoverPermission, permission)
+            : Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.Delegated, permission);
 
-    /// <summary>What the user may do right now: their position's permissions and those lent to them.</summary>
-    public static IReadOnlyList<string> AllPermissions(this System.Security.Claims.ClaimsPrincipal user) =>
-        Permissions.For(user.Position()).Concat(user.FindAll(EverestClaims.Delegated).Select(c => c.Value)).Distinct().ToList();
 }
