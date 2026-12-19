@@ -48,6 +48,11 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'treasury.govern'
   | 'payroll.manage'
   | 'payroll.approve'
+  | 'grants.view'
+  | 'grants.manage'
+  | 'grants.sell'
+  | 'grants.approve-loss'
+  | 'grants.value'
 
 export interface CurrentUser {
   id: string

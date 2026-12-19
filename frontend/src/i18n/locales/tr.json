@@ -35,7 +35,8 @@
     "treasury": "Kasa",
     "myCustody": "Zimmetim",
     "payroll": "Bordro",
-    "myPayslips": "Bordrolarım"
+    "myPayslips": "Bordrolarım",
+    "grants": "Burslar"
   },
   "common": {
     "soon": "Yakında",
@@ -827,7 +828,9 @@
       "BudgetDecided_rejected": "CEO, {{month}} için {{centre}} bütçesini reddetti ({{money}})",
       "OverrunRequested": "{{by}}, {{month}} için {{centre}} bütçesini {{money}} aşmak için izin istedi",
       "OverrunDecided_approved": "{{month}} için {{centre}} üzerindeki {{money}} aşım onaylandı",
-      "OverrunDecided_rejected": "{{month}} için {{centre}} üzerindeki {{money}} aşım reddedildi"
+      "OverrunDecided_rejected": "{{month}} için {{centre}} üzerindeki {{money}} aşım reddedildi",
+      "GrantLossRequested": "{{by}}, {{grant}} bursunu sermayesinde veya altında {{money}} fiyatla satmak istiyor ve onayınızı bekliyor",
+      "GrantLossApproved": "{{by}}, {{grant}} bursunun {{money}} fiyatına kadar satışını onayladı"
     }
   },
   "settings": {
@@ -2564,6 +2567,198 @@
       "general": "Genel",
       "viaAgent": "Acente üzerinden",
       "directChannel": "Doğrudan"
+    }
+  },
+  "grants": {
+    "title": "Burslar",
+    "subtitle": "Burs stoku: her bursun kaynağı, sermayesi ve kime satıldığı.",
+    "add": "Burs ekle",
+    "addNote": "Komisyon olarak gelen burs, komisyon tahsil edilince eklenir. Burs yalnızca kesinleşmiş bir satışla birlikte satın alınır.",
+    "list": "Burslar",
+    "none": "Henüz burs yok.",
+    "statusAll": "Değiştirilenler hariç tümü",
+    "unvalued": "Sermaye yok",
+    "expired": "Süresi doldu",
+    "expiresSoon": "Süresi yakında doluyor",
+    "purchaseNote": "Nakit alım yalnızca kesin bir satış karşılığında: satışı aşağıya girin. Sermayesi maliyetidir.",
+    "fromCommission": "Burs, tahsil edilen tutarla stoka girer. Nominal değeri girilmezse aynı tutar olur.",
+    "needsValuation": "CEO bu bursun sermayesini henüz belirlemedi, satılamaz.",
+    "expiredNote": "Bu bursun süresi doldu, satılamaz. Stoktan çıkarın.",
+    "valuedBy": "Belirleyen: {{by}}",
+    "capitalFromCommission": "Komisyon olarak tahsil edilen",
+    "expectedNote": "Beklenen fark: {{amount}} (tahmin, gerçekleşmiş değil)",
+    "terms": "Kapsamı",
+    "days": "{{count}} gün",
+    "replaces": "Yerine geçtiği",
+    "replacedBy": "Yerine gelen",
+    "swapDifference": "Nominal değer farkı",
+    "withdrawn": "Stoktan çıktı",
+    "sales": "Satışlar",
+    "noSales": "Satılmadı.",
+    "resultNote": "Sonuç, satış fiyatından bursun sermayesi ve doğrudan maliyetler düşülerek bulunur. Acenteyi yöneten kişinin teşvikini değiştirmez.",
+    "valueNote": "Bursun sermayesi: yalnızca CEO belirler. Yeni sermaye, altında satış için önceki onayı kaldırır.",
+    "marketNote": "Şu an satılabileceği fiyat. Tahmindir, gerçekleşmiş kâr sayılmaz. Silmek için boş bırakın.",
+    "approveNote": "{{capital}} sermayede veya altında, bu fiyata kadar satış için önceden yazılı onay.",
+    "writtenApproval": "Yazılı onay",
+    "requestNote": "Sermayede veya altında satmak istediğiniz CEO'ya ve yardımcısına iletilir.",
+    "requested": "CEO'ya ve yardımcısına gönderildi.",
+    "close": "Kapat",
+    "result": "Sonuç",
+    "issuance": "Düzenleme",
+    "soldBy": "satan: {{by}}",
+    "owed": "kalan",
+    "lossApproved": "onaylı zarar",
+    "swapNote": "Eski burs durur; yenisi sermayesini, kaynağını ve satışını alır. Hiçbir şey iki kez satılmaz veya tahsil edilmez.",
+    "swapOn": "Tarih",
+    "swapEvidence": "Değişimin dayanağı",
+    "withdrawNote": "Satılmadan stoktan çıkar. Sermayesi sonuçta zarar sayılır.",
+    "withdrawReason": "Neden",
+    "trackNote": "Öğrenciyi belirtin ve üniversitenin bursu onun adına düzenleyip düzenlemediğini kaydedin.",
+    "deliveredOn": "Teslim tarihi",
+    "cancelNote": "Burs stoka döner ve mahsup geri alınır. Tahsil edilen para sözleşmeye göre kasadan iade edilir.",
+    "cancelReason": "Neden",
+    "refund": "Sözleşmeye göre iade",
+    "fields": {
+      "status": "Durum",
+      "number": "No.",
+      "university": "Üniversite",
+      "source": "Kaynak",
+      "nominal": "Nominal değer",
+      "capital": "Sermaye",
+      "validUntil": "Geçerlilik",
+      "partner": "Kimden",
+      "cashCost": "Nakit maliyet",
+      "receivedOn": "Alındığı tarih",
+      "language": "Dil",
+      "faculties": "Kapsanan fakülteler",
+      "exceptions": "İstisnalar",
+      "reference": "Kaynak anlaşma veya yazı",
+      "note": "Not",
+      "market": "Piyasa fiyatı",
+      "age": "Stokta",
+      "lossFloor": "Onaylanan alt sınır"
+    },
+    "statuses": {
+      "InStock": "Stokta",
+      "Sold": "Satıldı",
+      "Replaced": "Değiştirildi",
+      "Withdrawn": "Stoktan çıktı"
+    },
+    "sources": {
+      "Target": "Hedef",
+      "CommissionInKind": "Burs olarak komisyon",
+      "Bonus": "Ödül",
+      "Free": "Ücretsiz",
+      "Purchased": "Satın alındı"
+    },
+    "stock": {
+      "title": "Satılmamış stok {{currency}} · {{count}}",
+      "nominal": "Nominal değer",
+      "expected": "Beklenen piyasa farkı"
+    },
+    "buyers": {
+      "Agent": "Acente",
+      "Student": "Öğrenci",
+      "Other": "Başka biri"
+    },
+    "kinds": {
+      "Paid": "Peşin",
+      "Deferred": "Vadeli",
+      "Offset": "Acente bakiyesinden mahsup"
+    },
+    "kindNotes": {
+      "Paid": "Kasadaki bir tahsilatla kapanır: ödemesiz rezervasyon yok.",
+      "Deferred": "Yalnızca acenteye, bir belgeyle. Fiyat acentenin borcu olur.",
+      "Offset": "Şirketin acenteye borcundan düşülür: bakiyesi azalır, nakit girmez."
+    },
+    "issuances": {
+      "NotIssued": "Henüz düzenlenmedi",
+      "Issued": "Öğrenci adına düzenlendi",
+      "Refused": "Düzenlenmedi (kabul yok)"
+    },
+    "cancellations": {
+      "NotAdmitted": "Öğrenci kabul edilmedi",
+      "StudentWithdrew": "Öğrenci vazgeçti",
+      "Mistake": "Hatalı giriş"
+    },
+    "withdrawals": {
+      "Expired": "Süresi doldu",
+      "ReturnedToSource": "Kaynağa iade edildi",
+      "WrittenOff": "Silindi"
+    },
+    "actions": {
+      "value": "Sermayeyi belirle",
+      "approveLoss": "Sermaye altı satışı onayla",
+      "requestLoss": "Sermaye altı satış iste",
+      "market": "Piyasa fiyatı",
+      "swap": "Değiştir",
+      "withdraw": "Stoktan çıkar",
+      "sell": "Sat",
+      "track": "Öğrenci ve düzenleme",
+      "cancelSale": "Satışı iptal et"
+    },
+    "sell": {
+      "title": "Bursu sat",
+      "capitalNote": "Sermaye {{capital}}. Bu tutarda veya altında satış önce CEO'nun ya da yardımcısının onayını ister.",
+      "buyer": "Alıcı",
+      "kind": "Ödeme",
+      "findAgent": "Acente ara",
+      "buyerName": "Alıcının adı",
+      "application": "Öğrencinin başvuru kodu (biliniyorsa)",
+      "applicationRequired": "Öğrencinin başvuru kodu",
+      "price": "Satış fiyatı",
+      "directCosts": "Doğrudan maliyetler",
+      "soldOn": "Satış tarihi",
+      "receipt": "Ödeyen tahsilat",
+      "free": "boşta",
+      "document": "Belge",
+      "dueOn": "Vade",
+      "offset": "Şirketin acenteye borcu",
+      "noOffsets": "Şirketin bu acenteye bu para biriminde borcu yok"
+    },
+    "errors": {
+      "incomplete": "Gerekli alanları doldurun.",
+      "saleIncomplete": "Satışı tamamlayın: alıcı, fiyat ve ödeme şekli.",
+      "lossApproval": "Bu fiyat sermayede veya altında: önce CEO'nun ya da yardımcısının onayı gerekir.",
+      "exceeds": "Satıştan düşülecek yalnızca {{available}} kaldı.",
+      "stale": "Burs bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
+      "backdate": "Geçmiş tarihi yalnızca yardımcı veya CEO girer.",
+      "closed": "Bu tarih için defterler kapalı.",
+      "forbidden": "Bunu yapamazsınız.",
+      "invalid": "Burs bunu reddetti: satılmış, süresi dolmuş veya kapanmış olabilir.",
+      "fields": {
+        "movementId": "Ödeyen tahsilatı seçin: ödemesiz rezervasyon yok.",
+        "offsetObligationId": "Şirketin bu acenteye borcunu seçin.",
+        "buyerId": "Alıcıyı seçin.",
+        "application": "Bursun üniversitesinde bu kodla başvuru yok.",
+        "sale": "Satış reddedildi: burs geçerliyken bir kez satılır; vadeli (belgeyle) veya mahsup yalnızca acenteye.",
+        "source": "Bu kaynak elle girilemez.",
+        "universityId": "Üniversiteyi seçin.",
+        "partnerId": "Nereden geldiğini seçin."
+      }
+    },
+    "results": {
+      "title": "Burs sonuçları",
+      "subtitle": "Burs satışının getirisi: fiyat eksi sermaye ve doğrudan maliyetler, eksi silinen burslar. Satılmamış stok ayrıdır.",
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "total": "Toplam",
+      "all": "Tüm burslar",
+      "bySource": "Kaynağa göre",
+      "byUniversity": "Üniversiteye göre",
+      "byMonth": "Aya göre",
+      "stock": "Satılmamış stok",
+      "stockNote": "Sermaye ile; piyasa farkı yalnızca tahmindir, gerçekleşmiş kâra girmez.",
+      "expiring": "30 gün içinde süresi dolacaklar",
+      "noneExpiring": "Süresi dolmak üzere olan yok.",
+      "none": "Bu dönemde satış yok.",
+      "sales": "Satış",
+      "revenue": "Satış tutarı",
+      "withdrawnLoss": "Silinen",
+      "net": "Net",
+      "age": "Yaş",
+      "count": "Burs",
+      "bucket": "{{range}} gün"
     }
   }
 }

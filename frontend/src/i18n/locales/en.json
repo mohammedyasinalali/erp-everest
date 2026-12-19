@@ -39,7 +39,8 @@
     "treasury": "Treasury",
     "myCustody": "My custody",
     "payroll": "Payroll",
-    "myPayslips": "My payslips"
+    "myPayslips": "My payslips",
+    "grants": "Grants"
   },
   "common": {
     "soon": "Soon",
@@ -865,7 +866,9 @@
       "BudgetDecided_rejected": "The CEO rejected the {{centre}} budget for {{month}} ({{money}})",
       "OverrunRequested": "{{by}} asked to overrun the {{centre}} budget for {{month}} by {{money}}",
       "OverrunDecided_approved": "The {{money}} overrun on {{centre}} for {{month}} was allowed",
-      "OverrunDecided_rejected": "The {{money}} overrun on {{centre}} for {{month}} was refused"
+      "OverrunDecided_rejected": "The {{money}} overrun on {{centre}} for {{month}} was refused",
+      "GrantLossRequested": "{{by}} wants to sell grant {{grant}} at {{money}}, at or under its capital, and waits for your approval",
+      "GrantLossApproved": "{{by}} approved selling grant {{grant}} down to {{money}}"
     }
   },
   "settings": {
@@ -2608,6 +2611,198 @@
       "general": "General",
       "viaAgent": "Through an agent",
       "directChannel": "Direct"
+    }
+  },
+  "grants": {
+    "title": "Grants",
+    "subtitle": "The grant stock: where each grant came from, its capital, and who it was sold to.",
+    "add": "Add a grant",
+    "addNote": "A grant paid as commission is entered when the commission is collected. A grant is bought only together with a sale already agreed.",
+    "list": "Grants",
+    "none": "No grants yet.",
+    "statusAll": "All but swapped",
+    "unvalued": "No capital yet",
+    "expired": "Expired",
+    "expiresSoon": "Expires soon",
+    "purchaseNote": "Bought for cash only against a sale already agreed: enter the sale below. Its capital is what it cost.",
+    "fromCommission": "The grant enters the stock at the amount collected. Its face value defaults to the same amount.",
+    "needsValuation": "The CEO hasn't set this grant's capital yet, so it can't be sold.",
+    "expiredNote": "This grant has expired: it can't be sold. Take it out of stock.",
+    "valuedBy": "Set by {{by}}",
+    "capitalFromCommission": "What was collected as commission",
+    "expectedNote": "Expected difference: {{amount}} (an estimate, not realised)",
+    "terms": "What it covers",
+    "days": "{{count}} days",
+    "replaces": "Replaces",
+    "replacedBy": "Replaced by",
+    "swapDifference": "Face value difference",
+    "withdrawn": "Taken out",
+    "sales": "Sales",
+    "noSales": "Not sold.",
+    "resultNote": "The result is the price less the grant's capital and the direct costs. It doesn't change the incentive of whoever manages the agent.",
+    "valueNote": "The grant's capital: only the CEO sets it. A new capital drops any earlier approval to sell under it.",
+    "marketNote": "What it would sell for now. An estimate: it never counts as realised profit. Leave it empty to clear it.",
+    "approveNote": "The written approval, ahead of the sale, to sell at or under the capital of {{capital}}, down to this price.",
+    "writtenApproval": "The written approval",
+    "requestNote": "The CEO and the deputy are told you want to sell at or under the capital.",
+    "requested": "Sent to the CEO and the deputy.",
+    "close": "Close",
+    "result": "Result",
+    "issuance": "Issuance",
+    "soldBy": "sold by {{by}}",
+    "owed": "owed",
+    "lossApproved": "approved loss",
+    "swapNote": "The old grant stops; the new one takes its capital, its origin and its sale. Nothing is sold or collected twice.",
+    "swapOn": "Date",
+    "swapEvidence": "What the swap rests on",
+    "withdrawNote": "It leaves the stock without a sale. Its capital counts as a loss in the result.",
+    "withdrawReason": "Why",
+    "trackNote": "Name the student and record whether the university issued the grant in their name.",
+    "deliveredOn": "Delivered on",
+    "cancelNote": "The grant goes back to stock and an offset is undone. Money already received is given back from the treasury, by the contract.",
+    "cancelReason": "Why",
+    "refund": "Refund by the contract",
+    "fields": {
+      "status": "Status",
+      "number": "No.",
+      "university": "University",
+      "source": "Source",
+      "nominal": "Face value",
+      "capital": "Capital",
+      "validUntil": "Valid until",
+      "partner": "From",
+      "cashCost": "Cash cost",
+      "receivedOn": "Received on",
+      "language": "Language",
+      "faculties": "Faculties covered",
+      "exceptions": "Exceptions",
+      "reference": "Source agreement or letter",
+      "note": "Note",
+      "market": "Market price",
+      "age": "In stock for",
+      "lossFloor": "Approved down to"
+    },
+    "statuses": {
+      "InStock": "In stock",
+      "Sold": "Sold",
+      "Replaced": "Swapped",
+      "Withdrawn": "Taken out"
+    },
+    "sources": {
+      "Target": "Target",
+      "CommissionInKind": "Commission in grants",
+      "Bonus": "Reward",
+      "Free": "Free",
+      "Purchased": "Bought"
+    },
+    "stock": {
+      "title": "Unsold stock {{currency}} · {{count}}",
+      "nominal": "Face value",
+      "expected": "Expected market difference"
+    },
+    "buyers": {
+      "Agent": "Agent",
+      "Student": "Student",
+      "Other": "Someone else"
+    },
+    "kinds": {
+      "Paid": "Paid now",
+      "Deferred": "On credit",
+      "Offset": "Against the agent's balance"
+    },
+    "kindNotes": {
+      "Paid": "Settled by a receipt already in the treasury: no reservation without payment.",
+      "Deferred": "Only to an agent, against a document. The agent owes the price.",
+      "Offset": "Set against what the company owes the agent: the agent's balance goes down and no cash comes in."
+    },
+    "issuances": {
+      "NotIssued": "Not issued yet",
+      "Issued": "Issued to the student",
+      "Refused": "Not issued (not admitted)"
+    },
+    "cancellations": {
+      "NotAdmitted": "Student not admitted",
+      "StudentWithdrew": "Student withdrew",
+      "Mistake": "Entered by mistake"
+    },
+    "withdrawals": {
+      "Expired": "Expired",
+      "ReturnedToSource": "Given back to the source",
+      "WrittenOff": "Written off"
+    },
+    "actions": {
+      "value": "Set the capital",
+      "approveLoss": "Approve a sale under capital",
+      "requestLoss": "Ask to sell under capital",
+      "market": "Market price",
+      "swap": "Swap",
+      "withdraw": "Take out of stock",
+      "sell": "Sell",
+      "track": "Student and issuance",
+      "cancelSale": "Cancel sale"
+    },
+    "sell": {
+      "title": "Sell the grant",
+      "capitalNote": "Capital {{capital}}. At or under it needs the CEO's or the deputy's approval first.",
+      "buyer": "Buyer",
+      "kind": "Payment",
+      "findAgent": "Find the agent",
+      "buyerName": "Buyer's name",
+      "application": "Student's application code (if known)",
+      "applicationRequired": "Student's application code",
+      "price": "Price",
+      "directCosts": "Direct costs",
+      "soldOn": "Sold on",
+      "receipt": "The receipt that paid it",
+      "free": "free",
+      "document": "The document",
+      "dueOn": "Due on",
+      "offset": "What the company owes the agent",
+      "noOffsets": "The company owes this agent nothing in this currency"
+    },
+    "errors": {
+      "incomplete": "Fill in what's required.",
+      "saleIncomplete": "Complete the sale: the buyer, the price and how it's paid.",
+      "lossApproval": "This price is at or under the capital: it needs the CEO's or the deputy's approval first.",
+      "exceeds": "Only {{available}} is left to set against the sale.",
+      "stale": "The grant changed meanwhile. Reload and try again.",
+      "backdate": "Only the deputy or the CEO enters an earlier date.",
+      "closed": "The books are closed for that date.",
+      "forbidden": "You can't do this.",
+      "invalid": "The grant refused this: it may be sold, expired or closed.",
+      "fields": {
+        "movementId": "Choose the receipt that paid it: no reservation without payment.",
+        "offsetObligationId": "Choose what the company owes this agent.",
+        "buyerId": "Choose the buyer.",
+        "application": "No application with that code at the grant's university.",
+        "sale": "The sale was refused: a grant is sold once, while valid, and only an agent buys on credit (with its document) or against its balance.",
+        "source": "This source can't be entered by hand.",
+        "universityId": "Choose the university.",
+        "partnerId": "Choose who it came from."
+      }
+    },
+    "results": {
+      "title": "Grant results",
+      "subtitle": "What selling grants gave: price less capital and direct costs, less grants written off. The unsold stock is apart.",
+      "from": "From",
+      "to": "To",
+      "total": "Total",
+      "all": "All grants",
+      "bySource": "By source",
+      "byUniversity": "By university",
+      "byMonth": "By month",
+      "stock": "Unsold stock",
+      "stockNote": "At capital, with the market difference as an estimate: never part of realised profit.",
+      "expiring": "Expiring within 30 days",
+      "noneExpiring": "Nothing is about to expire.",
+      "none": "No sales in this period.",
+      "sales": "Sales",
+      "revenue": "Sold for",
+      "withdrawnLoss": "Written off",
+      "net": "Net",
+      "age": "Age",
+      "count": "Grants",
+      "bucket": "{{range}} days"
     }
   }
 }

@@ -464,14 +464,25 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
   const [amount, setAmount] = useState(String(c.outstanding))
   const [on, setOn] = useState(todayIso())
   const [note, setNote] = useState('')
+  const [nominal, setNominal] = useState('')
+  const [validUntil, setValidUntil] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const inGrants = kind === 'Scholarships'
 
   const submit = () => {
     const value = parseAmount(amount)
     if (value === null || value <= 0) return setError(t('partnerCommissions.errors.invalid'))
     if (value > c.outstanding) return setError(t('partnerCommissions.errors.tooMuch'))
+    const face = nominal.trim() ? parseAmount(nominal) : null
+    if (inGrants && nominal.trim() && face === null) return setError(t('partnerCommissions.errors.invalid'))
     collect.mutate(
-      { kind, amount: value, receivedOn: on, note: note.trim() || null },
+      {
+        kind,
+        amount: value,
+        receivedOn: on,
+        note: note.trim() || null,
+        ...(inGrants ? { grantNominalValue: face, grantValidUntil: validUntil || null } : {}),
+      },
       { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
     )
   }
@@ -492,6 +503,16 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
         </select>
       </label>
       <AmountField label={t('partnerCommissions.collect.amount')} value={amount} onChange={setAmount} required />
+      {inGrants && (
+        <>
+          <p className="muted">{t('grants.fromCommission')}</p>
+          <AmountField label={t('grants.fields.nominal')} value={nominal} onChange={setNominal} />
+          <label className="field">
+            <span>{t('grants.fields.validUntil')}</span>
+            <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+          </label>
+        </>
+      )}
       <label className="field">
         <span>{t('partnerCommissions.collect.date')}</span>
         <input type="date" required max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />

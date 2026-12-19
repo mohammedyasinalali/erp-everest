@@ -1290,3 +1290,30 @@ td small.sub {
   margin-inline-start: 8px;
   vertical-align: middle;
 }
+
+/* A result's sign (grant sales, R06-04): gain in blue, loss in orange, as the rest of the palette. */
+.gain {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.loss {
+  color: var(--orange);
+  font-weight: 600;
+}
+
+/* Label and value pairs on a record page. */
+dl.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+dl.facts dt {
+  color: var(--muted);
+}
+
+dl.facts dd {
+  margin: 0;
+}
