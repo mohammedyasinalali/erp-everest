@@ -108,7 +108,7 @@ describe('Budgets', { timeout: 20000 }, () => {
     const table = await screen.findByRole('region', { name: 'مراكز التكلفة بهالشهر' }, slow)
     const marketing = within(table).getByText('MKT').closest('tr')!
     expect(marketing).toHaveTextContent('90%')
-    expect(marketing).toHaveTextContent('موسمي: $900')
+    expect(marketing).toHaveTextContent('موسمي: ⁨$900⁩')
     const general = within(table).getByText('GEN').closest('tr')!
     expect(general).toHaveTextContent('بلا موازنة')
     // Money inside a sentence is direction-isolated, so "$2,500" can't turn into "2,500$" in Arabic.

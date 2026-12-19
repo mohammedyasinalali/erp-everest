@@ -192,7 +192,7 @@ function BudgetTable({ rows, governs, onAsk }: { rows: BudgetRow[]; governs: boo
                   <small>
                     {spendingClasses
                       .filter((c) => r.byClass[c])
-                      .map((c) => `${t(`budgets.classes.${c}`)}: ${money(r.byClass[c]!, r.currency)}`)
+                      .map((c) => `${t(`budgets.classes.${c}`)}: ${isolated(money(r.byClass[c]!, r.currency))}`)
                       .join(' · ') || '—'}
                   </small>
                 </td>
