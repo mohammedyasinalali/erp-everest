@@ -96,7 +96,12 @@ public record ConfirmRequest(decimal? Amount, [MaxLength(1000)] string? Note);
 
 public record InvoiceRequest([MaxLength(64)] string Number, DateOnly? InvoicedOn);
 
-public record CollectRequest(CollectionType Kind, decimal Amount, DateOnly? ReceivedOn, [MaxLength(1000)] string? Note);
+/// <summary>
+/// What the partner paid. Paid in grants, the grant enters the stock at the amount collected (R06): its face value
+/// (the tuition it takes off) and last day can be given, the face value defaulting to the amount.
+/// </summary>
+public record CollectRequest(CollectionType Kind, decimal Amount, DateOnly? ReceivedOn, [MaxLength(1000)] string? Note,
+    decimal? GrantNominalValue = null, DateOnly? GrantValidUntil = null);
 
 public record OpenClaimRequest(ClaimReason Reason, [MaxLength(2000)] string Details);
 

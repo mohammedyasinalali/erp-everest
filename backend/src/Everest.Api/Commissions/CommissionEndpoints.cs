@@ -119,18 +119,28 @@ internal static class CommissionEndpoints
         Guid id, InvoiceRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
         ChangeAsync(db, http, id, "number", c => c.Invoice(request.Number, request.InvoicedOn ?? clock.Today));
 
-    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CollectAsync(
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CollectAsync(
         Guid id, CollectRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var on = request.ReceivedOn ?? clock.Today;
-        return on > clock.Today
-            ? Task.FromResult<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>>(
-                Problems.Validation("receivedOn", "The date can't be in the future."))
-            : ChangeAsync(db, http, id, "amount", c =>
+        if (on > clock.Today)
+        {
+            return Problems.Validation("receivedOn", "The date can't be in the future.");
+        }
+
+        // Paid in grants: the grant enters the stock at what was collected, so selling it later shows only its own result (R06).
+        var grantNumber = request.Kind == CollectionType.Scholarships ? (await db.Grants.MaxAsync(g => (int?)g.Number) ?? 0) + 1 : 0;
+        return await ChangeAsync(db, http, id, "amount", c =>
+        {
+            var collection = c.Collect(request.Kind, request.Amount, on, request.Note, http.User.UserId(), clock.Now);
+            db.Add(collection);
+            if (request.Kind == CollectionType.Scholarships)
             {
-                var collection = c.Collect(request.Kind, request.Amount, on, request.Note, http.User.UserId(), clock.Now);
-                db.Add(collection);
-            });
+                db.Add(Domain.Grants.Grant.FromCommission(grantNumber, collection.Id, c.Agreement.PartnerId, c.AgreementId,
+                    c.Application.UniversityId, c.Currency, request.Amount, request.GrantNominalValue ?? request.Amount, on,
+                    http.User.UserId(), clock.Now, request.GrantValidUntil, request.Note));
+            }
+        });
     }
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> OpenClaimAsync(

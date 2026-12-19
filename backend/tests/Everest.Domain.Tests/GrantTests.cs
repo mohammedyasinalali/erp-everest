@@ -1,0 +1,198 @@
+using Everest.Domain.Common;
+using Everest.Domain.Grants;
+
+namespace Everest.Domain.Tests;
+
+/// <summary>Grant stock and the result of selling it (owner spec R06).</summary>
+public class GrantTests
+{
+    private static readonly DateOnly Day = new(2026, 12, 1);
+    private static readonly DateTimeOffset At = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Ceo = Guid.NewGuid();
+    private static readonly Guid Seller = Guid.NewGuid();
+    private static readonly Guid University = Guid.NewGuid();
+    private static readonly Guid Agent = Guid.NewGuid();
+
+    private static Grant Valued(decimal capital = 1600, GrantSource source = GrantSource.Target, DateOnly? validUntil = null)
+    {
+        var grant = new Grant(1, source, University, Currency.USD, 4000, Day, Ceo, validUntil: validUntil);
+        grant.Value(capital, Ceo, At);
+        return grant;
+    }
+
+    private static GrantSale SellToAgent(Grant grant, decimal price, GrantSaleKind kind = GrantSaleKind.Paid) =>
+        grant.Sell(kind, GrantBuyer.Agent, Agent, "Agent", price, Day, Seller, At, kind == GrantSaleKind.Deferred ? "Letter 7" : null);
+
+    [Fact]
+    public void Selling_above_the_capital_gives_only_the_difference()
+    {
+        // R06-04: valued at 1600, sold at 1900, the grant result rises by 300 only.
+        var grant = Valued();
+        var sale = SellToAgent(grant, 1900);
+        Assert.Equal(300m, sale.Result);
+        Assert.Equal(GrantStatus.Sold, grant.Status);
+        Assert.False(sale.LossApproved);
+    }
+
+    [Fact]
+    public void Selling_under_the_capital_needs_prior_approval()
+    {
+        // R06-02: valued at 1600, sold at 1500 needs approval and shows −100.
+        var grant = Valued();
+        var refused = Assert.Throws<GrantLossApprovalRequired>(() => SellToAgent(grant, 1500));
+        Assert.Equal((1600m, 1500m), (refused.Valuation, refused.Price));
+        Assert.Equal(GrantStatus.InStock, grant.Status);
+
+        grant.ApproveLoss(1500, "Ali, by email", Ceo, At);
+        var sale = SellToAgent(grant, 1500, GrantSaleKind.Offset);
+        Assert.Equal(-100m, sale.Result);
+        Assert.True(sale.LossApproved);
+        Assert.Equal(Ceo, sale.LossApprovedById);
+    }
+
+    [Fact]
+    public void Selling_at_the_capital_also_needs_approval_and_not_under_its_floor()
+    {
+        var grant = Valued();
+        Assert.Throws<GrantLossApprovalRequired>(() => SellToAgent(grant, 1600));
+        grant.ApproveLoss(1550, "Deputy", Ceo, At);
+        Assert.Throws<GrantLossApprovalRequired>(() => SellToAgent(grant, 1549));
+        Assert.Equal(0m, SellToAgent(grant, 1600).Result);
+    }
+
+    [Fact]
+    public void A_new_capital_drops_the_old_approval()
+    {
+        var grant = Valued();
+        grant.ApproveLoss(1500, "Ali", Ceo, At);
+        grant.Value(1700, Ceo, At);
+        Assert.Null(grant.LossFloor);
+        Assert.Throws<GrantLossApprovalRequired>(() => SellToAgent(grant, 1500));
+    }
+
+    [Fact]
+    public void A_grant_is_sold_once()
+    {
+        var grant = Valued();
+        SellToAgent(grant, 1900);
+        var ex = Assert.Throws<DomainException>(() => SellToAgent(grant, 2000));
+        Assert.Contains("already sold", ex.Message);
+    }
+
+    [Fact]
+    public void A_grant_without_capital_or_expired_is_not_sold()
+    {
+        var unvalued = new Grant(1, GrantSource.Free, University, Currency.USD, 3000, Day, Ceo);
+        Assert.Throws<DomainException>(() => SellToAgent(unvalued, 900));
+
+        var expired = Valued(validUntil: Day);
+        Assert.Throws<DomainException>(() => expired.Sell(GrantSaleKind.Paid, GrantBuyer.Agent, Agent, "Agent", 1900, Day.AddDays(1), Seller, At));
+    }
+
+    [Fact]
+    public void No_reservation_without_payment_except_a_documented_credit_sale_to_an_agent()
+    {
+        // R06-01: a student or anyone else pays on the spot; an agent can buy on credit against a document.
+        var grant = Valued();
+        Assert.Throws<DomainException>(() =>
+            grant.Sell(GrantSaleKind.Deferred, GrantBuyer.Student, Guid.NewGuid(), "Student", 1900, Day, Seller, At, "Letter"));
+        Assert.Throws<DomainException>(() =>
+            grant.Sell(GrantSaleKind.Deferred, GrantBuyer.Agent, Agent, "Agent", 1900, Day, Seller, At));
+        Assert.Equal(GrantStatus.InStock, grant.Status);
+
+        // Before the student is named.
+        var sale = SellToAgent(grant, 1900, GrantSaleKind.Deferred);
+        Assert.Null(sale.ApplicationId);
+        Assert.Throws<DomainException>(() => sale.Track(null, GrantIssuance.Issued, null));
+        var application = Guid.NewGuid();
+        sale.Track(application, GrantIssuance.Issued, Day.AddDays(3));
+        Assert.Equal((application, GrantIssuance.Issued), (sale.ApplicationId, sale.Issuance));
+    }
+
+    [Fact]
+    public void A_purchase_needs_its_cost_and_who_it_is_bought_from_and_only_a_purchase_has_a_cost()
+    {
+        Assert.Throws<DomainException>(() => new Grant(1, GrantSource.Purchased, University, Currency.USD, 4000, Day, Ceo, Guid.NewGuid()));
+        Assert.Throws<DomainException>(() => new Grant(1, GrantSource.Purchased, University, Currency.USD, 4000, Day, Ceo, cashCost: 1000));
+        Assert.Throws<DomainException>(() => new Grant(1, GrantSource.Target, University, Currency.USD, 4000, Day, Ceo, cashCost: 1000));
+        var bought = new Grant(1, GrantSource.Purchased, University, Currency.USD, 4000, Day, Ceo, Guid.NewGuid(), cashCost: 1000);
+        Assert.Equal((1000m, 1000m), (bought.CashCost, bought.Valuation!.Value));
+        Assert.Throws<DomainException>(() => bought.Value(1200, Ceo, At));
+    }
+
+    [Fact]
+    public void A_commission_paid_in_grants_is_valued_at_what_was_collected_and_never_revalued()
+    {
+        // R05-03: 700 collected as a grant. Sold later at 900, the difference is 200 before its costs.
+        var grant = Grant.FromCommission(1, Guid.NewGuid(), Guid.NewGuid(), null, University, Currency.USD, 700, 2500, Day, Ceo, At);
+        Assert.Equal(700m, grant.Valuation);
+        Assert.Throws<DomainException>(() => grant.Value(900, Ceo, At));
+        var sale = grant.Sell(GrantSaleKind.Paid, GrantBuyer.Other, null, "Someone", 900, Day, Seller, At, directCosts: 50);
+        Assert.Equal(150m, sale.Result);
+    }
+
+    [Fact]
+    public void A_swap_stops_the_old_grant_and_carries_its_sale_capital_and_origin()
+    {
+        // R06-03: the swap stops the old grant and links the new one to it; nothing is sold twice.
+        var collection = Guid.NewGuid();
+        var old = Grant.FromCommission(1, collection, Guid.NewGuid(), null, University, Currency.USD, 1600, 4000, Day, Ceo, At);
+        var sale = SellToAgent(old, 1900);
+        var replacement = old.SwapFor(2, University, 4500, Day.AddDays(2), Ceo, sale);
+
+        Assert.Equal((GrantStatus.Replaced, replacement.Id), (old.Status, old.ReplacedById));
+        Assert.Equal((GrantStatus.Sold, old.Id, 1600m), (replacement.Status, replacement.ReplacesId, replacement.Valuation!.Value));
+        Assert.Equal((GrantSource.CommissionInKind, collection), (replacement.Source, replacement.CommissionCollectionId));
+        Assert.Equal(500m, replacement.SwapDifference);
+        Assert.Equal((replacement.Id, old.Id), (sale.GrantId, sale.OriginalGrantId));
+        Assert.Throws<DomainException>(() => SellToAgent(replacement, 2000));
+        Assert.Throws<DomainException>(() => old.SwapFor(3, University, 4000, Day, Ceo, sale));
+    }
+
+    [Fact]
+    public void A_swap_of_a_sold_grant_needs_its_sale()
+    {
+        var grant = Valued();
+        SellToAgent(grant, 1900);
+        Assert.Throws<DomainException>(() => grant.SwapFor(2, University, 4000, Day, Ceo, null));
+    }
+
+    [Fact]
+    public void A_cancelled_sale_gives_the_grant_back_and_keeps_non_admission_apart()
+    {
+        var grant = Valued();
+        var sale = SellToAgent(grant, 1900);
+        Assert.Throws<DomainException>(() => sale.Cancel(grant, GrantSaleCancellation.StudentWithdrew, 2000, "Too much", Day));
+        sale.Cancel(grant, GrantSaleCancellation.NotAdmitted, 1900, "Not admitted", Day.AddDays(5));
+        Assert.Equal((GrantSaleStatus.Cancelled, GrantIssuance.Refused), (sale.Status, sale.Issuance));
+        Assert.Equal(GrantStatus.InStock, grant.Status);
+        Assert.Throws<DomainException>(() => sale.Cancel(grant, GrantSaleCancellation.Mistake, null, "Again", Day.AddDays(5)));
+
+        // The grant can be sold again.
+        Assert.Equal(400m, SellToAgent(grant, 2000).Result);
+        Assert.Equal(GrantStatus.Sold, grant.Status);
+    }
+
+    [Fact]
+    public void A_withdrawn_grant_leaves_the_stock()
+    {
+        var grant = Valued();
+        grant.Withdraw(WithdrawalReason.Expired, Day.AddDays(30), "Ran out");
+        Assert.Equal((GrantStatus.Withdrawn, WithdrawalReason.Expired), (grant.Status, grant.WithdrawnFor!.Value));
+        Assert.Throws<DomainException>(() => SellToAgent(grant, 1900));
+        Assert.Throws<DomainException>(() => grant.Withdraw(WithdrawalReason.WrittenOff, Day.AddDays(31), null));
+    }
+
+    [Fact]
+    public void The_market_price_is_an_estimate_beside_the_capital()
+    {
+        // R06-05: an unsold grant shows the expected market difference, outside realised profit.
+        var grant = Valued();
+        Assert.Null(grant.ExpectedDifference);
+        grant.SetMarketPrice(1750, Day);
+        Assert.Equal(150m, grant.ExpectedDifference);
+        Assert.Equal(10, grant.AgeDays(Day.AddDays(10)));
+        grant.SetMarketPrice(null, Day);
+        Assert.Null(grant.MarketPriceOn);
+    }
+}

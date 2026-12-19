@@ -108,6 +108,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Treasury.BudgetOverrun> BudgetOverruns => Set<Everest.Domain.Treasury.BudgetOverrun>();
 
+    public DbSet<Everest.Domain.Grants.Grant> Grants => Set<Everest.Domain.Grants.Grant>();
+
+    public DbSet<Everest.Domain.Grants.GrantSale> GrantSales => Set<Everest.Domain.Grants.GrantSale>();
+
     public DbSet<Everest.Domain.Payroll.PayContract> PayContracts => Set<Everest.Domain.Payroll.PayContract>();
 
     public DbSet<Everest.Domain.Payroll.PayItem> PayItems => Set<Everest.Domain.Payroll.PayItem>();

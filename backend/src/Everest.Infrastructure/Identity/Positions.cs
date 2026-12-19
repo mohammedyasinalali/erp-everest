@@ -177,6 +177,21 @@ public static class Permissions
     /// <summary>Approve what has a financial effect on pay: contracts, items and adjustments (the CEO alone).</summary>
     public const string ApprovePayroll = "payroll.approve";
 
+    /// <summary>See the grant stock, its sales and their result (R06-04).</summary>
+    public const string ViewGrants = "grants.view";
+
+    /// <summary>Enter grants and their terms, track issuance, swaps and returns (R06-01, R06-03: finance, the deputy and the CEO).</summary>
+    public const string ManageGrants = "grants.manage";
+
+    /// <summary>Sell a grant at a price within the seller's authority (R06-02: sales and the market managers).</summary>
+    public const string SellGrants = "grants.sell";
+
+    /// <summary>Approve in writing, ahead of it, a sale at or under a grant's capital (R06-02: the CEO or the deputy).</summary>
+    public const string ApproveGrantLoss = "grants.approve-loss";
+
+    /// <summary>Set a grant's capital (R06-02: the CEO alone).</summary>
+    public const string ValueGrants = "grants.value";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -187,6 +202,7 @@ public static class Permissions
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports, ManageReports,
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
             ManagePayroll, ApprovePayroll,
+            ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
         ],
         [Positions.Deputy] =
         [
@@ -195,15 +211,16 @@ public static class Permissions
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports,
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
+            ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
         ],
-        [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
-        [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents],
+        [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
+        [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
         [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner],
         [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
-        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers],
+        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants],
         [Positions.SalesConsultant] = [ManageLeads],
         [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
-        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ViewTreasury, RecordCash],
+        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ViewTreasury, RecordCash, ViewGrants, ManageGrants],
     };
 
     public static IReadOnlyList<string> For(string? position) =>

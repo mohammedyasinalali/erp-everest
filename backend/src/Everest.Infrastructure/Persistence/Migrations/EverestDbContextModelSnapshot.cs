@@ -1106,6 +1106,401 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Grants.Grant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AgreementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agreement_id");
+
+                    b.Property<decimal>("CashCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cash_cost");
+
+                    b.Property<Guid?>("CommissionCollectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commission_collection_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Exceptions")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("exceptions");
+
+                    b.Property<string>("Faculties")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("faculties");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("language");
+
+                    b.Property<DateTimeOffset?>("LossApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("loss_approved_at");
+
+                    b.Property<Guid?>("LossApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("loss_approved_by_id");
+
+                    b.Property<decimal?>("LossFloor")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("loss_floor");
+
+                    b.Property<string>("LossNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("loss_note");
+
+                    b.Property<decimal?>("MarketPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("market_price");
+
+                    b.Property<DateOnly?>("MarketPriceOn")
+                        .HasColumnType("date")
+                        .HasColumnName("market_price_on");
+
+                    b.Property<decimal>("NominalValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("nominal_value");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("PartnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("partner_id");
+
+                    b.Property<DateOnly>("ReceivedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("received_on");
+
+                    b.Property<Guid?>("ReplacedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaced_by_id");
+
+                    b.Property<Guid?>("ReplacesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("source_reference");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal?>("SwapDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("swap_difference");
+
+                    b.Property<Guid>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.Property<decimal?>("Valuation")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valuation");
+
+                    b.Property<DateTimeOffset?>("ValuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("valued_at");
+
+                    b.Property<Guid?>("ValuedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("valued_by_id");
+
+                    b.Property<string>("WithdrawnFor")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("withdrawn_for");
+
+                    b.Property<DateOnly?>("WithdrawnOn")
+                        .HasColumnType("date")
+                        .HasColumnName("withdrawn_on");
+
+                    b.HasKey("Id")
+                        .HasName("pk_grants");
+
+                    b.HasIndex("AgreementId")
+                        .HasDatabaseName("ix_grants_agreement_id");
+
+                    b.HasIndex("CommissionCollectionId")
+                        .HasDatabaseName("ix_grants_commission_collection_id");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_grants_created_by_id");
+
+                    b.HasIndex("LossApprovedById")
+                        .HasDatabaseName("ix_grants_loss_approved_by_id");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_grants_number");
+
+                    b.HasIndex("PartnerId")
+                        .HasDatabaseName("ix_grants_partner_id");
+
+                    b.HasIndex("ReplacedById")
+                        .HasDatabaseName("ix_grants_replaced_by_id");
+
+                    b.HasIndex("ReplacesId")
+                        .HasDatabaseName("ix_grants_replaces_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_grants_status");
+
+                    b.HasIndex("UniversityId")
+                        .HasDatabaseName("ix_grants_university_id");
+
+                    b.HasIndex("ValuedById")
+                        .HasDatabaseName("ix_grants_valued_by_id");
+
+                    b.ToTable("grants", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_grants_cash_cost", "cash_cost >= 0");
+
+                            t.HasCheckConstraint("ck_grants_nominal_value", "nominal_value > 0");
+
+                            t.HasCheckConstraint("ck_grants_valuation", "valuation IS NULL OR valuation > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Grants.GrantSale", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("Buyer")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("buyer");
+
+                    b.Property<Guid?>("BuyerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("buyer_id");
+
+                    b.Property<string>("BuyerName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("buyer_name");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<string>("CancelledFor")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("cancelled_for");
+
+                    b.Property<DateOnly?>("CancelledOn")
+                        .HasColumnType("date")
+                        .HasColumnName("cancelled_on");
+
+                    b.Property<decimal>("Capital")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("capital");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly?>("DeliveredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("delivered_on");
+
+                    b.Property<decimal>("DirectCosts")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("direct_costs");
+
+                    b.Property<string>("DocumentRef")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("document_ref");
+
+                    b.Property<Guid>("GrantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grant_id");
+
+                    b.Property<string>("Issuance")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("issuance");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<bool>("LossApproved")
+                        .HasColumnType("boolean")
+                        .HasColumnName("loss_approved");
+
+                    b.Property<Guid?>("LossApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("loss_approved_by_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("ObligationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("obligation_id");
+
+                    b.Property<Guid>("OriginalGrantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("original_grant_id");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<decimal?>("Refund")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("refund");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_id");
+
+                    b.Property<DateOnly>("SoldOn")
+                        .HasColumnType("date")
+                        .HasColumnName("sold_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_grant_sales");
+
+                    b.HasIndex("ApplicationId")
+                        .HasDatabaseName("ix_grant_sales_application_id");
+
+                    b.HasIndex("GrantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_grant_sales_grant_id")
+                        .HasFilter("status = 'Active'");
+
+                    b.HasIndex("LossApprovedById")
+                        .HasDatabaseName("ix_grant_sales_loss_approved_by_id");
+
+                    b.HasIndex("ObligationId")
+                        .HasDatabaseName("ix_grant_sales_obligation_id");
+
+                    b.HasIndex("OriginalGrantId")
+                        .HasDatabaseName("ix_grant_sales_original_grant_id");
+
+                    b.HasIndex("SellerId")
+                        .HasDatabaseName("ix_grant_sales_seller_id");
+
+                    b.HasIndex("SoldOn")
+                        .HasDatabaseName("ix_grant_sales_sold_on");
+
+                    b.HasIndex("Buyer", "BuyerId")
+                        .HasDatabaseName("ix_grant_sales_buyer_buyer_id");
+
+                    b.ToTable("grant_sales", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_grant_sales_direct_costs", "direct_costs >= 0");
+
+                            t.HasCheckConstraint("ck_grant_sales_price", "price > 0");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Imports.ImportBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5250,6 +5645,107 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_leave_requests_users_reviewed_by_id");
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Grants.Grant", b =>
+                {
+                    b.HasOne("Everest.Domain.Partners.Agreement", null)
+                        .WithMany()
+                        .HasForeignKey("AgreementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grants_agreements_agreement_id");
+
+                    b.HasOne("Everest.Domain.Partners.CommissionCollection", null)
+                        .WithMany()
+                        .HasForeignKey("CommissionCollectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grants_commission_collections_commission_collection_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grants_users_created_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("LossApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grants_users_loss_approved_by_id");
+
+                    b.HasOne("Everest.Domain.Partners.Partner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grants_partners_partner_id");
+
+                    b.HasOne("Everest.Domain.Grants.Grant", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grants_grants_replaced_by_id");
+
+                    b.HasOne("Everest.Domain.Grants.Grant", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grants_grants_replaces_id");
+
+                    b.HasOne("Everest.Domain.Universities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grants_universities_university_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ValuedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grants_users_valued_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Grants.GrantSale", b =>
+                {
+                    b.HasOne("Everest.Domain.Applications.StudentApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grant_sales_applications_application_id");
+
+                    b.HasOne("Everest.Domain.Grants.Grant", null)
+                        .WithMany()
+                        .HasForeignKey("GrantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_sales_grants_grant_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("LossApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grant_sales_users_loss_approved_by_id");
+
+                    b.HasOne("Everest.Domain.Treasury.Obligation", null)
+                        .WithMany()
+                        .HasForeignKey("ObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_grant_sales_obligations_obligation_id");
+
+                    b.HasOne("Everest.Domain.Grants.Grant", null)
+                        .WithMany()
+                        .HasForeignKey("OriginalGrantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_sales_grants_original_grant_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_sales_users_seller_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Imports.ImportBatch", b =>

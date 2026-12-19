@@ -1,0 +1,316 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Everest.Api.Applications;
+using Everest.Api.Commissions;
+using Everest.Api.Grants;
+using Everest.Api.Partners;
+using Everest.Api.Treasury;
+using Everest.Domain.Common;
+using Everest.Domain.Grants;
+using Everest.Domain.Partners;
+using Everest.Domain.Treasury;
+using static Everest.Api.Tests.PartnersTests;
+
+namespace Everest.Api.Tests;
+
+/// <summary>Grant stock, its capital, its sales and their result (owner spec R06).</summary>
+[Collection(ApiCollection.Name)]
+public class GrantsTests(ApiFactory factory)
+{
+    private static async Task<Guid> AgentAsync(HttpClient client)
+    {
+        var created = await client.PostAsJsonAsync("/api/agents", new { fullName = $"Agent {Guid.NewGuid():N}"[..20], country = "Turkey", city = "Istanbul", phone = "+90 1" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static async Task<Guid> IdOfAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<Everest.Api.Auth.CurrentUser>("/api/auth/me", Json))!.Id;
+
+    private static async Task<GrantDetail> GrantAsync(HttpClient finance, Guid universityId, string source = "Target", decimal nominal = 4000) =>
+        await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants", new
+        {
+            source,
+            universityId,
+            currency = "USD",
+            nominalValue = nominal,
+            cashCost = 0,
+            validUntil = "2027-09-30",
+            faculties = "Engineering",
+            language = "English",
+        }), HttpStatusCode.Created);
+
+    /// <summary>A posted receipt of <paramref name="amount"/> USD into a new safe held by <paramref name="ceo"/>.</summary>
+    private static async Task<Guid> ReceiptAsync(HttpClient ceo, decimal amount)
+    {
+        var safe = await ReadAsync<LocationRow>(await ceo.PostAsJsonAsync("/api/treasury/locations", new
+        {
+            name = $"Safe {Guid.NewGuid():N}"[..30],
+            kind = "Safe",
+            currency = "USD",
+            holderId = await IdOfAsync(ceo),
+            openingBalance = 0,
+            openedOn = "2026-11-16",
+        }), HttpStatusCode.Created);
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("Receipt"), "kind" },
+            { new StringContent(safe.Id.ToString()), "toId" },
+            { new StringContent(amount.ToString(CultureInfo.InvariantCulture)), "amount" },
+            { new StringContent("مشتري المنحة"), "counterparty" },
+            { new StringContent("Receipt to follow"), "exceptionReason" },
+        };
+        var receipt = await ReadAsync<MovementRow>(await ceo.PostAsync("/api/treasury/movements", form), HttpStatusCode.Created);
+        Assert.Equal(CashMovementStatus.Posted, receipt.Status);
+        return receipt.Id;
+    }
+
+    private static async Task<ObligationRow> OweAgentAsync(HttpClient ceo, Guid agentId, decimal amount) =>
+        await ReadAsync<ObligationRow>(await ceo.PostAsJsonAsync("/api/treasury/obligations", new
+        {
+            kind = "Debt",
+            direction = "OwedByUs",
+            partyKind = "Agent",
+            partyId = agentId,
+            amount,
+            currency = "USD",
+            reason = "Agent's share",
+        }), HttpStatusCode.Created);
+
+    private static async Task<ObligationRow> ObligationAsync(HttpClient ceo, Guid id) =>
+        (await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{id}"))).Obligation;
+
+    [Fact]
+    public async Task Only_the_ceo_sets_the_capital_and_a_sale_under_it_needs_prior_approval()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var seller = await factory.NewUserAsync("Staff", position: "SalesManager");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var agentId = await AgentAsync(ceo);
+
+        var grant = (await GrantAsync(finance, universityId)).Grant;
+        Assert.Equal((GrantStatus.InStock, (decimal?)null), (grant.Status, grant.Valuation));
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsJsonAsync("/api/grants", new { })).StatusCode);
+
+        // R06-02: Ali alone sets the capital. Not finance, not the deputy.
+        Assert.Equal(HttpStatusCode.Forbidden, (await finance.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 })).StatusCode);
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+
+        // The agent is owed 2000; the sale at 1500 is set against it.
+        var owedToAgent = await OweAgentAsync(ceo, agentId, 2000);
+        var offsets = await ReadAsync<List<GrantOffsetOption>>(await seller.GetAsync($"/api/grants/offsets?agentId={agentId}&currency=USD"));
+        Assert.Equal(owedToAgent.Id, Assert.Single(offsets).Id);
+        object Sale(decimal price) => new
+        {
+            kind = "Offset",
+            buyer = "Agent",
+            buyerId = agentId,
+            price,
+            directCosts = 0,
+            offsetObligationId = owedToAgent.Id,
+        };
+
+        // 1600 against 1500 needs approval first.
+        var refused = await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", Sale(1500));
+        Assert.Equal("loss_approval_required", await CodeAsync(refused));
+        Assert.Equal(HttpStatusCode.NoContent, (await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-request", new { price = 1500, note = "Agent asks" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval", new { floor = 1500, note = "Me" })).StatusCode);
+        var approved = await ReadAsync<GrantDetail>(await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval",
+            new { floor = 1500, note = "موافقة خطية من النائب" }));
+        Assert.Equal(1500m, approved.Grant.LossFloor);
+
+        var sold = await ReadAsync<GrantDetail>(await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", Sale(1500)));
+        var sale = sold.Grant.Sale!;
+        Assert.Equal((GrantStatus.Sold, -100m, true), (sold.Grant.Status, sale.Result, sale.LossApproved));
+        // No cash: the agent's balance goes down by the sale and what the agent owes is settled by it.
+        Assert.Equal(500m, (await ObligationAsync(ceo, owedToAgent.Id)).Balance);
+        Assert.Equal((1500m, 0m), ((await ObligationAsync(ceo, sale.ObligationId!.Value)).Settled, sale.Owed!.Value));
+
+        // A grant is sold once.
+        var again = await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", Sale(1700));
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Contains("already sold", await again.Content.ReadAsStringAsync());
+
+        // Cancelled: the offset is undone, the grant is back in stock and the agent is owed 2000 again.
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await seller.PostAsJsonAsync($"/api/grants/sales/{sale.Id}/cancel", new { reason = "Mistake", note = "x" })).StatusCode);
+        var cancelled = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/sales/{sale.Id}/cancel",
+            new { reason = "NotAdmitted", note = "لم يُقبل الطالب" }));
+        Assert.Equal(GrantStatus.InStock, cancelled.Grant.Status);
+        Assert.Equal((GrantSaleStatus.Cancelled, GrantIssuance.Refused), (cancelled.Sales.Single().Status, cancelled.Sales.Single().Issuance));
+        Assert.Equal(2000m, (await ObligationAsync(ceo, owedToAgent.Id)).Balance);
+        Assert.Equal(ObligationStatus.Cancelled, (await ObligationAsync(ceo, sale.ObligationId!.Value)).Status);
+    }
+
+    [Fact]
+    public async Task No_reservation_without_payment_and_no_purchase_for_stock()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var seller = await factory.NewUserAsync("Staff", position: "SalesManager");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await ReadAsync<PartnerDetail>(await ceo.PostAsJsonAsync("/api/partners", new { kind = "University", universityId }),
+            HttpStatusCode.Created);
+        var agentId = await AgentAsync(ceo);
+
+        object Purchase(object? sale) => new
+        {
+            source = "Purchased",
+            universityId,
+            currency = "USD",
+            nominalValue = 5000,
+            partnerId = partner.Id,
+            cashCost = 1000,
+            sale,
+        };
+
+        // R06-01: no purchase for stock.
+        var forStock = await ceo.PostAsJsonAsync("/api/grants", Purchase(null));
+        Assert.Equal(HttpStatusCode.BadRequest, forStock.StatusCode);
+        Assert.Contains("\"sale\"", await forStock.Content.ReadAsStringAsync());
+
+        // A credit sale to an agent needs its document; anyone else pays on the spot.
+        var noDocument = await ceo.PostAsJsonAsync("/api/grants", Purchase(new { kind = "Deferred", buyer = "Agent", buyerId = agentId, price = 1300, directCosts = 0 }));
+        Assert.Equal(HttpStatusCode.BadRequest, noDocument.StatusCode);
+        var bought = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync("/api/grants", Purchase(new
+        {
+            kind = "Deferred",
+            buyer = "Agent",
+            buyerId = agentId,
+            price = 1300,
+            directCosts = 0,
+            documentRef = "تعهد الوكيل 14",
+            dueOn = "2026-12-31",
+        })), HttpStatusCode.Created);
+        Assert.Equal((1000m, GrantStatus.Sold, 300m), (bought.Grant.Valuation!.Value, bought.Grant.Status, bought.Grant.Sale!.Result));
+        // Its cost is owed to the partner; the agent owes the price.
+        var owedByAgent = await ObligationAsync(ceo, bought.Grant.Sale.ObligationId!.Value);
+        Assert.Equal((ObligationDirection.OwedToUs, PartyKind.Agent, 1300m), (owedByAgent.Direction, owedByAgent.PartyKind, owedByAgent.Balance));
+        var owed = await ReadAsync<ObligationsView>(await ceo.GetAsync($"/api/treasury/obligations?partyKind=Partner&partyId={partner.Id}"));
+        Assert.Contains(owed.Items, o => o.Direction == ObligationDirection.OwedByUs && o.Amount == 1000 && o.Reason.Contains($"G-{bought.Grant.Number}"));
+
+        // A student pays on the spot: no reservation without a receipt.
+        var grant = (await GrantAsync(finance, universityId)).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+        var other = new { kind = "Paid", buyer = "Other", buyerName = "أهل الطالب", price = 1900, directCosts = 50 };
+        var unpaid = await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", other);
+        Assert.Equal(HttpStatusCode.BadRequest, unpaid.StatusCode);
+        Assert.Contains("movementId", await unpaid.Content.ReadAsStringAsync());
+        var onCredit = await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new { kind = "Deferred", buyer = "Other", buyerName = "x", price = 1900, directCosts = 0, documentRef = "y" });
+        Assert.Equal(HttpStatusCode.BadRequest, onCredit.StatusCode);
+
+        // A receipt short of the price can't pay it.
+        var small = await ReceiptAsync(ceo, 1000);
+        Assert.Equal("exceeds_balance", await CodeAsync(await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+        {
+            other.kind, other.buyer, other.buyerName, other.price, other.directCosts, movementId = small,
+        })));
+        var receipt = await ReceiptAsync(ceo, 2000);
+        Assert.Contains(await ReadAsync<List<GrantReceiptOption>>(await seller.GetAsync("/api/grants/receipts?currency=USD")), r => r.Id == receipt && r.Free == 2000);
+        var paid = await ReadAsync<GrantDetail>(await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+        {
+            other.kind, other.buyer, other.buyerName, other.price, other.directCosts, movementId = receipt,
+        }));
+        // 1900 − 1600 − 50 = 250, and the buyer owes nothing.
+        Assert.Equal((250m, 0m), (paid.Grant.Sale!.Result, paid.Grant.Sale.Owed!.Value));
+        Assert.DoesNotContain(await ReadAsync<List<GrantReceiptOption>>(await seller.GetAsync("/api/grants/receipts?currency=USD")),
+            r => r.Id == receipt && r.Free == 2000);
+    }
+
+    [Fact]
+    public async Task A_commission_paid_in_grants_enters_the_stock_at_what_was_collected()
+    {
+        // R05-03 and R06: 700 collected as a grant; sold later at 900, the grant result is 200, the commission isn't counted again.
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
+        var application = await ApplicationAsync(admissions, universityId);
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync(
+            $"/api/applications/{application.Application.Id}/route", new { agreementId = partner.Versions[0].Id }));
+        var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!
+            .Items.Single();
+        var url = $"/api/commissions/{row.Id}";
+        await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
+        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new
+        {
+            kind = "Scholarships", amount = 700, note = "منحة 50%", grantNominalValue = 2500, grantValidUntil = "2027-08-31",
+        }));
+
+        var stock = await ReadAsync<GrantsView>(await finance.GetAsync($"/api/grants?universityId={universityId}"));
+        var grant = Assert.Single(stock.Rows);
+        Assert.Equal((GrantSource.CommissionInKind, 700m, 2500m, partner.Id), (grant.Source, grant.Valuation!.Value, grant.NominalValue, grant.PartnerId!.Value));
+        // Its capital is what was collected: the CEO can't revalue it.
+        Assert.Equal(HttpStatusCode.BadRequest, (await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 900 })).StatusCode);
+        // And it isn't entered by hand.
+        Assert.Equal(HttpStatusCode.BadRequest, (await finance.PostAsJsonAsync("/api/grants", new
+        {
+            source = "CommissionInKind", universityId, currency = "USD", nominalValue = 2500, cashCost = 0,
+        })).StatusCode);
+
+        // Swapped for another grant: the old one stops and the new one carries the capital; it's sold once.
+        var swapped = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/{grant.Id}/swap",
+            new { universityId, nominalValue = 3000, note = "بدل منحة الطب" }));
+        Assert.Equal((700m, 500m, grant.Number), (swapped.Grant.Valuation!.Value, swapped.SwapDifference!.Value, swapped.Grant.ReplacesNumber!.Value));
+        Assert.Equal(GrantStatus.Replaced, (await ReadAsync<GrantDetail>(await finance.GetAsync($"/api/grants/{grant.Id}"))).Grant.Status);
+
+        var receipt = await ReceiptAsync(ceo, 900);
+        var sold = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{swapped.Grant.Id}/sell", new
+        {
+            kind = "Paid", buyer = "Student", buyerId = application.Application.Student.Id, price = 900, directCosts = 0, movementId = receipt,
+            application = application.Application.Code,
+        }));
+        Assert.Equal((200m, application.Application.Code), (sold.Grant.Sale!.Result, sold.Grant.Sale.ApplicationCode));
+        var tracked = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/sales/{sold.Grant.Sale.Id}/track",
+            new { issuance = "Issued", deliveredOn = "2026-11-16" }));
+        Assert.Equal(GrantIssuance.Issued, tracked.Grant.Sale!.Issuance);
+
+        // R06-04: the result shows the 200 under commission-in-kind and the university; the stock no longer holds it.
+        var results = await ReadAsync<GrantResultsView>(await ceo.GetAsync("/api/grants/results?from=2026-11-01&to=2026-11-30"));
+        Assert.Contains(results.BySource, l => l.Key == nameof(GrantSource.CommissionInKind) && l.Result >= 200);
+        var byUniversity = Assert.Single(results.ByUniversity, l => l.Key == sold.Grant.University);
+        Assert.Equal((1, 900m, 700m, 200m), (byUniversity.Sales, byUniversity.Revenue, byUniversity.Capital, byUniversity.Net));
+    }
+
+    [Fact]
+    public async Task Unsold_stock_shows_its_market_difference_apart_from_realised_profit()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var grant = (await GrantAsync(finance, universityId)).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+        var priced = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/{grant.Id}/market-price", new { price = 1750 }));
+        Assert.Equal(150m, priced.Grant.ExpectedDifference);
+
+        var results = await ReadAsync<GrantResultsView>(await ceo.GetAsync("/api/grants/results?from=2026-11-01&to=2026-11-30"));
+        Assert.DoesNotContain(results.ByUniversity, l => l.Key == priced.Grant.University);
+        Assert.Contains(results.Stock, s => s.Currency == Currency.USD && s.ExpectedDifference >= 150);
+
+        // Written off, its capital is a loss in the result.
+        var withdrawn = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/{grant.Id}/withdraw",
+            new { reason = "ReturnedToSource", note = "أعيدت للجامعة" }));
+        Assert.Equal(GrantStatus.Withdrawn, withdrawn.Grant.Status);
+        results = await ReadAsync<GrantResultsView>(await ceo.GetAsync("/api/grants/results?from=2026-11-01&to=2026-11-30"));
+        var line = Assert.Single(results.ByUniversity, l => l.Key == priced.Grant.University);
+        Assert.Equal((1, 1600m, -1600m), (line.Withdrawn, line.WithdrawnLoss, line.Net));
+    }
+
+    [Fact]
+    public async Task Others_see_no_grants()
+    {
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        Assert.Equal(HttpStatusCode.Forbidden, (await admissions.GetAsync("/api/grants")).StatusCode);
+        var sales = await factory.NewUserAsync("Staff", position: "SalesConsultant");
+        Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync("/api/grants/results")).StatusCode);
+    }
+}

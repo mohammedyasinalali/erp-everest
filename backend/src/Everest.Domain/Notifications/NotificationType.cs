@@ -73,4 +73,10 @@ public enum NotificationType
 
     /// <summary>To whoever asked: the CEO allowed or refused an overrun.</summary>
     OverrunDecided,
+
+    /// <summary>To the CEO and the deputy: a seller asks to sell a grant at or under its capital (R06-02).</summary>
+    GrantLossRequested,
+
+    /// <summary>To the sellers: a sale at or under a grant's capital was approved down to a price.</summary>
+    GrantLossApproved,
 }
