@@ -3213,5 +3213,24 @@
       "already_returned": "Bu zimmet zaten iade edildi.",
       "invalid": "Tarihleri ve kapsamı kontrol edin (devir en fazla 30 gün)."
     }
+  },
+  "backups": {
+    "title": "Yedekler",
+    "hint": "Verilerin, dosyaların ve yetkilerin günlük kopyası. Her yedekten sonra geri yükleme ayrı bir veritabanında denenir; canlı verilere dokunulmaz.",
+    "backupLate": "36 saatten uzun süredir başarılı bir yedek yok. Sunucuyu kontrol edin.",
+    "testLate": "36 saatten uzun süredir başarılı bir geri yükleme testi yok: yedek var ama geri yüklendiği kanıtlanmadı.",
+    "lastBackup": "Son başarılı yedek",
+    "lastTest": "Son başarılı geri yükleme testi",
+    "never": "Hiç",
+    "when": "Zaman",
+    "kind": "İşlem",
+    "result": "Sonuç",
+    "detail": "Ayrıntılar",
+    "ok": "Başarılı",
+    "failed": "Başarısız",
+    "kinds": {
+      "Backup": "Yedekleme",
+      "RestoreTest": "Geri yükleme testi"
+    }
   }
 }

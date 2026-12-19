@@ -3257,5 +3257,24 @@
       "already_returned": "This item was already given back.",
       "invalid": "Check the dates and the scope (a handover lasts 30 days at most)."
     }
+  },
+  "backups": {
+    "title": "Backups",
+    "hint": "A daily copy of the data, the files and the permissions. After each one the restore is tried in a separate database; the live data is not touched.",
+    "backupLate": "No backup has succeeded for more than 36 hours. Check the server.",
+    "testLate": "No restore test has succeeded for more than 36 hours: the backup exists, but it is not proven to restore.",
+    "lastBackup": "Last good backup",
+    "lastTest": "Last good restore test",
+    "never": "Never",
+    "when": "When",
+    "kind": "Run",
+    "result": "Result",
+    "detail": "Details",
+    "ok": "Succeeded",
+    "failed": "Failed",
+    "kinds": {
+      "Backup": "Backup",
+      "RestoreTest": "Restore test"
+    }
   }
 }
