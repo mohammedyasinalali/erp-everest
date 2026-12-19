@@ -262,6 +262,12 @@ public class CashMovement : Entity
             throw new DomainException("A reversal carries its reason, not proof of its own.");
         }
 
+        // Proof is never replaced (R10-02): a wrong movement is reversed, with its proof kept.
+        if (EvidenceFileId is not null)
+        {
+            throw new DomainException("This movement already has its proof.");
+        }
+
         EvidenceFileId = fileId;
     }
 

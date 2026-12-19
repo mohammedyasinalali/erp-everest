@@ -22,6 +22,7 @@ internal static class DocumentEndpoints
         var documents = api.MapGroup("/documents").WithTags("Documents").RequireAuthorization(Policies.Staff);
         documents.MapGet("/", ListAsync);
         documents.MapGet("/parties", PartiesAsync);
+        documents.MapGet("/linked", LinkedAsync);
         documents.MapGet("/{id:guid}", GetAsync).AuditView("Document");
         documents.MapGet("/agent/{id:guid}", GetAgentPaperAsync);
         documents.MapDocumentWrites();
@@ -36,7 +37,7 @@ internal static class DocumentEndpoints
         var showArchived = archived && http.User.IsInRole(Roles.Admin);
 
         var rows = db.DocumentIndex
-            .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
+            .VisibleTo(db, await DocumentAccess.ForAsync(db, http.User, clock.Now))
             .Where(r => showArchived ? r.ArchivedAt != null : r.ArchivedAt == null)
             .Matching(search)
             .InState(state, today);
@@ -84,10 +85,24 @@ internal static class DocumentEndpoints
         return details is null ? TypedResults.NotFound() : TypedResults.Ok(details);
     }
 
+    /// <summary>The documents linked to one student, as that user may see them (R10-01).</summary>
+    private static async Task<Ok<List<DocumentItem>>> LinkedAsync(Guid studentId, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var today = clock.Today;
+        var rows = await db.DocumentIndex
+            .VisibleTo(db, await DocumentAccess.ForAsync(db, http.User, clock.Now))
+            .Where(r => r.Source == DocumentIndexRow.DocumentSource && r.ArchivedAt == null
+                && db.DocumentLinks.Any(l => l.DocumentId == r.Id && l.Kind == DocumentLinkKind.Student && l.TargetId == studentId))
+            .OrderByDescending(r => r.UploadedAt)
+            .ToListAsync();
+        return TypedResults.Ok(rows.Select(r => r.ToItem(today)).ToList());
+    }
+
     public static async Task<DocumentDetails?> FindAsync(Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
+        var access = await DocumentAccess.ForAsync(db, http.User, clock.Now);
         var row = await db.DocumentIndex
-            .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
+            .VisibleTo(db, access)
             .SingleOrDefaultAsync(r => r.Source == DocumentIndexRow.DocumentSource && r.Id == id);
         if (row is null || (row.ArchivedAt is not null && !http.User.IsInRole(Roles.Admin)))
         {
@@ -96,19 +111,38 @@ internal static class DocumentEndpoints
 
         var document = await db.Documents.AsNoTracking()
             .Include(d => d.Versions).ThenInclude(v => v.File)
+            .Include(d => d.Links)
+            .AsSplitQuery()
             .SingleAsync(d => d.Id == id);
         var current = document.Current;
+        var studentIds = document.Links.Where(l => l.Kind == DocumentLinkKind.Student).Select(l => l.TargetId).ToList();
+        var students = (await db.Students.AsNoTracking().Where(s => studentIds.Contains(s.Id))
+            .Select(s => new { s.Id, s.Code, s.FullName }).ToListAsync()).ToDictionary(s => s.Id);
+        // Whoever reads a secret document through a grant only reads it.
+        var owns = !document.IsSecret || access.IsCeo;
         return new DocumentDetails(
             row.ToItem(clock.Today),
             document.EmployeeId ?? document.UniversityId,
             null,
-            AgentViews.ToDto(current.File),
+            current.File is null ? null : AgentViews.ToDto(current.File),
             await NameAsync(db, current.UploadedById),
             current.CreatedAt,
             document.Versions.Where(v => v != current).OrderByDescending(v => v.Number)
-                .Select(v => new DocumentVersionRow(AgentViews.ToDto(v.File), v.StartsOn, v.EndsOn, v.CreatedAt)).ToList(),
+                .Select(v => new DocumentVersionRow(
+                    v.File is null ? null : AgentViews.ToDto(v.File), v.ExternalUrl, v.StartsOn, v.EndsOn, v.CreatedAt)).ToList(),
             document.IsArchived,
-            document.ArchiveReason);
+            document.ArchiveReason)
+        {
+            Code = document.Code,
+            Url = current.ExternalUrl,
+            Links = document.Links.Where(l => students.ContainsKey(l.TargetId))
+                .Select(l => new DocumentLinkRow(l.Id, l.Kind, l.TargetId, students[l.TargetId].Code, students[l.TargetId].FullName))
+                .OrderBy(l => l.Code).ToList(),
+            Secret = document.IsSecret,
+            CanEdit = owns,
+            CanArchive = access.MayArchive(document),
+            CanManageSecret = access.IsCeo,
+        };
     }
 
     private static async Task<Results<Ok<DocumentDetails>, NotFound>> GetAgentPaperAsync(
@@ -143,9 +177,12 @@ internal static class DocumentEndpoints
             AgentViews.ToDto(paper.File),
             await NameAsync(db, paper.UploadedById),
             paper.CreatedAt,
-            old.Select(d => new DocumentVersionRow(AgentViews.ToDto(d.File), null, null, d.CreatedAt)).ToList(),
+            old.Select(d => new DocumentVersionRow(AgentViews.ToDto(d.File), null, null, null, d.CreatedAt)).ToList(),
             false,
-            null);
+            null)
+        {
+            CanEdit = true,
+        };
     }
 
     private static async Task<string?> NameAsync(EverestDbContext db, Guid? userId) =>

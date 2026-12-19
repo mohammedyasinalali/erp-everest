@@ -1,15 +1,65 @@
+using System.Security.Claims;
+using Everest.Api.Auth;
 using Everest.Domain.Documents;
+using Everest.Domain.Employees;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Documents;
+
+/// <summary>What one user may do with documents, read once per request.</summary>
+/// <param name="ManagedDepartment">The department this user manages, whose documents they may archive (R10-02).</param>
+internal sealed record DocumentAccess(
+    Guid UserId, bool IsAdmin, bool IsHr, bool IsCeo, Department? OwnDepartment, Department? ManagedDepartment, DateTimeOffset Now)
+{
+    public static async Task<DocumentAccess> ForAsync(EverestDbContext db, ClaimsPrincipal user, DateTimeOffset now)
+    {
+        var position = Positions.Find(user.Position());
+        return new DocumentAccess(
+            user.UserId(),
+            user.IsInRole(Roles.Admin),
+            await HrHandler.IsHrAsync(db, user),
+            user.Position() == Positions.Ceo,
+            position?.Department,
+            position is { IsManager: true } ? position.Department : null,
+            now);
+    }
+
+    /// <summary>A secret document opened for this user by name, for now.</summary>
+    public Task<bool> IsGrantedAsync(EverestDbContext db, Guid documentId) =>
+        db.DocumentGrants.AnyAsync(g => g.DocumentId == documentId && g.UserId == UserId && g.RevokedAt == null && g.EndsAt > Now);
+
+    public bool MayArchive(Document document) =>
+        document.IsSecret ? IsCeo : IsAdmin || (ManagedDepartment is { } mine && document.Department == mine);
+}
 
 internal static class DocumentQueries
 {
     private const int MaxSearchWords = 8;
 
-    /// <summary>Employee contracts are for Human Resources only.</summary>
-    public static IQueryable<DocumentIndexRow> VisibleTo(this IQueryable<DocumentIndexRow> rows, bool isHr) =>
-        isHr ? rows : rows.Where(r => r.Category != DocumentCategory.Employee);
+    /// <summary>
+    /// Employee contracts are for Human Resources only. The secret archive is for the CEO alone, plus each document the
+    /// CEO opened for this user by name, while that lasts (R10-02).
+    /// </summary>
+    public static IQueryable<DocumentIndexRow> VisibleTo(this IQueryable<DocumentIndexRow> rows, EverestDbContext db, DocumentAccess access)
+    {
+        if (!access.IsHr)
+        {
+            rows = rows.Where(r => r.Category != DocumentCategory.Employee);
+        }
+
+        if (access.IsCeo)
+        {
+            return rows;
+        }
+
+        var me = access.UserId;
+        var now = access.Now;
+        return rows.Where(r => r.Source != DocumentIndexRow.DocumentSource
+            || !db.Documents.Any(d => d.Id == r.Id && d.IsSecret)
+            || db.DocumentGrants.Any(g => g.DocumentId == r.Id && g.UserId == me && g.RevokedAt == null && g.EndsAt > now));
+    }
 
     /// <summary>Every word must appear, in any order. Spelling variants match (see <see cref="EverestDbContext.Normalize"/>).</summary>
     public static IQueryable<DocumentIndexRow> Matching(this IQueryable<DocumentIndexRow> rows, string? search)

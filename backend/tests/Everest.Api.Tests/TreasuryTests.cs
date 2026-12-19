@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -156,6 +157,13 @@ public class TreasuryTests(ApiFactory factory)
         var proved = await ReadAsync<MovementRow>(await finance.PostAsync($"/api/treasury/movements/{paid.Id}/evidence",
             new MultipartFormDataContent { { pdf, "file", "proof.pdf" } }));
         Assert.False(proved.NeedsEvidence);
+        // Once attached the proof stays: another file doesn't take its place (R10-02).
+        var second = new ByteArrayContent("%PDF-1.4 other"u8.ToArray());
+        second.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        Assert.Equal(HttpStatusCode.Conflict, (await finance.PostAsync($"/api/treasury/movements/{paid.Id}/evidence",
+            new MultipartFormDataContent { { second, "file", "other.pdf" } })).StatusCode);
+        Assert.Equal(proved.EvidenceFileId, await factory.WithDbAsync(db =>
+            db.CashMovements.Where(m => m.Id == paid.Id).Select(m => m.EvidenceFileId).SingleAsync()));
         // The proof is the treasury's and the holder's to open, nobody else's.
         Assert.Equal(HttpStatusCode.OK, (await custodian.GetAsync($"/api/files/{proved.EvidenceFileId}")).StatusCode);
         var stranger = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");

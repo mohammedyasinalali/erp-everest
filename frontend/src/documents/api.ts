@@ -1,6 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../lib/api'
-import type { DocumentCategory, DocumentDetails, DocumentFilters, DocumentPageResult, DocumentSource, PartyOption } from './types'
+import type {
+  DocumentCategory,
+  DocumentDetails,
+  DocumentFilters,
+  DocumentGrantRow,
+  DocumentItem,
+  DocumentPageResult,
+  DocumentSource,
+  PartyOption,
+} from './types'
 
 const keys = { all: ['documents'] as const }
 
@@ -68,7 +77,7 @@ export function useUploadVersion(id: string) {
 }
 
 export function useEditDocument(id: string) {
-  return useDocumentMutation((body: { fileId: string; title: string; startsOn: string; endsOn: string | null }) =>
+  return useDocumentMutation((body: { fileId: string | null; title: string; startsOn: string; endsOn: string | null }) =>
     api.put<DocumentDetails>(`/documents/${id}`, body),
   )
 }
@@ -79,4 +88,42 @@ export function useArchiveDocument(id: string) {
 
 export function useRestoreDocument(id: string) {
   return useDocumentMutation(() => api.post<void>(`/documents/${id}/restore`))
+}
+
+/** The documents linked to one student: the same receipt shows on each student it covers. */
+export function useLinkedDocuments(studentId: string) {
+  return useQuery({
+    queryKey: [...keys.all, 'linked', studentId],
+    queryFn: ({ signal }) => api.get<DocumentItem[]>(`/documents/linked?studentId=${studentId}`, { signal }),
+  })
+}
+
+export function useLinkStudents(id: string) {
+  return useDocumentMutation((codes: string[]) => api.post<DocumentDetails>(`/documents/${id}/links`, { codes }))
+}
+
+export function useUnlink(id: string) {
+  return useDocumentMutation((linkId: string) => api.delete<DocumentDetails>(`/documents/${id}/links/${linkId}`))
+}
+
+export function useSetSecret(id: string) {
+  return useDocumentMutation((secret: boolean) => api.post<DocumentDetails>(`/documents/${id}/secret`, { secret }))
+}
+
+export function useGrants(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.all, 'grants', id],
+    queryFn: ({ signal }) => api.get<DocumentGrantRow[]>(`/documents/${id}/grants`, { signal }),
+    enabled,
+  })
+}
+
+export function useGrant(id: string) {
+  return useDocumentMutation((body: { userId: string; endsAt: string; reason: string | null }) =>
+    api.post<DocumentGrantRow[]>(`/documents/${id}/grants`, body),
+  )
+}
+
+export function useRevokeGrant() {
+  return useDocumentMutation((grantId: string) => api.post<DocumentGrantRow[]>(`/documents/grants/${grantId}/revoke`))
 }

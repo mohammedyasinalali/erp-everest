@@ -9,6 +9,12 @@ namespace Everest.Domain.Documents;
 public class Document : Entity
 {
     private readonly List<DocumentVersion> _versions = [];
+    private readonly List<DocumentLink> _links = [];
+
+    /// <summary>Given by the database; shown as <see cref="Code"/>.</summary>
+    public long Number { get; private set; }
+
+    public string Code => $"DOC-{Number:D6}";
 
     public DocumentCategory Category { get; private set; }
 
@@ -31,7 +37,16 @@ public class Document : Entity
 
     public string? ArchiveReason { get; private set; }
 
+    /// <summary>The department of whoever added it: its manager may archive it (R10-02). Null for older documents.</summary>
+    public Department? Department { get; private set; }
+
+    /// <summary>In the secret archive: the CEO alone, and whoever the CEO names for a time (R10-02).</summary>
+    public bool IsSecret { get; private set; }
+
     public IReadOnlyCollection<DocumentVersion> Versions => _versions;
+
+    /// <summary>What the document belongs to: one receipt can cover many students (R10-01).</summary>
+    public IReadOnlyCollection<DocumentLink> Links => _links;
 
     public bool IsArchived => ArchivedAt is not null;
 
@@ -67,14 +82,50 @@ public class Document : Entity
 
     public static Document ForCompany(string title) => new(DocumentCategory.CompanyInfo, title);
 
+    /// <summary>A receipt or proof that stands for many records: what it covers is in its links.</summary>
+    public static Document Receipt(string title) => new(DocumentCategory.Receipt, title);
+
+    public void OwnedBy(Department? department) => Department = department;
+
     public DocumentVersion AddVersion(DateOnly startsOn, DateOnly? endsOn, StoredFile file, Guid uploadedById)
     {
         RequireNotArchived();
-        var number = _versions.Count == 0 ? 1 : Current.Number + 1;
-        var version = new DocumentVersion(this, number, startsOn, endsOn, file, uploadedById);
+        var version = new DocumentVersion(this, NextNumber(), startsOn, endsOn, file, uploadedById);
         _versions.Add(version);
         return version;
     }
+
+    /// <summary>A version kept elsewhere: a link to cloud storage instead of an uploaded file.</summary>
+    public DocumentVersion AddLinkedVersion(DateOnly startsOn, DateOnly? endsOn, string url, Guid uploadedById)
+    {
+        RequireNotArchived();
+        var version = new DocumentVersion(this, NextNumber(), startsOn, endsOn, url, uploadedById);
+        _versions.Add(version);
+        return version;
+    }
+
+    private int NextNumber() => _versions.Count == 0 ? 1 : Current.Number + 1;
+
+    /// <summary>Links must be loaded. Linking twice changes nothing; returns whether it was added.</summary>
+    public bool LinkTo(DocumentLinkKind kind, Guid targetId, Guid byId)
+    {
+        RequireNotArchived();
+        if (_links.Any(l => l.Kind == kind && l.TargetId == targetId))
+        {
+            return false;
+        }
+
+        _links.Add(new DocumentLink(this, kind, targetId, byId));
+        return true;
+    }
+
+    public bool Unlink(Guid linkId)
+    {
+        RequireNotArchived();
+        return _links.RemoveAll(l => l.Id == linkId) > 0;
+    }
+
+    public void SetSecret(bool secret) => IsSecret = secret;
 
     /// <summary>Corrects a typing mistake. The file itself only changes with a new version.</summary>
     public void Edit(string title, DateOnly startsOn, DateOnly? endsOn)

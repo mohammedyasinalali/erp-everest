@@ -4,9 +4,22 @@ import { ACCEPTED_FILE_TYPES, formatSize } from '../lib/files'
 import styles from './FileDrop.module.css'
 
 /** "Choose a file or drag it here" box, as in the upload dialog mockup. */
-export default function FileDrop({ file, onChange }: { file: File | null; onChange: (file: File | null) => void }) {
+/**
+ * `camera` adds a second way in for phones: it opens the camera to photograph the paper (R10-01). Elsewhere the
+ * browser shows the normal file picker.
+ */
+export default function FileDrop({
+  file,
+  onChange,
+  camera = false,
+}: {
+  file: File | null
+  onChange: (file: File | null) => void
+  camera?: boolean
+}) {
   const { t } = useTranslation()
   const id = useId()
+  const cameraId = useId()
   const [over, setOver] = useState(false)
 
   function onDrop(e: DragEvent) {
@@ -49,6 +62,21 @@ export default function FileDrop({ file, onChange }: { file: File | null; onChan
             {t('upload.choose')}
           </label>{' '}
           {t('upload.orDrag')}
+        </p>
+      )}
+      {camera && (
+        <p>
+          <input
+            id={cameraId}
+            className="sr-only"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+          />
+          <label htmlFor={cameraId} className={styles.pick}>
+            {t('upload.camera')}
+          </label>
         </p>
       )}
       <small>{t('upload.hint')}</small>
