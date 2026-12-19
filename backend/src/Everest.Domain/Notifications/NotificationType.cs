@@ -94,4 +94,13 @@ public enum NotificationType
 
     /// <summary>To whoever opened it and the consultants who claimed: a source dispute was settled.</summary>
     SourceDisputeResolved,
+
+    /// <summary>To the deputy and the CEO: a manager asks to delegate to an employee (R11-03).</summary>
+    DelegationRequested,
+
+    /// <summary>To the manager and the employee: the delegation was approved or refused.</summary>
+    DelegationDecided,
+
+    /// <summary>To the employee (and the manager): a delegation was ended before its time.</summary>
+    DelegationRevoked,
 }

@@ -56,6 +56,10 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'services.manage'
   | 'funding.manage'
   | 'admissions.process'
+  | 'applications.edit_registered'
+  | 'students.change_passport'
+  | 'students.see_owner'
+  | 'delegations.approve'
 
 export interface CurrentUser {
   id: string
@@ -70,6 +74,8 @@ export interface CurrentUser {
   isHr?: boolean
   position?: Position | null
   permissions?: Permission[]
+  /** The part of `permissions` lent by a delegation in force right now (R11-03). */
+  delegatedPermissions?: Permission[]
   twoFactorEnabled?: boolean
   /** Their position needs two-step sign-in and it isn't on yet: the app waits until it is. */
   mustSetUpTwoFactor?: boolean

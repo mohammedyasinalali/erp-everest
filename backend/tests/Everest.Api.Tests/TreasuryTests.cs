@@ -20,7 +20,7 @@ public class TreasuryTests(ApiFactory factory)
     private static async Task<Guid> IdOfAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<Everest.Api.Auth.CurrentUser>("/api/auth/me", Json))!.Id;
 
-    private static async Task<LocationRow> LocationAsync(
+    internal static async Task<LocationRow> LocationAsync(
         HttpClient client, Guid holderId, decimal opening, string kind = "Safe", string currency = "USD", string? legacyRef = null) =>
         await ReadAsync<LocationRow>(await client.PostAsJsonAsync("/api/treasury/locations", new
         {
@@ -33,7 +33,7 @@ public class TreasuryTests(ApiFactory factory)
             legacyRef,
         }), HttpStatusCode.Created);
 
-    private static MultipartFormDataContent Form(
+    internal static MultipartFormDataContent Form(
         string kind, Guid? from = null, Guid? to = null, decimal amount = 0, string? on = null, string? exception = "Receipt to follow",
         bool file = false, decimal? toAmount = null, decimal? rate = null)
     {
@@ -67,7 +67,7 @@ public class TreasuryTests(ApiFactory factory)
         return form;
     }
 
-    private static async Task<MovementRow> MoveAsync(HttpClient client, MultipartFormDataContent form) =>
+    internal static async Task<MovementRow> MoveAsync(HttpClient client, MultipartFormDataContent form) =>
         await ReadAsync<MovementRow>(await client.PostAsync("/api/treasury/movements", form), HttpStatusCode.Created);
 
     private static async Task<LocationRow> RowAsync(HttpClient client, Guid id) =>

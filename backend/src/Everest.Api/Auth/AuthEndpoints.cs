@@ -26,7 +26,9 @@ public record CurrentUser(
     IReadOnlyList<string>? Permissions = null,
     bool TwoFactorEnabled = false,
     bool MustSetUpTwoFactor = false,
-    bool HoldsCash = false);
+    bool HoldsCash = false,
+    /// <summary>The part of <see cref="Permissions"/> lent by a delegation in force (R11-03).</summary>
+    IReadOnlyList<string>? DelegatedPermissions = null);
 
 internal static class AuthEndpoints
 {
@@ -174,7 +176,7 @@ internal static class AuthEndpoints
         }
 
         await audit.WriteAsync(AuditActions.SignIn, "User", user.Id, actor: HttpAuditActorAccessor.For(user, http));
-        return await DescribeAsync(signInManager.UserManager, db, twoFactor, user);
+        return await DescribeAsync(signInManager.UserManager, db, twoFactor, user, clock.GetUtcNow());
     }
 
     private static async Task<NoContent> LogoutAsync(
@@ -191,7 +193,7 @@ internal static class AuthEndpoints
     }
 
     private static async Task<Results<Ok<CurrentUser>, UnauthorizedHttpResult>> MeAsync(
-        HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor)
+        HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor, TimeProvider clock)
     {
         var user = await userManager.GetUserAsync(http.User);
         if (user is null)
@@ -199,18 +201,21 @@ internal static class AuthEndpoints
             return TypedResults.Unauthorized();
         }
 
-        return TypedResults.Ok(await DescribeAsync(userManager, db, twoFactor, user));
+        return TypedResults.Ok(await DescribeAsync(userManager, db, twoFactor, user, clock.GetUtcNow()));
     }
 
     internal static async Task<CurrentUser> DescribeAsync(
-        UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor, ApplicationUser user)
+        UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor, ApplicationUser user, DateTimeOffset now)
     {
         var me = await ToCurrentUserAsync(userManager, user);
+        // What a delegation in force lends them right now (R11-03), next to their position's own.
+        var lent = me.Role == Roles.Agent ? [] : await Delegations.DelegatedPermissions.ActiveAsync(db, user.Id, now);
         return me with
         {
             IsHr = await IsHrAsync(db, user, me.Role),
             Position = user.Position,
-            Permissions = Permissions.For(user.Position),
+            Permissions = Permissions.For(user.Position).Concat(lent).Distinct().ToList(),
+            DelegatedPermissions = lent,
             TwoFactorEnabled = user.TwoFactorEnabled,
             MustSetUpTwoFactor = twoFactor.MustSetUp(user),
             // Whoever holds company money sees "my custody", to confirm what's sent to them and count it (R07-02).

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
-import { can } from '../auth/types'
+import { can, managerPositions } from '../auth/types'
 import QuickSearch from '../components/QuickSearch'
 import { api } from '../lib/api'
 import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
@@ -76,6 +76,12 @@ export default function AppLayout() {
   const systemLinks = [
     ...(can(state.user, 'users.manage') ? [{ to: '/users', key: 'nav.users' }] : []),
     ...(can(state.user, 'audit.view') ? [{ to: '/audit', key: 'nav.audit' }] : []),
+    // Managers lend, the deputy and the CEO decide, and whoever holds a delegation sees it (R11-03).
+    ...(can(state.user, 'delegations.approve') ||
+    (state.user?.position && managerPositions.includes(state.user.position)) ||
+    (state.user?.delegatedPermissions?.length ?? 0) > 0
+      ? [{ to: '/delegations', key: 'nav.delegations' }]
+      : []),
     ...(can(state.user, 'data.import') ? [{ to: '/imports', key: 'nav.imports' }] : []),
     { to: '/settings', key: 'nav.settings' },
   ]
