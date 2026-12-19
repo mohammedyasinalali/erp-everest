@@ -100,13 +100,17 @@ export function ResolveDialog({ dispute, onClose }: { dispute: DisputeView | nul
       {dispute && (
         <fieldset className="field">
           <legend>{t('disputes.winnerLabel')}</legend>
-          {dispute.claims.map((c) => (
-            <label key={c.id} style={{ display: 'block' }}>
-              <input type="radio" name="winner" value={c.id} checked={winner === c.id} onChange={() => setWinner(c.id)} />{' '}
-              <bdi>{c.claimant.name}</bdi>
-              {c.id === dispute.suggestedClaimId && <span className="muted"> · {t('disputes.suggested')}</span>}
-            </label>
-          ))}
+          <div className="checks stack">
+            {dispute.claims.map((c) => (
+              <label key={c.id}>
+                <input type="radio" name="winner" value={c.id} checked={winner === c.id} onChange={() => setWinner(c.id)} />
+                <span>
+                  <bdi>{c.claimant.name}</bdi>
+                  {c.id === dispute.suggestedClaimId && <span className="muted"> · {t('disputes.suggested')}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
         </fieldset>
       )}
       <label className="field">

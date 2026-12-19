@@ -72,6 +72,11 @@ export function companyDay(timestamp: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(timestamp))
 }
 
+/** The last second of a company (Istanbul, UTC+3 all year) day, as a UTC timestamp: the browser's own zone must not move it. */
+export function endOfCompanyDay(day: string): string {
+  return new Date(`${day}T23:59:59+03:00`).toISOString()
+}
+
 export function isToday(timestamp: string): boolean {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(timestamp)) === todayIso()
 }

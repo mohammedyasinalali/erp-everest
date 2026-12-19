@@ -17,7 +17,7 @@ import {
 } from '../../employees/departure'
 import type { EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
-import { formatDate, todayIso } from '../../lib/format'
+import { endOfCompanyDay, formatDate, todayIso } from '../../lib/format'
 import { useAssignees } from '../../tasks/api'
 
 const codes = [
@@ -288,13 +288,15 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
                     {t('departure.lastDay', { date: date(d.lastDay) })}
                     {d.reason && <span dir="auto"> · {d.reason}</span>}
                   </p>
-                  <p>
-                    <strong>{t('departure.account')}</strong>{' '}
-                    {d.decision === 'Handover' && d.handoverUntil
-                      ? t(d.handoverOver ? 'departure.decisions.HandoverOver' : 'departure.decisions.Handover', { date: when(d.handoverUntil) })
-                      : t(`departure.decisions.${d.decision}`)}
-                    {d.decisionNote && <span dir="auto"> · {d.decisionNote}</span>}
-                  </p>
+                  {(open || d.decision !== 'Pending') && (
+                    <p>
+                      <strong>{t('departure.account')}</strong>{' '}
+                      {d.decision === 'Handover' && d.handoverUntil
+                        ? t(d.handoverOver ? 'departure.decisions.HandoverOver' : 'departure.decisions.Handover', { date: when(d.handoverUntil) })
+                        : t(`departure.decisions.${d.decision}`)}
+                      {d.decisionNote && <span dir="auto"> · {d.decisionNote}</span>}
+                    </p>
+                  )}
                   {d.decision === 'Handover' && d.handoverPermissions.length > 0 && (
                     <ul>
                       {d.handoverPermissions.map((p) => (
@@ -309,7 +311,7 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
                     </p>
                   )}
                   {open && (
-                    <div className="actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
                       <button type="button" className={`btn ${d.decision === 'Pending' ? 'primary' : ''}`} onClick={() => setStep('decide')}>
                         {t(d.decision === 'Pending' ? 'departure.decide' : 'departure.changeDecision')}
                       </button>
@@ -347,9 +349,13 @@ function Checklist({ departure: d }: { departure: DepartureView }) {
   const { t } = useTranslation()
   const c = d.checklist
   const line = (done: boolean, text: string, items: string[] = []) => (
-    <li>
+    <li style={{ marginBottom: 8 }}>
       <span className={`pill ${done ? 'ok' : 'warn'}`}>{t(done ? 'departure.checklist.done' : 'departure.checklist.pending')}</span> {text}
-      {items.length > 0 && <span className="muted"> · {items.join('، ')}</span>}
+      {items.length > 0 && (
+        <div className="muted" dir="auto" style={{ marginInlineStart: 8, marginTop: 4 }}>
+          {items.join('، ')}
+        </div>
+      )}
     </li>
   )
   return (
@@ -467,7 +473,7 @@ function StepDialogs({
       if (decision === 'Stop') return send({ action: 'decide', decision, note: text })
       if (!until) return setError(t('departure.untilRequired'))
       // Until the end of the chosen day.
-      return send({ action: 'decide', decision, note: text, handoverUntil: new Date(`${until}T23:59:59`).toISOString(), permissions: scope })
+      return send({ action: 'decide', decision, note: text, handoverUntil: endOfCompanyDay(until), permissions: scope })
     }
     if (step === 'reassign') return toUserId ? send({ action: 'reassign-tasks', toUserId }) : setError(t('departure.successorRequired'))
     if (step === 'cancel' && !text) return setError(t('departure.cancelReasonRequired'))
@@ -496,20 +502,22 @@ function StepDialogs({
         <>
           <fieldset className="field">
             <legend>{t('departure.account')}</legend>
-            <label style={{ display: 'block' }}>
-              <input type="radio" name="decision" checked={decision === 'Stop'} onChange={() => setDecision('Stop')} />{' '}
-              {t('departure.options.Stop')}
-            </label>
-            <label style={{ display: 'block' }}>
-              <input
-                type="radio"
-                name="decision"
-                checked={decision === 'Handover'}
-                disabled={!d.userId}
-                onChange={() => setDecision('Handover')}
-              />{' '}
-              {t('departure.options.Handover')}
-            </label>
+            <div className="checks stack">
+              <label>
+                <input type="radio" name="decision" checked={decision === 'Stop'} onChange={() => setDecision('Stop')} />
+                {t('departure.options.Stop')}
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="decision"
+                  checked={decision === 'Handover'}
+                  disabled={!d.userId}
+                  onChange={() => setDecision('Handover')}
+                />
+                {t('departure.options.Handover')}
+              </label>
+            </div>
           </fieldset>
           {decision === 'Handover' && (
             <>
@@ -520,16 +528,18 @@ function StepDialogs({
               <fieldset className="field">
                 <legend>{t('departure.scope')}</legend>
                 {d.positionPermissions.length === 0 && <p className="muted">{t('departure.scopeNone')}</p>}
-                {d.positionPermissions.map((p) => (
-                  <label key={p} style={{ display: 'block' }}>
-                    <input
-                      type="checkbox"
-                      checked={scope.includes(p)}
-                      onChange={(e) => setScope(e.target.checked ? [...scope, p] : scope.filter((s) => s !== p))}
-                    />{' '}
-                    {t(`permissions.${p}`, { defaultValue: p })}
-                  </label>
-                ))}
+                <div className="checks stack">
+                  {d.positionPermissions.map((p) => (
+                    <label key={p}>
+                      <input
+                        type="checkbox"
+                        checked={scope.includes(p)}
+                        onChange={(e) => setScope(e.target.checked ? [...scope, p] : scope.filter((s) => s !== p))}
+                      />
+                      {t(`permissions.${p}`, { defaultValue: p })}
+                    </label>
+                  ))}
+                </div>
               </fieldset>
             </>
           )}

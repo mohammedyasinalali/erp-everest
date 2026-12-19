@@ -514,7 +514,7 @@ describe('Links, cloud versions and the secret archive (R10-01, R10-02)', () => 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(Object.fromEntries((sent[0].body as FormData).entries())).toEqual({
       category: 'Receipt',
-      title: 'إيصالات وإثباتات · 2026-11-20',
+      title: 'إيصالات وإثباتات · 20 تشرين الثاني 2026',
       secret: 'true',
       startsOn: '2026-11-20',
       url: 'https://drive.example.com/x',
@@ -593,7 +593,7 @@ describe('Links, cloud versions and the secret archive (R10-01, R10-02)', () => 
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toMatchObject({
       url: '/api/documents/rent/grants',
-      body: { userId: 'u-dep', endsAt: new Date('2026-12-25T23:59:59').toISOString(), reason: null },
+      body: { userId: 'u-dep', endsAt: '2026-12-25T20:59:59.000Z', reason: null },
     })
 
     fireEvent.click(within(card).getByRole('button', { name: 'إنهاء وصول النائب' }))

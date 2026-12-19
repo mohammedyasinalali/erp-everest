@@ -71,7 +71,7 @@ describe('Delegations (R11-03)', () => {
       method: 'POST',
       body: { delegateId: 'e1', permissions: ['grants.view'], reason: 'إجازة' },
     })
-    expect(new Date((calls[0].body as { endsAt: string }).endsAt).getTime()).toBe(new Date('2026-12-31T23:59:59').getTime())
+    expect(new Date((calls[0].body as { endsAt: string }).endsAt).getTime()).toBe(new Date('2026-12-31T20:59:59Z').getTime())
   })
 
   it('the deputy refuses only with a reason, and approves with one click', async () => {

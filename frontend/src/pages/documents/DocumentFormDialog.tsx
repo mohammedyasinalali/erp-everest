@@ -8,6 +8,7 @@ import { isGoneError, useEditDocument, useParties, useUploadDocument, useUploadV
 import { categories, type DocumentCategory, type DocumentDetails } from '../../documents/types'
 import { ApiError } from '../../lib/api'
 import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
+import { formatDate } from '../../lib/format'
 import styles from './DocumentsPage.module.css'
 import GoneNotice from './GoneNotice'
 
@@ -61,7 +62,7 @@ export default function DocumentFormDialog({
   onClose: () => void
   onSaved: (saved: DocumentDetails) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { state } = useAuth()
   const upload = useUploadDocument()
   const addVersion = useUploadVersion(details?.item.id ?? '')
@@ -100,7 +101,8 @@ export default function DocumentFormDialog({
   const autoTitle = [
     isPaper ? t(`documents.types.${form.agentType}`) : t(`library.categories.${form.category}`),
     hasParty ? partyText : '',
-    form.startsOn,
+    // Written out ("19 December 2026"): bare digits and dashes get reordered inside Arabic text.
+    form.startsOn ? formatDate(form.startsOn, i18n.language, { withYear: true }) : '',
   ]
     .filter(Boolean)
     .join(' · ')
