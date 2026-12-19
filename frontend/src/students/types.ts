@@ -100,4 +100,6 @@ export interface University {
   city: string | null
   students: number
   hasLogo?: boolean
+  /** Days the university protects the first source of an application (R03-03); null for no limit. */
+  protectionDays?: number | null
 }

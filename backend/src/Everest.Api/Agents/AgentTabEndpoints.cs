@@ -92,7 +92,11 @@ internal static class AgentTabEndpoints
 
         var due = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.Due).ToListAsync();
         var everest = await Commissions.AgentShares.EverestAsync(db, due.Select(c => c.EnrollmentId).ToList());
-        var held = due.Where(c => Commissions.AgentShares.Held(c, everest.GetValueOrDefault(c.EnrollmentId))).ToList();
+        var dueIds = due.Select(c => c.EnrollmentId).ToList();
+        var disputed = await Disputes.DisputeEndpoints.DisputedEnrollments(db).Where(e => dueIds.Contains(e)).ToListAsync();
+        // A registration another source claims is held until the dispute is settled (R03-03).
+        var held = due.Where(c => disputed.Contains(c.EnrollmentId)
+                                  || Commissions.AgentShares.Held(c, everest.GetValueOrDefault(c.EnrollmentId))).ToList();
         var asked = due.Except(held).ToList();
         foreach (var commission in asked)
         {
@@ -126,7 +130,11 @@ internal static class AgentTabEndpoints
             return Problems.Validation("paidOn", "The payment date can't be in the future.");
         }
 
-        var asked = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.PayoutRequested).ToListAsync();
+        var requested = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.PayoutRequested).ToListAsync();
+        var requestedIds = requested.Select(c => c.EnrollmentId).ToList();
+        var disputed = await Disputes.DisputeEndpoints.DisputedEnrollments(db).Where(e => requestedIds.Contains(e)).ToListAsync();
+        // A dispute opened after the request still stops the payment (R03-03); the request stays.
+        var asked = requested.Where(c => !disputed.Contains(c.EnrollmentId)).ToList();
         foreach (var commission in asked)
         {
             commission.ApprovePayout(http.User.UserId(), clock.Now, paidOn);
@@ -154,7 +162,7 @@ internal static class AgentTabEndpoints
             }, "/portal/commissions");
         }
 
-        return TypedResults.Ok(new PayoutResult(asked.Count, total, 0));
+        return TypedResults.Ok(new PayoutResult(asked.Count, total, requested.Count - asked.Count));
     }
 
     private static async Task<Results<Ok<AgentInstallmentRow>, NotFound, ProblemHttpResult>> ConfirmReceiptAsync(

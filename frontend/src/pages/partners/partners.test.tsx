@@ -130,6 +130,7 @@ function applicationRoutes(calls: Call[]): Route[] {
   return [
     (url, method, init) => {
       if (!url.includes('/api/applications/p1')) return undefined
+      if (url.endsWith('/disputes')) return json([])
       calls.push({ url, method, body: body(init) })
       if (url.endsWith('/routes')) return json(options)
       if (url.endsWith('/route') && method === 'PUT') {

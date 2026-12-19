@@ -41,7 +41,8 @@
     "payroll": "Payroll",
     "myPayslips": "My payslips",
     "grants": "Grants",
-    "services": "Services follow-up"
+    "services": "Services follow-up",
+    "disputes": "Source disputes"
   },
   "common": {
     "soon": "Soon",
@@ -870,7 +871,9 @@
       "OverrunDecided_rejected": "The {{money}} overrun on {{centre}} for {{month}} was refused",
       "GrantLossRequested": "{{by}} wants to sell grant {{grant}} at {{money}}, at or under its capital, and waits for your approval",
       "GrantLossApproved": "{{by}} approved selling grant {{grant}} down to {{money}}",
-      "AdvanceLate": "{{student}}'s advance ({{money}}) is past its due day, {{date}}"
+      "AdvanceLate": "{{student}}'s advance ({{money}}) is past its due day, {{date}}",
+      "SourceDisputeOpened": "{{by}} opened a source dispute on application {{code}} ({{student}})",
+      "SourceDisputeResolved": "The source dispute on {{code}} ({{student}}) was settled for {{winner}}"
     }
   },
   "settings": {
@@ -915,7 +918,10 @@
       "place": "Location",
       "students": "Students",
       "none": "No universities yet.",
-      "duplicate": "A university with this name already exists."
+      "duplicate": "A university with this name already exists.",
+      "protection": "First-source protection (days)",
+      "protectionHint": "Within this many days of the first papers, the application stays with whoever sent them. Empty = no limit.",
+      "protectionInvalid": "Protection must be a whole number of days from 1 to 3650."
     }
   },
   "students": {
@@ -2931,6 +2937,62 @@
       "due": "Set the day the advance is due back.",
       "cashback": "More cashback than approved. Available: {{available}}.",
       "paid": "The student already paid back part of the advance. Reverse it in the treasury first."
+    }
+  },
+  "disputes": {
+    "title": "Source disputes",
+    "open": "Dispute the source",
+    "none": "No source dispute on this application.",
+    "held": "The agent's commission on this registration is held until the dispute is settled.",
+    "claimant": "Source",
+    "kind": "Kind",
+    "kinds": {
+      "Agent": "Agent",
+      "Consultant": "Sales consultant"
+    },
+    "submittedOn": "First papers on",
+    "incumbentSubmittedOn": "Papers of the source on record on",
+    "evidence": "Evidence",
+    "note": "Note",
+    "onRecord": "on record",
+    "suggested": "By the rule",
+    "winner": "Winner",
+    "status": {
+      "Open": "Open",
+      "Resolved": "Settled"
+    },
+    "authority": {
+      "SalesManager": "Settled by the sales manager",
+      "Management": "Settled by the deputy or the CEO"
+    },
+    "protection_one": "The university protects the first source for {{count}} day.",
+    "protection_other": "The university protects the first source for {{count}} days.",
+    "noProtection": "The university sets no protection period: the first papers come first.",
+    "decidedBy": "Settled by {{name}} on {{date}}:",
+    "resolve": "Settle",
+    "resolveTitle": "Settle the source dispute",
+    "winnerLabel": "Who gets the application?",
+    "decision": "Reason for the decision",
+    "decisionRequired": "Give the reason for the decision.",
+    "resolveHint": "If a source other than the one on record wins, the application moves to it and the losing agent's unpaid commission is removed.",
+    "openTitle": "Dispute the application's source",
+    "openSubmit": "Record the claim",
+    "openHint": "The claim is kept next to the one on record, and the agent's commission is held until it's settled.",
+    "choose": "Choose…",
+    "required": "Choose the source and the day of its first papers.",
+    "errors": {
+      "no_source": "This application has no agent or consultant on record to dispute.",
+      "commission_paid": "The losing agent's commission was paid or asked for. Settle that payment first.",
+      "dispute_settled": "The dispute is already settled.",
+      "not_your_dispute": "You can't settle this dispute.",
+      "stale": "It changed meanwhile. Reload and try again.",
+      "forbidden": "You don't have permission for this.",
+      "invalid": "Check the source and the dates (not in the future), and that this source hasn't claimed already."
+    },
+    "page": {
+      "title": "Source disputes",
+      "subtitle": "Applications with two sources; their commission waits for your decision.",
+      "none": "No open disputes for you."
     }
   }
 }

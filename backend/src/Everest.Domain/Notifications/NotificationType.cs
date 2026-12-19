@@ -85,4 +85,13 @@ public enum NotificationType
     /// (R02-04). Once a day while it stays unpaid.
     /// </summary>
     AdvanceLate,
+
+    /// <summary>
+    /// To whoever settles it: two sources claim the same application (R03-03). The sales manager for a dispute inside
+    /// the team, the deputy and the CEO for one that involves an agent.
+    /// </summary>
+    SourceDisputeOpened,
+
+    /// <summary>To whoever opened it and the consultants who claimed: a source dispute was settled.</summary>
+    SourceDisputeResolved,
 }

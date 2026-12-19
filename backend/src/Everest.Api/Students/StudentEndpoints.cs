@@ -437,6 +437,12 @@ internal static class StudentEndpoints
             return TypedResults.NotFound();
         }
 
+        if (await Disputes.DisputeEndpoints.DisputedEnrollments(db).AnyAsync(e => e == id))
+        {
+            return Problems.Conflict("source_disputed",
+                "Another source claims this registration. The commission waits until the dispute is settled.");
+        }
+
         var everest = await Commissions.AgentShares.EverestAsync(db, [id]);
         if (Commissions.AgentShares.Refusal(commission.Amount, everest.GetValueOrDefault(id)) is { } refusal)
         {
@@ -634,13 +640,23 @@ internal static class StudentEndpoints
             .Select(u => new UniversityRow(
                 u.Id, u.Name, u.Country, u.City,
                 db.Enrollments.Where(e => e.UniversityId == u.Id).Select(e => e.StudentId).Distinct().Count(),
-                u.LogoFileId != null))
+                u.LogoFileId != null,
+                u.ProtectionDays))
             .ToListAsync());
 
-    private static async Task<Results<Created<UniversityRow>, ProblemHttpResult>> CreateUniversityAsync(
+    private static async Task<Results<Created<UniversityRow>, ValidationProblem, ProblemHttpResult>> CreateUniversityAsync(
         SaveUniversityRequest request, EverestDbContext db)
     {
         var university = new University(request.Name, request.Country, request.City);
+        try
+        {
+            university.SetProtection(request.ProtectionDays);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("protectionDays", ex.Message);
+        }
+
         db.Universities.Add(university);
         if (await SaveUniqueNameAsync(db) is { } conflict)
         {
@@ -648,10 +664,10 @@ internal static class StudentEndpoints
         }
 
         return TypedResults.Created("/api/universities",
-            new UniversityRow(university.Id, university.Name, university.Country, university.City, 0));
+            new UniversityRow(university.Id, university.Name, university.Country, university.City, 0, false, university.ProtectionDays));
     }
 
-    private static async Task<Results<Ok<UniversityRow>, NotFound, ProblemHttpResult>> UpdateUniversityAsync(
+    private static async Task<Results<Ok<UniversityRow>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateUniversityAsync(
         Guid id, SaveUniversityRequest request, EverestDbContext db)
     {
         var university = await db.Universities.SingleOrDefaultAsync(u => u.Id == id);
@@ -661,6 +677,15 @@ internal static class StudentEndpoints
         }
 
         university.Update(request.Name, request.Country, request.City);
+        try
+        {
+            university.SetProtection(request.ProtectionDays);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("protectionDays", ex.Message);
+        }
+
         if (await SaveUniqueNameAsync(db) is { } conflict)
         {
             return conflict;
@@ -668,7 +693,8 @@ internal static class StudentEndpoints
 
         var students = await db.Enrollments.Where(e => e.UniversityId == id).Select(e => e.StudentId).Distinct().CountAsync();
         return TypedResults.Ok(new UniversityRow(
-            university.Id, university.Name, university.Country, university.City, students, university.LogoFileId is not null));
+            university.Id, university.Name, university.Country, university.City, students, university.LogoFileId is not null,
+            university.ProtectionDays));
     }
 
     private static async Task<ProblemHttpResult?> SaveUniqueNameAsync(EverestDbContext db)

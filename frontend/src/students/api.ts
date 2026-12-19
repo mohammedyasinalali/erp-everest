@@ -187,7 +187,7 @@ export function useReviewStudentReceipt() {
 export function useSaveUniversity(id?: string) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: (body: { name: string; country: string; city: string | null }) =>
+    mutationFn: (body: { name: string; country: string; city: string | null; protectionDays?: number | null }) =>
       id ? api.put<University>(`/universities/${id}`, body) : api.post<University>('/universities', body),
     onSuccess: refresh,
   })

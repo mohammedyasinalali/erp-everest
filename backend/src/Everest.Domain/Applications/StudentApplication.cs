@@ -281,6 +281,9 @@ public class StudentApplication : Entity
         RouteSetAt = at;
     }
 
+    /// <summary>The agent who brought it, as a settled source dispute decided (R03-03); null for a direct one.</summary>
+    public void SetSource(Guid? agentId) => AgentId = agentId;
+
     public void SetVisa(VisaStatus status, string? note)
     {
         VisaStatus = status;

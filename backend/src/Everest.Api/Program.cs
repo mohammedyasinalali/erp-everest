@@ -1,3 +1,4 @@
+using Everest.Api.Disputes;
 using Everest.Api.Partners;
 using Everest.Api.Commissions;
 using Everest.Api.Sales;
@@ -133,6 +134,7 @@ api.MapBudgetEndpoints();
 api.MapGrantEndpoints();
 api.MapStudentServiceEndpoints();
 api.MapFundingEndpoints();
+api.MapDisputeEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

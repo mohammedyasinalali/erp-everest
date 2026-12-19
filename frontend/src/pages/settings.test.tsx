@@ -99,9 +99,12 @@ describe('Settings: universities', () => {
     const dialog = screen.getByRole('dialog', { name: 'إضافة جامعة' })
     fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: 'Özyeğin University' } })
     fireEvent.change(within(dialog).getByLabelText('البلد'), { target: { value: 'تركيا' } })
+    // R03-03: the days the university protects the first source of an application.
+    const protection = within(dialog).getByLabelText(/^مدة حماية أول مصدر/)
+    fireEvent.change(protection, { target: { value: '45' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     expect(calls).toEqual([
-      { url: '/api/universities', method: 'POST', body: { name: 'Özyeğin University', country: 'تركيا', city: null } },
+      { url: '/api/universities', method: 'POST', body: { name: 'Özyeğin University', country: 'تركيا', city: null, protectionDays: 45 } },
     ])
   })
 })

@@ -441,6 +441,146 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("application_stage_changes", (string)null);
                 });
 
+            modelBuilder.Entity("Everest.Domain.Applications.SourceClaim", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<Guid?>("ConsultantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consultant_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DisputeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dispute_id");
+
+                    b.Property<string>("Evidence")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("evidence");
+
+                    b.Property<bool>("IsIncumbent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_incumbent");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly>("SubmittedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("submitted_on");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_source_claims");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_source_claims_agent_id");
+
+                    b.HasIndex("ConsultantId")
+                        .HasDatabaseName("ix_source_claims_consultant_id");
+
+                    b.HasIndex("DisputeId")
+                        .HasDatabaseName("ix_source_claims_dispute_id");
+
+                    b.ToTable("source_claims", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_source_claims_claimant", "(agent_id IS NULL) <> (consultant_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Applications.SourceDispute", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opened_by_id");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("WinnerClaimId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("winner_claim_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_source_disputes");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_source_disputes_application_id")
+                        .HasFilter("status = 'Open'");
+
+                    b.HasIndex("OpenedById")
+                        .HasDatabaseName("ix_source_disputes_opened_by_id");
+
+                    b.HasIndex("ResolvedById")
+                        .HasDatabaseName("ix_source_disputes_resolved_by_id");
+
+                    b.ToTable("source_disputes", (string)null);
+                });
+
             modelBuilder.Entity("Everest.Domain.Applications.StudentApplication", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5079,6 +5219,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<int?>("ProtectionDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("protection_days");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -5785,6 +5929,51 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_application_stage_changes_asp_net_users_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Applications.SourceClaim", b =>
+                {
+                    b.HasOne("Everest.Domain.Agents.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_source_claims_agents_agent_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_source_claims_users_consultant_id");
+
+                    b.HasOne("Everest.Domain.Applications.SourceDispute", null)
+                        .WithMany("Claims")
+                        .HasForeignKey("DisputeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_source_claims_source_disputes_dispute_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Applications.SourceDispute", b =>
+                {
+                    b.HasOne("Everest.Domain.Applications.StudentApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_source_disputes_applications_application_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OpenedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_source_disputes_users_opened_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_source_disputes_users_resolved_by_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Applications.StudentApplication", b =>
@@ -7031,6 +7220,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Everest.Domain.Agents.Agent", b =>
                 {
                     b.Navigation("Owners");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Applications.SourceDispute", b =>
+                {
+                    b.Navigation("Claims");
                 });
 
             modelBuilder.Entity("Everest.Domain.Applications.StudentApplication", b =>
