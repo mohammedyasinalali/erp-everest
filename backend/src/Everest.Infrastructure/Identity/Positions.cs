@@ -204,6 +204,18 @@ public static class Permissions
     /// </summary>
     public const string ManageFunding = "funding.manage";
 
+    /// <summary>Decide a manager's request to delegate to an employee (R11-03): the deputy, or the CEO.</summary>
+    public const string ApproveDelegations = "delegations.approve";
+
+    /// <summary>
+    /// Never lent to anyone (R11-03): approving what's paid out stays with the CEO, and so do accounts and delegations
+    /// themselves.
+    /// </summary>
+    public static readonly IReadOnlySet<string> NonDelegable = new HashSet<string>
+    {
+        ApprovePayouts, ApprovePayroll, GovernTreasury, ApproveGrantLoss, ManageUsers, ManageManagerAccounts, ApproveDelegations,
+    };
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -215,7 +227,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices, ManageFunding,
+            ManageServices, ManageFunding, ApproveDelegations,
         ],
         [Positions.Deputy] =
         [
@@ -225,7 +237,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices, ManageFunding,
+            ManageServices, ManageFunding, ApproveDelegations,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],

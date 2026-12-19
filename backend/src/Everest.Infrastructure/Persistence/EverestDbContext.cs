@@ -122,6 +122,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Applications.SourceClaim> SourceClaims => Set<Everest.Domain.Applications.SourceClaim>();
 
+    public DbSet<Everest.Domain.Access.Delegation> Delegations => Set<Everest.Domain.Access.Delegation>();
+
     public DbSet<Everest.Domain.Payroll.PayContract> PayContracts => Set<Everest.Domain.Payroll.PayContract>();
 
     public DbSet<Everest.Domain.Payroll.PayItem> PayItems => Set<Everest.Domain.Payroll.PayItem>();

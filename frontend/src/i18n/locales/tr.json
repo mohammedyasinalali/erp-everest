@@ -38,7 +38,8 @@
     "myPayslips": "Bordrolarım",
     "grants": "Burslar",
     "services": "Hizmet takibi",
-    "disputes": "Kaynak anlaşmazlıkları"
+    "disputes": "Kaynak anlaşmazlıkları",
+    "delegations": "Yetki devirleri"
   },
   "common": {
     "soon": "Yakında",
@@ -835,7 +836,10 @@
       "GrantLossApproved": "{{by}}, {{grant}} bursunun {{money}} fiyatına kadar satışını onayladı",
       "AdvanceLate": "{{student}} öğrencisinin avansı ({{money}}) vadesini geçti: {{date}}",
       "SourceDisputeOpened": "{{by}}, {{code}} başvurusunda ({{student}}) kaynak anlaşmazlığı açtı",
-      "SourceDisputeResolved": "{{code}} ({{student}}) kaynak anlaşmazlığı {{winner}} lehine sonuçlandı"
+      "SourceDisputeResolved": "{{code}} ({{student}}) kaynak anlaşmazlığı {{winner}} lehine sonuçlandı",
+      "DelegationRequested": "{{manager}}, {{employee}} için yetki devri istiyor ({{code}})",
+      "DelegationDecided": "{{manager}} → {{employee}} yetki devri {{code}}: {{outcome}}",
+      "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı"
     }
   },
   "settings": {
@@ -2950,5 +2954,97 @@
       "subtitle": "İki kaynağı olan başvurular; komisyonları kararınızı bekliyor.",
       "none": "Size ait açık anlaşmazlık yok."
     }
+  },
+  "delegations": {
+    "title": "Yetki devirleri",
+    "subtitle": "Yönetici, yetkilerinin bir kısmını belirli bir süre için bir çalışana devreder; genel müdür yardımcısı veya CEO onaylar. Ödeme onayı devredilmez.",
+    "request": "Yeni yetki devri",
+    "none": "Yetki devri yok.",
+    "code": "No",
+    "manager": "Yönetici",
+    "employee": "Çalışan",
+    "scope": "Kapsam",
+    "until": "Bitiş",
+    "state": "Durum",
+    "states": {
+      "Pending": "Onay bekliyor",
+      "InForce": "Yürürlükte",
+      "NotStarted": "Onaylandı, başlamadı",
+      "Expired": "Sona erdi",
+      "Rejected": "Reddedildi",
+      "Revoked": "İptal edildi"
+    },
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "revoke": "Sonlandır",
+    "withdraw": "Geri çek",
+    "revokeNamed": "{{code}} sonlandır",
+    "revokeTitle": "{{code}} yetki devrini sonlandır",
+    "revokeHint": "Hemen durur ve kararıyla birlikte kayıtta kalır.",
+    "requestTitle": "Yeni yetki devri",
+    "requestHint_one": "Onay için genel müdür yardımcısına veya CEO'ya gider. En fazla {{count}} gün.",
+    "requestHint_other": "Onay için genel müdür yardımcısına veya CEO'ya gider. En fazla {{count}} gün.",
+    "send": "Onaya gönder",
+    "choose": "Seçin…",
+    "untilDay": "Şu günün sonunda biter",
+    "reason": "Gerekçe",
+    "required": "Çalışanı, kapsamı ve bitiş gününü seçin, gerekçeyi yazın.",
+    "approveTitle": "{{code}} onayla",
+    "rejectTitle": "{{code}} reddet",
+    "decideHint": "{{manager}}, {{employee}} için yetki devrediyor.",
+    "note": "Not (isteğe bağlı)",
+    "rejectReason": "Ret gerekçesi",
+    "rejectReasonRequired": "Ret gerekçesini yazın.",
+    "errors": {
+      "managers_only": "Yalnızca yöneticiler işlerinin bir kısmını devreder.",
+      "own_delegation": "Tarafı olduğunuz yetki devrine başkası karar verir.",
+      "already_decided": "Bu yetki devrine zaten karar verildi.",
+      "already_closed": "Bu yetki devri zaten kapalı.",
+      "not_yours": "Yetki devrini yalnızca yönetici veya yönetim sonlandırır.",
+      "invalid": "Kapsamı (pozisyonunuz dahilinde), süreyi ve gerekçeyi kontrol edin.",
+      "forbidden": "Bunun için yetkiniz yok."
+    },
+    "outcome": {
+      "Approved": "onaylandı",
+      "Rejected": "reddedildi"
+    }
+  },
+  "permissions": {
+    "users.manage": "Kullanıcı hesaplarını yönetme",
+    "users.manage_managers": "Yönetici hesaplarını yönetme",
+    "agents.create": "Acente oluşturma",
+    "data.export": "Veri dışa aktarma",
+    "audit.view": "Denetim kaydını görme",
+    "admissions.process": "Kabul başvurularını işleme",
+    "applications.edit_registered": "Kayıtlı başvuruyu düzenleme",
+    "students.change_passport": "Öğrenci pasaportunu değiştirme",
+    "students.see_owner": "Öğrencinin sorumlusunu görme",
+    "agents.transfer": "Acente devri talep etme",
+    "agents.approve_transfer": "Acente devirlerini onaylama",
+    "data.import": "Veri içe aktarma",
+    "agreements.manage": "Anlaşmaları yönetme",
+    "applications.route": "Başvuru yolunu seçme",
+    "commissions.manage": "Komisyonları yönetme",
+    "commissions.review": "Komisyonları inceleme",
+    "payouts.approve": "Komisyon ödemelerini onaylama",
+    "leads.manage": "Talepleri yönetme",
+    "leads.all": "Herkesin taleplerini görme",
+    "offers.approve": "Teklif ve cashback onaylama",
+    "reports.view": "Yönetim panelini görme",
+    "reports.manage": "Raporları yönetme",
+    "treasury.view": "Kasayı görme",
+    "treasury.record": "Kasa hareketi kaydetme",
+    "treasury.supervise": "Kasayı denetleme",
+    "treasury.govern": "Kasa ve bütçe yönetişimi",
+    "payroll.manage": "Bordroyu yönetme",
+    "payroll.approve": "Bordroyu onaylama",
+    "grants.view": "Bursları görme",
+    "grants.manage": "Burs stokunu yönetme",
+    "grants.sell": "Burs satma",
+    "grants.approve-loss": "Burs zararını onaylama",
+    "grants.value": "Burs değerlerini görme",
+    "services.manage": "Öğrenci hizmetlerini yönetme",
+    "funding.manage": "Taksit finansmanını yönetme",
+    "delegations.approve": "Yetki devirlerini onaylama"
   }
 }

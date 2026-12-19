@@ -42,7 +42,8 @@
     "myPayslips": "My payslips",
     "grants": "Grants",
     "services": "Services follow-up",
-    "disputes": "Source disputes"
+    "disputes": "Source disputes",
+    "delegations": "Delegations"
   },
   "common": {
     "soon": "Soon",
@@ -873,7 +874,10 @@
       "GrantLossApproved": "{{by}} approved selling grant {{grant}} down to {{money}}",
       "AdvanceLate": "{{student}}'s advance ({{money}}) is past its due day, {{date}}",
       "SourceDisputeOpened": "{{by}} opened a source dispute on application {{code}} ({{student}})",
-      "SourceDisputeResolved": "The source dispute on {{code}} ({{student}}) was settled for {{winner}}"
+      "SourceDisputeResolved": "The source dispute on {{code}} ({{student}}) was settled for {{winner}}",
+      "DelegationRequested": "{{manager}} asks to delegate to {{employee}} ({{code}})",
+      "DelegationDecided": "Delegation {{code}} from {{manager}} to {{employee}}: {{outcome}}",
+      "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early"
     }
   },
   "settings": {
@@ -2994,5 +2998,97 @@
       "subtitle": "Applications with two sources; their commission waits for your decision.",
       "none": "No open disputes for you."
     }
+  },
+  "delegations": {
+    "title": "Delegations",
+    "subtitle": "A manager lends part of their permissions to an employee for a set time, once the deputy or the CEO approves. Approving payouts is never delegated.",
+    "request": "New delegation",
+    "none": "No delegations.",
+    "code": "No.",
+    "manager": "Manager",
+    "employee": "Employee",
+    "scope": "Scope",
+    "until": "Until",
+    "state": "State",
+    "states": {
+      "Pending": "Waiting for approval",
+      "InForce": "In force",
+      "NotStarted": "Approved, not started",
+      "Expired": "Ended",
+      "Rejected": "Refused",
+      "Revoked": "Cancelled"
+    },
+    "approve": "Approve",
+    "reject": "Refuse",
+    "revoke": "End it",
+    "withdraw": "Withdraw",
+    "revokeNamed": "End {{code}}",
+    "revokeTitle": "End delegation {{code}}",
+    "revokeHint": "It stops at once and stays on record with its decision.",
+    "requestTitle": "New delegation",
+    "requestHint_one": "It goes to the deputy or the CEO for approval. {{count}} day at most.",
+    "requestHint_other": "It goes to the deputy or the CEO for approval. {{count}} days at most.",
+    "send": "Send for approval",
+    "choose": "Choose…",
+    "untilDay": "Ends at the end of",
+    "reason": "Reason",
+    "required": "Choose the employee, the scope and the end day, and give the reason.",
+    "approveTitle": "Approve {{code}}",
+    "rejectTitle": "Refuse {{code}}",
+    "decideHint": "{{manager}} delegates to {{employee}}.",
+    "note": "Note (optional)",
+    "rejectReason": "Reason for refusing",
+    "rejectReasonRequired": "Give the reason for refusing.",
+    "errors": {
+      "managers_only": "Only managers delegate part of their work.",
+      "own_delegation": "Someone else decides a delegation you are part of.",
+      "already_decided": "This delegation was already decided.",
+      "already_closed": "This delegation is already closed.",
+      "not_yours": "Only the manager or the management ends a delegation.",
+      "invalid": "Check the scope (within your position), the period and the reason.",
+      "forbidden": "You don't have permission for this."
+    },
+    "outcome": {
+      "Approved": "approved",
+      "Rejected": "refused"
+    }
+  },
+  "permissions": {
+    "users.manage": "Manage user accounts",
+    "users.manage_managers": "Manage managers' accounts",
+    "agents.create": "Create agents",
+    "data.export": "Export data",
+    "audit.view": "View the audit log",
+    "admissions.process": "Process admissions",
+    "applications.edit_registered": "Edit a registered application",
+    "students.change_passport": "Change a student's passport",
+    "students.see_owner": "See who owns a student",
+    "agents.transfer": "Request an agent transfer",
+    "agents.approve_transfer": "Approve agent transfers",
+    "data.import": "Import data",
+    "agreements.manage": "Manage agreements",
+    "applications.route": "Choose the application route",
+    "commissions.manage": "Manage commissions",
+    "commissions.review": "Review commissions",
+    "payouts.approve": "Approve commission payouts",
+    "leads.manage": "Manage inquiries",
+    "leads.all": "See everyone's inquiries",
+    "offers.approve": "Approve offers and cashback",
+    "reports.view": "View the management dashboard",
+    "reports.manage": "Manage reports",
+    "treasury.view": "View the treasury",
+    "treasury.record": "Record treasury movements",
+    "treasury.supervise": "Supervise the treasury",
+    "treasury.govern": "Govern the treasury and budgets",
+    "payroll.manage": "Manage payroll",
+    "payroll.approve": "Approve payroll",
+    "grants.view": "View grants",
+    "grants.manage": "Manage the grant stock",
+    "grants.sell": "Sell grants",
+    "grants.approve-loss": "Approve grant losses",
+    "grants.value": "See grant values",
+    "services.manage": "Manage student services",
+    "funding.manage": "Manage installment funding",
+    "delegations.approve": "Approve delegations"
   }
 }
