@@ -43,7 +43,8 @@
     "grants": "Grants",
     "services": "Services follow-up",
     "disputes": "Source disputes",
-    "delegations": "Delegations"
+    "delegations": "Delegations",
+    "departures": "Departures"
   },
   "common": {
     "soon": "Soon",
@@ -877,7 +878,13 @@
       "SourceDisputeResolved": "The source dispute on {{code}} ({{student}}) was settled for {{winner}}",
       "DelegationRequested": "{{manager}} asks to delegate to {{employee}} ({{code}})",
       "DelegationDecided": "Delegation {{code}} from {{manager}} to {{employee}}: {{outcome}}",
-      "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early"
+      "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early",
+      "DepartureOpened": "{{employee}} is leaving (last day {{date}}): decide what happens to their account",
+      "DepartureDecided_Stop": "{{employee}}'s account was stopped by the management",
+      "DepartureDecided_Handover": "{{employee}}'s account stays for the handover until {{until}}",
+      "DepartureDecided_Handover_mine": "Your account stays, with limited permissions, for the handover until {{until}}, then stops by itself",
+      "DepartureTasksHandedOver": "{{count}} tasks were handed to you from {{employee}}",
+      "DepartureTasksHandedOver_one": "1 task was handed to you from {{employee}}"
     }
   },
   "settings": {
@@ -3051,6 +3058,145 @@
     "outcome": {
       "Approved": "approved",
       "Rejected": "refused"
+    }
+  },
+  "departures": {
+    "title": "Departures",
+    "subtitle": "Each employee who leaves has a file: the management decides on their account, and it closes once what they hold is given back and their work handed over.",
+    "filter": "File status",
+    "filters": {
+      "Open": "Open",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled",
+      "All": "All"
+    },
+    "none": "No departure files.",
+    "employee": "Employee",
+    "lastDay": "Last day",
+    "account": "Account",
+    "states": {
+      "Pending": "Waiting for the management",
+      "Handover": "Temporary handover",
+      "HandoverOver": "Handover time is over",
+      "Stopped": "Account stopped",
+      "Completed": "Left",
+      "Cancelled": "Cancelled"
+    },
+    "lastDayIs": "Last day {{date}}",
+    "openedBy": "Opened by {{name}} on {{date}}",
+    "cancel": "Cancel the departure",
+    "complete": "Close the file",
+    "accountTitle": "Login account",
+    "accountHint": {
+      "Pending": "The account works as before until the management decides.",
+      "Handover": "The account works with limited, temporary permissions for the handover, and stops by itself at the set time.",
+      "HandoverOver": "The handover time is over: the account no longer opens, even from a session or a link that was already open.",
+      "Stopped": "The account is stopped: it no longer opens, even from a session or a link that was already open.",
+      "Completed": "The account is turned off, and the employee's name stays on everything they did.",
+      "Cancelled": "The departure was cancelled and the account works as before."
+    },
+    "noAccount": "This employee has no login account.",
+    "handover": "Temporary handover",
+    "changeHandover": "Change the handover",
+    "stop": "Stop the account",
+    "handoverUntil": "Stays until {{date}}, and may only:",
+    "handoverNothing": "No special permission: they sign in and see their own work only.",
+    "decidedBy": "{{name}} · {{date}}",
+    "waitingManagement": "The decision is the management’s (the CEO or the deputy).",
+    "blockersTitle": "What is missing to close the file",
+    "blockers": {
+      "decision_pending": "The management’s decision on the account",
+      "assets_held": "Something they hold was not given back yet",
+      "tasks_open": "Open tasks are still with them",
+      "cash_held": "A cash location is still in their custody"
+    },
+    "closedTitle": {
+      "Completed": "Departure completed",
+      "Cancelled": "Departure cancelled"
+    },
+    "tasksTitle": "Open tasks with them",
+    "tasksHint": "{{count}} tasks to hand to someone else",
+    "tasksHint_one": "1 task to hand to someone else",
+    "reassign": "Hand over the tasks",
+    "cashTitle": "Cash in their custody",
+    "cashHint": "The location must be given to someone else or closed in the treasury before the file closes.",
+    "stopTitle": "Stop {{name}}’s account",
+    "stopHint": "The account stops at once, even the session open right now, and delegations lent by it or to it end.",
+    "stopNote": "Note (optional)",
+    "completeTitle": "Close {{name}}’s file",
+    "completeHint": "The employee is marked as left on their last day and the account is turned off for good. Their record and their name on old operations stay.",
+    "completeNote": "Settlement note (optional)",
+    "cancelTitle": "Cancel {{name}}’s departure",
+    "cancelHint": "The employee stays: the account works again as before.",
+    "cancelNote": "Reason for cancelling",
+    "cancelReasonRequired": "Write the reason for cancelling.",
+    "handoverTitle": "Temporary handover for {{name}}",
+    "handoverHint": "The account stays until the end of the day you choose ({{count}} days at most) and does only what you name here.",
+    "handoverSave": "Save the handover",
+    "untilDay": "Stays until the end of",
+    "untilRequired": "Choose the last day of the handover.",
+    "keeps": "What they may still do",
+    "noOptions": "Their position has no special permissions to keep.",
+    "reassignTitle": "Hand over {{name}}’s tasks",
+    "reassignHint": "{{count}} open tasks go to the person you choose",
+    "reassignHint_one": "1 open task goes to the person you choose",
+    "reassignTo": "To",
+    "chooseSomeone": "Choose who gets the tasks.",
+    "errors": {
+      "own_departure": "Someone else decides on your own departure.",
+      "already_closed": "This file is closed.",
+      "changed": "The file just changed. Reload and try again.",
+      "last_admin": "At least one admin account must stay active.",
+      "not_settled": "Everything must be given back and handed over first.",
+      "invalid": "Some details are missing or invalid.",
+      "forbidden": "You are not allowed to do this.",
+      "departure_open": "This employee already has a departure file open."
+    },
+    "leaving": "Leaving",
+    "file": "Departure file",
+    "start": "Start departure",
+    "startTitle": "{{name}} is leaving",
+    "startHint": "A departure file is opened: the management decides on the account (stop or temporary handover), and the file closes once everything is given back and handed over.",
+    "reason": "Reason (optional)",
+    "handoverBanner": "Your account is in handover: it works with limited permissions until {{date}}, then stops by itself."
+  },
+  "assets": {
+    "title": "Company property",
+    "held": "{{count}} items still with them",
+    "held_one": "1 item still with them",
+    "noneHeld": "Nothing with them now",
+    "add": "Add an item",
+    "none": "Nothing on record.",
+    "name": "Name",
+    "kind": "Kind",
+    "givenOn": "Handed over on",
+    "state": "State",
+    "withThem": "With them",
+    "returnedOn": "Returned {{date}}",
+    "editNamed": "Edit {{name}}",
+    "returnNamed": "Return {{name}}",
+    "return": "Return",
+    "kinds": {
+      "Device": "Device",
+      "Account": "Outside account",
+      "Key": "Key",
+      "Other": "Other"
+    },
+    "nameRequired": "Write the item’s name.",
+    "addTitle": "Add an item",
+    "editTitle": "Edit the item",
+    "formHint": "A device, an account outside this system (company e-mail, a university portal…) or a key. Never write passwords here.",
+    "identifier": "Serial number / user name / key number",
+    "note": "Note",
+    "returnTitle": "Return {{name}}",
+    "returnHint": "If it was not simply handed back (lost, account closed…), write how it was settled.",
+    "returnDay": "Returned on",
+    "returnNote": "Note",
+    "errors": {
+      "already_returned": "It was already given back.",
+      "changed": "Someone just changed it. Reload and try again.",
+      "invalid": "Some details are missing or invalid.",
+      "forbidden": "You are not allowed to do this."
     }
   },
   "permissions": {

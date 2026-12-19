@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
@@ -7,6 +7,8 @@ import ContactButtons from '../../components/ContactButtons'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
+import AssetsCard from '../../departures/AssetsCard'
+import { useAssets, useOpenDeparture } from '../../departures/api'
 import { useEmployee, useEmployeeStatus, useRecordLeave, useReviewLeave } from '../../employees/api'
 import { LeaveTable } from '../../employees/LeaveBits'
 import LeaveFormDialog from '../../employees/LeaveFormDialog'
@@ -31,12 +33,17 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
   const [recording, setRecording] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [leftOn, setLeftOn] = useState(todayIso())
+  const [leaveReason, setLeaveReason] = useState('')
+  const [leaveError, setLeaveError] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const record = useRecordLeave(e.id)
   const status = useEmployeeStatus(e.id)
   const review = useReviewLeave()
+  const assets = useAssets(e.id)
+  const openDeparture = useOpenDeparture(e.id)
+  const navigate = useNavigate()
   const left = e.status === 'Left'
   const today = todayIso()
 
@@ -63,6 +70,10 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
               {left ? (
                 <span className="pill muted" style={{ fontSize: 13 }}>
                   {t('employees.status.Left')}
+                </span>
+              ) : e.openDepartureId ? (
+                <span className="pill warn" style={{ fontSize: 13 }}>
+                  {t('departures.leaving')}
                 </span>
               ) : e.awayToday ? (
                 <span className="pill warn" style={{ fontSize: 13 }}>
@@ -116,9 +127,23 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
             </button>
           ) : (
             <>
-              <button type="button" className="btn danger" onClick={() => setLeaving(true)}>
-                {t('employees.markLeft')}
-              </button>
+              {e.openDepartureId ? (
+                <Link className="btn" to={`/departures/${e.openDepartureId}`}>
+                  {t('departures.file')}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="btn danger"
+                  onClick={() => {
+                    setLeaveReason('')
+                    setLeaveError(null)
+                    setLeaving(true)
+                  }}
+                >
+                  {t('departures.start')}
+                </button>
+              )}
               <button type="button" className="btn primary" onClick={() => setRecording(true)}>
                 {t('employees.recordLeave')}
               </button>
@@ -193,6 +218,8 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
         />
       </section>
 
+      {assets.data && <AssetsCard employeeId={e.id} assets={assets.data} canAdd={!left} />}
+
       {e.notes && (
         <section className="card">
           <h2>{t('agents.form.notes')}</h2>
@@ -215,22 +242,41 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
 
       <Dialog
         open={leaving}
-        title={t('employees.markLeftTitle', { name: e.fullName })}
-        subtitle={t('employees.markLeftBody')}
-        submitLabel={t('employees.markLeft')}
-        submitting={status.isPending}
+        title={t('departures.startTitle', { name: e.fullName })}
+        subtitle={t('departures.startHint')}
+        submitLabel={t('departures.start')}
+        submitting={openDeparture.isPending}
         danger
         onClose={() => setLeaving(false)}
         onSubmit={() =>
-          status.mutate(
-            { action: 'left', leftOn },
-            { onSuccess: () => setLeaving(false), onError: () => setError(t('employees.errors.leftOn')) },
+          openDeparture.mutate(
+            { lastDay: leftOn, reason: leaveReason.trim() || null },
+            {
+              onSuccess: (file) => navigate(`/departures/${file.id}`),
+              onError: (err) =>
+                setLeaveError(
+                  err instanceof ApiError && err.code === 'departure_open'
+                    ? t('departures.errors.departure_open')
+                    : err instanceof ApiError && err.status === 400
+                      ? t('employees.errors.leftOn')
+                      : t('common.saveError'),
+                ),
+            },
           )
         }
       >
+        {leaveError && (
+          <p className="notice" role="alert">
+            {leaveError}
+          </p>
+        )}
         <label className="field">
           <span>{t('employees.leftOnLabel')}</span>
           <input type="date" required min={e.hiredOn} value={leftOn} onChange={(ev) => setLeftOn(ev.target.value)} />
+        </label>
+        <label className="field">
+          <span>{t('departures.reason')}</span>
+          <textarea dir="auto" maxLength={1000} rows={2} value={leaveReason} onChange={(ev) => setLeaveReason(ev.target.value)} />
         </label>
       </Dialog>
 

@@ -37,6 +37,8 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
   const key = kind === 'Alert' ? `reports.alerts.kinds.${data.kind}`
     // A budget or an overrun the CEO decided reads differently approved or rejected (R08-02).
     : kind === 'BudgetDecided' || kind === 'OverrunDecided' ? `notifications.types.${kind}_${data.approved === 'true' ? 'approved' : 'rejected'}`
+      // The decision on a leaving employee's account, and the employee's own word about their handover (R09-04).
+      : kind === 'DepartureDecided' ? `notifications.types.DepartureDecided_${data.decision}${data.mine === 'true' ? '_mine' : ''}`
       : `notifications.types.${kind}`
   return t(key, {
     ...data,
@@ -51,6 +53,7 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
     fromPosition: data.from && kind === 'Alert' ? t(`positions.${data.from}`, { defaultValue: data.from }) : '',
     toPosition: data.to && kind === 'Alert' ? t(`positions.${data.to}`, { defaultValue: data.to }) : '',
     transferStatus: data.status ? t(`agents.owner.statuses.${data.status}`) : '',
+    until: data.until ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.until)) : '',
     outcome: kind === 'DelegationDecided' && data.outcome ? t(`delegations.outcome.${data.outcome}`) : (data.outcome ?? ''),
     count: data.count !== undefined ? Number(data.count) : data.days !== undefined ? Number(data.days) : undefined,
     days: data.days !== undefined ? Number(data.days) : undefined,
@@ -103,6 +106,9 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   DelegationRequested: { icon: 'alert', tone: 'warn' },
   DelegationDecided: { icon: 'check', tone: 'info' },
   DelegationRevoked: { icon: 'alert', tone: 'warn' },
+  DepartureOpened: { icon: 'alert', tone: 'warn' },
+  DepartureDecided: { icon: 'check', tone: 'info' },
+  DepartureTasksHandedOver: { icon: 'check', tone: 'info' },
 }
 
 export function iconFor(kind: string) {
