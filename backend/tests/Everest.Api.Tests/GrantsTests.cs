@@ -266,7 +266,7 @@ public class GrantsTests(ApiFactory factory)
         var receipt = await ReceiptAsync(ceo, 900);
         var sold = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{swapped.Grant.Id}/sell", new
         {
-            kind = "Paid", buyer = "Student", buyerId = application.Application.Student.Id, price = 900, directCosts = 0, movementId = receipt,
+            kind = "Paid", buyer = "Student", price = 900, directCosts = 0, movementId = receipt,
             application = application.Application.Code,
         }));
         Assert.Equal((200m, application.Application.Code), (sold.Grant.Sale!.Result, sold.Grant.Sale.ApplicationCode));

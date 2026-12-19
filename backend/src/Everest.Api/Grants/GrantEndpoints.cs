@@ -330,26 +330,32 @@ internal static class GrantEndpoints
             return (IResult)(dateProblem);
         }
 
-        string? name = request.BuyerName;
-        if (request.Buyer != GrantBuyer.Other)
-        {
-            var kind = request.Buyer == GrantBuyer.Agent ? PartyKind.Agent : PartyKind.Student;
-            name = request.BuyerId is { } buyerId ? await ObligationEndpoints.PartyNameAsync(db, kind, buyerId) : null;
-            if (name is null)
-            {
-                return (IResult)(Problems.Validation("buyerId", "Choose the buyer."));
-            }
-        }
-
+        var buyerId = request.BuyerId;
         Guid? applicationId = null;
         if (!string.IsNullOrWhiteSpace(request.Application))
         {
             var code = request.Application.Trim().ToUpperInvariant();
-            applicationId = await db.Applications.Where(a => a.Code == code && a.UniversityId == grant.UniversityId)
-                .Select(a => (Guid?)a.Id).SingleOrDefaultAsync();
-            if (applicationId is null)
+            var application = await db.Applications.Where(a => a.Code == code && a.UniversityId == grant.UniversityId)
+                .Select(a => new { a.Id, a.StudentId }).SingleOrDefaultAsync();
+            if (application is null)
             {
                 return (IResult)(Problems.Validation("application", "No application with that code at the grant's university."));
+            }
+
+            applicationId = application.Id;
+            // A student buyer is the application's student.
+            buyerId = request.Buyer == GrantBuyer.Student ? application.StudentId : buyerId;
+        }
+
+
+        string? name = request.BuyerName;
+        if (request.Buyer != GrantBuyer.Other)
+        {
+            var kind = request.Buyer == GrantBuyer.Agent ? PartyKind.Agent : PartyKind.Student;
+            name = buyerId is { } id ? await ObligationEndpoints.PartyNameAsync(db, kind, id) : null;
+            if (name is null)
+            {
+                return (IResult)(Problems.Validation("buyerId", "Choose the buyer."));
             }
         }
 
@@ -369,7 +375,7 @@ internal static class GrantEndpoints
         GrantSale sale;
         try
         {
-            sale = grant.Sell(request.Kind, request.Buyer, request.Buyer == GrantBuyer.Other ? null : request.BuyerId, name, request.Price, day,
+            sale = grant.Sell(request.Kind, request.Buyer, request.Buyer == GrantBuyer.Other ? null : buyerId, name, request.Price, day,
                 me, clock.Now, request.DocumentRef, request.DirectCosts, applicationId, request.Note);
         }
         catch (GrantLossApprovalRequired ex)

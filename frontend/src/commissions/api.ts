@@ -59,7 +59,16 @@ export const useInvoice = (id: string) =>
   useChange(id, (body: { number: string; invoicedOn: string }) => api.post<CommissionDetail>(`/commissions/${id}/invoice`, body))
 
 export const useCollect = (id: string) =>
-  useChange(id, (body: { kind: CollectionType; amount: number; receivedOn: string; note: string | null }) =>
+  useChange(
+    id,
+    (body: {
+      kind: CollectionType
+      amount: number
+      receivedOn: string
+      note: string | null
+      grantNominalValue?: number | null
+      grantValidUntil?: string | null
+    }) =>
     api.post<CommissionDetail>(`/commissions/${id}/collections`, body),
   )
 
