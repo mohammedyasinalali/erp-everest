@@ -12,10 +12,12 @@ import { api, ApiError } from '../lib/api'
 import { formatDate, todayIso } from '../lib/format'
 import { useSaveUniversity, useUniversities } from '../students/api'
 import type { University } from '../students/types'
+import BackupsCard from './BackupsCard'
 
 /** Company settings: the work calendar (weekly days off and public holidays) and universities; and the user's own sign-in. */
 export default function SettingsPage() {
   const { t } = useTranslation()
+  const { state } = useAuth()
   const calendar = useCalendar()
 
   return (
@@ -41,6 +43,7 @@ export default function SettingsPage() {
         )}
       </QueryState>
       <UniversitiesCard />
+      {state.user?.role === 'Admin' && <BackupsCard />}
     </>
   )
 }

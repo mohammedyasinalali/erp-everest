@@ -66,4 +66,15 @@ latest=$(docker compose run --rm -T --entrypoint sh backup -c 'ls -t /backups/db
 docker compose run --rm -T --entrypoint pg_restore backup --list "$latest" > /dev/null || fail "backup is not restorable"
 ok "backup made and readable ($latest)"
 
+# The restore test (R10-04): the backup is restored into a separate database and checked there, the live data stays,
+# and the app shows when both last succeeded.
+docker compose run --rm -T backup verify > /dev/null || fail "restore test failed"
+status=$(curl_ -b "$JAR" "$BASE/api/system/backups")
+echo "$status" | grep -q '"backupLate":false' || fail "the app does not show a good backup ($status)"
+echo "$status" | grep -q '"restoreTestLate":false' || fail "the app does not show a good restore test ($status)"
+curl_ -b "$JAR" "$BASE/api/universities" | grep -q 'Smoke University' || fail "live data changed after the restore test"
+left=$(docker compose exec -T db psql -U everest -Atc "SELECT count(*) FROM pg_database WHERE datname = 'everest_restore_test'")
+[ "$left" = "0" ] || fail "the restore test left its database behind"
+ok "restore test passed in a separate database; live data untouched"
+
 echo "All checks passed."

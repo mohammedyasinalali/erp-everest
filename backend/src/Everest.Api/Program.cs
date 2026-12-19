@@ -19,6 +19,7 @@ using Everest.Api.Dashboard;
 using Everest.Api.Documents;
 using Everest.Api.Employees;
 using Everest.Api.Files;
+using Everest.Api.Operations;
 using Everest.Api.Notifications;
 using Everest.Api.Portal;
 using Everest.Api.Programs;
@@ -152,6 +153,7 @@ api.MapFundingEndpoints();
 api.MapDisputeEndpoints();
 api.MapDelegationEndpoints();
 api.MapDepartureEndpoints();
+api.MapBackupEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

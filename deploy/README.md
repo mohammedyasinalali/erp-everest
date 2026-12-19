@@ -7,7 +7,7 @@ Everything runs with Docker Compose on one Linux server (e.g. a Hostinger VPS):
 | `web` | Caddy: serves the React app, forwards `/api` to the API, gets and renews HTTPS certificates (Let's Encrypt) automatically | Yes, ports 80 and 443 |
 | `api` | ASP.NET Core API (runs as a non-root user) | No |
 | `db` | PostgreSQL 17 | No |
-| `backup` | Daily database + uploaded-files backup to `deploy/backups/`, keeps 14 days | No |
+| `backup` | Daily database + uploaded-files backup to `deploy/backups/`, keeps 14 days; restore-tests each one | No |
 
 Data lives in Docker volumes: `everest_db-data` (database), `everest_files` (uploaded receipts and documents), `everest_keys` (sign-in cookie keys), `everest_caddy-data` (certificates).
 
@@ -103,6 +103,25 @@ It pulls the code, **backs up first**, rebuilds, and restarts. Database migratio
 
 ```bash
 scp "root@YOUR_SERVER_IP:/opt/everest/deploy/backups/*-$(date +%Y%m%d)-*" ./everest-backups/
+```
+
+## Restore test
+
+A backup is only worth what a restore of it gives back. After each daily backup the same job restores it into a separate database (`everest_restore_test`), checks it there, and drops that database. The live database and files are never touched.
+
+It checks that:
+
+- the accounts and their positions (permissions) are there,
+- the treasury's locations, movements and closings load, and the balances can be worked out from them,
+- every uploaded file the data points to is in the files archive, and the newest document is read back whole.
+
+Both the backup and the restore test are recorded, and **Settings → Backups** in the app shows when each last succeeded, with a warning after 36 hours without one.
+
+Test a backup by hand, the newest one or a given one (for example yesterday's):
+
+```bash
+docker compose run --rm backup verify
+docker compose run --rm backup verify /backups/db-20261118-233000.dump
 ```
 
 ## Restoring
