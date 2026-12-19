@@ -156,7 +156,7 @@ internal static class TaskEndpoints
     private static async Task<Ok<List<NamedRef>>> AssigneesAsync(EverestDbContext db) =>
         TypedResults.Ok(await CompanyUsers(db).OrderBy(u => u.FullName).Select(u => new NamedRef(u.Id, u.FullName)).ToListAsync());
 
-    private static IQueryable<ApplicationUser> CompanyUsers(EverestDbContext db) =>
+    internal static IQueryable<ApplicationUser> CompanyUsers(EverestDbContext db) =>
         from u in db.Users
         join ur in db.UserRoles on u.Id equals ur.UserId
         join r in db.Roles on ur.RoleId equals r.Id

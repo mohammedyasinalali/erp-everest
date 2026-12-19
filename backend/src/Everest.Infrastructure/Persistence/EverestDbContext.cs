@@ -112,6 +112,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Grants.GrantSale> GrantSales => Set<Everest.Domain.Grants.GrantSale>();
 
+    public DbSet<StudentService> StudentServices => Set<StudentService>();
+
+    public DbSet<DocumentCustody> DocumentCustody => Set<DocumentCustody>();
+
     public DbSet<Everest.Domain.Payroll.PayContract> PayContracts => Set<Everest.Domain.Payroll.PayContract>();
 
     public DbSet<Everest.Domain.Payroll.PayItem> PayItems => Set<Everest.Domain.Payroll.PayItem>();

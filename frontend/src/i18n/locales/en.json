@@ -40,7 +40,8 @@
     "myCustody": "My custody",
     "payroll": "Payroll",
     "myPayslips": "My payslips",
-    "grants": "Grants"
+    "grants": "Grants",
+    "services": "Services follow-up"
   },
   "common": {
     "soon": "Soon",
@@ -1937,7 +1938,7 @@
     "receivablesNote": "Confirmed, owed by partners. Expected, not yet confirmed: {{expected}}",
     "noApprovals": "Nothing is waiting for approval.",
     "cashNote": "Of which cash {{cash}}",
-    "profitNote": "Partner commission after losses, less the agent's share and cashback.",
+    "profitNote": "Partner commission after losses, less the agent's share, cashback and the net cost of student services.",
     "sections": {
       "now": "Liquidity, commitments and approvals",
       "period": "{{from}} to {{to}}"
@@ -2803,6 +2804,92 @@
       "age": "Age",
       "count": "Grants",
       "bucket": "{{range}} days"
+    }
+  },
+  "services": {
+    "title": "Services and documents held",
+    "add": "Service",
+    "edit": "Edit service",
+    "addDocument": "Document held",
+    "none": "No services recorded for this student.",
+    "totals": "Cost: {{cost}} · Paid by the student: {{charged}} · Effect on profit: {{net}}",
+    "kind": "Service",
+    "kinds": {
+      "Visa": "Visa",
+      "Flight": "Flight",
+      "Translation": "Translation",
+      "Residence": "Residence",
+      "Confirmation": "Confirmation",
+      "StudyService": "Study service",
+      "Other": "Other"
+    },
+    "status": "Status",
+    "statuses": {
+      "Open": "Open",
+      "InProgress": "In progress",
+      "Done": "Done",
+      "Cancelled": "Cancelled"
+    },
+    "assignedTo": "Followed by",
+    "dueOn": "Due",
+    "late": "Late",
+    "cost": "Cost to us",
+    "price": "Price to the student",
+    "owed": "Still owed",
+    "free": "Free",
+    "currency": "Currency",
+    "enrollment": "Registration",
+    "noEnrollment": "No particular registration",
+    "description": "Details",
+    "note": "Note",
+    "freeHint": "A free service's cost comes off the student's profit and creates no debt on the student.",
+    "freeNote": "Free: no debt on the student; its cost comes off the student's profit.",
+    "chargedNote": "The price is recorded as the student's debt in the treasury.",
+    "priceFixed": "The student already owes this price. Cancel the service and enter it again to change it.",
+    "cancel": "Cancel service",
+    "cancelTitle": "Cancel the {{kind}} service",
+    "cancelOwed": "The student's debt for it is cancelled too, as long as nothing was paid.",
+    "reason": "Reason",
+    "documents": "Documents held",
+    "noDocuments": "No original documents held for this student.",
+    "documentHint": "An original document received from the student that has to go back to them.",
+    "item": "Document",
+    "receivedOn": "Received",
+    "heldBy": "Held by",
+    "returnDue": "Due back",
+    "returnedOn": "Given back",
+    "overdue": "Overdue",
+    "held": "Held",
+    "giveBack": "Given back",
+    "giveBackTitle": "Give {{item}} back to the student",
+    "errors": {
+      "amount": "Enter a valid amount (zero or more, up to two decimals).",
+      "paid": "The student already paid towards this service. Refund it in the treasury first.",
+      "stale": "This changed meanwhile. Reload and try again.",
+      "forbidden": "You can't change student services.",
+      "priceFixed": "The price and currency can't change once the student owes them.",
+      "invalid": "Check the details.",
+      "fields": {
+        "enrollmentId": "That registration isn't this student's.",
+        "assignedToId": "Choose an active employee.",
+        "heldById": "Choose an active employee.",
+        "receivedOn": "It can't be received in the future.",
+        "returnDue": "It must be due back after it was received.",
+        "on": "It's given back once, between the day it was received and today.",
+        "reason": "Enter the reason for cancelling."
+      }
+    },
+    "worklist": {
+      "title": "Student services follow-up",
+      "subtitle": "Open services, soonest due first, and original documents not yet given back.",
+      "mine": "Only mine",
+      "open_one": "1 open service",
+      "open_other": "{{count}} open services",
+      "noneOpen": "No open services.",
+      "held_one": "1 document held",
+      "held_other": "{{count}} documents held",
+      "noneHeld": "No documents held.",
+      "student": "Student"
     }
   }
 }

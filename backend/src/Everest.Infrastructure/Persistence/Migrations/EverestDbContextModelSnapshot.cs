@@ -3208,6 +3208,74 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Students.DocumentCustody", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("HeldById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("held_by_id");
+
+                    b.Property<string>("Item")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("item");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("ReceivedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("received_on");
+
+                    b.Property<DateOnly?>("ReturnDue")
+                        .HasColumnType("date")
+                        .HasColumnName("return_due");
+
+                    b.Property<DateOnly?>("ReturnedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("returned_on");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_custody");
+
+                    b.HasIndex("HeldById")
+                        .HasDatabaseName("ix_document_custody_held_by_id");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_document_custody_student_id");
+
+                    b.ToTable("document_custody", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_custody_return_due", "return_due IS NULL OR return_due >= received_on");
+
+                            t.HasCheckConstraint("ck_document_custody_returned_on", "returned_on IS NULL OR returned_on >= received_on");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Students.Enrollment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3577,6 +3645,119 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_student_files_uploaded_by_id");
 
                     b.ToTable("student_files", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Students.StudentService", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignedToId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_to_id");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("DoneOn")
+                        .HasColumnType("date")
+                        .HasColumnName("done_on");
+
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<Guid?>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("ObligationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("obligation_id");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_student_services");
+
+                    b.HasIndex("AssignedToId")
+                        .HasDatabaseName("ix_student_services_assigned_to_id");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_student_services_created_by_id");
+
+                    b.HasIndex("EnrollmentId")
+                        .HasDatabaseName("ix_student_services_enrollment_id");
+
+                    b.HasIndex("ObligationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_student_services_obligation_id");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_student_services_student_id");
+
+                    b.ToTable("student_services", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_student_services_cost", "cost >= 0");
+
+                            t.HasCheckConstraint("ck_student_services_price", "price >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Everest.Domain.Tasks.WorkTask", b =>
@@ -6155,6 +6336,22 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("Enrollment");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Students.DocumentCustody", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("HeldById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_document_custody_users_held_by_id");
+
+                    b.HasOne("Everest.Domain.Students.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_custody_students_student_id");
+                });
+
             modelBuilder.Entity("Everest.Domain.Students.Enrollment", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -6269,6 +6466,41 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("File");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Students.StudentService", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_student_services_users_assigned_to_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_services_users_created_by_id");
+
+                    b.HasOne("Everest.Domain.Students.Enrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_student_services_enrollments_enrollment_id");
+
+                    b.HasOne("Everest.Domain.Treasury.Obligation", null)
+                        .WithMany()
+                        .HasForeignKey("ObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_student_services_obligations_obligation_id");
+
+                    b.HasOne("Everest.Domain.Students.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_services_students_student_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Tasks.WorkTask", b =>

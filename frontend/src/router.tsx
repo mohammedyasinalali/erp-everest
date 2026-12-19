@@ -41,6 +41,7 @@ export const routes: RouteObject[] = [
           { path: 'grants', lazy: page(() => import('./pages/grants/GrantsPage')) },
           { path: 'grants/results', lazy: page(() => import('./pages/grants/GrantResultsPage')) },
           { path: 'grants/:id', lazy: page(() => import('./pages/grants/GrantPage')) },
+          { path: 'services', lazy: page(() => import('./pages/services/ServicesPage')) },
           { path: 'sales', lazy: page(() => import('./pages/sales/LeadsPage')) },
           { path: 'sales/:id', lazy: page(() => import('./pages/sales/LeadPage')) },
           { path: 'management', lazy: page(() => import('./pages/reports/ManagementPage')) },
