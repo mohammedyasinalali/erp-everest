@@ -23,6 +23,7 @@ import NotFoundPage from '../NotFoundPage'
 import EnrollmentFormDialog from './EnrollmentFormDialog'
 import { CommissionDialog, InstallmentDialog, RecordPaymentDialog } from './InstallmentDialogs'
 import StudentFormDialog from './StudentFormDialog'
+import StudentServicesCard from './StudentServicesCard'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 
 export default function StudentProfilePage() {
@@ -164,6 +165,8 @@ function Profile({ student: s }: { student: StudentProfile }) {
       </section>
 
       <StudentFilesCard files={s.files} base={`/students/${s.id}`} />
+
+      <StudentServicesCard studentId={s.id} enrollments={s.enrollments} />
 
       <NewApplicationDialog
         open={applying}

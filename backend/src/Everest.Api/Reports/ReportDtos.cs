@@ -25,9 +25,10 @@ public record CollectionLine(Currency Currency, decimal Cash, decimal Restricted
 
 /// <summary>
 /// Commercial profit on the period's registrations, per currency: Everest's commission after approved losses,
-/// minus the agents' shares and the approved cashback. <see cref="Confirmed"/> is the part already confirmed.
+/// minus the agents' shares, the approved cashback and what the students' services cost beyond what they paid for them
+/// (<see cref="Services"/>, R02-03). <see cref="Confirmed"/> is the part already confirmed.
 /// </summary>
-public record ProfitLine(Currency Currency, decimal Partner, decimal Confirmed, decimal AgentShares, decimal Cashback, decimal Profit);
+public record ProfitLine(Currency Currency, decimal Partner, decimal Confirmed, decimal AgentShares, decimal Cashback, decimal Services, decimal Profit);
 
 /// <param name="Applicants">Distinct students behind the applications.</param>
 /// <param name="RegisteredPeople">Distinct students behind the registrations.</param>

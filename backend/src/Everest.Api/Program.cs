@@ -4,6 +4,7 @@ using Everest.Api.Sales;
 using Everest.Api.Reports;
 using Everest.Api.Payroll;
 using Everest.Api.Grants;
+using Everest.Api.StudentServices;
 using Everest.Api.Treasury;
 using Everest.Api.Imports;
 using Everest.Api.Applications;
@@ -128,6 +129,7 @@ api.MapTreasuryEndpoints();
 api.MapObligationEndpoints();
 api.MapBudgetEndpoints();
 api.MapGrantEndpoints();
+api.MapStudentServiceEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

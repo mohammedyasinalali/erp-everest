@@ -36,7 +36,8 @@
     "myCustody": "Zimmetim",
     "payroll": "Bordro",
     "myPayslips": "Bordrolarım",
-    "grants": "Burslar"
+    "grants": "Burslar",
+    "services": "Hizmet takibi"
   },
   "common": {
     "soon": "Yakında",
@@ -1893,7 +1894,7 @@
     "receivablesNote": "Kurumlardan onaylı alacak. Henüz onaylanmamış beklenen: {{expected}}",
     "noApprovals": "Onay bekleyen bir şey yok.",
     "cashNote": "Nakit {{cash}}",
-    "profitNote": "Kayıplar sonrası kurum komisyonu, eksi acente payı ve nakit iade.",
+    "profitNote": "Kayıplar sonrası kurum komisyonu, eksi acente payı, nakit iade ve öğrenci hizmetlerinin net maliyeti.",
     "sections": {
       "now": "Likidite, yükümlülükler ve onaylar",
       "period": "{{from}} – {{to}}"
@@ -2759,6 +2760,92 @@
       "age": "Yaş",
       "count": "Burs",
       "bucket": "{{range}} gün"
+    }
+  },
+  "services": {
+    "title": "Hizmetler ve emanetteki belgeler",
+    "add": "Hizmet",
+    "edit": "Hizmeti düzenle",
+    "addDocument": "Emanet belge",
+    "none": "Bu öğrenci için kayıtlı hizmet yok.",
+    "totals": "Maliyet: {{cost}} · Öğrencinin ödediği: {{charged}} · Kâra etkisi: {{net}}",
+    "kind": "Hizmet",
+    "kinds": {
+      "Visa": "Vize",
+      "Flight": "Uçuş",
+      "Translation": "Tercüme",
+      "Residence": "İkamet",
+      "Confirmation": "Kayıt onayı",
+      "StudyService": "Öğrenim hizmeti",
+      "Other": "Diğer"
+    },
+    "status": "Durum",
+    "statuses": {
+      "Open": "Açık",
+      "InProgress": "Devam ediyor",
+      "Done": "Tamamlandı",
+      "Cancelled": "İptal"
+    },
+    "assignedTo": "Takip eden",
+    "dueOn": "Bitiş tarihi",
+    "late": "Gecikti",
+    "cost": "Bize maliyeti",
+    "price": "Öğrenciye fiyatı",
+    "owed": "Kalan borç",
+    "free": "Ücretsiz",
+    "currency": "Para birimi",
+    "enrollment": "Kayıt",
+    "noEnrollment": "Belirli bir kayıt yok",
+    "description": "Ayrıntılar",
+    "note": "Not",
+    "freeHint": "Ücretsiz hizmetin maliyeti öğrencinin kârından düşer ve öğrenciye borç yazılmaz.",
+    "freeNote": "Ücretsiz: öğrenciye borç yok; maliyeti öğrencinin kârından düşer.",
+    "chargedNote": "Fiyat hazinede öğrencinin borcu olarak kaydedilir.",
+    "priceFixed": "Öğrenci bu fiyatı zaten borçlu. Değiştirmek için hizmeti iptal edip yeniden girin.",
+    "cancel": "Hizmeti iptal et",
+    "cancelTitle": "{{kind}} hizmetini iptal et",
+    "cancelOwed": "Hiç ödeme yapılmadıysa öğrencinin bu hizmet borcu da iptal edilir.",
+    "reason": "Gerekçe",
+    "documents": "Emanetteki belgeler",
+    "noDocuments": "Bu öğrenciye ait emanette asıl belge yok.",
+    "documentHint": "Öğrenciden alınan ve geri verilmesi gereken asıl belge.",
+    "item": "Belge",
+    "receivedOn": "Alındı",
+    "heldBy": "Kimde",
+    "returnDue": "İade tarihi",
+    "returnedOn": "İade edildi",
+    "overdue": "İade gecikti",
+    "held": "Emanette",
+    "giveBack": "İade edildi",
+    "giveBackTitle": "{{item}} öğrenciye iade",
+    "errors": {
+      "amount": "Geçerli bir tutar girin (sıfır veya fazlası, en çok iki ondalık).",
+      "paid": "Öğrenci bu hizmet için ödeme yaptı. Önce hazinede iade edin.",
+      "stale": "Bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
+      "forbidden": "Öğrenci hizmetlerini değiştiremezsiniz.",
+      "priceFixed": "Öğrenci borçlandıktan sonra fiyat ve para birimi değişmez.",
+      "invalid": "Bilgileri kontrol edin.",
+      "fields": {
+        "enrollmentId": "Bu kayıt bu öğrenciye ait değil.",
+        "assignedToId": "Aktif bir çalışan seçin.",
+        "heldById": "Aktif bir çalışan seçin.",
+        "receivedOn": "Gelecekte alınmış olamaz.",
+        "returnDue": "İade tarihi alındığı günden sonra olmalı.",
+        "on": "Bir kez, alındığı gün ile bugün arasında iade edilir.",
+        "reason": "İptal gerekçesini yazın."
+      }
+    },
+    "worklist": {
+      "title": "Öğrenci hizmetleri takibi",
+      "subtitle": "En yakın tarihli açık hizmetler ve henüz iade edilmemiş asıl belgeler.",
+      "mine": "Yalnızca bana atananlar",
+      "open_one": "1 açık hizmet",
+      "open_other": "{{count}} açık hizmet",
+      "noneOpen": "Açık hizmet yok.",
+      "held_one": "Emanette 1 belge",
+      "held_other": "Emanette {{count}} belge",
+      "noneHeld": "Emanette belge yok.",
+      "student": "Öğrenci"
     }
   }
 }

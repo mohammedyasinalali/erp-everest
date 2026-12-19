@@ -87,6 +87,8 @@ export interface ProfitLine {
   confirmed: number
   agentShares: number
   cashback: number
+  /** What students' services cost beyond what they paid for them. */
+  services: number
   profit: number
 }
 

@@ -72,7 +72,8 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             .GroupBy(p => p.Currency)
             .OrderBy(g => g.Key)
             .Select(g => new ProfitLine(
-                g.Key, g.Sum(p => p.Partner), g.Sum(p => p.Confirmed), g.Sum(p => p.Agent), g.Sum(p => p.Cashback), g.Sum(p => p.Profit)))
+                g.Key, g.Sum(p => p.Partner), g.Sum(p => p.Confirmed), g.Sum(p => p.Agent), g.Sum(p => p.Cashback), g.Sum(p => p.Services),
+                g.Sum(p => p.Profit)))
             .ToList();
 
         TargetView? target = null;
@@ -366,12 +367,18 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             .Select(c => new CommissionRow(c.AgentId, c.Agent.FullName, c.Enrollment.Student.FullName, c.Status, c.Amount.Currency, c.Amount.Amount))
             .ToListAsync();
 
-    private record ProfitRow(Guid StudentId, string Student, string University, DateOnly On, Currency Currency, decimal Partner, decimal Confirmed, decimal Agent, decimal Cashback)
+    private record ProfitRow(
+        Guid StudentId, string Student, string University, DateOnly On, Currency Currency, decimal Partner, decimal Confirmed, decimal Agent,
+        decimal Cashback, decimal Services)
     {
-        public decimal Profit => Partner - Agent - Cashback;
+        public decimal Profit => Partner - Agent - Cashback - Services;
     }
 
-    /// <summary>One row per registration and currency: what Everest earns on it, less the agent and the cashback.</summary>
+    /// <summary>
+    /// One row per registration and currency: what Everest earns on it, less the agent, the cashback and what the
+    /// student's services cost beyond what the student paid for them (R02-03). A service tied to no registration counts
+    /// against the student's first registration in the period.
+    /// </summary>
     private async Task<List<ProfitRow>> ProfitRowsAsync(Range r)
     {
         var enrollments = await RegistrationsIn(r)
@@ -401,9 +408,21 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 select new { EnrollmentId = a.EnrollmentId!.Value, o.Currency, o.Cashback })
             .ToListAsync();
 
+        var studentIds = enrollments.Select(e => e.StudentId).Distinct().ToList();
+        var firstOf = enrollments.GroupBy(e => e.StudentId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(e => e.EnrolledOn).ThenBy(e => e.Id).First().Id);
+        var services = (await db.StudentServices.AsNoTracking()
+                .Where(x => x.Status != ServiceStatus.Cancelled && x.Cost != x.Price
+                            && (x.EnrollmentId != null ? ids.Contains(x.EnrollmentId.Value) : studentIds.Contains(x.StudentId)))
+                .Select(x => new { x.EnrollmentId, x.StudentId, x.Currency, Net = x.Cost - x.Price })
+                .ToListAsync())
+            .Select(x => new { EnrollmentId = x.EnrollmentId ?? firstOf[x.StudentId], x.Currency, x.Net })
+            .ToList();
+
         var keys = partner.Select(p => (p.EnrollmentId, p.Currency))
             .Concat(agent.Select(a => (a.EnrollmentId, a.Currency)))
             .Concat(cashback.Select(c => (c.EnrollmentId, c.Currency)))
+            .Concat(services.Select(x => (x.EnrollmentId, x.Currency)))
             .Distinct();
         var byId = enrollments.ToDictionary(e => e.Id);
         return keys
@@ -414,7 +433,8 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                     partner.Where(p => p.EnrollmentId == k.EnrollmentId && p.Currency == k.Currency).Sum(p => p.Net),
                     partner.Where(p => p.EnrollmentId == k.EnrollmentId && p.Currency == k.Currency && p.Confirmed).Sum(p => p.Net),
                     agent.Where(a => a.EnrollmentId == k.EnrollmentId && a.Currency == k.Currency).Sum(a => a.Amount),
-                    cashback.Where(c => c.EnrollmentId == k.EnrollmentId && c.Currency == k.Currency).Sum(c => c.Cashback));
+                    cashback.Where(c => c.EnrollmentId == k.EnrollmentId && c.Currency == k.Currency).Sum(c => c.Cashback),
+                    services.Where(x => x.EnrollmentId == k.EnrollmentId && x.Currency == k.Currency).Sum(x => x.Net));
             })
             .OrderBy(p => p.On).ThenBy(p => p.Student)
             .ToList();

@@ -32,7 +32,7 @@ const summary: ManagementSummary = {
   ],
   receivables: { confirmed: [{ amount: 9000, currency: 'USD' }], expected: [] },
   collections: [{ currency: 'USD', cash: 800, restrictedBalance: 0, scholarships: 300, total: 1100 }],
-  profit: [{ currency: 'USD', partner: 5000, confirmed: 3000, agentShares: 1500, cashback: 200, profit: 3300 }],
+  profit: [{ currency: 'USD', partner: 5000, confirmed: 3000, agentShares: 1500, cashback: 200, services: 0, profit: 3300 }],
   counts: { applications: 40, applicants: 35, registrations: 24, registeredPeople: 22 },
   target: {
     target: 4000,

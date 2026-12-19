@@ -273,6 +273,11 @@ internal static class StudentEndpoints
             return Problems.Conflict("has_enrollments", "Remove the student's enrollments first.");
         }
 
+        if (await db.StudentServices.AnyAsync(x => x.StudentId == id) || await db.DocumentCustody.AnyAsync(d => d.StudentId == id))
+        {
+            return Problems.Conflict("has_services", "A student with services or documents on record is kept.");
+        }
+
         db.Students.Remove(student);
         await db.SaveChangesAsync();
         return TypedResults.NoContent();

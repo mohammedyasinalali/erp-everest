@@ -192,6 +192,12 @@ public static class Permissions
     /// <summary>Set a grant's capital (R06-02: the CEO alone).</summary>
     public const string ValueGrants = "grants.value";
 
+    /// <summary>
+    /// Enter and follow a student's services (visa, flight, translation, residence, confirmation, help during the studies)
+    /// and the original documents held for them (R02-03: follow-up, hospitality, admissions, the deputy and the CEO).
+    /// </summary>
+    public const string ManageServices = "services.manage";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -203,6 +209,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
+            ManageServices,
         ],
         [Positions.Deputy] =
         [
@@ -212,10 +219,13 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
+            ManageServices,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
-        [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner],
+        [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner, ManageServices],
+        [Positions.FollowUpOfficer] = [ManageServices],
+        [Positions.Hospitality] = [ManageServices],
         [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
         [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants],
         [Positions.SalesConsultant] = [ManageLeads],
