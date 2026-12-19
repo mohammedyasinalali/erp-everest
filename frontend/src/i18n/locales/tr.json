@@ -839,7 +839,8 @@
       "SourceDisputeResolved": "{{code}} ({{student}}) kaynak anlaşmazlığı {{winner}} lehine sonuçlandı",
       "DelegationRequested": "{{manager}}, {{employee}} için yetki devri istiyor ({{code}})",
       "DelegationDecided": "{{manager}} → {{employee}} yetki devri {{code}}: {{outcome}}",
-      "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı"
+      "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı",
+      "DepartureOpened": "{{employee}} {{date}} tarihinde ayrılıyor: hesabı yönetimin kararını bekliyor"
     }
   },
   "settings": {
@@ -3046,5 +3047,118 @@
     "services.manage": "Öğrenci hizmetlerini yönetme",
     "funding.manage": "Taksit finansmanını yönetme",
     "delegations.approve": "Yetki devirlerini onaylama"
+  },
+  "departure": {
+    "title": "İşten ayrılma",
+    "open": "Ayrılma sürecini başlat",
+    "none": "Bu çalışan için ayrılma süreci yok.",
+    "status": {
+      "Open": "Sürüyor",
+      "Completed": "Tamamlandı",
+      "Cancelled": "İptal edildi"
+    },
+    "lastDay": "Son gün: {{date}}",
+    "lastDayLabel": "Son çalışma günü",
+    "reason": "Gerekçe",
+    "note": "Not",
+    "account": "Hesap:",
+    "decisions": {
+      "Pending": "Yönetim kararı bekleniyor",
+      "Stop": "Durduruldu",
+      "Handover": "{{date}} tarihine kadar dar kapsamlı devir",
+      "HandoverOver": "Devir süresi bitti ({{date}}), hesap artık çalışmıyor"
+    },
+    "decide": "Hesap için karar ver",
+    "changeDecision": "Kararı değiştir",
+    "reassign": "Açık görevleri devret",
+    "complete": "Ayrılmayı kapat",
+    "cancel": "Ayrılmayı iptal et",
+    "openTitle": "{{name}} ayrılıyor",
+    "openHint": "Süreç açılır ve yönetimden hesap için karar istenir: hemen durdurma veya geçici devir.",
+    "options": {
+      "Stop": "Hesabı hemen durdur",
+      "Handover": "Dar kapsamlı geçici devir"
+    },
+    "untilDay": "Devir şu günün sonunda biter",
+    "untilRequired": "Devrin ne zaman biteceğini belirtin.",
+    "scope": "İzinli kalanlar",
+    "scopeNone": "Pozisyonun özel yetkisi yok: yalnızca temel erişim kalır.",
+    "successor": "Görevler kime geçecek",
+    "successorRequired": "Görevleri kimin alacağını seçin.",
+    "choose": "Seçin…",
+    "settlement": "Tasfiye notu",
+    "cancelReason": "İptal gerekçesi",
+    "cancelReasonRequired": "İptal gerekçesini yazın.",
+    "steps": {
+      "decide": {
+        "title": "Hesap için karar ver",
+        "hint": "Hemen durdurun veya devre izin verin: hesap belirlenen güne kadar dar kapsamla çalışır, sonra kendiliğinden durur.",
+        "submit": "Kararı onayla"
+      },
+      "reassign": {
+        "title": "Açık görevleri devret",
+        "hint": "Tüm açık görevleri seçtiğiniz çalışana geçer.",
+        "submit": "Görevleri taşı"
+      },
+      "complete": {
+        "title": "Ayrılmayı kapat",
+        "hint": "Çalışan son gününde ayrılmış olarak işaretlenir, hesabı durur ve yetki devirleri sona erer. Kaydı kalır.",
+        "submit": "Ayrılmayı kapat"
+      },
+      "cancel": {
+        "title": "Ayrılmayı iptal et",
+        "hint": "Çalışan kalıyor. Kararla durdurulan hesap yeniden çalışır.",
+        "submit": "Ayrılmayı iptal et"
+      }
+    },
+    "checklist": {
+      "title": "Kapatmadan önce tasfiye",
+      "done": "Tamam",
+      "pending": "Eksik",
+      "assets_one": "Üzerinde {{count}} zimmet var",
+      "assets_other": "Üzerinde {{count}} zimmet var",
+      "tasks_one": "{{count}} açık görev",
+      "tasks_other": "{{count}} açık görev",
+      "cash_one": "Adına {{count}} kasa/zimmet var",
+      "cash_other": "Adına {{count}} kasa/zimmet var",
+      "delegations_one": "Verdiği veya aldığı {{count}} yetki devri kapanışta sona erer.",
+      "delegations_other": "Verdiği veya aldığı {{count}} yetki devri kapanışta sona erer."
+    },
+    "assets": {
+      "title": "Zimmet: cihazlar, hesaplar ve anahtarlar",
+      "add": "Zimmet ekle",
+      "addHint": "Cihaz, sistem dışı hesap veya anahtar. Asla parola yazmayın.",
+      "none": "Kayıtlı zimmet yok.",
+      "name": "Ad",
+      "kind": "Tür",
+      "identifier": "Numara veya tanımlayıcı",
+      "givenOn": "Teslim tarihi",
+      "state": "Durum",
+      "held": "Üzerinde",
+      "returnedOn": "{{date}} tarihinde iade",
+      "kinds": {
+        "Device": "Cihaz",
+        "Account": "Dış hesap",
+        "Key": "Anahtar",
+        "Other": "Diğer"
+      },
+      "nameRequired": "Zimmetin adını yazın.",
+      "takeBack": "Teslim al",
+      "returnNamed": "{{name}} teslim al",
+      "returnTitle": "{{name}} teslim al",
+      "returnHint": "Olduğu gibi dönmediyse (kayıp, hesap kapatıldı) nasıl çözüldüğünü yazın."
+    },
+    "errors": {
+      "already_left": "Bu çalışan zaten ayrılmış.",
+      "departure_open": "Ayrılma süreci zaten sürüyor.",
+      "departure_closed": "Bu ayrılma kapalı.",
+      "own_departure": "Kendi hesabınız için başkası karar verir.",
+      "last_admin": "En az bir etkin yönetici kalmalı.",
+      "no_account": "Bu çalışanın devir için tutulacak hesabı yok.",
+      "not_decided": "Önce yönetim hesap için karar verir.",
+      "not_settled": "Üzerinde hâlâ bir şey var: zimmet, açık görev veya kasa.",
+      "already_returned": "Bu zimmet zaten iade edildi.",
+      "invalid": "Tarihleri ve kapsamı kontrol edin (devir en fazla 30 gün)."
+    }
   }
 }

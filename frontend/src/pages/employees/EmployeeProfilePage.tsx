@@ -14,6 +14,7 @@ import type { EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, todayIso } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
+import DepartureCard from './DepartureCard'
 import EmployeeFormDialog from './EmployeeFormDialog'
 
 export default function EmployeeProfilePage() {
@@ -199,6 +200,8 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
           <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{e.notes}</p>
         </section>
       )}
+
+      <DepartureCard employee={e} />
 
       <EmployeeFormDialog open={editing} employee={e} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
 
