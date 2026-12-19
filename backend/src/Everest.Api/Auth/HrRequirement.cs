@@ -29,7 +29,8 @@ internal sealed class HrHandler(EverestDbContext db) : AuthorizationHandler<HrRe
             return true;
         }
 
-        if (!user.IsInRole(Roles.Staff) || user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier) is null)
+        // A leaving employee's handover never includes the HR screens (R09-04).
+        if (user.InHandover() || !user.IsInRole(Roles.Staff) || user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier) is null)
         {
             return false;
         }
