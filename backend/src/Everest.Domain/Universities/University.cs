@@ -14,7 +14,23 @@ public class University : Entity
     /// <summary>Logo shown on the fee PDFs; null for none.</summary>
     public Guid? LogoFileId { get; private set; }
 
+    /// <summary>
+    /// How many days the university protects the first source that sent a student's eligible papers (R03-03). Null
+    /// when it sets no limit.
+    /// </summary>
+    public int? ProtectionDays { get; private set; }
+
     public void SetLogo(StoredFile? file) => LogoFileId = file?.Id;
+
+    public void SetProtection(int? days)
+    {
+        if (days is < 1 or > 3650)
+        {
+            throw new DomainException("The protection lasts between 1 and 3650 days.");
+        }
+
+        ProtectionDays = days;
+    }
 
     private University()
     {

@@ -85,3 +85,41 @@ internal sealed class InstallmentFundingConfiguration : IEntityTypeConfiguration
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(f => f.CreatedById).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class SourceDisputeConfiguration : IEntityTypeConfiguration<Everest.Domain.Applications.SourceDispute>
+{
+    public void Configure(EntityTypeBuilder<Everest.Domain.Applications.SourceDispute> builder)
+    {
+        builder.ToTable("source_disputes");
+        builder.Ignore(d => d.IsOpen);
+        builder.Ignore(d => d.Incumbent);
+        builder.Ignore(d => d.Winner);
+        builder.Ignore(d => d.Authority);
+        builder.Property(d => d.Status).HasEnumAsString();
+        builder.Property(d => d.Note).HasMaxLength(Everest.Domain.Applications.SourceDispute.MaxTextLength);
+        builder.Property(d => d.Decision).HasMaxLength(Everest.Domain.Applications.SourceDispute.MaxTextLength);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        builder.HasMany(d => d.Claims).WithOne().HasForeignKey(c => c.DisputeId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(d => d.Claims).UsePropertyAccessMode(PropertyAccessMode.Field);
+        // At most one open dispute per application; a settled one stays on record.
+        builder.HasIndex(d => d.ApplicationId).IsUnique().HasFilter("status = 'Open'");
+        builder.HasOne<Everest.Domain.Applications.StudentApplication>().WithMany().HasForeignKey(d => d.ApplicationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.OpenedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.ResolvedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SourceClaimConfiguration : IEntityTypeConfiguration<Everest.Domain.Applications.SourceClaim>
+{
+    public void Configure(EntityTypeBuilder<Everest.Domain.Applications.SourceClaim> builder)
+    {
+        builder.ToTable("source_claims", t =>
+            t.HasCheckConstraint("ck_source_claims_claimant", "(agent_id IS NULL) <> (consultant_id IS NULL)"));
+        builder.Ignore(c => c.ClaimantId);
+        builder.Property(c => c.Kind).HasEnumAsString();
+        builder.Property(c => c.Evidence).HasMaxLength(Everest.Domain.Applications.SourceDispute.MaxTextLength);
+        builder.HasIndex(c => c.DisputeId);
+        builder.HasOne<Everest.Domain.Agents.Agent>().WithMany().HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.ConsultantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

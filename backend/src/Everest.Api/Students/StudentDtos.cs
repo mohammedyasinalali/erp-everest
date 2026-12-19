@@ -110,9 +110,11 @@ public record UpdateEnrollmentRequest(Guid UniversityId, [MaxLength(200)] string
 /// <summary>Null amount removes a commission that isn't paid yet.</summary>
 public record SetCommissionRequest(MoneyDto? Amount);
 
-public record UniversityRow(Guid Id, string Name, string Country, string? City, int Students, bool HasLogo = false);
+public record UniversityRow(Guid Id, string Name, string Country, string? City, int Students, bool HasLogo = false, int? ProtectionDays = null);
 
 public record SaveUniversityRequest(
     [Required, MaxLength(200)] string Name,
     [Required, MaxLength(100)] string Country,
-    [MaxLength(100)] string? City);
+    [MaxLength(100)] string? City,
+    /// <summary>Days the university protects the first source of a student's papers (R03-03); null for no limit.</summary>
+    int? ProtectionDays = null);

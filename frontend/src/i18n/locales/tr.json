@@ -37,7 +37,8 @@
     "payroll": "Bordro",
     "myPayslips": "Bordrolarım",
     "grants": "Burslar",
-    "services": "Hizmet takibi"
+    "services": "Hizmet takibi",
+    "disputes": "Kaynak anlaşmazlıkları"
   },
   "common": {
     "soon": "Yakında",
@@ -832,7 +833,9 @@
       "OverrunDecided_rejected": "{{month}} için {{centre}} üzerindeki {{money}} aşım reddedildi",
       "GrantLossRequested": "{{by}}, {{grant}} bursunu sermayesinde veya altında {{money}} fiyatla satmak istiyor ve onayınızı bekliyor",
       "GrantLossApproved": "{{by}}, {{grant}} bursunun {{money}} fiyatına kadar satışını onayladı",
-      "AdvanceLate": "{{student}} öğrencisinin avansı ({{money}}) vadesini geçti: {{date}}"
+      "AdvanceLate": "{{student}} öğrencisinin avansı ({{money}}) vadesini geçti: {{date}}",
+      "SourceDisputeOpened": "{{by}}, {{code}} başvurusunda ({{student}}) kaynak anlaşmazlığı açtı",
+      "SourceDisputeResolved": "{{code}} ({{student}}) kaynak anlaşmazlığı {{winner}} lehine sonuçlandı"
     }
   },
   "settings": {
@@ -877,7 +880,10 @@
       "place": "Konum",
       "students": "Öğrenci",
       "none": "Henüz üniversite yok.",
-      "duplicate": "Bu isimde bir üniversite zaten var."
+      "duplicate": "Bu isimde bir üniversite zaten var.",
+      "protection": "İlk kaynak koruması (gün)",
+      "protectionHint": "İlk evraktan bu kadar gün içinde başvuru onu gönderende kalır. Boş = sınırsız.",
+      "protectionInvalid": "Koruma 1 ile 3650 arasında tam gün sayısı olmalı."
     }
   },
   "students": {
@@ -2887,6 +2893,62 @@
       "due": "Avansın geri ödeme tarihini girin.",
       "cashback": "Onaylanandan fazla nakit iade. Kullanılabilir: {{available}}.",
       "paid": "Öğrenci avansın bir kısmını geri ödedi. Önce hazinede ters kayıt yapın."
+    }
+  },
+  "disputes": {
+    "title": "Kaynak anlaşmazlıkları",
+    "open": "Kaynağa itiraz",
+    "none": "Bu başvuruda kaynak anlaşmazlığı yok.",
+    "held": "Acentenin bu kayıttaki komisyonu anlaşmazlık çözülene kadar bekletiliyor.",
+    "claimant": "Kaynak",
+    "kind": "Tür",
+    "kinds": {
+      "Agent": "Acente",
+      "Consultant": "Satış danışmanı"
+    },
+    "submittedOn": "İlk evrak tarihi",
+    "incumbentSubmittedOn": "Kayıtlı kaynağın evrak tarihi",
+    "evidence": "Kanıt",
+    "note": "Not",
+    "onRecord": "kayıtlı",
+    "suggested": "Kurala göre",
+    "winner": "Kazanan",
+    "status": {
+      "Open": "Açık",
+      "Resolved": "Çözüldü"
+    },
+    "authority": {
+      "SalesManager": "Satış müdürü karar verir",
+      "Management": "Genel müdür yardımcısı veya CEO karar verir"
+    },
+    "protection_one": "Üniversite ilk kaynağı {{count}} gün korur.",
+    "protection_other": "Üniversite ilk kaynağı {{count}} gün korur.",
+    "noProtection": "Üniversitenin koruma süresi yok: ilk evrak önceliklidir.",
+    "decidedBy": "{{name}} {{date}} tarihinde karar verdi:",
+    "resolve": "Karar ver",
+    "resolveTitle": "Kaynak anlaşmazlığına karar ver",
+    "winnerLabel": "Başvuru kimin?",
+    "decision": "Karar gerekçesi",
+    "decisionRequired": "Karar gerekçesini yazın.",
+    "resolveHint": "Kayıtlı olmayan bir kaynak kazanırsa başvuru ona geçer ve kaybeden acentenin ödenmemiş komisyonu kaldırılır.",
+    "openTitle": "Başvurunun kaynağına itiraz",
+    "openSubmit": "İddiayı kaydet",
+    "openHint": "İddia kayıtlı olanın yanında saklanır ve acente komisyonu karar verilene kadar bekletilir.",
+    "choose": "Seçin…",
+    "required": "Kaynağı ve ilk evrak tarihini seçin.",
+    "errors": {
+      "no_source": "Bu başvuruda itiraz edilecek kayıtlı acente veya danışman yok.",
+      "commission_paid": "Kaybeden acentenin komisyonu ödendi veya talep edildi. Önce o ödemeyi çözün.",
+      "dispute_settled": "Anlaşmazlık zaten çözüldü.",
+      "not_your_dispute": "Bu anlaşmazlığa siz karar veremezsiniz.",
+      "stale": "Bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
+      "forbidden": "Bunun için yetkiniz yok.",
+      "invalid": "Kaynağı ve tarihleri (gelecekte olamaz) kontrol edin; bu kaynak daha önce iddiada bulunmamış olmalı."
+    },
+    "page": {
+      "title": "Kaynak anlaşmazlıkları",
+      "subtitle": "İki kaynağı olan başvurular; komisyonları kararınızı bekliyor.",
+      "none": "Size ait açık anlaşmazlık yok."
     }
   }
 }

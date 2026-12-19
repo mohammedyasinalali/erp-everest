@@ -294,6 +294,7 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
   const [name, setName] = useState('')
   const [country, setCountry] = useState('')
   const [city, setCity] = useState('')
+  const [protection, setProtection] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [shown, setShown] = useState<University | 'new' | null>(null)
   const [logo, setLogo] = useState<LogoChange>({ kind: 'keep' })
@@ -306,6 +307,7 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
       setName(existing?.name ?? '')
       setCountry(existing?.country ?? '')
       setCity(existing?.city ?? '')
+      setProtection(existing?.protectionDays ? String(existing.protectionDays) : '')
       setError(null)
       setLogo({ kind: 'keep' })
     }
@@ -313,8 +315,10 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
 
   function submit() {
     if (!name.trim() || !country.trim()) return setError(t('students.enrollment.newUniversityRequired'))
+    const days = protection.trim() ? Number(protection) : null
+    if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) return setError(t('settings.universities.protectionInvalid'))
     save.mutate(
-      { name: name.trim(), country: country.trim(), city: city.trim() || null },
+      { name: name.trim(), country: country.trim(), city: city.trim() || null, protectionDays: days },
       {
         onSuccess: async (saved) => {
           setSavingLogo(true)
@@ -362,6 +366,11 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
           <input maxLength={100} value={city} onChange={(e) => setCity(e.target.value)} />
         </label>
       </div>
+      <label className="field">
+        <span>{t('settings.universities.protection')}</span>
+        <input type="number" min={1} max={3650} step={1} inputMode="numeric" value={protection} onChange={(e) => setProtection(e.target.value)} />
+        <small className="muted">{t('settings.universities.protectionHint')}</small>
+      </label>
       <LogoField currentUrl={existing?.hasLogo ? `/api/universities/${existing.id}/logo` : null} change={logo} onChange={setLogo} />
     </Dialog>
   )

@@ -28,6 +28,7 @@ import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import { formatDate, formatMoney, parseAmount } from '../../lib/format'
 import { useRoutes, useSetRoute } from '../../partners/api'
 import NotFoundPage from '../NotFoundPage'
+import DisputesCard from './DisputesCard'
 
 export default function ApplicationPage() {
   const { id = '' } = useParams()
@@ -209,6 +210,8 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
           </div>
         </section>
       )}
+
+      <DisputesCard applicationId={a.id} />
 
       <div className="grid-2">
         <section className="card" aria-labelledby="app-files">

@@ -118,6 +118,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<InstallmentFunding> InstallmentFundings => Set<InstallmentFunding>();
 
+    public DbSet<Everest.Domain.Applications.SourceDispute> SourceDisputes => Set<Everest.Domain.Applications.SourceDispute>();
+
+    public DbSet<Everest.Domain.Applications.SourceClaim> SourceClaims => Set<Everest.Domain.Applications.SourceClaim>();
+
     public DbSet<Everest.Domain.Payroll.PayContract> PayContracts => Set<Everest.Domain.Payroll.PayContract>();
 
     public DbSet<Everest.Domain.Payroll.PayItem> PayItems => Set<Everest.Domain.Payroll.PayItem>();
