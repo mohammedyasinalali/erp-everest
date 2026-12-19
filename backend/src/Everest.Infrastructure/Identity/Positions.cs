@@ -198,6 +198,12 @@ public static class Permissions
     /// </summary>
     public const string ManageServices = "services.manage";
 
+    /// <summary>
+    /// Split how an installment is covered: the student's part, the cashback and Everest's advance, which becomes the
+    /// student's debt (R02-04: finance, the deputy and the CEO).
+    /// </summary>
+    public const string ManageFunding = "funding.manage";
+
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
@@ -209,7 +215,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices,
+            ManageServices, ManageFunding,
         ],
         [Positions.Deputy] =
         [
@@ -219,7 +225,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices,
+            ManageServices, ManageFunding,
         ],
         [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
         [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
@@ -230,7 +236,7 @@ public static class Permissions
         [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants],
         [Positions.SalesConsultant] = [ManageLeads],
         [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
-        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ViewTreasury, RecordCash, ViewGrants, ManageGrants],
+        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding],
     };
 
     public static IReadOnlyList<string> For(string? position) =>

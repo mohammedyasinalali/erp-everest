@@ -31,7 +31,7 @@ public static class Policies
         Permissions.ViewTreasury, Permissions.RecordCash, Permissions.SuperviseTreasury, Permissions.GovernTreasury,
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
-        Permissions.ManageServices,
+        Permissions.ManageServices, Permissions.ManageFunding,
     ];
 }
 

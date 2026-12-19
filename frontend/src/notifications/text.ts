@@ -96,6 +96,7 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   OverrunDecided: { icon: 'check', tone: 'ok' },
   GrantLossRequested: { icon: 'alert', tone: 'warn' },
   GrantLossApproved: { icon: 'check', tone: 'ok' },
+  AdvanceLate: { icon: 'alert', tone: 'warn' },
 }
 
 export function iconFor(kind: string) {

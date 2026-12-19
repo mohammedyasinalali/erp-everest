@@ -79,4 +79,10 @@ public enum NotificationType
 
     /// <summary>To the sellers: a sale at or under a grant's capital was approved down to a price.</summary>
     GrantLossApproved,
+
+    /// <summary>
+    /// To the consultant answerable for it, their manager and the deputy: a student's advance from Everest is past due
+    /// (R02-04). Once a day while it stays unpaid.
+    /// </summary>
+    AdvanceLate,
 }

@@ -361,6 +361,11 @@ internal static class StudentEndpoints
             return TypedResults.NotFound();
         }
 
+        if (await db.InstallmentFundings.AnyAsync(f => f.EnrollmentId == id))
+        {
+            return Problems.Conflict("installment_funded", "Remove the installments' splits first.");
+        }
+
         if (!enrollment.CanBeDeleted)
         {
             return Problems.Conflict("enrollment_in_use", "Enrollments with receipts or a paid commission can't be deleted.");
@@ -491,6 +496,13 @@ internal static class StudentEndpoints
             return TypedResults.NotFound();
         }
 
+        // A split installment keeps its currency and covers at least its parts (R02-04).
+        if (await db.InstallmentFundings.AsNoTracking().SingleOrDefaultAsync(f => f.InstallmentId == id) is { } funding
+            && (funding.Currency != request.Currency || funding.StudentShare + funding.Cashback + funding.Advance > request.Amount))
+        {
+            return Problems.Validation("installment", "The installment's split needs its currency and at least the parts it already has.");
+        }
+
         try
         {
             enrollment.ChangeInstallment(
@@ -512,6 +524,11 @@ internal static class StudentEndpoints
         if (enrollment is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (await db.InstallmentFundings.AnyAsync(f => f.InstallmentId == id))
+        {
+            return Problems.Conflict("installment_funded", "Remove the installment's split first.");
         }
 
         try

@@ -20,7 +20,7 @@ public class SalesTests(ApiFactory factory)
 
     private static string Passport() => "P" + Random.Shared.NextInt64(10_000_000, 99_999_999);
 
-    private static async Task<LeadDetail> LeadAsync(HttpClient client, object body) =>
+    internal static async Task<LeadDetail> LeadAsync(HttpClient client, object body) =>
         await ReadAsync<LeadDetail>(await client.PostAsJsonAsync("/api/leads", body), HttpStatusCode.Created);
 
     [Fact]
@@ -186,7 +186,7 @@ public class SalesTests(ApiFactory factory)
             (await owner.PutAsJsonAsync(share, new { amount = new { amount = 1200m, currency = "USD" } })).StatusCode);
     }
 
-    private static MultipartFormDataContent Letter(string stage)
+    internal static MultipartFormDataContent Letter(string stage)
     {
         var file = new ByteArrayContent("%PDF-1.4 letter"u8.ToArray());
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");

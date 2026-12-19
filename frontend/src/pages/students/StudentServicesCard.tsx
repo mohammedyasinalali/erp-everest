@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
-import { currencies, formatDate, formatMoney, formatMoneyList, todayIso, type Currency } from '../../lib/format'
+import { currencies, formatDate, formatMoney, formatMoneyList, isolated, todayIso, type Currency } from '../../lib/format'
 import {
   useAddDocument,
   useAddService,
@@ -74,9 +74,9 @@ export default function StudentServicesCard({ studentId, enrollments }: { studen
               <>
                 <p className="muted">
                   {t('services.totals', {
-                    cost: formatMoneyList(view.cost, lang),
-                    charged: formatMoneyList(view.charged, lang),
-                    net: formatMoneyList(view.net, lang),
+                    cost: isolated(formatMoneyList(view.cost, lang)),
+                    charged: isolated(formatMoneyList(view.charged, lang)),
+                    net: isolated(formatMoneyList(view.net, lang)),
                   })}
                 </p>
                 <div className="table-wrap">

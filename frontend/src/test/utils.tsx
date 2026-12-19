@@ -32,7 +32,7 @@ export const admin: CurrentUser = {
     'treasury.view', 'treasury.record', 'treasury.supervise', 'treasury.govern',
     'payroll.manage', 'payroll.approve',
     'grants.view', 'grants.manage', 'grants.sell', 'grants.approve-loss', 'grants.value',
-    'services.manage',
+    'services.manage', 'funding.manage',
   ],
   twoFactorEnabled: true,
 }

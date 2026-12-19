@@ -3387,6 +3387,127 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Students.InstallmentFunding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Advance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("advance");
+
+                    b.Property<DateOnly?>("AdvanceDueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("advance_due_on");
+
+                    b.Property<Guid?>("AdvanceObligationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("advance_obligation_id");
+
+                    b.Property<Guid?>("AgreementFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agreement_file_id");
+
+                    b.Property<DateOnly?>("AlertedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("alerted_on");
+
+                    b.Property<decimal>("Cashback")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cashback");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<string>("Guarantors")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("guarantors");
+
+                    b.Property<Guid>("InstallmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installment_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("ResponsibleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<decimal>("StudentShare")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("student_share");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_installment_fundings");
+
+                    b.HasIndex("AdvanceObligationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_installment_fundings_advance_obligation_id");
+
+                    b.HasIndex("AgreementFileId")
+                        .HasDatabaseName("ix_installment_fundings_agreement_file_id");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_installment_fundings_created_by_id");
+
+                    b.HasIndex("EnrollmentId")
+                        .HasDatabaseName("ix_installment_fundings_enrollment_id");
+
+                    b.HasIndex("InstallmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_installment_fundings_installment_id");
+
+                    b.HasIndex("ResponsibleId")
+                        .HasDatabaseName("ix_installment_fundings_responsible_id");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_installment_fundings_student_id");
+
+                    b.ToTable("installment_fundings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_installment_fundings_advance_due", "advance = 0 OR advance_due_on IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_installment_fundings_parts", "student_share >= 0 AND cashback >= 0 AND advance >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Students.PaymentReceipt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6389,6 +6510,55 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_installments_enrollments_enrollment_id");
 
                     b.Navigation("Enrollment");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Students.InstallmentFunding", b =>
+                {
+                    b.HasOne("Everest.Domain.Treasury.Obligation", null)
+                        .WithMany()
+                        .HasForeignKey("AdvanceObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_installment_fundings_obligations_advance_obligation_id");
+
+                    b.HasOne("Everest.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("AgreementFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_installment_fundings_stored_files_agreement_file_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_installment_fundings_users_created_by_id");
+
+                    b.HasOne("Everest.Domain.Students.Enrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_installment_fundings_enrollments_enrollment_id");
+
+                    b.HasOne("Everest.Domain.Students.Installment", null)
+                        .WithMany()
+                        .HasForeignKey("InstallmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_installment_fundings_installments_installment_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_installment_fundings_users_responsible_id");
+
+                    b.HasOne("Everest.Domain.Students.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_installment_fundings_students_student_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Students.PaymentReceipt", b =>
