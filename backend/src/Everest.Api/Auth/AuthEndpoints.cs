@@ -28,7 +28,9 @@ public record CurrentUser(
     bool MustSetUpTwoFactor = false,
     bool HoldsCash = false,
     /// <summary>The part of <see cref="Permissions"/> lent by a delegation in force (R11-03).</summary>
-    IReadOnlyList<string>? DelegatedPermissions = null);
+    IReadOnlyList<string>? DelegatedPermissions = null,
+    /// <summary>Set while a leaving employee's account is kept, narrowed, for the handover (R09-04).</summary>
+    DateTimeOffset? HandoverUntil = null);
 
 internal static class AuthEndpoints
 {
@@ -80,7 +82,7 @@ internal static class AuthEndpoints
             return LockedOut;
         }
 
-        if (!check.Succeeded || !user.IsActive || !await AgentIsActiveAsync(db, user))
+        if (!check.Succeeded || !user.IsActive || !await AgentIsActiveAsync(db, user) || await LeftAsync(db, user, clock))
         {
             await audit.WriteAsync(AuditActions.SignInFailed, "User", user.Id, actor: HttpAuditActorAccessor.For(user, http));
             return invalid;
@@ -119,7 +121,7 @@ internal static class AuthEndpoints
 
         var userManager = signInManager.UserManager;
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsActive || !user.TwoFactorEnabled || !await AgentIsActiveAsync(db, user))
+        if (user is null || !user.IsActive || !user.TwoFactorEnabled || !await AgentIsActiveAsync(db, user) || await LeftAsync(db, user, clock))
         {
             await http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
             return expired;
@@ -209,13 +211,17 @@ internal static class AuthEndpoints
     {
         var me = await ToCurrentUserAsync(userManager, user);
         // What a delegation in force lends them right now (R11-03), next to their position's own.
-        var lent = me.Role == Roles.Agent ? [] : await Delegations.DelegatedPermissions.ActiveAsync(db, user.Id, now);
+        // Or the narrow scope of a leaving employee's handover (R09-04), which replaces both.
+        var access = me.Role == Roles.Agent ? AccessNow.Unchanged : await AccessNow.ReadAsync(db, user.Id, now);
+        var role = access.InHandover ? Roles.Staff : me.Role;
         return me with
         {
-            IsHr = await IsHrAsync(db, user, me.Role),
+            Role = role,
+            IsHr = !access.InHandover && await IsHrAsync(db, user, role),
             Position = user.Position,
-            Permissions = Permissions.For(user.Position).Concat(lent).Distinct().ToList(),
-            DelegatedPermissions = lent,
+            Permissions = access.Permissions(user.Position),
+            DelegatedPermissions = access.Lent,
+            HandoverUntil = access.HandoverUntil,
             TwoFactorEnabled = user.TwoFactorEnabled,
             MustSetUpTwoFactor = twoFactor.MustSetUp(user),
             // Whoever holds company money sees "my custody", to confirm what's sent to them and count it (R07-02).
@@ -268,6 +274,10 @@ internal static class AuthEndpoints
     private static async Task<bool> AgentIsActiveAsync(EverestDbContext db, ApplicationUser user) =>
         user.AgentId is not { } agentId
         || await db.Agents.AnyAsync(a => a.Id == agentId && a.Status == AgentStatus.Active);
+
+    /// <summary>A leaving employee whose account was stopped, or whose handover time ran out (R09-04).</summary>
+    private static async Task<bool> LeftAsync(EverestDbContext db, ApplicationUser user, TimeProvider clock) =>
+        user.AgentId is null && (await AccessNow.ReadAsync(db, user.Id, clock.GetUtcNow())).Blocked;
 
     internal static async Task<CurrentUser> ToCurrentUserAsync(UserManager<ApplicationUser> userManager, ApplicationUser user)
     {

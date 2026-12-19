@@ -115,6 +115,7 @@ api.MapDocumentEndpoints();
 api.MapPortalEndpoints();
 api.MapEmployeeEndpoints();
 api.MapMyLeaveEndpoints();
+api.MapDepartureEndpoints();
 api.MapNotificationEndpoints();
 api.MapDashboardEndpoints();
 api.MapCalendarEndpoints();

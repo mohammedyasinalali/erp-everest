@@ -10,12 +10,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Everest.Api.Delegations;
 
 /// <summary>
-/// Adds, on every request, the permissions lent to the user by delegations in force at this very moment (R11-03).
-/// Nothing is kept in the sign-in cookie, so a delegation stops working the moment it ends or is revoked.
+/// Adds, on every request, what the database says about the account at this very moment: the permissions lent to the
+/// user by delegations in force (R11-03), or the state of a leaving employee's account (R09-04): stopped, or kept
+/// narrow for the handover. Nothing of it is kept in the sign-in cookie, so a delegation or a handover stops working
+/// the moment it ends, even from a page or a link that was already open.
 /// </summary>
-internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clock) : IClaimsTransformation
+internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clock, IHttpContextAccessor http) : IClaimsTransformation
 {
-    private const string Marker = "everest-delegations";
+    private const string Marker = "everest-access";
 
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
     {
@@ -26,9 +28,30 @@ internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clo
             return principal;
         }
 
-        var lent = await ActiveAsync(db, userId, clock.Now);
-        var identity = new ClaimsIdentity(lent.Select(p => new Claim(EverestClaims.Delegated, p)), Marker);
-        return new ClaimsPrincipal(principal.Identities.Append(identity));
+        // Usually read already, when the sign-in cookie was checked.
+        var access = http.HttpContext is { } context
+            ? await AccessNow.ForRequestAsync(context, userId)
+            : await AccessNow.ReadAsync(db, userId, clock.Now);
+        if (access.Blocked)
+        {
+            // Not signed in any more, whatever the cookie says (the cookie check refuses it first).
+            return new ClaimsPrincipal(new ClaimsIdentity());
+        }
+
+        if (!access.InHandover)
+        {
+            var lent = new ClaimsIdentity(access.Lent.Select(p => new Claim(EverestClaims.Delegated, p)), Marker);
+            return new ClaimsPrincipal(principal.Identities.Append(lent));
+        }
+
+        // A handover is an employee's access at most: a leaving manager no longer acts as the management.
+        var narrowed = principal.Identities.Select(i => new ClaimsIdentity(
+            i.Claims.Select(c => c.Type == i.RoleClaimType && c.Value == Roles.Admin ? new Claim(c.Type, Roles.Staff) : c),
+            i.AuthenticationType, i.NameClaimType, i.RoleClaimType));
+        var handover = new ClaimsIdentity(
+            access.Handover.Select(p => new Claim(EverestClaims.HandoverPermission, p)).Prepend(new Claim(EverestClaims.Handover, "true")),
+            Marker);
+        return new ClaimsPrincipal(narrowed.Append(handover));
     }
 
     /// <summary>What is lent to this user right now, never including what can't be lent.</summary>

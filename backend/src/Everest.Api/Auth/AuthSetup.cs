@@ -50,6 +50,19 @@ internal static class AuthSetup
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
 
+            // A leaving employee whose account was stopped, or whose handover time ran out, isn't signed in any more
+            // (R09-04). Checked on every request, so it holds for a session, a page or a link that was already open.
+            options.Events.OnValidatePrincipal = async ctx =>
+            {
+                await SecurityStampValidator.ValidatePrincipalAsync(ctx);
+                if (ctx.Principal is { } principal && principal.IsStaff()
+                    && Guid.TryParse(principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId)
+                    && (await AccessNow.ForRequestAsync(ctx.HttpContext, userId)).Blocked)
+                {
+                    ctx.RejectPrincipal();
+                }
+            };
+
             // This is an API: answer with status codes instead of redirecting to a login page.
             options.Events.OnRedirectToLogin = ctx =>
             {
