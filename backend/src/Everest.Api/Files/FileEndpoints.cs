@@ -1,6 +1,8 @@
 using Everest.Api.Audit;
 using Everest.Infrastructure.Audit;
 using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Api.Documents;
 using Everest.Domain.Documents;
 using Everest.Infrastructure.Files;
 using Everest.Infrastructure.Identity;
@@ -22,7 +24,7 @@ internal static class FileEndpoints
     /// an agent only the receipts they sent and their own documents.
     /// </summary>
     private static async Task<Results<FileStreamHttpResult, NotFound>> DownloadAsync(
-        Guid id, bool? download, HttpContext http, EverestDbContext db, IFileStorage storage)
+        Guid id, bool? download, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock)
     {
         var file = await db.StoredFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id);
         if (file is null)
@@ -50,7 +52,7 @@ internal static class FileEndpoints
                 return TypedResults.NotFound();
             }
         }
-        else if (!await StaffMayOpenAsync(id, http, db))
+        else if (!await StaffMayOpenAsync(id, http, db, clock))
         {
             return TypedResults.NotFound();
         }
@@ -63,12 +65,25 @@ internal static class FileEndpoints
 
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return download == true
-            ? TypedResults.File(stream, file.ContentType, file.FileName)
+            ? TypedResults.File(stream, file.ContentType, await DocumentFileNameAsync(id, file.FileName, db) ?? file.FileName)
             : TypedResults.File(stream, file.ContentType, enableRangeProcessing: true);
     }
 
-    private static async Task<bool> StaffMayOpenAsync(Guid fileId, HttpContext http, EverestDbContext db)
+    private static async Task<bool> StaffMayOpenAsync(Guid fileId, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
+        var document = await db.DocumentVersions
+            .Where(v => v.FileId == fileId)
+            .Select(v => new { v.DocumentId, v.Document.Category, Archived = v.Document.ArchivedAt != null, v.Document.IsSecret })
+            .SingleOrDefaultAsync();
+
+        // The secret archive comes before everything, the deputy included: the CEO, or a grant naming this document
+        // that is still running (R10-02). An old link stops working the moment the grant ends.
+        if (document is { IsSecret: true })
+        {
+            var access = await DocumentAccess.ForAsync(db, http.User, clock.Now);
+            return access.IsCeo || (!document.Archived && await access.IsGrantedAsync(db, document.DocumentId));
+        }
+
         if (http.User.IsInRole(Roles.Admin))
         {
             return true;
@@ -90,12 +105,22 @@ internal static class FileEndpoints
                 || await db.CashLocations.AnyAsync(l => (l.Id == movement.FromId || l.Id == movement.ToId) && l.HolderId == me);
         }
 
-        var document = await db.DocumentVersions
-            .Where(v => v.FileId == fileId)
-            .Select(v => new { v.Document.Category, Archived = v.Document.ArchivedAt != null })
-            .SingleOrDefaultAsync();
         return document is null
             || (!document.Archived
                 && (document.Category != DocumentCategory.Employee || await HrHandler.IsHrAsync(db, http.User)));
+    }
+
+    /// <summary>
+    /// A document's file is handed out under one name whoever uploaded it and whatever it was called (R10-01):
+    /// its code, version, type and date, e.g. DOC-000123_v2_Receipt_2026-12-19.pdf.
+    /// </summary>
+    private static async Task<string?> DocumentFileNameAsync(Guid fileId, string original, EverestDbContext db)
+    {
+        var version = await db.DocumentVersions.AsNoTracking().Where(v => v.FileId == fileId)
+            .Select(v => new { v.Document.Number, v.Document.Category, Version = v.Number, v.StartsOn })
+            .SingleOrDefaultAsync();
+        return version is null
+            ? null
+            : $"DOC-{version.Number:D6}_v{version.Version}_{version.Category}_{version.StartsOn:yyyy-MM-dd}{Path.GetExtension(original)}";
     }
 }

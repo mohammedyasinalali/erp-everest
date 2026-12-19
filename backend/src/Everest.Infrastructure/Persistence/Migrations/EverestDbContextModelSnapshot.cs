@@ -888,9 +888,25 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Department")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("department");
+
                     b.Property<Guid?>("EmployeeId")
                         .HasColumnType("uuid")
                         .HasColumnName("employee_id");
+
+                    b.Property<bool>("IsSecret")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_secret");
+
+                    b.Property<long>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("number");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Number"));
 
                     b.Property<string>("PartyName")
                         .HasMaxLength(200)
@@ -926,6 +942,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("EmployeeId")
                         .HasDatabaseName("ix_documents_employee_id");
 
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_documents_number");
+
                     b.HasIndex("UniversityId")
                         .HasDatabaseName("ix_documents_university_id");
 
@@ -933,8 +953,117 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_documents_archive", "(archived_at IS NULL) = (archived_by_id IS NULL) AND (archived_at IS NULL) = (archive_reason IS NULL)");
 
-                            t.HasCheckConstraint("ck_documents_party", "CASE category\n    WHEN 'Employee' THEN employee_id IS NOT NULL AND university_id IS NULL AND party_name IS NULL\n    WHEN 'University' THEN university_id IS NOT NULL AND employee_id IS NULL AND party_name IS NULL\n    WHEN 'Company' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'Handover' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'CompanyInfo' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\n    ELSE FALSE\nEND");
+                            t.HasCheckConstraint("ck_documents_party", "CASE category\n    WHEN 'Employee' THEN employee_id IS NOT NULL AND university_id IS NULL AND party_name IS NULL\n    WHEN 'University' THEN university_id IS NOT NULL AND employee_id IS NULL AND party_name IS NULL\n    WHEN 'Company' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'Handover' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'CompanyInfo' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'Receipt' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\n    ELSE FALSE\nEND");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("GrantedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("granted_by_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_grants");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_document_grants_document_id");
+
+                    b.HasIndex("GrantedById")
+                        .HasDatabaseName("ix_document_grants_granted_by_id");
+
+                    b.HasIndex("RevokedById")
+                        .HasDatabaseName("ix_document_grants_revoked_by_id");
+
+                    b.HasIndex("UserId", "EndsAt")
+                        .HasDatabaseName("ix_document_grants_user_id_ends_at");
+
+                    b.ToTable("document_grants", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_links");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_document_links_created_by_id");
+
+                    b.HasIndex("Kind", "TargetId")
+                        .HasDatabaseName("ix_document_links_kind_target_id");
+
+                    b.HasIndex("DocumentId", "Kind", "TargetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_links_document_id_kind_target_id");
+
+                    b.ToTable("document_links", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Documents.DocumentVersion", b =>
@@ -955,7 +1084,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("ends_on");
 
-                    b.Property<Guid>("FileId")
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("external_url");
+
+                    b.Property<Guid?>("FileId")
                         .HasColumnType("uuid")
                         .HasColumnName("file_id");
 
@@ -995,6 +1129,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("document_versions", null, t =>
                         {
                             t.HasCheckConstraint("ck_document_versions_dates", "ends_on IS NULL OR ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_document_versions_source", "(file_id IS NULL) <> (external_url IS NULL)");
                         });
                 });
 
@@ -5884,7 +6020,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("ends_on");
 
-                    b.Property<Guid>("FileId")
+                    b.Property<Guid?>("FileId")
                         .HasColumnType("uuid")
                         .HasColumnName("file_id");
 
@@ -6391,6 +6527,55 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("University");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentGrant", b =>
+                {
+                    b.HasOne("Everest.Domain.Documents.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_grants_documents_document_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_grants_users_granted_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_document_grants_users_revoked_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_grants_users_user_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentLink", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_links_users_created_by_id");
+
+                    b.HasOne("Everest.Domain.Documents.Document", "Document")
+                        .WithMany("Links")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_links_documents_document_id");
+
+                    b.Navigation("Document");
+                });
+
             modelBuilder.Entity("Everest.Domain.Documents.DocumentVersion", b =>
                 {
                     b.HasOne("Everest.Domain.Documents.Document", "Document")
@@ -6404,7 +6589,6 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("FileId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_document_versions_stored_files_file_id");
 
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -7620,6 +7804,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Everest.Domain.Documents.Document", b =>
                 {
+                    b.Navigation("Links");
+
                     b.Navigation("Versions");
                 });
 

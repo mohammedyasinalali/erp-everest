@@ -106,4 +106,10 @@ public enum NotificationType
 
     /// <summary>To the CEO and the deputy: an employee is leaving and their account waits for a decision (R09-04).</summary>
     DepartureOpened,
+
+    /// <summary>To the deputy: a document was archived, with the reason (R10-02).</summary>
+    DocumentArchived,
+
+    /// <summary>To the person named: the CEO opened one secret document for them until a time (R10-02).</summary>
+    DocumentShared,
 }

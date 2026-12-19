@@ -146,6 +146,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
 
+    public DbSet<DocumentLink> DocumentLinks => Set<DocumentLink>();
+
+    public DbSet<DocumentGrant> DocumentGrants => Set<DocumentGrant>();
+
     public DbSet<DocumentIndexRow> DocumentIndex => Set<DocumentIndexRow>();
 
     public DbSet<Audit.AuditEntry> AuditEntries => Set<Audit.AuditEntry>();

@@ -433,7 +433,8 @@
       "University": "University contracts",
       "Company": "Company contracts",
       "Handover": "Handovers and receipts",
-      "CompanyInfo": "Company information"
+      "CompanyInfo": "Company information",
+      "Receipt": "Receipts and proofs"
     },
     "states": {
       "EndingSoon": "Ending soon",
@@ -449,11 +450,14 @@
       "title": "Document name",
       "paperType": "Paper type",
       "choose": "Choose…",
-      "noEnd": "No end date"
+      "noEnd": "No end date",
+      "byLink": "The document is kept at a cloud link (no file upload)",
+      "url": "Link",
+      "secret": "In the secret archive (for you alone)"
     },
     "archive": {
       "title": "Archive document",
-      "text": "The document leaves the list but isn't deleted. An admin can restore it.",
+      "text": "The document leaves the list but is not deleted, and the deputy is told why. The management can restore it.",
       "submit": "Archive",
       "reason": "Reason"
     },
@@ -472,9 +476,55 @@
       "archived": "The document is archived and can't be changed.",
       "changed": "Someone else just changed the document. Refresh and try again.",
       "reason": "Enter the reason.",
-      "gone": "Someone else archived or removed this document while you had it open, so it can't be changed."
+      "gone": "Someone else archived or removed this document while you had it open, so it can't be changed.",
+      "url": "The link must start with https://"
     },
-    "backToList": "Back to documents"
+    "backToList": "Back to documents",
+    "openLink": "Open the link",
+    "cloudLink": "Cloud link",
+    "links": {
+      "title_one": "Linked to {{count}} student",
+      "title_other": "Linked to {{count}} students",
+      "add": "Link students",
+      "none": "The document is not linked to any student.",
+      "code": "Code",
+      "student": "Student",
+      "remove": "Unlink",
+      "removeNamed": "Unlink {{name}}",
+      "hint": "One document covers all the students: paste their codes, one per line or separated by commas.",
+      "codes": "Student codes",
+      "submit_one": "Link {{count}} student",
+      "submit_other": "Link {{count}} students",
+      "required": "Give at least one student code.",
+      "unknown": "Nothing was linked: these codes match no student: {{codes}}"
+    },
+    "secret": {
+      "title": "Secret archive",
+      "badge": "Secret",
+      "putIn": "Move to the secret archive",
+      "takeOut": "Take out of the secret archive",
+      "onText": "Nobody sees this document but you, not even the deputy, except whoever you open it for by name and for a set time.",
+      "offText": "The document shows to everyone their permissions allow. In the secret archive only you see it.",
+      "grant": "Open for someone",
+      "grantHint": "They see this document only, to read, and the access ends by itself at the end of the day you choose.",
+      "grantSubmit": "Open it",
+      "person": "Person",
+      "until": "Until",
+      "untilDay": "Access ends at the end of",
+      "reason": "Reason",
+      "noGrants": "You haven't opened it for anyone.",
+      "inForce": "In force",
+      "over": "Ended",
+      "revoked": "Revoked",
+      "revoke": "End",
+      "revokeNamed": "End {{name}}'s access",
+      "required": "Choose the person and the end date.",
+      "invalid": "Check the date: in the future and within 90 days."
+    },
+    "linked": {
+      "title": "Linked documents",
+      "none": "No documents are linked to this student."
+    }
   },
   "documents": {
     "explainer": "The agent's official papers",
@@ -567,7 +617,8 @@
       "exists": "This installment already has a receipt waiting or confirmed. The list has been refreshed.",
       "invalid": "Some details are invalid. Check the fields and try again.",
       "network": "The upload didn't go through. Check your connection and try again."
-    }
+    },
+    "camera": "Take a photo with the phone"
   },
   "users": {
     "title": "Users",
@@ -878,7 +929,9 @@
       "DelegationRequested": "{{manager}} asks to delegate to {{employee}} ({{code}})",
       "DelegationDecided": "Delegation {{code}} from {{manager}} to {{employee}}: {{outcome}}",
       "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early",
-      "DepartureOpened": "{{employee}} is leaving on {{date}}: their account waits for the management's decision"
+      "DepartureOpened": "{{employee}} is leaving on {{date}}: their account waits for the management's decision",
+      "DocumentArchived": "{{by}} archived the document “{{title}}”: {{reason}}",
+      "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}"
     }
   },
   "settings": {

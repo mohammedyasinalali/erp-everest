@@ -91,7 +91,7 @@ public class DemoDataTests(DemoApiFactory factory) : IClassFixture<DemoApiFactor
         Assert.Equal(8, rent.DaysLeft);
         var details = (await admin.GetFromJsonAsync<Everest.Api.Documents.DocumentDetails>($"/api/documents/{rent.Id}", Json))!;
         Assert.Single(details.OldVersions);
-        Assert.True((await admin.GetAsync($"/api/files/{details.File.Id}")).IsSuccessStatusCode);
+        Assert.True((await admin.GetAsync($"/api/files/{details.File!.Id}")).IsSuccessStatusCode);
     }
 
     [Fact]

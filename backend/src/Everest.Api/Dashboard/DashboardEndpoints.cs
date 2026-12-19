@@ -99,7 +99,7 @@ internal static class DashboardEndpoints
 
         // ── Documents / contracts ─────────────────────────────────────────────
         var visible = db.DocumentIndex
-            .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
+            .VisibleTo(db, await DocumentAccess.ForAsync(db, http.User, clock.Now))
             .Where(r => r.ArchivedAt == null);
         var documents = await visible.CountAsync();
         // Agents' contracts come from the agent's record: they count even before the paper is uploaded.

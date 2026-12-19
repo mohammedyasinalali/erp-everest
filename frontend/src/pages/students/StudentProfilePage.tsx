@@ -23,6 +23,7 @@ import NotFoundPage from '../NotFoundPage'
 import EnrollmentFormDialog from './EnrollmentFormDialog'
 import { CommissionDialog, InstallmentDialog, RecordPaymentDialog } from './InstallmentDialogs'
 import StudentFormDialog from './StudentFormDialog'
+import StudentDocumentsCard from './StudentDocumentsCard'
 import StudentFundingCard from './StudentFundingCard'
 import StudentServicesCard from './StudentServicesCard'
 import TaskFormDialog from '../tasks/TaskFormDialog'
@@ -170,6 +171,8 @@ function Profile({ student: s }: { student: StudentProfile }) {
       <StudentServicesCard studentId={s.id} enrollments={s.enrollments} />
 
       <StudentFundingCard studentId={s.id} enrollments={s.enrollments} />
+
+      <StudentDocumentsCard studentId={s.id} />
 
       <NewApplicationDialog
         open={applying}
