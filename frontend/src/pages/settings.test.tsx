@@ -136,3 +136,46 @@ describe('Settings: university logo', () => {
     await waitFor(() => expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['PUT /api/universities/u1', 'PUT /api/universities/u1/logo']))
   })
 })
+
+describe('Settings: backups (R10-04)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const status = {
+    lastGoodBackupAt: '2026-11-15T23:30:00Z',
+    lastGoodRestoreTestAt: null,
+    backupLate: false,
+    restoreTestLate: true,
+    recent: [
+      {
+        id: 'r1',
+        kind: 'RestoreTest',
+        startedAt: '2026-11-15T23:31:00Z',
+        finishedAt: '2026-11-15T23:32:00Z',
+        succeeded: false,
+        fileName: 'db-20261115-233000.dump',
+        detail: '3 of 340 uploaded files are missing',
+      },
+    ],
+  }
+  const backups: Route = (url) => (url.endsWith('/api/system/backups') ? json(status) : undefined)
+
+  it('shows the management when each last succeeded and warns when the restore is unproven', async () => {
+    mockApi({ signedIn: admin, routes: [backups] })
+    await renderApp('/settings')
+
+    const card = (await screen.findByRole('heading', { name: 'النسخ الاحتياطي' })).closest('section')!
+    expect(await within(card).findByRole('alert')).toHaveTextContent('ما في اختبار استعادة ناجح من أكتر من 36 ساعة')
+    expect(within(card).getByText('ولا مرة')).toBeInTheDocument()
+    const row = within(card).getByText('3 of 340 uploaded files are missing').closest('tr')!
+    expect(within(row).getByText('اختبار استعادة')).toBeInTheDocument()
+    expect(within(row).getByText('فشلت')).toBeInTheDocument()
+  })
+
+  it('is not shown to staff', async () => {
+    const fetchMock = mockApi({ signedIn: staff, routes: [backups] })
+    await renderApp('/settings')
+    await screen.findByRole('heading', { name: 'الإعدادات' })
+    expect(screen.queryByRole('heading', { name: 'النسخ الاحتياطي' })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/system/backups'))).toBe(false)
+  })
+})
