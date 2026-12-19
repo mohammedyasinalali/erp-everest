@@ -22,6 +22,10 @@ interface Form {
   startsOn: string
   endsOn: string
   open: boolean
+  /** A cloud link in place of an uploaded file. */
+  byLink: boolean
+  url: string
+  secret: boolean
 }
 
 function initialForm(mode: Mode, category: DocumentCategory, details?: DocumentDetails): Form {
@@ -35,6 +39,9 @@ function initialForm(mode: Mode, category: DocumentCategory, details?: DocumentD
     startsOn: editing?.startsOn ?? '',
     endsOn: editing?.endsOn ?? '',
     open: editing ? editing.endsOn === null : false,
+    byLink: false,
+    url: '',
+    secret: false,
   }
 }
 
@@ -82,16 +89,29 @@ export default function DocumentFormDialog({
   const hasTitle = mode !== 'renew' || isPaper
   const hasDates = !isPaper || form.agentType === 'AgencyContract'
   const linked = form.category === 'Agent' || form.category === 'Employee' || form.category === 'University'
-  const hasParty = creating && form.category !== 'CompanyInfo'
+  const hasParty = creating && form.category !== 'CompanyInfo' && form.category !== 'Receipt'
+  // An agent's paper is always an uploaded file; the rest can be kept elsewhere and linked.
+  const byLink = form.byLink && !isPaper && mode !== 'edit'
+  const isCeo = state.user?.position === 'Ceo'
   const parties = useParties(form.category, open && creating && linked)
   const allowed = categories.filter((c) => c !== 'Employee' || (state.user?.isHr ?? false))
+  // The name writes itself from the type, the party and the date (R10-01) until someone types one.
+  const partyText = linked ? ((parties.data ?? []).find((p) => p.id === form.partyId)?.name ?? '') : form.partyName.trim()
+  const autoTitle = [
+    isPaper ? t(`documents.types.${form.agentType}`) : t(`library.categories.${form.category}`),
+    hasParty ? partyText : '',
+    form.startsOn,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const title = form.title.trim() || (creating ? autoTitle : '')
   const set = (change: Partial<Form>) => {
     setForm((f) => ({ ...f, ...change }))
     setError(null)
   }
 
   function problem(): string | null {
-    if (hasTitle && !form.title.trim()) return t('library.errors.title')
+    if (hasTitle && !title) return t('library.errors.title')
     if (hasParty && !(linked ? form.partyId : form.partyName.trim())) return t('library.errors.party')
     if (hasDates) {
       if (!form.startsOn) return t('library.errors.startsOn')
@@ -99,6 +119,7 @@ export default function DocumentFormDialog({
       if (!form.open && form.endsOn < form.startsOn) return t('library.errors.order')
     }
     if (mode === 'edit') return null
+    if (byLink) return /^https:\/\/\S+$/.test(form.url.trim()) ? null : t('library.errors.url')
     if (!file) return t('library.errors.file')
     if (file.size > MAX_FILE_BYTES) return t('library.errors.tooBig')
     return isAcceptedFile(file) ? null : t('library.errors.type')
@@ -110,6 +131,7 @@ export default function DocumentFormDialog({
       return err.code === 'document_archived' ? t('library.errors.archived') : t('library.errors.changed')
     }
     if (err instanceof ApiError && err.errors.file) return t('library.errors.content')
+    if (err instanceof ApiError && err.errors.url) return t('library.errors.url')
     if (err instanceof ApiError && err.status === 400) return t('library.errors.invalid')
     return t('common.saveError')
   }
@@ -126,7 +148,7 @@ export default function DocumentFormDialog({
     }
     const endsOn = form.open ? null : form.endsOn
     if (mode === 'edit') {
-      edit.mutate({ fileId: details!.file.id, title: form.title.trim(), startsOn: form.startsOn, endsOn }, callbacks)
+      edit.mutate({ fileId: details!.file?.id ?? null, title, startsOn: form.startsOn, endsOn }, callbacks)
       return
     }
 
@@ -134,7 +156,8 @@ export default function DocumentFormDialog({
     if (creating || isPaper) {
       data.append('category', isPaper ? 'Agent' : form.category)
       if (isPaper) data.append('agentDocumentType', form.agentType)
-      data.append('title', form.title.trim())
+      data.append('title', title)
+      if (form.secret && isCeo && !isPaper) data.append('secret', 'true')
       if (linked || isPaper) data.append('partyId', form.partyId)
       else if (hasParty) data.append('partyName', form.partyName.trim())
     }
@@ -142,7 +165,8 @@ export default function DocumentFormDialog({
       data.append('startsOn', form.startsOn)
       if (endsOn) data.append('endsOn', endsOn)
     }
-    data.append('file', file!)
+    if (byLink) data.append('url', form.url.trim())
+    else data.append('file', file!)
     ;(creating || isPaper ? upload : addVersion).mutate(data, callbacks)
   }
 
@@ -194,7 +218,12 @@ export default function DocumentFormDialog({
       {hasTitle && (
         <label className="field">
           <span>{t('library.form.title')}</span>
-          <input maxLength={200} value={form.title} onChange={(e) => set({ title: e.target.value })} />
+          <input
+            maxLength={200}
+            value={form.title}
+            placeholder={creating ? autoTitle : undefined}
+            onChange={(e) => set({ title: e.target.value })}
+          />
         </label>
       )}
       {hasParty && (
@@ -237,14 +266,40 @@ export default function DocumentFormDialog({
           </label>
         </>
       )}
-      {mode !== 'edit' && (
+      {mode !== 'edit' && !isPaper && (
+        <label className={styles.check}>
+          <input type="checkbox" checked={form.byLink} onChange={(e) => set({ byLink: e.target.checked })} />
+          {t('library.form.byLink')}
+        </label>
+      )}
+      {byLink && (
+        <label className="field">
+          <span>{t('library.form.url')}</span>
+          <input
+            inputMode="url"
+            dir="ltr"
+            maxLength={1000}
+            placeholder="https://"
+            value={form.url}
+            onChange={(e) => set({ url: e.target.value })}
+          />
+        </label>
+      )}
+      {mode !== 'edit' && !byLink && (
         <FileDrop
+          camera
           file={file}
           onChange={(next) => {
             setFile(next)
             setError(null)
           }}
         />
+      )}
+      {creating && isCeo && !isPaper && (
+        <label className={styles.check}>
+          <input type="checkbox" checked={form.secret} onChange={(e) => set({ secret: e.target.checked })} />
+          {t('library.form.secret')}
+        </label>
       )}
     </Dialog>
   )

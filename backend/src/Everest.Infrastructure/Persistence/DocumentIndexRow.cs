@@ -25,7 +25,8 @@ public class DocumentIndexRow
 
     public DateOnly? EndsOn { get; private set; }
 
-    public Guid FileId { get; private set; }
+    /// <summary>Null when the current version is a link to cloud storage.</summary>
+    public Guid? FileId { get; private set; }
 
     public Guid? UploadedById { get; private set; }
 

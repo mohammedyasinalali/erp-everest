@@ -104,6 +104,8 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   DelegationDecided: { icon: 'check', tone: 'info' },
   DelegationRevoked: { icon: 'alert', tone: 'warn' },
   DepartureOpened: { icon: 'alert', tone: 'warn' },
+  DocumentArchived: { icon: 'file', tone: 'warn' },
+  DocumentShared: { icon: 'file', tone: 'info' },
 }
 
 export function iconFor(kind: string) {

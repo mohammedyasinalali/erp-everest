@@ -47,10 +47,17 @@ const details: DocumentDetails = {
   uploadedBy: 'لينا خليل',
   uploadedAt: '2026-03-01T10:00:00Z',
   oldVersions: [
-    { file: { ...file, id: 'f0', fileName: 'old.pdf' }, startsOn: '2025-03-01', endsOn: '2026-02-28', uploadedAt: '2025-03-01T10:00:00Z' },
+    { file: { ...file, id: 'f0', fileName: 'old.pdf' }, url: null, startsOn: '2025-03-01', endsOn: '2026-02-28', uploadedAt: '2025-03-01T10:00:00Z' },
   ],
   archived: false,
   archiveReason: null,
+  code: 'DOC-000012',
+  url: null,
+  links: [],
+  secret: false,
+  canEdit: true,
+  canArchive: true,
+  canManageSecret: false,
 }
 
 type Sent = { method: string; url: string; body: FormData | Record<string, unknown> | undefined }
@@ -211,8 +218,7 @@ describe('Uploading a document', () => {
       submit('رفع')
       expect(await screen.findByRole('alert')).toHaveTextContent(text)
     }
-    await expectError('اكتب اسم المستند')
-    fill('اسم المستند', 'عقد')
+    // The name writes itself from the type, the party and the date, so it is never asked for.
     await expectError('حدد الطرف')
     fill('الطرف', 'شركة')
     await expectError('حدد تاريخ البداية')
@@ -404,7 +410,7 @@ describe('Document page', () => {
   })
 
   it('keeps archiving away from staff', async () => {
-    mockApi({ signedIn: staff, routes: documentRoutes() })
+    mockApi({ signedIn: staff, routes: documentRoutes({ doc: { ...details, canArchive: false } }) })
     await renderApp('/documents/rent')
     await screen.findByRole('button', { name: 'رفع نسخة جديدة' })
     expect(screen.queryByRole('button', { name: 'أرشفة' })).not.toBeInTheDocument()
@@ -474,5 +480,144 @@ describe('Signing out', () => {
 
     expect(await screen.findByText(/ما قدرنا نجيب البيانات/)).toBeInTheDocument()
     expect(screen.queryByText('عقد موظف سري')).not.toBeInTheDocument()
+  })
+})
+
+describe('Links, cloud versions and the secret archive (R10-01, R10-02)', () => {
+  const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const receipt: DocumentDetails = {
+    ...details,
+    item: { ...rent, category: 'Receipt', title: 'إيصال دفعة جماعية', party: null },
+    links: [{ id: 'l1', kind: 'Student', targetId: 's1', code: 'STU-0001', name: 'ليلى حسن' }],
+  }
+
+  it('names the document by itself and keeps it at a cloud link, secret for the CEO', async () => {
+    const sent: Sent[] = []
+    mockApi({ signedIn: admin, routes: documentRoutes({ sent }) })
+    await renderApp('/documents')
+    fireEvent.click(await screen.findByRole('button', { name: /رفع مستند/ }))
+    fill('النوع', 'Receipt')
+    fill('تاريخ البداية', '2026-11-20')
+    fireEvent.click(screen.getByLabelText('ما إله تاريخ نهاية'))
+    // A phone can photograph the paper instead of picking a file.
+    expect(document.querySelector('dialog[open] input[capture]')).not.toBeNull()
+
+    fireEvent.click(screen.getByLabelText(/محفوظ برابط سحابي/))
+    expect(document.querySelector('dialog[open] input[type=file]')).toBeNull()
+    fill('الرابط', 'drive.example.com/x')
+    submit('رفع')
+    expect(await screen.findByRole('alert')).toHaveTextContent('الرابط لازم يبلش بـ https://')
+    fill('الرابط', 'https://drive.example.com/x')
+    fireEvent.click(screen.getByLabelText(/بالأرشيف السري/))
+    submit('رفع')
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(Object.fromEntries((sent[0].body as FormData).entries())).toEqual({
+      category: 'Receipt',
+      title: 'إيصالات وإثباتات · 2026-11-20',
+      secret: 'true',
+      startsOn: '2026-11-20',
+      url: 'https://drive.example.com/x',
+    })
+  })
+
+  it('does not offer the secret archive to anyone but the CEO', async () => {
+    mockApi({ signedIn: { ...admin, position: 'Deputy' }, routes: documentRoutes() })
+    await renderApp('/documents')
+    fireEvent.click(await screen.findByRole('button', { name: /رفع مستند/ }))
+    fill('النوع', 'Receipt')
+    expect(screen.queryByLabelText(/بالأرشيف السري/)).not.toBeInTheDocument()
+  })
+
+  it('links one receipt to many students by their codes, and says which codes are wrong', async () => {
+    const sent: Sent[] = []
+    let reply: () => Response = () => json({ title: 'x', code: 'unknown_codes', codes: ['NOPE-1'] }, 409)
+    mockApi({ signedIn: staff, routes: documentRoutes({ sent, doc: receipt, reply: () => reply() }) })
+    await renderApp('/documents/rent')
+
+    const card = (await screen.findByRole('heading', { name: 'مرتبط بطالب واحد' })).closest('section')!
+    expect(within(card).getByRole('link', { name: 'ليلى حسن' })).toHaveAttribute('href', '/students/s1')
+    expect(screen.getByText('DOC-000012')).toBeInTheDocument()
+
+    fireEvent.click(within(card).getByRole('button', { name: '+ ربط طلاب' }))
+    submit('ربط')
+    expect(await screen.findByRole('alert')).toHaveTextContent('اكتب كود طالب واحد عالأقل.')
+    fill('أكواد الطلاب', 'STU-0002\nSTU-0003, NOPE-1  STU-0002')
+    submit('ربط 3 طلاب')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ما انربط شي: هالأكواد ما إلها طلاب: NOPE-1')
+    expect(sent[0]).toMatchObject({ url: '/api/documents/rent/links', body: { codes: ['STU-0002', 'STU-0003', 'NOPE-1'] } })
+
+    reply = () => json(receipt)
+    fill('أكواد الطلاب', 'STU-0002')
+    submit('ربط طالب واحد')
+    await waitFor(() => expect(sent).toHaveLength(2))
+
+    fireEvent.click(within(card).getByRole('button', { name: 'فك ربط ليلى حسن' }))
+    await waitFor(() => expect(sent[2]).toMatchObject({ method: 'DELETE', url: '/api/documents/rent/links/l1' }))
+    expect(screen.queryByRole('heading', { name: 'الأرشيف السري' })).not.toBeInTheDocument()
+  })
+
+  it('lets the CEO open one secret document for one person until a day, and end it', async () => {
+    const sent: Sent[] = []
+    const secret: DocumentDetails = { ...receipt, secret: true, canManageSecret: true }
+    const grant = {
+      id: 'g1',
+      user: { id: 'u-dep', name: 'النائب' },
+      grantedAt: '2026-11-16T09:00:00Z',
+      endsAt: '2026-11-20T20:59:59Z',
+      reason: 'مراجعة',
+      inForce: true,
+      revokedAt: null,
+    }
+    mockApi({
+      signedIn: admin,
+      routes: [
+        (url, method) => (method === 'GET' && url.endsWith('/grants') ? json([grant]) : undefined),
+        (url) => (url.endsWith('/api/tasks/assignees') ? json([{ id: 'u-dep', name: 'النائب' }]) : undefined),
+        ...documentRoutes({ sent, doc: secret, reply: () => json([grant]) }),
+      ],
+    })
+    await renderApp('/documents/rent')
+
+    const card = (await screen.findByRole('heading', { name: 'الأرشيف السري' })).closest('section')!
+    expect(screen.getByText('سري')).toBeInTheDocument()
+    expect(await within(card).findByText('مراجعة')).toBeInTheDocument()
+
+    fireEvent.click(within(card).getByRole('button', { name: '+ فتحه لشخص' }))
+    submit('افتحه')
+    expect(await screen.findByRole('alert')).toHaveTextContent('اختار الشخص وتاريخ الانتهاء.')
+    await screen.findByRole('option', { name: 'النائب' })
+    fill('الشخص', 'u-dep')
+    fill('الوصول بينتهي آخر يوم', '2026-12-25')
+    submit('افتحه')
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({
+      url: '/api/documents/rent/grants',
+      body: { userId: 'u-dep', endsAt: new Date('2026-12-25T23:59:59').toISOString(), reason: null },
+    })
+
+    fireEvent.click(within(card).getByRole('button', { name: 'إنهاء وصول النائب' }))
+    await waitFor(() => expect(sent[1]).toMatchObject({ url: '/api/documents/grants/g1/revoke' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'طلّعه من الأرشيف السري' }))
+    await waitFor(() => expect(sent[2]).toMatchObject({ url: '/api/documents/rent/secret', body: { secret: false } }))
+  })
+
+  it('shows a document opened by a grant as read only, and a cloud version as a link', async () => {
+    const shared: DocumentDetails = {
+      ...receipt,
+      file: null,
+      url: 'https://drive.example.com/x',
+      secret: true,
+      canEdit: false,
+      canArchive: false,
+    }
+    mockApi({ signedIn: { ...admin, position: 'Deputy' }, routes: documentRoutes({ doc: shared }) })
+    await renderApp('/documents/rent')
+
+    expect(await screen.findByRole('link', { name: 'فتح الرابط' })).toHaveAttribute('href', 'https://drive.example.com/x')
+    for (const name of ['تعديل', 'أرشفة', 'رفع نسخة جديدة', '+ ربط طلاب', 'فك ربط ليلى حسن']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole('heading', { name: 'الأرشيف السري' })).not.toBeInTheDocument()
   })
 })

@@ -410,7 +410,8 @@
       "University": "Üniversite sözleşmeleri",
       "Company": "Şirket sözleşmeleri",
       "Handover": "Teslim ve tesellüm",
-      "CompanyInfo": "Şirket bilgileri"
+      "CompanyInfo": "Şirket bilgileri",
+      "Receipt": "Makbuzlar ve kanıtlar"
     },
     "states": {
       "EndingSoon": "Bitmek üzere",
@@ -426,11 +427,14 @@
       "title": "Belge adı",
       "paperType": "Evrak türü",
       "choose": "Seçin…",
-      "noEnd": "Bitiş tarihi yok"
+      "noEnd": "Bitiş tarihi yok",
+      "byLink": "Belge bir bulut bağlantısında tutuluyor (dosya yüklenmez)",
+      "url": "Bağlantı",
+      "secret": "Gizli arşivde (yalnızca sizin için)"
     },
     "archive": {
       "title": "Belgeyi arşivle",
-      "text": "Belge listeden kalkar ama silinmez. Yönetici geri yükleyebilir.",
+      "text": "Belge listeden kalkar ama silinmez; yardımcıya gerekçesiyle bildirilir. Yönetim geri alabilir.",
       "submit": "Arşivle",
       "reason": "Neden"
     },
@@ -449,9 +453,55 @@
       "archived": "Belge arşivde, değiştirilemez.",
       "changed": "Belge az önce başkası tarafından değiştirildi. Yenileyip tekrar deneyin.",
       "reason": "Arşivleme nedenini yazın.",
-      "gone": "Siz açıkken bu belge başka biri tarafından arşivlendi veya kaldırıldı; artık değiştirilemez."
+      "gone": "Siz açıkken bu belge başka biri tarafından arşivlendi veya kaldırıldı; artık değiştirilemez.",
+      "url": "Bağlantı https:// ile başlamalı"
     },
-    "backToList": "Belgelere dön"
+    "backToList": "Belgelere dön",
+    "openLink": "Bağlantıyı aç",
+    "cloudLink": "Bulut bağlantısı",
+    "links": {
+      "title_one": "{{count}} öğrenciye bağlı",
+      "title_other": "{{count}} öğrenciye bağlı",
+      "add": "Öğrenci bağla",
+      "none": "Belge hiçbir öğrenciye bağlı değil.",
+      "code": "Kod",
+      "student": "Öğrenci",
+      "remove": "Bağı kaldır",
+      "removeNamed": "{{name}} bağını kaldır",
+      "hint": "Tek belge tüm öğrencileri kapsar: kodlarını yapıştırın, her satıra bir kod veya virgülle ayırın.",
+      "codes": "Öğrenci kodları",
+      "submit_one": "{{count}} öğrenciyi bağla",
+      "submit_other": "{{count}} öğrenciyi bağla",
+      "required": "En az bir öğrenci kodu yazın.",
+      "unknown": "Hiçbiri bağlanmadı: şu kodların öğrencisi yok: {{codes}}"
+    },
+    "secret": {
+      "title": "Gizli arşiv",
+      "badge": "Gizli",
+      "putIn": "Gizli arşive taşı",
+      "takeOut": "Gizli arşivden çıkar",
+      "onText": "Bu belgeyi sizden başka kimse görmez, yardımcı bile; yalnızca adıyla ve belirli bir süre için açtığınız kişi görür.",
+      "offText": "Belge, yetkisi olan herkese görünür. Gizli arşivde yalnızca siz görürsünüz.",
+      "grant": "Birine aç",
+      "grantHint": "Yalnızca bu belgeyi, salt okunur görür; erişim seçtiğiniz günün sonunda kendiliğinden biter.",
+      "grantSubmit": "Aç",
+      "person": "Kişi",
+      "until": "Bitiş",
+      "untilDay": "Erişim şu günün sonunda biter",
+      "reason": "Gerekçe",
+      "noGrants": "Kimseye açmadınız.",
+      "inForce": "Geçerli",
+      "over": "Bitti",
+      "revoked": "İptal edildi",
+      "revoke": "Sonlandır",
+      "revokeNamed": "{{name}} erişimini sonlandır",
+      "required": "Kişiyi ve bitiş tarihini seçin.",
+      "invalid": "Tarihi kontrol edin: gelecekte ve 90 gün içinde."
+    },
+    "linked": {
+      "title": "Bağlı belgeler",
+      "none": "Bu öğrenciye bağlı belge yok."
+    }
   },
   "documents": {
     "explainer": "Acentenin resmi belgeleri",
@@ -542,7 +592,8 @@
       "exists": "Bu taksitin bekleyen veya onaylanmış bir dekontu var. Liste yenilendi.",
       "invalid": "Bazı bilgiler hatalı. Alanları kontrol edip tekrar deneyin.",
       "network": "Yükleme başarısız oldu. Bağlantınızı kontrol edip tekrar deneyin."
-    }
+    },
+    "camera": "Telefon kamerasıyla çek"
   },
   "users": {
     "title": "Kullanıcılar",
@@ -840,7 +891,9 @@
       "DelegationRequested": "{{manager}}, {{employee}} için yetki devri istiyor ({{code}})",
       "DelegationDecided": "{{manager}} → {{employee}} yetki devri {{code}}: {{outcome}}",
       "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı",
-      "DepartureOpened": "{{employee}} {{date}} tarihinde ayrılıyor: hesabı yönetimin kararını bekliyor"
+      "DepartureOpened": "{{employee}} {{date}} tarihinde ayrılıyor: hesabı yönetimin kararını bekliyor",
+      "DocumentArchived": "{{by}} «{{title}}» belgesini arşivledi: {{reason}}",
+      "DocumentShared": "CEO, «{{title}}» gizli belgesini {{until}} tarihine kadar size açtı"
     }
   },
   "settings": {

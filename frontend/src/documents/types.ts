@@ -1,6 +1,6 @@
 import type { AgentDocumentType } from '../agents/types'
 
-export const categories = ['Agent', 'Employee', 'University', 'Company', 'Handover', 'CompanyInfo'] as const
+export const categories = ['Agent', 'Employee', 'University', 'Company', 'Handover', 'CompanyInfo', 'Receipt'] as const
 export type DocumentCategory = (typeof categories)[number]
 
 export const states = ['EndingSoon', 'Ended', 'Active', 'Open'] as const
@@ -35,7 +35,9 @@ export interface DocumentFile {
 }
 
 export interface DocumentVersionRow {
-  file: DocumentFile
+  /** Null when the version is a link to cloud storage; then `url` is set. */
+  file: DocumentFile | null
+  url: string | null
   startsOn: string | null
   endsOn: string | null
   uploadedAt: string
@@ -45,12 +47,43 @@ export interface DocumentDetails {
   item: DocumentItem
   partyId: string | null
   agentDocumentType: AgentDocumentType | null
-  file: DocumentFile
+  file: DocumentFile | null
   uploadedBy: string | null
   uploadedAt: string
   oldVersions: DocumentVersionRow[]
   archived: boolean
   archiveReason: string | null
+  /** DOC-000123; null for an agent's paper. */
+  code: string | null
+  /** Where the current version is kept when it is a cloud link. */
+  url: string | null
+  links: DocumentLinkRow[]
+  secret: boolean
+  /** False for someone who only reads a secret document through a grant. */
+  canEdit: boolean
+  canArchive: boolean
+  /** The CEO: moves it in and out of the secret archive and names who may read it. */
+  canManageSecret: boolean
+}
+
+/** One student a document belongs to: a receipt can cover many (R10-01). */
+export interface DocumentLinkRow {
+  id: string
+  kind: 'Student'
+  targetId: string
+  code: string
+  name: string
+}
+
+/** One person the CEO let read one secret document, until a time (R10-02). */
+export interface DocumentGrantRow {
+  id: string
+  user: { id: string; name: string }
+  grantedAt: string
+  endsAt: string
+  reason: string | null
+  inForce: boolean
+  revokedAt: string | null
 }
 
 export interface PartyOption {

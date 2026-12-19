@@ -17,6 +17,7 @@ const icons: Record<DocumentCategory, IconName> = {
   Company: 'file',
   Handover: 'receipt',
   CompanyInfo: 'folder',
+  Receipt: 'receipt',
 }
 
 const noFilters: DocumentFilters = { category: '', state: '', search: '', archived: false, page: 1 }

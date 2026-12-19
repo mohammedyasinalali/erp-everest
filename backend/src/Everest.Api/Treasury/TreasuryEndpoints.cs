@@ -603,6 +603,12 @@ internal static class TreasuryEndpoints
             return Problems.Forbidden("finance_only", "Proof is attached by finance or whoever entered it.");
         }
 
+        // Proof is never replaced (R10-02): a wrong movement is reversed, and its proof stays with it.
+        if (movement.EvidenceFileId is not null)
+        {
+            return Problems.Conflict("evidence_kept", "This movement already has its proof.");
+        }
+
         var stored = await FileUploads.SaveAsync(file, "treasury", storage);
         if (stored.Error is { } error)
         {
