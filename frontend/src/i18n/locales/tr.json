@@ -39,7 +39,8 @@
     "grants": "Burslar",
     "services": "Hizmet takibi",
     "disputes": "Kaynak anlaşmazlıkları",
-    "delegations": "Yetki devirleri"
+    "delegations": "Yetki devirleri",
+    "departures": "Ayrılış dosyaları"
   },
   "common": {
     "soon": "Yakında",
@@ -839,7 +840,12 @@
       "SourceDisputeResolved": "{{code}} ({{student}}) kaynak anlaşmazlığı {{winner}} lehine sonuçlandı",
       "DelegationRequested": "{{manager}}, {{employee}} için yetki devri istiyor ({{code}})",
       "DelegationDecided": "{{manager}} → {{employee}} yetki devri {{code}}: {{outcome}}",
-      "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı"
+      "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı",
+      "DepartureOpened": "{{employee}} ayrılıyor (son gün {{date}}): hesabı için karar verin",
+      "DepartureDecided_Stop": "{{employee}} adlı çalışanın hesabı yönetim kararıyla durduruldu",
+      "DepartureDecided_Handover": "{{employee}} adlı çalışanın hesabı devir için {{until}} tarihine kadar açık kalacak",
+      "DepartureDecided_Handover_mine": "Hesabınız devir için sınırlı yetkilerle {{until}} tarihine kadar açık kalacak, sonra kendiliğinden kapanacak",
+      "DepartureTasksHandedOver": "{{employee}} adlı çalışandan size {{count}} görev devredildi"
     }
   },
   "settings": {
@@ -3007,6 +3013,142 @@
     "outcome": {
       "Approved": "onaylandı",
       "Rejected": "reddedildi"
+    }
+  },
+  "departures": {
+    "title": "Ayrılış dosyaları",
+    "subtitle": "Ayrılan her çalışanın bir dosyası olur: yönetim hesabı için karar verir; zimmet iade edilip işler devredilince dosya kapanır.",
+    "filter": "Dosya durumu",
+    "filters": {
+      "Open": "Açık",
+      "Completed": "Tamamlanan",
+      "Cancelled": "İptal edilen",
+      "All": "Tümü"
+    },
+    "none": "Ayrılış dosyası yok.",
+    "employee": "Çalışan",
+    "lastDay": "Son iş günü",
+    "account": "Hesap",
+    "states": {
+      "Pending": "Yönetim kararı bekleniyor",
+      "Handover": "Geçici devir",
+      "HandoverOver": "Devir süresi doldu",
+      "Stopped": "Hesap durduruldu",
+      "Completed": "Ayrıldı",
+      "Cancelled": "İptal edildi"
+    },
+    "lastDayIs": "Son iş günü {{date}}",
+    "openedBy": "Dosyayı {{name}} açtı, {{date}}",
+    "cancel": "Ayrılışı iptal et",
+    "complete": "Dosyayı kapat",
+    "accountTitle": "Giriş hesabı",
+    "accountHint": {
+      "Pending": "Yönetim karar verene kadar hesap eskisi gibi çalışır.",
+      "Handover": "Hesap devir için sınırlı ve geçici yetkilerle çalışır, belirlenen zamanda kendiliğinden kapanır.",
+      "HandoverOver": "Devir süresi doldu: hesap artık açılmaz, önceden açık bir oturum veya bağlantıdan bile.",
+      "Stopped": "Hesap durduruldu: artık açılmaz, önceden açık bir oturum veya bağlantıdan bile.",
+      "Completed": "Hesap kapatıldı; çalışanın adı yaptığı her işlemde kalır.",
+      "Cancelled": "Ayrılış iptal edildi, hesap eskisi gibi çalışıyor."
+    },
+    "noAccount": "Bu çalışanın giriş hesabı yok.",
+    "handover": "Geçici devir",
+    "changeHandover": "Deviri değiştir",
+    "stop": "Hesabı durdur",
+    "handoverUntil": "{{date}} tarihine kadar açık; yalnızca şunları yapabilir:",
+    "handoverNothing": "Özel yetki yok: giriş yapar ve yalnızca kendi işini görür.",
+    "decidedBy": "{{name}} · {{date}}",
+    "waitingManagement": "Karar yönetimindir (CEO veya yardımcısı).",
+    "blockersTitle": "Dosyanın kapanması için eksikler",
+    "blockers": {
+      "decision_pending": "Hesap için yönetim kararı",
+      "assets_held": "İade edilmemiş zimmet var",
+      "tasks_open": "Üzerinde açık görevler var",
+      "cash_held": "Zimmetinde bir kasa var"
+    },
+    "closedTitle": {
+      "Completed": "Ayrılış tamamlandı",
+      "Cancelled": "Ayrılış iptal edildi"
+    },
+    "tasksTitle": "Üzerindeki açık görevler",
+    "tasksHint": "{{count}} görev başkasına devredilmeli",
+    "reassign": "Görevleri devret",
+    "cashTitle": "Zimmetindeki nakit",
+    "cashHint": "Dosya kapanmadan önce kasa başkasına devredilmeli veya hazineden kapatılmalı.",
+    "stopTitle": "{{name}} hesabını durdur",
+    "stopHint": "Hesap hemen durur, şu an açık olan oturum dahil; verdiği veya aldığı yetki devirleri sona erer.",
+    "stopNote": "Not (isteğe bağlı)",
+    "completeTitle": "{{name}} dosyasını kapat",
+    "completeHint": "Çalışan son iş gününden itibaren ayrılmış sayılır ve hesabı kalıcı olarak kapatılır. Kaydı ve eski işlemlerdeki adı kalır.",
+    "completeNote": "Tasfiye notu (isteğe bağlı)",
+    "cancelTitle": "{{name}} ayrılışını iptal et",
+    "cancelHint": "Çalışan kalıyor: hesap eskisi gibi çalışır.",
+    "cancelNote": "İptal nedeni",
+    "cancelReasonRequired": "İptal nedenini yazın.",
+    "handoverTitle": "{{name}} için geçici devir",
+    "handoverHint": "Hesap seçtiğiniz günün sonuna kadar açık kalır (en fazla {{count}} gün) ve yalnızca burada belirttiklerinizi yapar.",
+    "handoverSave": "Deviri kaydet",
+    "untilDay": "Şu günün sonuna kadar",
+    "untilRequired": "Devrin son gününü seçin.",
+    "keeps": "Hâlâ yapabilecekleri",
+    "noOptions": "Pozisyonunun bırakılacak özel yetkisi yok.",
+    "reassignTitle": "{{name}} görevlerini devret",
+    "reassignHint": "{{count}} açık görev seçtiğiniz kişiye geçer",
+    "reassignTo": "Kime",
+    "chooseSomeone": "Görevlerin kime geçeceğini seçin.",
+    "errors": {
+      "own_departure": "Kendi ayrılışınız hakkında başkası karar verir.",
+      "already_closed": "Bu dosya kapalı.",
+      "changed": "Dosya az önce değişti. Yenileyip tekrar deneyin.",
+      "last_admin": "En az bir yönetici hesabı etkin kalmalı.",
+      "not_settled": "Önce her şey iade edilmeli ve devredilmeli.",
+      "invalid": "Bazı bilgiler eksik veya hatalı.",
+      "forbidden": "Buna yetkiniz yok.",
+      "departure_open": "Bu çalışanın zaten açık bir ayrılış dosyası var."
+    },
+    "leaving": "Ayrılıyor",
+    "file": "Ayrılış dosyası",
+    "start": "Ayrılışı başlat",
+    "startTitle": "{{name}} ayrılıyor",
+    "startHint": "Bir ayrılış dosyası açılır: yönetim hesap için karar verir (durdurma veya geçici devir); her şey iade edilip devredilince dosya kapanır.",
+    "reason": "Neden (isteğe bağlı)",
+    "handoverBanner": "Hesabınız devir modunda: sınırlı yetkilerle {{date}} tarihine kadar çalışır, sonra kendiliğinden kapanır."
+  },
+  "assets": {
+    "title": "Zimmet",
+    "held": "{{count}} kalem hâlâ üzerinde",
+    "noneHeld": "Şu an üzerinde bir şey yok",
+    "add": "Zimmet ekle",
+    "none": "Kayıtlı zimmet yok.",
+    "name": "Ad",
+    "kind": "Tür",
+    "givenOn": "Teslim tarihi",
+    "state": "Durum",
+    "withThem": "Üzerinde",
+    "returnedOn": "İade {{date}}",
+    "editNamed": "{{name}} düzenle",
+    "returnNamed": "{{name}} iade",
+    "return": "İade",
+    "kinds": {
+      "Device": "Cihaz",
+      "Account": "Harici hesap",
+      "Key": "Anahtar",
+      "Other": "Diğer"
+    },
+    "nameRequired": "Zimmetin adını yazın.",
+    "addTitle": "Zimmet ekle",
+    "editTitle": "Zimmeti düzenle",
+    "formHint": "Bir cihaz, sistem dışı bir hesap (şirket e-postası, üniversite portalı…) veya anahtar. Buraya asla şifre yazmayın.",
+    "identifier": "Seri no / kullanıcı adı / anahtar no",
+    "note": "Not",
+    "returnTitle": "{{name}} iade",
+    "returnHint": "Olduğu gibi iade edilmediyse (kayıp, hesap kapatıldı…) nasıl çözüldüğünü yazın.",
+    "returnDay": "İade tarihi",
+    "returnNote": "Not",
+    "errors": {
+      "already_returned": "Zaten iade edilmiş.",
+      "changed": "Az önce başkası değiştirdi. Yenileyip tekrar deneyin.",
+      "invalid": "Bazı bilgiler eksik veya hatalı.",
+      "forbidden": "Buna yetkiniz yok."
     }
   },
   "permissions": {

@@ -76,6 +76,8 @@ export interface CurrentUser {
   permissions?: Permission[]
   /** The part of `permissions` lent by a delegation in force right now (R11-03). */
   delegatedPermissions?: Permission[]
+  /** Set while a leaving employee's account is kept, narrowed, for the handover (R09-04). */
+  handoverUntil?: string | null
   twoFactorEnabled?: boolean
   /** Their position needs two-step sign-in and it isn't on yet: the app waits until it is. */
   mustSetUpTwoFactor?: boolean

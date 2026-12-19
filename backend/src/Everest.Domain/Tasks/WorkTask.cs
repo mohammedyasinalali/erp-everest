@@ -79,6 +79,17 @@ public class WorkTask : Entity
         AgentId = agentId;
     }
 
+    /// <summary>Hands unfinished work to someone else (e.g. when its assignee leaves, R09-04).</summary>
+    public void Reassign(Guid assigneeId)
+    {
+        if (Status == WorkTaskStatus.Done)
+        {
+            throw new DomainException("A finished task stays with whoever did it.");
+        }
+
+        AssigneeId = assigneeId;
+    }
+
     /// <summary>Still open after its due date. Finished work waiting for approval isn't the assignee's delay.</summary>
     public bool IsOverdueOn(DateOnly today) => Status == WorkTaskStatus.Open && DueOn < today;
 

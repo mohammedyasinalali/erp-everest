@@ -70,6 +70,8 @@ export default function AppLayout() {
           },
         ]
       : []),
+    // HR opens departure files and the management decides on them (R09-04).
+    ...(state.user?.isHr ? [{ to: '/departures', key: 'nav.departures' }] : []),
     { to: '/documents', key: 'nav.documents' },
   ]
 

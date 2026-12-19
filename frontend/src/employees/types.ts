@@ -100,6 +100,8 @@ export interface EmployeeProfile {
   awayToday: AwayInfo | null
   balance: LeaveBalance
   leave: LeaveRow[]
+  /** Their departure file in progress, if they are leaving (R09-04). */
+  openDepartureId?: string | null
 }
 
 export interface PendingLeave {

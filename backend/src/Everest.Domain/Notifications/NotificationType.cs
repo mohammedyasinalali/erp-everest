@@ -103,4 +103,16 @@ public enum NotificationType
 
     /// <summary>To the employee (and the manager): a delegation was ended before its time.</summary>
     DelegationRevoked,
+
+    /// <summary>To the deputy and the CEO: an employee is leaving and their account waits for a decision (R09-04).</summary>
+    DepartureOpened,
+
+    /// <summary>
+    /// To whoever opened the file: the management decided on the account. A handover also tells the employee how long
+    /// their account stays.
+    /// </summary>
+    DepartureDecided,
+
+    /// <summary>To whoever now has them: a leaving employee's open tasks were handed over.</summary>
+    DepartureTasksHandedOver,
 }

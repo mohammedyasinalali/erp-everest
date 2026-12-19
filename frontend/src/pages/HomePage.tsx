@@ -30,7 +30,7 @@ function greetingKey(): string {
 
 /** The CEO / staff home page, following design/mockups/ceo-dashboard.html. */
 export default function HomePage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { state } = useAuth()
   const dashboard = useQuery({
     queryKey: ['dashboard'],
@@ -45,6 +45,13 @@ export default function HomePage() {
     <QueryState query={dashboard}>
       {(d) => (
         <>
+          {state.user?.handoverUntil && (
+            <p className="notice" role="status">
+              {t('departures.handoverBanner', {
+                date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(state.user.handoverUntil)),
+              })}
+            </p>
+          )}
           <Banner dashboard={d} />
           <div className="page-head">
             <div>
