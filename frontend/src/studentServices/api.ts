@@ -1,11 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
-import type { DocumentRow, SaveDocument, SaveService, ServiceRow, ServiceStatus, ServiceWorklist, StudentServicesView } from './types'
+import type {
+  DocumentRow,
+  FundingRow,
+  SaveDocument,
+  SaveFunding,
+  SaveService,
+  ServiceRow,
+  ServiceStatus,
+  ServiceWorklist,
+  StudentFundingView,
+  StudentServicesView,
+} from './types'
 
 export const serviceKeys = {
   all: ['student-services'] as const,
   ofStudent: (id: string) => ['student-services', 'student', id] as const,
   worklist: (mine: boolean) => ['student-services', 'worklist', mine] as const,
+  funding: (id: string) => ['student-services', 'funding', id] as const,
 }
 
 export function useStudentServices(studentId: string) {
@@ -54,3 +66,26 @@ export const useAddDocument = (studentId: string) =>
 
 export const useGiveBackDocument = () =>
   useServiceMutation(({ id, on }: { id: string; on: string | null }) => api.post<DocumentRow>(`/document-custody/${id}/return`, { on }))
+
+/** How each installment is covered: the student, the approved cashback, Everest's advance and the university's rest (R02-04). */
+export function useStudentFunding(studentId: string) {
+  return useQuery({
+    queryKey: serviceKeys.funding(studentId),
+    queryFn: ({ signal }) => api.get<StudentFundingView>(`/students/${studentId}/funding`, { signal }),
+  })
+}
+
+export const useSaveFunding = () =>
+  useServiceMutation(({ installmentId, ...body }: SaveFunding & { installmentId: string }) =>
+    api.put<FundingRow>(`/installments/${installmentId}/funding`, body),
+  )
+
+export const useRemoveFunding = () =>
+  useServiceMutation((installmentId: string) => api.delete<void>(`/installments/${installmentId}/funding`))
+
+export const useAttachAgreement = () =>
+  useServiceMutation(({ installmentId, file }: { installmentId: string; file: File }) => {
+    const form = new FormData()
+    form.append('file', file)
+    return api.upload<FundingRow>(`/installments/${installmentId}/funding/agreement`, form)
+  })

@@ -80,3 +80,49 @@ export interface SaveDocument {
   returnDue: string | null
   note: string | null
 }
+
+export interface FundingRow {
+  id: string
+  installmentId: string
+  enrollmentId: string
+  installmentNumber: number
+  university: string
+  currency: Currency
+  installmentAmount: number
+  studentShare: number
+  cashback: number
+  advance: number
+  /** Still owed to the university once the three parts are counted. */
+  universityRemaining: number
+  advanceDueOn: string | null
+  advanceObligationId: string | null
+  /** What the student still owes Everest on the advance. */
+  advanceOwed: number | null
+  advanceLate: boolean
+  responsible: Named | null
+  guarantors: string | null
+  agreement: { id: string; fileName: string } | null
+  note: string | null
+}
+
+export interface CashbackLine {
+  enrollmentId: string
+  currency: Currency
+  approved: number
+  used: number
+}
+
+export interface StudentFundingView {
+  rows: FundingRow[]
+  cashback: CashbackLine[]
+}
+
+export interface SaveFunding {
+  studentShare: number
+  cashback: number
+  advance: number
+  advanceDueOn: string | null
+  responsibleId: string | null
+  guarantors: string | null
+  note: string | null
+}

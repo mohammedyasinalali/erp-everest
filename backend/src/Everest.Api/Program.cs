@@ -53,6 +53,8 @@ builder.Services.AddScoped<Everest.Api.Treasury.TreasuryBooks>();
 builder.Services.AddScoped<Everest.Api.Reports.DailyReports>();
 builder.Services.AddSingleton<Everest.Api.Reports.DailyReportScheduler>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Everest.Api.Reports.DailyReportScheduler>());
+builder.Services.AddScoped<AdvanceAlerts>();
+builder.Services.AddHostedService<AdvanceAlertScheduler>();
 builder.Services.ConfigureHttpJsonOptions(o => InputChecks.Json(o.SerializerOptions));
 builder.Services.AddProblemDetails();
 // Unparseable input (e.g. currency=GBP, filter=xyz) is the client's mistake: answer 400 in every
@@ -130,6 +132,7 @@ api.MapObligationEndpoints();
 api.MapBudgetEndpoints();
 api.MapGrantEndpoints();
 api.MapStudentServiceEndpoints();
+api.MapFundingEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

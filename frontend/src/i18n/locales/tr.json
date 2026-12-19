@@ -831,7 +831,8 @@
       "OverrunDecided_approved": "{{month}} için {{centre}} üzerindeki {{money}} aşım onaylandı",
       "OverrunDecided_rejected": "{{month}} için {{centre}} üzerindeki {{money}} aşım reddedildi",
       "GrantLossRequested": "{{by}}, {{grant}} bursunu sermayesinde veya altında {{money}} fiyatla satmak istiyor ve onayınızı bekliyor",
-      "GrantLossApproved": "{{by}}, {{grant}} bursunun {{money}} fiyatına kadar satışını onayladı"
+      "GrantLossApproved": "{{by}}, {{grant}} bursunun {{money}} fiyatına kadar satışını onayladı",
+      "AdvanceLate": "{{student}} öğrencisinin avansı ({{money}}) vadesini geçti: {{date}}"
     }
   },
   "settings": {
@@ -2832,7 +2833,10 @@
         "receivedOn": "Gelecekte alınmış olamaz.",
         "returnDue": "İade tarihi alındığı günden sonra olmalı.",
         "on": "Bir kez, alındığı gün ile bugün arasında iade edilir.",
-        "reason": "İptal gerekçesini yazın."
+        "reason": "İptal gerekçesini yazın.",
+        "responsibleId": "Aktif bir çalışan seçin.",
+        "advanceDueOn": "Avans geçmiş bir tarihe vadelenemez.",
+        "file": "Dosya PDF veya görsel olmalı, en çok 10 MB."
       }
     },
     "worklist": {
@@ -2846,6 +2850,43 @@
       "held_other": "Emanette {{count}} belge",
       "noneHeld": "Emanette belge yok.",
       "student": "Öğrenci"
+    }
+  },
+  "funding": {
+    "title": "Taksit finansmanı",
+    "subtitle": "Her taksitin nasıl karşılandığı: öğrencinin payı, onaylı nakit iade, Everest avansı (öğrencinin borcu) ve üniversiteye kalan.",
+    "installment": "Taksit",
+    "amount": "Taksit tutarı",
+    "student": "Öğrencinin payı",
+    "cashback": "Nakit iade",
+    "advance": "Everest avansı",
+    "university": "Üniversiteye kalan",
+    "owed": "Öğrencinin kalan borcu {{amount}}",
+    "late": "Avans gecikti",
+    "guarantorsShort": "Kefiller: {{names}}",
+    "agreement": "Avans sözleşmesi",
+    "notSplit": "Henüz dağıtılmadı.",
+    "split": "Dağıt",
+    "attach": "Sözleşme ekle",
+    "remove": "Dağıtımı sil",
+    "removeTitle": "{{number}}. taksitin dağıtımını sil ({{university}})",
+    "removeAdvance": "Hiç geri ödeme yapılmadıysa öğrencinin avans borcu da iptal edilir.",
+    "dialogTitle": "{{number}}. taksiti dağıt · {{university}}",
+    "dialogSubtitle": "Taksit {{amount}}. Üniversiteye kalan otomatik hesaplanır.",
+    "cashbackAvailable": "Kullanılabilir onaylı nakit iade: {{amount}}",
+    "noCashback": "Bu kayıtta onaylı nakit iade yok.",
+    "advanceNote": "Avans hazinede bir kez öğrencinin borcu olarak kaydedilir.",
+    "advanceFixed": "Öğrenci bu avansı zaten borçlu. Değiştirmek için dağıtımı silip yeniden girin.",
+    "dueOn": "Avans geri ödeme tarihi",
+    "responsible": "Sorumlu danışman",
+    "responsibleDefault": "Kaydın danışmanı",
+    "guarantors": "Kefiller",
+    "remaining": "Üniversiteye kalan: {{amount}}",
+    "errors": {
+      "parts": "Tutarları kontrol edin: parçalar taksiti aşamaz ve borçlanılan avans değişmez.",
+      "due": "Avansın geri ödeme tarihini girin.",
+      "cashback": "Onaylanandan fazla nakit iade. Kullanılabilir: {{available}}.",
+      "paid": "Öğrenci avansın bir kısmını geri ödedi. Önce hazinede ters kayıt yapın."
     }
   }
 }

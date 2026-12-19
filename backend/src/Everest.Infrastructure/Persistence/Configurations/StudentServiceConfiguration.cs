@@ -54,3 +54,34 @@ internal sealed class DocumentCustodyConfiguration : IEntityTypeConfiguration<Do
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.HeldById).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class InstallmentFundingConfiguration : IEntityTypeConfiguration<InstallmentFunding>
+{
+    public void Configure(EntityTypeBuilder<InstallmentFunding> builder)
+    {
+        builder.ToTable("installment_fundings", t =>
+        {
+            t.HasCheckConstraint("ck_installment_fundings_parts", "student_share >= 0 AND cashback >= 0 AND advance >= 0");
+            t.HasCheckConstraint("ck_installment_fundings_advance_due", "advance = 0 OR advance_due_on IS NOT NULL");
+        });
+        builder.Property(f => f.Currency).HasConversion<string>().HasMaxLength(3);
+        builder.Property(f => f.StudentShare).HasPrecision(18, 2);
+        builder.Property(f => f.Cashback).HasPrecision(18, 2);
+        builder.Property(f => f.Advance).HasPrecision(18, 2);
+        builder.Property(f => f.Guarantors).HasMaxLength(InstallmentFunding.MaxTextLength);
+        builder.Property(f => f.Note).HasMaxLength(InstallmentFunding.MaxTextLength);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        // One split per installment.
+        builder.HasIndex(f => f.InstallmentId).IsUnique();
+        builder.HasIndex(f => f.EnrollmentId);
+        builder.HasIndex(f => f.StudentId);
+        builder.HasIndex(f => f.AdvanceObligationId).IsUnique();
+        builder.HasOne<Installment>().WithMany().HasForeignKey(f => f.InstallmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Enrollment>().WithMany().HasForeignKey(f => f.EnrollmentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Student>().WithMany().HasForeignKey(f => f.StudentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Obligation>().WithMany().HasForeignKey(f => f.AdvanceObligationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Everest.Domain.Files.StoredFile>().WithMany().HasForeignKey(f => f.AgreementFileId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(f => f.ResponsibleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(f => f.CreatedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { StudentServicesView } from '../../studentServices/types'
+import type { StudentFundingView, StudentServicesView } from '../../studentServices/types'
 import { amountOrZero } from '../../studentServices/text'
 import type { StudentProfile } from '../../students/types'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
@@ -102,7 +102,7 @@ describe('Student services', () => {
     expect(await within(card).findByText('ترجمة')).toBeInTheDocument()
     expect(within(card).getByText('مجانية')).toBeInTheDocument()
     expect(within(card).getByText('متأخرة')).toBeInTheDocument()
-    expect(within(card).getByText(/الأثر على الربح: \$20/)).toBeInTheDocument()
+    expect(within(card).getByText(/الأثر على الربح: ⁨\$20⁩/)).toBeInTheDocument()
     expect(within(card).getByText('جواز السفر الأصلي')).toBeInTheDocument()
     expect(within(card).getByText('تأخرت الإعادة')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: '+ خدمة' })).not.toBeInTheDocument()
@@ -168,5 +168,116 @@ describe('Services follow-up', () => {
     expect(screen.getByRole('link', { name: 'جواز السفر الأصلي' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('المسندة إلي فقط'))
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/student-services?mine=true'))).toBe(true))
+  })
+})
+
+describe('Installment funding', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const installment = (id: string, number: number) => ({
+    id,
+    number,
+    amount: { amount: 1500, currency: 'USD' as const },
+    dueOn: '2026-12-01',
+    status: 'Upcoming' as const,
+    daysOverdue: 0,
+    latestReceipt: null,
+    canEdit: true,
+    canDelete: true,
+  })
+  const enrolled: StudentProfile = {
+    ...student,
+    enrollments: [
+      {
+        id: 'e1',
+        university: { id: 'u1', name: 'Medipol' },
+        program: null,
+        enrolledOn: '2026-11-01',
+        commission: null,
+        installments: [installment('i1', 1), installment('i2', 2)],
+        total: [],
+        paid: [],
+        canDelete: false,
+      } as never,
+    ],
+  }
+  const funding: StudentFundingView = {
+    rows: [
+      {
+        id: 'f1',
+        installmentId: 'i1',
+        enrollmentId: 'e1',
+        installmentNumber: 1,
+        university: 'Medipol',
+        currency: 'USD',
+        installmentAmount: 1500,
+        studentShare: 500,
+        cashback: 200,
+        advance: 300,
+        universityRemaining: 500,
+        advanceDueOn: '2026-11-10',
+        advanceObligationId: 'o1',
+        advanceOwed: 300,
+        advanceLate: true,
+        responsible: { id: 'u1', name: 'سارة' },
+        guarantors: 'أبو أحمد',
+        agreement: null,
+        note: null,
+      },
+    ],
+    cashback: [{ enrollmentId: 'e1', currency: 'USD', approved: 200, used: 200 }],
+  }
+
+  function fundingRoutes(calls: Call[]): Route[] {
+    return [
+      (url, method, init) => {
+        if (method === 'GET') return undefined
+        calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        return json(funding.rows[0])
+      },
+      (url) => (url.endsWith('/api/students/s1') ? json(enrolled) : undefined),
+      (url) => (url.endsWith('/api/students/s1/services') ? json({ ...view, services: [], documents: [] }) : undefined),
+      (url) => (url.endsWith('/api/students/s1/funding') ? json(funding) : undefined),
+      (url) => (url.endsWith('/api/tasks/assignees') ? json([{ id: 'u1', name: 'سارة' }]) : undefined),
+    ]
+  }
+
+  it('keeps the student, the cashback and the advance apart and shows what is left for the university', slow, async () => {
+    mockApi({ signedIn: staff, routes: fundingRoutes([]) })
+    await renderApp('/students/s1')
+
+    const card = await screen.findByRole('region', { name: 'تمويل الأقساط' })
+    const row = (await within(card).findByText('Medipol · 1')).closest('tr')!
+    expect(within(row).getByText('$500', { selector: 'strong bdi' })).toBeInTheDocument()
+    expect(within(row).getByText('السلفة متأخرة')).toBeInTheDocument()
+    expect(within(row).getByText('الكفلاء: أبو أحمد')).toBeInTheDocument()
+    expect(within(card).getByText('ما في توزيع لهالقسط.')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'توزيع' })).not.toBeInTheDocument()
+  })
+
+  it('splits an installment with an advance and its due day', slow, async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: fundingRoutes(calls) })
+    await renderApp('/students/s1')
+
+    const card = await screen.findByRole('region', { name: 'تمويل الأقساط' })
+    fireEvent.click(await within(card).findByRole('button', { name: 'توزيع' }))
+    const dialog = await screen.findByRole('dialog')
+    // All the approved cashback is used on installment 1.
+    expect(within(dialog).getByLabelText(/^الكاش باك/)).toBeDisabled()
+    fireEvent.change(within(dialog).getByLabelText('مساهمة الطالب'), { target: { value: '1000' } })
+    fireEvent.change(within(dialog).getByLabelText(/^سلفة إيفرست/), { target: { value: '600' } })
+    expect(within(dialog).getByText(/الباقي للجامعة: ⁨-\$100⁩/)).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText(/^سلفة إيفرست/), { target: { value: '300' } })
+    fireEvent.change(within(dialog).getByLabelText('موعد سداد السلفة'), { target: { value: '2027-02-01' } })
+    expect(within(dialog).getByText(/الباقي للجامعة: ⁨\$200⁩/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({
+      url: '/api/installments/i2/funding',
+      method: 'PUT',
+      body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01' },
+    })
   })
 })

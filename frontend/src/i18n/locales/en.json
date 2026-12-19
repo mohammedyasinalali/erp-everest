@@ -869,7 +869,8 @@
       "OverrunDecided_approved": "The {{money}} overrun on {{centre}} for {{month}} was allowed",
       "OverrunDecided_rejected": "The {{money}} overrun on {{centre}} for {{month}} was refused",
       "GrantLossRequested": "{{by}} wants to sell grant {{grant}} at {{money}}, at or under its capital, and waits for your approval",
-      "GrantLossApproved": "{{by}} approved selling grant {{grant}} down to {{money}}"
+      "GrantLossApproved": "{{by}} approved selling grant {{grant}} down to {{money}}",
+      "AdvanceLate": "{{student}}'s advance ({{money}}) is past its due day, {{date}}"
     }
   },
   "settings": {
@@ -2876,7 +2877,10 @@
         "receivedOn": "It can't be received in the future.",
         "returnDue": "It must be due back after it was received.",
         "on": "It's given back once, between the day it was received and today.",
-        "reason": "Enter the reason for cancelling."
+        "reason": "Enter the reason for cancelling.",
+        "responsibleId": "Choose an active employee.",
+        "advanceDueOn": "An advance can't fall due in the past.",
+        "file": "The file must be a PDF or an image, up to 10 MB."
       }
     },
     "worklist": {
@@ -2890,6 +2894,43 @@
       "held_other": "{{count}} documents held",
       "noneHeld": "No documents held.",
       "student": "Student"
+    }
+  },
+  "funding": {
+    "title": "Installment funding",
+    "subtitle": "How each installment is covered: the student's part, the approved cashback, Everest's advance (owed by the student) and what's left for the university.",
+    "installment": "Installment",
+    "amount": "Installment",
+    "student": "Student's part",
+    "cashback": "Cashback",
+    "advance": "Everest advance",
+    "university": "Left for the university",
+    "owed": "Student still owes {{amount}}",
+    "late": "Advance late",
+    "guarantorsShort": "Guarantors: {{names}}",
+    "agreement": "Advance agreement",
+    "notSplit": "Not split yet.",
+    "split": "Split",
+    "attach": "Attach agreement",
+    "remove": "Remove split",
+    "removeTitle": "Remove the split of installment {{number}} ({{university}})",
+    "removeAdvance": "The student's advance debt is cancelled too, as long as nothing was paid back.",
+    "dialogTitle": "Split installment {{number}} · {{university}}",
+    "dialogSubtitle": "The installment is {{amount}}. What's left for the university is worked out.",
+    "cashbackAvailable": "Approved cashback available: {{amount}}",
+    "noCashback": "No approved cashback on this registration.",
+    "advanceNote": "The advance is recorded once as the student's debt in the treasury.",
+    "advanceFixed": "The student already owes this advance. Remove the split and enter it again to change it.",
+    "dueOn": "Advance due back",
+    "responsible": "Consultant answerable",
+    "responsibleDefault": "The registration's consultant",
+    "guarantors": "Guarantors",
+    "remaining": "Left for the university: {{amount}}",
+    "errors": {
+      "parts": "Check the amounts: the parts can't pass the installment, and an owed advance can't change.",
+      "due": "Set the day the advance is due back.",
+      "cashback": "More cashback than approved. Available: {{available}}.",
+      "paid": "The student already paid back part of the advance. Reverse it in the treasury first."
     }
   }
 }

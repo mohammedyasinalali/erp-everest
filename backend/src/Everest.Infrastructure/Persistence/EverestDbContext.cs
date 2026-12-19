@@ -116,6 +116,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<DocumentCustody> DocumentCustody => Set<DocumentCustody>();
 
+    public DbSet<InstallmentFunding> InstallmentFundings => Set<InstallmentFunding>();
+
     public DbSet<Everest.Domain.Payroll.PayContract> PayContracts => Set<Everest.Domain.Payroll.PayContract>();
 
     public DbSet<Everest.Domain.Payroll.PayItem> PayItems => Set<Everest.Domain.Payroll.PayItem>();
