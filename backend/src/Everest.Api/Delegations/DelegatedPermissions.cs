@@ -20,8 +20,8 @@ internal sealed record AccessNow(bool Blocked, DateTimeOffset? HandoverUntil, Li
     public bool InHandover => HandoverUntil is not null;
 
     /// <summary>Everything the account may do right now.</summary>
-    public IReadOnlyList<string> Permissions(string? position) =>
-        Blocked ? [] : InHandover ? Handover : Identity.Permissions.For(position).Concat(Lent).Distinct().ToList();
+    public IReadOnlyList<string> Effective(string? position) =>
+        Blocked ? [] : InHandover ? Handover : Permissions.For(position).Concat(Lent).Distinct().ToList();
 
     public static async Task<AccessNow> ReadAsync(EverestDbContext db, Guid userId, DateTimeOffset now)
     {
@@ -40,7 +40,7 @@ internal sealed record AccessNow(bool Blocked, DateTimeOffset? HandoverUntil, Li
             // Narrow: only what the management named, and only what the position holds anyway.
             var position = await db.Users.Where(u => u.Id == userId).Select(u => u.Position).SingleOrDefaultAsync();
             return new AccessNow(
-                false, departure.HandoverUntil, departure.HandoverPermissions.Where(p => Identity.Permissions.Has(position, p)).ToList(), []);
+                false, departure.HandoverUntil, departure.HandoverPermissions.Where(p => Permissions.Has(position, p)).ToList(), []);
         }
 
         // Only what the manager's own position still holds, and only while their account is active.
@@ -50,8 +50,8 @@ internal sealed record AccessNow(bool Blocked, DateTimeOffset? HandoverUntil, Li
             where d.DelegateId == userId && d.Status == DelegationStatus.Approved && d.StartsAt <= now && d.EndsAt > now && u.IsActive
             select new { d.Permissions, u.Position }).ToListAsync();
         var lent = scopes
-            .SelectMany(s => s.Permissions.Where(p => Identity.Permissions.Has(s.Position, p)))
-            .Where(p => !Identity.Permissions.NonDelegable.Contains(p))
+            .SelectMany(s => s.Permissions.Where(p => Permissions.Has(s.Position, p)))
+            .Where(p => !Permissions.NonDelegable.Contains(p))
             .Distinct()
             .ToList();
         return new AccessNow(false, null, [], lent);
@@ -63,8 +63,11 @@ internal sealed record AccessNow(bool Blocked, DateTimeOffset? HandoverUntil, Li
 /// force (R11-03), or the narrow scope of a leaving employee's handover (R09-04). Nothing of it is kept in the
 /// sign-in cookie, so it stops working the moment it ends, even for a page that was already open.
 /// </summary>
-internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clock) : IClaimsTransformation
+internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clock, IHttpContextAccessor http) : IClaimsTransformation
 {
+    /// <summary>Set on the request when the account is blocked, so that it gets a 401.</summary>
+    public const string BlockedItem = "everest.access-blocked";
+
     private const string Marker = "everest-access";
 
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
@@ -80,6 +83,7 @@ internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clo
         if (access.Blocked)
         {
             // Not signed in any more, whatever the cookie says.
+            http.HttpContext?.Items[BlockedItem] = true;
             return new ClaimsPrincipal(new ClaimsIdentity());
         }
 

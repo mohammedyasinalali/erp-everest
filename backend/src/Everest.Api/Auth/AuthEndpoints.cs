@@ -219,7 +219,7 @@ internal static class AuthEndpoints
         {
             IsHr = await IsHrAsync(db, user, me.Role),
             Position = user.Position,
-            Permissions = access.Permissions(user.Position),
+            Permissions = access.Effective(user.Position),
             DelegatedPermissions = access.Lent,
             HandoverUntil = access.HandoverUntil,
             TwoFactorEnabled = user.TwoFactorEnabled,

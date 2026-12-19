@@ -877,7 +877,8 @@
       "SourceDisputeResolved": "The source dispute on {{code}} ({{student}}) was settled for {{winner}}",
       "DelegationRequested": "{{manager}} asks to delegate to {{employee}} ({{code}})",
       "DelegationDecided": "Delegation {{code}} from {{manager}} to {{employee}}: {{outcome}}",
-      "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early"
+      "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early",
+      "DepartureOpened": "{{employee}} is leaving on {{date}}: their account waits for the management's decision"
     }
   },
   "settings": {
@@ -3090,5 +3091,118 @@
     "services.manage": "Manage student services",
     "funding.manage": "Manage installment funding",
     "delegations.approve": "Approve delegations"
+  },
+  "departure": {
+    "title": "Leaving",
+    "open": "Start the departure",
+    "none": "No departure for this employee.",
+    "status": {
+      "Open": "In progress",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled"
+    },
+    "lastDay": "Last day: {{date}}",
+    "lastDayLabel": "Last working day",
+    "reason": "Reason",
+    "note": "Note",
+    "account": "Account:",
+    "decisions": {
+      "Pending": "Waiting for the management's decision",
+      "Stop": "Stopped",
+      "Handover": "Narrow handover until {{date}}",
+      "HandoverOver": "The handover ended ({{date}}) and the account no longer works"
+    },
+    "decide": "Decide on the account",
+    "changeDecision": "Change the decision",
+    "reassign": "Hand on open tasks",
+    "complete": "Close the departure",
+    "cancel": "Cancel the departure",
+    "openTitle": "{{name}} is leaving",
+    "openHint": "It opens the process and asks the management to decide on the account: stopped at once, or a temporary handover.",
+    "options": {
+      "Stop": "Stop the account now",
+      "Handover": "Temporary handover with a narrow scope"
+    },
+    "untilDay": "The handover ends at the end of",
+    "untilRequired": "Say when the handover ends.",
+    "scope": "What stays allowed",
+    "scopeNone": "The position has no special permissions: only basic access stays.",
+    "successor": "Tasks go to",
+    "successorRequired": "Choose who takes the tasks.",
+    "choose": "Choose…",
+    "settlement": "Settlement note",
+    "cancelReason": "Reason for cancelling",
+    "cancelReasonRequired": "Give the reason for cancelling.",
+    "steps": {
+      "decide": {
+        "title": "Decide on the account",
+        "hint": "Stop it now, or allow a handover: the account keeps a narrow scope until the day, then stops by itself.",
+        "submit": "Confirm the decision"
+      },
+      "reassign": {
+        "title": "Hand on open tasks",
+        "hint": "All their open tasks move to the employee you choose.",
+        "submit": "Move the tasks"
+      },
+      "complete": {
+        "title": "Close the departure",
+        "hint": "The employee is marked as left on their last day, the account stops and their delegations end. Their record stays.",
+        "submit": "Close the departure"
+      },
+      "cancel": {
+        "title": "Cancel the departure",
+        "hint": "The employee stays. An account the decision stopped works again.",
+        "submit": "Cancel the departure"
+      }
+    },
+    "checklist": {
+      "title": "To settle before closing",
+      "done": "Done",
+      "pending": "Open",
+      "assets_one": "{{count}} item still with them",
+      "assets_other": "{{count}} items still with them",
+      "tasks_one": "{{count}} open task",
+      "tasks_other": "{{count}} open tasks",
+      "cash_one": "{{count}} custody in their name",
+      "cash_other": "{{count}} custodies in their name",
+      "delegations_one": "{{count}} delegation they gave or hold ends when it closes.",
+      "delegations_other": "{{count}} delegations they gave or hold end when it closes."
+    },
+    "assets": {
+      "title": "Held: devices, accounts and keys",
+      "add": "Add an item",
+      "addHint": "A device, an account outside this system, or a key. Never write passwords.",
+      "none": "Nothing on record.",
+      "name": "Name",
+      "kind": "Kind",
+      "identifier": "Number or identifier",
+      "givenOn": "Handed over on",
+      "state": "State",
+      "held": "With them",
+      "returnedOn": "Back on {{date}}",
+      "kinds": {
+        "Device": "Device",
+        "Account": "Outside account",
+        "Key": "Key",
+        "Other": "Other"
+      },
+      "nameRequired": "Give the item a name.",
+      "takeBack": "Take back",
+      "returnNamed": "Take back {{name}}",
+      "returnTitle": "Take back {{name}}",
+      "returnHint": "If it didn't simply come back (lost, account closed), say how it was settled."
+    },
+    "errors": {
+      "already_left": "This employee has already left.",
+      "departure_open": "Their departure is already in progress.",
+      "departure_closed": "This departure is closed.",
+      "own_departure": "Someone else decides on your own account.",
+      "last_admin": "At least one active admin must remain.",
+      "no_account": "This employee has no account to keep for a handover.",
+      "not_decided": "The management decides on the account first.",
+      "not_settled": "Something is still with them: an item, open tasks, or a custody.",
+      "already_returned": "This item was already given back.",
+      "invalid": "Check the dates and the scope (a handover lasts 30 days at most)."
+    }
   }
 }
