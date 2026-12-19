@@ -1,3 +1,4 @@
+using Everest.Api.Delegations;
 using Everest.Api.Disputes;
 using Everest.Api.Partners;
 using Everest.Api.Commissions;
@@ -45,6 +46,7 @@ builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CompanyClock>();
 builder.Services.AddScoped<Notifier>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Everest.Api.Delegations.DelegatedPermissions>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditActorAccessor, HttpAuditActorAccessor>();
 builder.Services.AddScoped<AuditLog>();
@@ -135,6 +137,7 @@ api.MapGrantEndpoints();
 api.MapStudentServiceEndpoints();
 api.MapFundingEndpoints();
 api.MapDisputeEndpoints();
+api.MapDelegationEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

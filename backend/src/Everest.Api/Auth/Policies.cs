@@ -31,7 +31,7 @@ public static class Policies
         Permissions.ViewTreasury, Permissions.RecordCash, Permissions.SuperviseTreasury, Permissions.GovernTreasury,
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
-        Permissions.ManageServices, Permissions.ManageFunding,
+        Permissions.ManageServices, Permissions.ManageFunding, Permissions.ApproveDelegations,
     ];
 }
 
@@ -41,6 +41,9 @@ public static class EverestClaims
     public const string FullName = "everest:full_name";
     public const string MustChangePassword = "everest:must_change_password";
     public const string Position = "everest:position";
+
+    /// <summary>A permission lent to the user by a delegation in force right now (R11-03); added on each request.</summary>
+    public const string Delegated = "everest:delegated";
 
     /// <summary>The position requires two-step sign-in and the user hasn't turned it on yet.</summary>
     public const string MustSetUpTwoFactor = "everest:must_set_up_2fa";
@@ -61,5 +64,9 @@ internal static class ClaimsPrincipalExtensions
         user.FindFirst(EverestClaims.Position)?.Value;
 
     public static bool Can(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
-        Permissions.Has(user.Position(), permission);
+        Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.Delegated, permission);
+
+    /// <summary>What the user may do right now: their position's permissions and those lent to them.</summary>
+    public static IReadOnlyList<string> AllPermissions(this System.Security.Claims.ClaimsPrincipal user) =>
+        Permissions.For(user.Position()).Concat(user.FindAll(EverestClaims.Delegated).Select(c => c.Value)).Distinct().ToList();
 }

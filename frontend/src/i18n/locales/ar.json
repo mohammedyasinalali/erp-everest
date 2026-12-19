@@ -43,7 +43,8 @@
     "myPayslips": "كشوف راتبي",
     "grants": "المنح",
     "services": "متابعة الخدمات",
-    "disputes": "نزاعات المصدر"
+    "disputes": "نزاعات المصدر",
+    "delegations": "التفويضات"
   },
   "common": {
     "soon": "قريباً",
@@ -904,7 +905,10 @@
       "GrantLossApproved": "{{by}} وافق على بيع المنحة {{grant}} لحد {{money}}",
       "AdvanceLate": "سلفة {{student}} ({{money}}) تأخرت عن موعدها {{date}}",
       "SourceDisputeOpened": "{{by}} فتح نزاع مصدر على الطلب {{code}} ({{student}})",
-      "SourceDisputeResolved": "انحسم نزاع مصدر الطلب {{code}} ({{student}}) لصالح {{winner}}"
+      "SourceDisputeResolved": "انحسم نزاع مصدر الطلب {{code}} ({{student}}) لصالح {{winner}}",
+      "DelegationRequested": "{{manager}} طلب تفويض {{employee}} ({{code}})",
+      "DelegationDecided": "التفويض {{code}} من {{manager}} إلى {{employee}}: {{outcome}}",
+      "DelegationRevoked": "انتهى التفويض {{code}} من {{manager}} إلى {{employee}} قبل موعده"
     }
   },
   "settings": {
@@ -3046,5 +3050,101 @@
       "subtitle": "طلبات إلها مصدرين، العمولة موقوفة فيها لحتى تحسمها.",
       "none": "ما في نزاعات مفتوحة إلك."
     }
+  },
+  "delegations": {
+    "title": "التفويضات",
+    "subtitle": "المدير بيفوّض جزء من صلاحياته لموظف لمدة محددة بموافقة النائب أو المدير التنفيذي. اعتماد الصرف ما بيتفوّض.",
+    "request": "تفويض جديد",
+    "none": "ما في تفويضات.",
+    "code": "الرقم",
+    "manager": "المدير",
+    "employee": "الموظف",
+    "scope": "النطاق",
+    "until": "لحد",
+    "state": "الحالة",
+    "states": {
+      "Pending": "بانتظار الموافقة",
+      "InForce": "ساري",
+      "NotStarted": "موافَق عليه، لسا ما بلّش",
+      "Expired": "انتهى",
+      "Rejected": "مرفوض",
+      "Revoked": "ملغى"
+    },
+    "approve": "موافقة",
+    "reject": "رفض",
+    "revoke": "إنهاء",
+    "withdraw": "سحب الطلب",
+    "revokeNamed": "إنهاء {{code}}",
+    "revokeTitle": "إنهاء التفويض {{code}}",
+    "revokeHint": "بيوقف مباشرة، وبيضل مسجّل مع قراره.",
+    "requestTitle": "تفويض جديد",
+    "requestHint_zero": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} يوم.",
+    "requestHint_one": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة يوم واحد.",
+    "requestHint_two": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة يومين.",
+    "requestHint_few": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} أيام.",
+    "requestHint_many": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} يوم.",
+    "requestHint_other": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} يوم.",
+    "send": "أرسل للموافقة",
+    "choose": "اختار…",
+    "untilDay": "بينتهي آخر يوم",
+    "reason": "السبب",
+    "required": "اختار الموظف والنطاق وتاريخ الانتهاء واكتب السبب.",
+    "approveTitle": "الموافقة على {{code}}",
+    "rejectTitle": "رفض {{code}}",
+    "decideHint": "{{manager}} بيفوّض {{employee}}.",
+    "note": "ملاحظة (اختياري)",
+    "rejectReason": "سبب الرفض",
+    "rejectReasonRequired": "اكتب سبب الرفض.",
+    "errors": {
+      "managers_only": "بس المدراء بيفوّضوا جزء من شغلهم.",
+      "own_delegation": "تفويض إنت طرف فيه بيقرره حدا غيرك.",
+      "already_decided": "هالتفويض تقرر من قبل.",
+      "already_closed": "هالتفويض مسكّر من قبل.",
+      "not_yours": "بس المدير أو الإدارة بينهوا التفويض.",
+      "invalid": "تأكد من النطاق (ضمن صلاحيات منصبك) والمدة والسبب.",
+      "forbidden": "ما عندك صلاحية لهالخطوة."
+    },
+    "outcome": {
+      "Approved": "تمت الموافقة",
+      "Rejected": "انرفض"
+    }
+  },
+  "permissions": {
+    "users.manage": "إدارة حسابات المستخدمين",
+    "users.manage_managers": "إدارة حسابات المدراء",
+    "agents.create": "إنشاء وكلاء",
+    "data.export": "تصدير البيانات",
+    "audit.view": "عرض سجل التدقيق",
+    "admissions.process": "معالجة طلبات القبول",
+    "applications.edit_registered": "تعديل طلب مسجّل",
+    "students.change_passport": "تغيير جواز الطالب",
+    "students.see_owner": "رؤية مسؤول الطالب",
+    "agents.transfer": "طلب نقل وكيل",
+    "agents.approve_transfer": "اعتماد نقل الوكلاء",
+    "data.import": "استيراد البيانات",
+    "agreements.manage": "إدارة الاتفاقيات",
+    "applications.route": "اختيار مسار التقديم",
+    "commissions.manage": "إدارة العمولات",
+    "commissions.review": "مراجعة العمولات",
+    "payouts.approve": "اعتماد صرف العمولات",
+    "leads.manage": "إدارة الاستفسارات",
+    "leads.all": "رؤية استفسارات الكل",
+    "offers.approve": "اعتماد العروض والكاش باك",
+    "reports.view": "عرض لوحة الإدارة",
+    "reports.manage": "إدارة التقارير",
+    "treasury.view": "عرض الخزينة",
+    "treasury.record": "تسجيل حركات الخزينة",
+    "treasury.supervise": "الإشراف على الخزينة",
+    "treasury.govern": "حوكمة الخزينة والموازنات",
+    "payroll.manage": "إدارة الرواتب",
+    "payroll.approve": "اعتماد الرواتب",
+    "grants.view": "عرض المنح",
+    "grants.manage": "إدارة مخزون المنح",
+    "grants.sell": "بيع المنح",
+    "grants.approve-loss": "اعتماد خسارة المنح",
+    "grants.value": "رؤية قيمة المنح",
+    "services.manage": "إدارة خدمات الطلاب",
+    "funding.manage": "إدارة تمويل الأقساط",
+    "delegations.approve": "اعتماد التفويضات"
   }
 }
