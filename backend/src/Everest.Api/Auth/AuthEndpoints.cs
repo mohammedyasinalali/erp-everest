@@ -28,7 +28,9 @@ public record CurrentUser(
     bool MustSetUpTwoFactor = false,
     bool HoldsCash = false,
     /// <summary>The part of <see cref="Permissions"/> lent by a delegation in force (R11-03).</summary>
-    IReadOnlyList<string>? DelegatedPermissions = null);
+    IReadOnlyList<string>? DelegatedPermissions = null,
+    /// <summary>Set while a leaving employee's account is kept, narrowed, for the handover (R09-04).</summary>
+    DateTimeOffset? HandoverUntil = null);
 
 internal static class AuthEndpoints
 {
@@ -209,13 +211,17 @@ internal static class AuthEndpoints
     {
         var me = await ToCurrentUserAsync(userManager, user);
         // What a delegation in force lends them right now (R11-03), next to their position's own.
-        var lent = me.Role == Roles.Agent ? [] : await Delegations.DelegatedPermissions.ActiveAsync(db, user.Id, now);
+        // and the narrow scope of a leaving employee's handover (R09-04).
+        var access = me.Role == Roles.Agent
+            ? new Delegations.AccessNow(false, null, [], [])
+            : await Delegations.AccessNow.ReadAsync(db, user.Id, now);
         return me with
         {
             IsHr = await IsHrAsync(db, user, me.Role),
             Position = user.Position,
-            Permissions = Permissions.For(user.Position).Concat(lent).Distinct().ToList(),
-            DelegatedPermissions = lent,
+            Permissions = access.Effective(user.Position),
+            DelegatedPermissions = access.Lent,
+            HandoverUntil = access.HandoverUntil,
             TwoFactorEnabled = user.TwoFactorEnabled,
             MustSetUpTwoFactor = twoFactor.MustSetUp(user),
             // Whoever holds company money sees "my custody", to confirm what's sent to them and count it (R07-02).

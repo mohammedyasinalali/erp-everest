@@ -89,6 +89,19 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors(FrontendCors);
 app.UseAuthentication();
+// A leaving employee whose account was stopped, or whose handover time ran out, is signed out whatever their cookie
+// says (R09-04): the anonymous principal the access check leaves is answered like any signed-out request.
+app.Use(async (context, next) =>
+{
+    if (context.Items.ContainsKey(Everest.Api.Delegations.DelegatedPermissions.BlockedItem) && context.GetEndpoint()?.Metadata
+            .GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is null)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    await next(context);
+});
 app.UseAuthorization();
 app.UsePasswordChangeGate();
 app.UseRateLimiter();
@@ -138,6 +151,7 @@ api.MapStudentServiceEndpoints();
 api.MapFundingEndpoints();
 api.MapDisputeEndpoints();
 api.MapDelegationEndpoints();
+api.MapDepartureEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

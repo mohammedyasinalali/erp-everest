@@ -103,4 +103,7 @@ public enum NotificationType
 
     /// <summary>To the employee (and the manager): a delegation was ended before its time.</summary>
     DelegationRevoked,
+
+    /// <summary>To the CEO and the deputy: an employee is leaving and their account waits for a decision (R09-04).</summary>
+    DepartureOpened,
 }
