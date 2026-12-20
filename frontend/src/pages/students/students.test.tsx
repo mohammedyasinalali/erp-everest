@@ -2,7 +2,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addMonths, buildPlan } from '../../students/api'
 import type { StudentProfile } from '../../students/types'
+import type { CurrentUser } from '../../auth/types'
 import { json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+/** The admissions officer's real permissions: they run the installment plan but don't change a registration. */
+const officer: CurrentUser = { ...staff, permissions: ['admissions.process', 'enrollments.manage'] }
 
 type Call = { url: string; method: string; body: unknown }
 
@@ -107,7 +111,7 @@ describe('Students list', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows the summary, agent or direct, and the installment state', async () => {
-    mockApi({ signedIn: staff, routes: routes([]) })
+    mockApi({ signedIn: officer, routes: routes([]) })
     await renderApp('/students')
 
     expect(await screen.findByText('عمر الشامي')).toBeInTheDocument()
@@ -122,7 +126,7 @@ describe('Students list', () => {
 
   it('adds a student with an agent and opens their page', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     const { router } = await renderApp('/students')
 
     const add = await screen.findByRole('button', { name: '+ إضافة طالب' })
@@ -156,7 +160,7 @@ describe('Student profile', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows the enrollment, its installments and the commission', async () => {
-    mockApi({ signedIn: staff, routes: routes([]) })
+    mockApi({ signedIn: officer, routes: routes([]) })
     await renderApp('/students/s1')
 
     const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
@@ -175,7 +179,7 @@ describe('Student profile', () => {
 
   it('confirms an agent receipt from the student page', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const confirm = await screen.findByRole('button', { name: 'تأكيد' })
     await act(async () => fireEvent.click(confirm))
@@ -184,7 +188,7 @@ describe('Student profile', () => {
 
   it('records a payment with its receipt', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const record = await screen.findByRole('button', { name: 'تسجيل دفعة' })
     await act(async () => fireEvent.click(record))
@@ -199,7 +203,7 @@ describe('Student profile', () => {
   })
 
   it('refreshes the menu badges after a payment is recorded', async () => {
-    const fetchMock = mockApi({ signedIn: staff, routes: routes([]) })
+    const fetchMock = mockApi({ signedIn: officer, routes: routes([]) })
     await renderApp('/students/s1')
     const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
     const navCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/nav/counts')).length
@@ -217,7 +221,7 @@ describe('Student profile', () => {
 
   it('enrolls at a new university with a generated plan', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
     await act(async () => fireEvent.click(enroll))
@@ -257,7 +261,7 @@ describe('Student profile', () => {
   it('says the commission is locked only when the API says so', async () => {
     let answer = json({ title: 'x' }, 500)
     const commission: Route = (url, method) => (method === 'PUT' && url.endsWith('/commission') ? answer : undefined)
-    mockApi({ signedIn: staff, routes: [commission, ...routes([])] })
+    mockApi({ signedIn: officer, routes: [commission, ...routes([])] })
     await renderApp('/students/s1')
     const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
     const edit = within(card).getAllByRole('button', { name: 'تعديل' }).find((b) => b.classList.contains('link-btn'))!
@@ -275,7 +279,7 @@ describe('Student profile', () => {
 
   it('does not save an installment plan without a first due date', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
     await act(async () => fireEvent.click(enroll))
@@ -302,7 +306,7 @@ describe('Student profile', () => {
       askedAfterDelete++
       return json({ title: 'Not Found' }, 404)
     }
-    mockApi({ signedIn: staff, routes: [gone, ...routes(calls, empty)] })
+    mockApi({ signedIn: officer, routes: [gone, ...routes(calls, empty)] })
     const { router } = await renderApp('/students/s1')
     const del = await screen.findByRole('button', { name: 'حذف' })
     await act(async () => fireEvent.click(del))

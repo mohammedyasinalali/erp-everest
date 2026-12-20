@@ -225,7 +225,8 @@ public class StudentsTests(ApiFactory factory)
         enrollment = await ReadAsync<EnrollmentView>(await staff.DeleteAsync($"/api/installments/{november.Id}"));
         Assert.Equal([1, 2], enrollment.Installments.Select(i => i.Number));
 
-        var deleteEnrollment = await staff.DeleteAsync($"/api/enrollments/{enrollment.Id}");
+        // Removing a registration is the deputy's and the CEO's (R01-04).
+        var deleteEnrollment = await (await factory.AdminAsync()).DeleteAsync($"/api/enrollments/{enrollment.Id}");
         Assert.Equal("enrollment_in_use", await CodeAsync(deleteEnrollment));
         var deleteStudent = await staff.DeleteAsync($"/api/students/{student.Id}");
         Assert.Equal("has_enrollments", await CodeAsync(deleteStudent));
@@ -276,7 +277,7 @@ public class StudentsTests(ApiFactory factory)
 
         var cleared = await staff.PutAsJsonAsync($"/api/enrollments/{enrollment.Id}/commission", new { amount = (object?)null });
         Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);
-        Assert.Equal("enrollment_in_use", await CodeAsync(await staff.DeleteAsync($"/api/enrollments/{enrollment.Id}")));
+        Assert.Equal("enrollment_in_use", await CodeAsync(await admin.DeleteAsync($"/api/enrollments/{enrollment.Id}")));
     }
 
     [Fact]
@@ -308,12 +309,15 @@ public class StudentsTests(ApiFactory factory)
         })).StatusCode);
 
         var enrollment = await ReadAsync<EnrollmentView>(await EnrollAsync(staff, student.Id, university.Id), HttpStatusCode.Created);
-        enrollment = await ReadAsync<EnrollmentView>(await staff.PutAsJsonAsync($"/api/enrollments/{enrollment.Id}",
+        // Admissions add the registration; changing or removing it is the deputy's and the CEO's (R01-04).
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.DeleteAsync($"/api/enrollments/{enrollment.Id}")).StatusCode);
+        var admin = await factory.AdminAsync();
+        enrollment = await ReadAsync<EnrollmentView>(await admin.PutAsJsonAsync($"/api/enrollments/{enrollment.Id}",
             new { universityId = other.Id, program = "Law", enrolledOn = "2026-10-01" }));
         Assert.Equal(other.Id, enrollment.University.Id);
         Assert.Equal("Law", enrollment.Program);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await staff.DeleteAsync($"/api/enrollments/{enrollment.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/enrollments/{enrollment.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await staff.DeleteAsync($"/api/students/{student.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync($"/api/students/{student.Id}")).StatusCode);
     }

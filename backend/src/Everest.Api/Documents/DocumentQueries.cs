@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Domain.Documents;
 using Everest.Domain.Employees;
@@ -59,6 +60,19 @@ internal static class DocumentQueries
         return rows.Where(r => r.Source != DocumentIndexRow.DocumentSource
             || !db.Documents.Any(d => d.Id == r.Id && d.IsSecret)
             || db.DocumentGrants.Any(g => g.DocumentId == r.Id && g.UserId == me && g.RevokedAt == null && g.EndsAt > now));
+    }
+
+    /// <summary>
+    /// A market manager sees their own market's agents' papers only, never the founder's or another market's (R03-02).
+    /// The company's own documents aren't tied to a market.
+    /// </summary>
+    public static IQueryable<DocumentIndexRow> InMarketOf(this IQueryable<DocumentIndexRow> rows, EverestDbContext db, MarketScope scope)
+    {
+        var market = scope.Market;
+        return market is null
+            ? rows
+            : rows.Where(r => r.Source != DocumentIndexRow.AgentSource
+                              || db.AgentDocuments.Any(d => d.Id == r.Id && d.Agent.Portfolio == market));
     }
 
     /// <summary>Every word must appear, in any order. Spelling variants match (see <see cref="EverestDbContext.Normalize"/>).</summary>

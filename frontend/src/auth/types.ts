@@ -35,7 +35,7 @@ export const managerPositions: Position[] = [
   'UniversityRelationsManager',
 ]
 
-export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'data.export' | 'audit.view' | 'agents.transfer' | 'agents.approve_transfer' | 'data.import' | 'agreements.manage' | 'applications.route' | 'commissions.manage' | 'commissions.review'
+export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'agents.manage' | 'data.export' | 'audit.view' | 'agents.transfer' | 'agents.approve_transfer' | 'data.import' | 'agreements.manage' | 'applications.route' | 'commissions.manage' | 'commissions.review'
   | 'payouts.approve'
   | 'leads.manage'
   | 'leads.all'
@@ -57,6 +57,7 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'funding.manage'
   | 'admissions.process'
   | 'applications.edit_registered'
+  | 'enrollments.manage'
   | 'students.change_passport'
   | 'students.see_owner'
   | 'delegations.approve'

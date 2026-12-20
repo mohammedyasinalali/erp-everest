@@ -26,6 +26,7 @@ internal static class StudentViews
             .OrderByDescending(e => e.EnrolledOn)
             .ToListAsync();
         var credited = await Agents.AgentEndpoints.OwnerNamesAsync(db, enrollments.Select(e => e.CreditedOwnerId));
+        var fromApplications = await FromApplicationsAsync(db, enrollments.Select(e => e.Id));
 
         return new StudentProfile(
             s.Id,
@@ -36,7 +37,7 @@ internal static class StudentViews
             s.Email,
             s.Agent is { } agent ? new NamedRef(agent.Id, agent.FullName) : null,
             s.CreatedAt,
-            enrollments.Select(e => ToView(e, today) with
+            enrollments.Select(e => ToView(e, today, fromApplications.Contains(e.Id)) with
             {
                 CreditedTo = e.CreditedOwnerId is { } o ? credited.GetValueOrDefault(o) : null,
             }).ToList(),
@@ -49,7 +50,15 @@ internal static class StudentViews
             s.LegacyCode);
     }
 
-    public static EnrollmentView ToView(Enrollment e, DateOnly today)
+    /// <summary>Registrations made from an application, which only the application cancels (R01-04).</summary>
+    public static async Task<HashSet<Guid>> FromApplicationsAsync(EverestDbContext db, IEnumerable<Guid> enrollmentIds)
+    {
+        var ids = enrollmentIds.ToList();
+        return (await db.Applications.Where(a => a.EnrollmentId != null && ids.Contains(a.EnrollmentId.Value))
+            .Select(a => a.EnrollmentId!.Value).ToListAsync()).ToHashSet();
+    }
+
+    public static EnrollmentView ToView(Enrollment e, DateOnly today, bool fromApplication = false)
     {
         var installments = e.Installments.OrderBy(i => i.Number).ToList();
         return new EnrollmentView(
@@ -63,7 +72,7 @@ internal static class StudentViews
             installments.Select(i => ToRow(i, today)).ToList(),
             MoneyTotals.Sum(installments.Select(i => i.Amount)),
             MoneyTotals.Sum(installments.Where(i => i.StatusOn(today) == InstallmentStatus.Confirmed).Select(i => i.Amount)),
-            e.CanBeDeleted);
+            e.CanBeDeleted && !fromApplication);
     }
 
     public static StudentInstallmentRow ToRow(Installment i, DateOnly today)

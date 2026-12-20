@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import { fileUrl } from '../../agents/api'
 import { countryName } from '../../applications/text'
 import { ApplicationsTable, NewApplicationDialog, StudentFilesCard } from '../../applications/ui'
@@ -44,6 +46,12 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const navigate = useNavigate()
+  const { state } = useAuth()
+  // What the server allows (R01-04): admissions remove an empty record; admissions, agent affairs and finance run
+  // the installment plan; only the deputy and the CEO change or remove a registration.
+  const mayDeleteStudent = can(state.user, 'admissions.process')
+  const mayManageEnrollments = can(state.user, 'enrollments.manage')
+  const mayEditRegistered = can(state.user, 'applications.edit_registered')
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
@@ -135,14 +143,16 @@ function Profile({ student: s }: { student: StudentProfile }) {
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>
-          {s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
+          {mayDeleteStudent && s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
             <button type="button" className="btn danger" onClick={() => setConfirm({ kind: 'student' })}>
               {t('common.delete')}
             </button>
           )}
-          <button type="button" className="btn" onClick={() => setEnrolling(true)}>
-            + {t('students.enroll')}
-          </button>
+          {mayManageEnrollments && (
+            <button type="button" className="btn" onClick={() => setEnrolling(true)}>
+              + {t('students.enroll')}
+            </button>
+          )}
           <button type="button" className="btn primary" onClick={() => setApplying(true)}>
             + {t('applications.new.title')}
           </button>
@@ -203,17 +213,21 @@ function Profile({ student: s }: { student: StudentProfile }) {
               </p>
             </div>
             <div className="actions">
-              <button type="button" className="btn sm" onClick={() => setEditingEnrollment(e)}>
-                {t('common.edit')}
-              </button>
-              {e.canDelete && (
+              {mayEditRegistered && (
+                <button type="button" className="btn sm" onClick={() => setEditingEnrollment(e)}>
+                  {t('common.edit')}
+                </button>
+              )}
+              {mayEditRegistered && e.canDelete && (
                 <button type="button" className="btn sm danger" onClick={() => setConfirm({ kind: 'enrollment', enrollment: e })}>
                   {t('common.delete')}
                 </button>
               )}
-              <button type="button" className="btn sm" onClick={() => setInstallmentFor({ enrollment: e, installment: null })}>
-                + {t('students.installment.add')}
-              </button>
+              {mayManageEnrollments && (
+                <button type="button" className="btn sm" onClick={() => setInstallmentFor({ enrollment: e, installment: null })}>
+                  + {t('students.installment.add')}
+                </button>
+              )}
             </div>
           </div>
 
@@ -307,12 +321,12 @@ function Profile({ student: s }: { student: StudentProfile }) {
                             </button>
                           </>
                         )}
-                        {i.canEdit && (
+                        {mayManageEnrollments && i.canEdit && (
                           <button type="button" className="btn sm primary" onClick={() => setPaying({ enrollment: e, installment: i })}>
                             {t('students.payment.record')}
                           </button>
                         )}
-                        {i.canEdit && (
+                        {mayManageEnrollments && i.canEdit && (
                           <button
                             type="button"
                             className="btn sm"
@@ -322,7 +336,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                             {t('common.edit')}
                           </button>
                         )}
-                        {i.canDelete && (
+                        {mayManageEnrollments && i.canDelete && (
                           <button
                             type="button"
                             className="btn sm danger"

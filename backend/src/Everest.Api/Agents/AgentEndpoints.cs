@@ -26,11 +26,11 @@ internal static class AgentEndpoints
         agents.MapGet("/summary", SummaryAsync);
         agents.MapGet("/{id:guid}", GetAsync).AuditView("Agent");
         agents.MapPost("/", CreateAsync).RequireAuthorization(Policies.For(Permissions.CreateAgents));
-        agents.MapPut("/{id:guid}", UpdateAsync);
+        agents.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(Policies.For(Permissions.ManageAgents));
         agents.MapPost("/{id:guid}/suspend", (Guid id, EverestDbContext db, UserManager<ApplicationUser> users) =>
-            SetStatusAsync(id, AgentStatus.Suspended, db, users));
+            SetStatusAsync(id, AgentStatus.Suspended, db, users)).RequireAuthorization(Policies.For(Permissions.ManageAgents));
         agents.MapPost("/{id:guid}/activate", (Guid id, EverestDbContext db, UserManager<ApplicationUser> users) =>
-            SetStatusAsync(id, AgentStatus.Active, db, users));
+            SetStatusAsync(id, AgentStatus.Active, db, users)).RequireAuthorization(Policies.For(Permissions.ManageAgents));
 
         return agents;
     }

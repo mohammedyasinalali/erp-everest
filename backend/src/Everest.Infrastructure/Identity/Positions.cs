@@ -90,6 +90,15 @@ public static class Permissions
     /// <summary>Add agents (R03-01: CEO, deputy, the market managers and the admissions manager).</summary>
     public const string CreateAgents = "agents.create";
 
+    /// <summary>Change an agent's details, suspend and reactivate them: the same people who add agents (R03-01).</summary>
+    public const string ManageAgents = "agents.manage";
+
+    /// <summary>
+    /// Add a registration by hand, change a student's installment plan and record a payment on it: admissions, agent
+    /// affairs and finance. Changing or removing the registration itself is <see cref="EditRegistered"/> (R01-04).
+    /// </summary>
+    public const string ManageEnrollments = "enrollments.manage";
+
     /// <summary>Download tables as files. Seeing a table doesn't allow exporting it (R11-04).</summary>
     public const string Export = "data.export";
 
@@ -220,8 +229,8 @@ public static class Permissions
     {
         [Positions.Ceo] =
         [
-            ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
-            ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
+            ManageUsers, ManageManagerAccounts, CreateAgents, ManageAgents, Export, ViewAudit,
+            ProcessAdmissions, EditRegistered, ManageEnrollments, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
             ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports, ManageReports,
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
@@ -231,7 +240,8 @@ public static class Permissions
         ],
         [Positions.Deputy] =
         [
-            ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
+            ManageUsers, CreateAgents, ManageAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ManageEnrollments,
+            ChangePassport, SeeStudentOwner,
             TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements, ManageCommissions, ReviewCommissions,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports,
             ViewTreasury, RecordCash, SuperviseTreasury,
@@ -239,16 +249,16 @@ public static class Permissions
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
             ManageServices, ManageFunding, ApproveDelegations,
         ],
-        [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
-        [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
-        [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner, ManageServices],
+        [Positions.ArabMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
+        [Positions.IranianMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
+        [Positions.AdmissionsManager] = [CreateAgents, ManageAgents, Export, ProcessAdmissions, ManageEnrollments, ChangePassport, SeeStudentOwner, ManageServices],
         [Positions.FollowUpOfficer] = [ManageServices],
         [Positions.Hospitality] = [ManageServices],
-        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
+        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport, ManageEnrollments],
         [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants],
         [Positions.SalesConsultant] = [ManageLeads],
         [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
-        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding],
+        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ManageEnrollments, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding],
     };
 
     public static IReadOnlyList<string> For(string? position) =>
