@@ -5,6 +5,7 @@ import Icon from '../components/Icon'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import NotificationBell from '../components/NotificationBell'
 import UserCard from '../components/UserCard'
+import CompanyLogo from '../components/CompanyLogo'
 import styles from './Shell.module.css'
 
 export type NavItem = { to: string; key: string; end?: boolean; badge?: number; badgeLabel?: string }
@@ -77,7 +78,7 @@ export default function Shell({
       <aside className={styles.side}>
         <div className={styles.top}>
           <div className={styles.logo}>
-            EVEREST <span>EDU</span>
+            <CompanyLogo className={styles.brand} imageClassName={styles.brandImage} />
             {tag && <small className={styles.tag}>{tag}</small>}
           </div>
           <div className={styles.topActions}>

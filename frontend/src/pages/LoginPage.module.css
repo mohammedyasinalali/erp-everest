@@ -23,7 +23,9 @@
 }
 
 .logo {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   background: var(--navy);
   color: var(--white);
   font-weight: 700;
@@ -35,6 +37,15 @@
 
 .logo span {
   color: var(--orange);
+}
+
+/* The uploaded logo, on its own above the title. */
+.logoImage {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  margin-bottom: 16px;
 }
 
 .card h1 {

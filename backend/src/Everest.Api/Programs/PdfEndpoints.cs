@@ -58,13 +58,13 @@ internal static class PdfEndpoints
         {
             var agent = await db.Agents.AsNoTracking().SingleAsync(a => a.Id == agentId);
             branding = new PdfBranding(
-                await LogoEndpoints.ReadAsync(db, storage, agent.LogoFileId) ?? ProgramsPdf.EverestLogo,
+                await LogoEndpoints.ReadAsync(db, storage, agent.LogoFileId) ?? await LogoEndpoints.CompanyLogoAsync(db, storage),
                 agent.FullName, agent.Email, agent.Phone);
         }
         else
         {
             branding = new PdfBranding(
-                ProgramsPdf.EverestLogo,
+                await LogoEndpoints.CompanyLogoAsync(db, storage),
                 configuration["Company:Name"] ?? "Everest Education",
                 Blank(configuration["Company:Email"]),
                 Blank(configuration["Company:Phone"]));

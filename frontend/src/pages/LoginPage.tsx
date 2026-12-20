@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
 import { homeFor, type LoginError, type TwoFactorError } from '../auth/types'
+import CompanyLogo from '../components/CompanyLogo'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import styles from './LoginPage.module.css'
 
@@ -67,9 +68,7 @@ export default function LoginPage() {
           <LanguageSwitcher />
         </div>
         <form className={styles.card} onSubmit={(e) => void onSubmitCode(e)}>
-          <div className={styles.logo}>
-            EVEREST <span>EDU</span>
-          </div>
+          <CompanyLogo className={styles.logo} imageClassName={styles.logoImage} alone />
           <h1>{t('twoFactor.loginTitle')}</h1>
           <p className="muted">{useRecovery ? t('twoFactor.recoveryHint') : t('twoFactor.codeHint')}</p>
 
@@ -123,9 +122,7 @@ export default function LoginPage() {
         <LanguageSwitcher />
       </div>
       <form className={styles.card} onSubmit={(e) => void onSubmit(e)} noValidate={false}>
-        <div className={styles.logo}>
-          EVEREST <span>EDU</span>
-        </div>
+        <CompanyLogo className={styles.logo} imageClassName={styles.logoImage} alone />
         <h1>{t('auth.title')}</h1>
         <p className="muted">{t('auth.subtitle')}</p>
 

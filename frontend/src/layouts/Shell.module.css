@@ -63,6 +63,22 @@
   color: var(--orange);
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The uploaded logo is round: a white badge on the navy menu. */
+.brandImage {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--white);
+  object-fit: contain;
+}
+
 .scroll {
   flex: 1;
   overflow: auto;
