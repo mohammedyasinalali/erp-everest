@@ -31,7 +31,8 @@ describe('Settings: work calendar', () => {
 
     const days = await screen.findByRole('group', { name: 'العطلة الأسبوعية' })
     expect(within(days).getByRole('button', { name: 'السبت' })).toHaveAttribute('aria-pressed', 'true')
-    const save = screen.getByRole('button', { name: 'حفظ' })
+    // The company logo card has its own save button.
+    const save = within(days.closest('section')!).getByRole('button', { name: 'حفظ' })
     expect(save).toBeDisabled()
 
     await act(async () => fireEvent.click(within(days).getByRole('button', { name: 'الأحد' })))
@@ -177,5 +178,56 @@ describe('Settings: backups (R10-04)', () => {
     await screen.findByRole('heading', { name: 'الإعدادات' })
     expect(screen.queryByRole('heading', { name: 'النسخ الاحتياطي' })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/system/backups'))).toBe(false)
+  })
+})
+
+describe('Settings: company logo', () => {
+  const { createObjectURL, revokeObjectURL } = URL
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    URL.createObjectURL = createObjectURL
+    URL.revokeObjectURL = revokeObjectURL
+  })
+
+  it('lets management upload the logo, which then shows in the menu and on the browser tab', async () => {
+    const icon = Object.assign(document.createElement('link'), { rel: 'icon', href: '/favicon.svg' })
+    document.head.append(icon)
+    URL.createObjectURL = vi.fn(() => 'blob:company-logo')
+    URL.revokeObjectURL = vi.fn()
+    let uploaded = false
+    const calls: Call[] = []
+    const logo: Route = (url, method, init) => {
+      if (!url.endsWith('/api/company/logo')) return undefined
+      if (method === 'PUT') {
+        uploaded = true
+        calls.push({ url, method, body: (init!.body as FormData).get('file') })
+        return new Response(null, { status: 204 })
+      }
+      return uploaded ? new Response('png', { headers: { 'Content-Type': 'image/png' } }) : json({}, 404)
+    }
+    mockApi({ signedIn: admin, routes: [logo] })
+    await renderApp('/settings')
+
+    const card = (await screen.findByRole('heading', { name: 'لوغو الشركة' })).closest('section')!
+    const save = within(card).getByRole('button', { name: 'حفظ' })
+    expect(save).toBeDisabled()
+    expect(document.querySelector('aside img')).toBeNull()
+
+    const file = new File(['png'], 'everest.png', { type: 'image/png' })
+    await act(async () => fireEvent.change(within(card).getByLabelText('اللوغو'), { target: { files: [file] } }))
+    await act(async () => fireEvent.click(save))
+
+    expect(calls).toEqual([{ url: '/api/company/logo', method: 'PUT', body: file }])
+    expect(await within(card).findByRole('status')).toHaveTextContent('انحفظ')
+    await waitFor(() => expect(document.querySelector('aside img')).toHaveAttribute('src', 'blob:company-logo'))
+    expect(icon.getAttribute('href')).toBe('blob:company-logo')
+    icon.remove()
+  })
+
+  it('is not shown to staff', async () => {
+    mockApi({ signedIn: staff })
+    await renderApp('/settings')
+    await screen.findByRole('heading', { name: 'الإعدادات' })
+    expect(screen.queryByRole('heading', { name: 'لوغو الشركة' })).not.toBeInTheDocument()
   })
 })

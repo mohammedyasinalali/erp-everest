@@ -154,6 +154,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Operations.BackupRun> BackupRuns => Set<Everest.Domain.Operations.BackupRun>();
 
+    public DbSet<Everest.Domain.Operations.CompanyProfile> CompanyProfiles => Set<Everest.Domain.Operations.CompanyProfile>();
+
     public DbSet<Audit.AuditEntry> AuditEntries => Set<Audit.AuditEntry>();
 
     /// <summary>Lower case, without Arabic diacritics or spelling variants. Runs in the database only.</summary>

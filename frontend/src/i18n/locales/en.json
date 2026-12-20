@@ -975,6 +975,11 @@
       "protection": "First-source protection (days)",
       "protectionHint": "Within this many days of the first papers, the application stays with whoever sent them. Empty = no limit.",
       "protectionInvalid": "Protection must be a whole number of days from 1 to 3650."
+    },
+    "companyLogo": {
+      "title": "Company logo",
+      "subtitle": "Shown on the sign-in page, in the menu, on the browser tab and on the PDFs. Kept on the server with the other files, not in the code.",
+      "saved": "Saved ✓"
     }
   },
   "students": {

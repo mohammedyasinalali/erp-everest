@@ -7,6 +7,7 @@ import { useAddHoliday, useCalendar, useDeleteHoliday, useSetWeekend, weekDays, 
 import Dialog from '../components/Dialog'
 import LogoField from '../components/LogoField'
 import { saveLogo, type LogoChange } from '../lib/logos'
+import { COMPANY_LOGO_PATH, companyLogoKey, useCompanyLogo } from '../lib/companyLogo'
 import QueryState from '../components/QueryState'
 import { api, ApiError } from '../lib/api'
 import { formatDate, todayIso } from '../lib/format'
@@ -14,7 +15,10 @@ import { useSaveUniversity, useUniversities } from '../students/api'
 import type { University } from '../students/types'
 import BackupsCard from './BackupsCard'
 
-/** Company settings: the work calendar (weekly days off and public holidays) and universities; and the user's own sign-in. */
+/**
+ * Company settings: the work calendar (weekly days off and public holidays), universities and, for management, the
+ * company's logo and the backups; and the user's own sign-in.
+ */
 export default function SettingsPage() {
   const { t } = useTranslation()
   const { state } = useAuth()
@@ -43,8 +47,66 @@ export default function SettingsPage() {
         )}
       </QueryState>
       <UniversitiesCard />
+      {state.user?.role === 'Admin' && <CompanyLogoCard />}
       {state.user?.role === 'Admin' && <BackupsCard />}
     </>
+  )
+}
+
+/** Management uploads the logo once; it then shows on the sign-in page, the menu, the browser tab and the PDFs. */
+function CompanyLogoCard() {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const current = useCompanyLogo()
+  const [change, setChange] = useState<LogoChange>({ kind: 'keep' })
+  const [saving, setSaving] = useState(false)
+  const [result, setResult] = useState<'saved' | 'error' | null>(null)
+
+  async function save() {
+    setSaving(true)
+    setResult(null)
+    try {
+      await saveLogo(COMPANY_LOGO_PATH, change)
+      setChange({ kind: 'keep' })
+      await queryClient.invalidateQueries({ queryKey: companyLogoKey })
+      setResult('saved')
+    } catch {
+      setResult('error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="settings-company-logo">
+      <h2 id="settings-company-logo">{t('settings.companyLogo.title')}</h2>
+      <p className="muted" style={{ marginTop: 0 }}>
+        {t('settings.companyLogo.subtitle')}
+      </p>
+      <LogoField
+        currentUrl={current}
+        change={change}
+        onChange={(next) => {
+          setResult(null)
+          setChange(next)
+        }}
+      />
+      {result === 'error' && (
+        <p className="notice" role="alert">
+          {t('common.saveError')}
+        </p>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <button type="button" className="btn primary" disabled={change.kind === 'keep' || saving} onClick={() => void save()}>
+          {t('common.save')}
+        </button>
+        {result === 'saved' && (
+          <span className="muted" role="status">
+            {t('settings.companyLogo.saved')}
+          </span>
+        )}
+      </div>
+    </section>
   )
 }
 

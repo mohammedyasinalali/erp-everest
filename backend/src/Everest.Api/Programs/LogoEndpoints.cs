@@ -9,11 +9,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Programs;
 
-/// <summary>Logos of agents (on the PDFs they download) and universities (in the fees catalog).</summary>
+/// <summary>
+/// Logos of the company (sign-in page, menu, browser tab, PDFs), of agents (on the PDFs they download) and of
+/// universities (in the fees catalog).
+/// </summary>
 internal static class LogoEndpoints
 {
     public static void MapLogoEndpoints(this IEndpointRouteBuilder api)
     {
+        var company = api.MapGroup("/company/logo").WithTags("Logos");
+        // Anyone, signed in or not: the sign-in page shows it.
+        company.MapGet("/", async (EverestDbContext db, IFileStorage storage, HttpContext http) =>
+        {
+            // Changed from the settings page now and then: always ask whether it changed.
+            http.Response.Headers.CacheControl = "no-cache";
+            return await ServeAsync(await CompanyLogoIdAsync(db), db, storage, http);
+        }).AllowAnonymous();
+        company.MapPut("/", (IFormFile? file, EverestDbContext db, IFileStorage storage) =>
+            SetCompanyLogoAsync(file, db, storage)).DisableAntiforgery().RequireAuthorization(Policies.Admin);
+        company.MapDelete("/", (EverestDbContext db, IFileStorage storage) =>
+            SetCompanyLogoAsync(null, db, storage, remove: true)).RequireAuthorization(Policies.Admin);
+
         var agents = api.MapGroup("/agents/{id:guid}/logo").WithTags("Logos").RequireAuthorization(Policies.Staff);
         agents.MapGet("/", async (Guid id, EverestDbContext db, IFileStorage storage, HttpContext http) =>
             await ServeAsync(await db.Agents.Where(a => a.Id == id).Select(a => a.LogoFileId).SingleOrDefaultAsync(), db, storage, http));
@@ -36,6 +52,14 @@ internal static class LogoEndpoints
         universities.MapDelete("/", (Guid id, EverestDbContext db, IFileStorage storage) =>
             SetUniversityLogoAsync(id, null, db, storage, remove: true)).RequireAuthorization(Policies.Staff);
     }
+
+    /// <summary>The company's uploaded logo, or null when none was uploaded.</summary>
+    public static Task<Guid?> CompanyLogoIdAsync(EverestDbContext db) =>
+        db.CompanyProfiles.Select(p => p.LogoFileId).FirstOrDefaultAsync();
+
+    /// <summary>The company's logo for a PDF: the uploaded one, or the built-in one.</summary>
+    public static async Task<byte[]> CompanyLogoAsync(EverestDbContext db, IFileStorage storage) =>
+        await ReadAsync(db, storage, await CompanyLogoIdAsync(db)) ?? ProgramsPdf.EverestLogo;
 
     /// <summary>The bytes of a logo, or null when there is none (or its file is gone). Used by the PDF.</summary>
     public static async Task<byte[]?> ReadAsync(EverestDbContext db, IFileStorage storage, Guid? fileId)
@@ -64,6 +88,19 @@ internal static class LogoEndpoints
         var file = fileId is null ? null : await db.StoredFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Id == fileId);
         var stream = file is null ? null : await storage.OpenReadAsync(file.StorageKey);
         return stream is null ? TypedResults.NotFound() : TypedResults.File(stream, file!.ContentType);
+    }
+
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> SetCompanyLogoAsync(
+        IFormFile? upload, EverestDbContext db, IFileStorage storage, bool remove = false)
+    {
+        var profile = await db.CompanyProfiles.FirstOrDefaultAsync();
+        if (profile is null)
+        {
+            profile = new Everest.Domain.Operations.CompanyProfile();
+            db.CompanyProfiles.Add(profile);
+        }
+
+        return await ReplaceAsync(profile.LogoFileId, profile.SetLogo, "logos/company", upload, remove, db, storage);
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> SetAgentLogoAsync(

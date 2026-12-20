@@ -937,6 +937,11 @@
       "protection": "İlk kaynak koruması (gün)",
       "protectionHint": "İlk evraktan bu kadar gün içinde başvuru onu gönderende kalır. Boş = sınırsız.",
       "protectionInvalid": "Koruma 1 ile 3650 arasında tam gün sayısı olmalı."
+    },
+    "companyLogo": {
+      "title": "Şirket logosu",
+      "subtitle": "Giriş sayfasında, menüde, tarayıcı sekmesinde ve PDF dosyalarında görünür. Kodda değil, diğer dosyalarla birlikte sunucuda saklanır.",
+      "saved": "Kaydedildi ✓"
     }
   },
   "students": {

@@ -103,7 +103,8 @@ describe('Authentication', () => {
     expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0)
     await act(async () => fireEvent.click(target))
     await screen.findByRole('heading', { name: 'تسجيل الدخول' })
-    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+    // The sign-in page loads the company logo again: it belongs to no one.
+    expect(queryClient.getQueryCache().getAll().filter((q) => q.queryKey[0] !== 'company')).toHaveLength(0)
   })
 
   it('goes to the login page when the session has expired', async () => {

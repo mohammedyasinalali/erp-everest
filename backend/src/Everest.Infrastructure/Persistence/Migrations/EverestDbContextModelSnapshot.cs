@@ -953,7 +953,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_documents_archive", "(archived_at IS NULL) = (archived_by_id IS NULL) AND (archived_at IS NULL) = (archive_reason IS NULL)");
 
-                            t.HasCheckConstraint("ck_documents_party", "CASE category\n    WHEN 'Employee' THEN employee_id IS NOT NULL AND university_id IS NULL AND party_name IS NULL\n    WHEN 'University' THEN university_id IS NOT NULL AND employee_id IS NULL AND party_name IS NULL\n    WHEN 'Company' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'Handover' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'CompanyInfo' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'Receipt' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\n    ELSE FALSE\nEND");
+                            t.HasCheckConstraint("ck_documents_party", "CASE category\r\n    WHEN 'Employee' THEN employee_id IS NOT NULL AND university_id IS NULL AND party_name IS NULL\r\n    WHEN 'University' THEN university_id IS NOT NULL AND employee_id IS NULL AND party_name IS NULL\r\n    WHEN 'Company' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\r\n    WHEN 'Handover' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\r\n    WHEN 'CompanyInfo' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\r\n    WHEN 'Receipt' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\r\n    ELSE FALSE\r\nEND");
                         });
                 });
 
@@ -2302,6 +2302,33 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_backup_runs_kind_finished_at");
 
                     b.ToTable("backup_runs", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Operations.CompanyProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_file_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_profile");
+
+                    b.HasIndex("LogoFileId")
+                        .HasDatabaseName("ix_company_profile_logo_file_id");
+
+                    b.ToTable("company_profile", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Partners.Agreement", b =>
@@ -6888,6 +6915,15 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_notifications_users_user_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Operations.CompanyProfile", b =>
+                {
+                    b.HasOne("Everest.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("LogoFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_profile_stored_files_logo_file_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Partners.Agreement", b =>
