@@ -5,7 +5,7 @@ import QueryState from '../../components/QueryState'
 import { useDelegationAction, useDelegationOptions, useDelegations, useRequestDelegation } from '../../delegations/api'
 import type { DelegationOptions, DelegationRow } from '../../delegations/types'
 import { ApiError } from '../../lib/api'
-import { todayIso } from '../../lib/format'
+import { companyDay, endOfCompanyDay, formatDate, todayIso } from '../../lib/format'
 import { useAssignees } from '../../tasks/api'
 
 function errorText(err: unknown, t: (key: string) => string): string {
@@ -44,7 +44,7 @@ export default function DelegationsPage() {
   const [deciding, setDeciding] = useState<{ row: DelegationRow; action: 'approve' | 'reject' } | null>(null)
   const [revoking, setRevoking] = useState<DelegationRow | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const when = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
+  const when = (iso: string) => formatDate(companyDay(iso), i18n.language, { withYear: true })
 
   return (
     <>
@@ -207,7 +207,7 @@ function RequestDialog({ options, open, onClose }: { options: DelegationOptions;
     if (!delegateId || chosen.length === 0 || !until || !reason.trim()) return setError(t('delegations.required'))
     save.mutate(
       // Until the end of the chosen day.
-      { delegateId, permissions: chosen, reason: reason.trim(), endsAt: new Date(`${until}T23:59:59`).toISOString() },
+      { delegateId, permissions: chosen, reason: reason.trim(), endsAt: endOfCompanyDay(until) },
       { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) },
     )
   }
@@ -240,16 +240,18 @@ function RequestDialog({ options, open, onClose }: { options: DelegationOptions;
       </label>
       <fieldset className="field">
         <legend>{t('delegations.scope')}</legend>
-        {options.delegable.map((p) => (
-          <label key={p} style={{ display: 'block' }}>
-            <input
-              type="checkbox"
-              checked={chosen.includes(p)}
-              onChange={(e) => setChosen(e.target.checked ? [...chosen, p] : chosen.filter((c) => c !== p))}
-            />{' '}
-            {t(`permissions.${p}`, { defaultValue: p })}
-          </label>
-        ))}
+        <div className="checks stack">
+          {options.delegable.map((p) => (
+            <label key={p}>
+              <input
+                type="checkbox"
+                checked={chosen.includes(p)}
+                onChange={(e) => setChosen(e.target.checked ? [...chosen, p] : chosen.filter((c) => c !== p))}
+              />
+              {t(`permissions.${p}`, { defaultValue: p })}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <label className="field">
         <span>{t('delegations.untilDay')}</span>

@@ -6,7 +6,7 @@ import QueryState from '../../components/QueryState'
 import { useGrant, useGrants, useLinkStudents, useRevokeGrant, useSetSecret, useUnlink } from '../../documents/api'
 import type { DocumentDetails } from '../../documents/types'
 import { ApiError } from '../../lib/api'
-import { todayIso } from '../../lib/format'
+import { endOfCompanyDay, todayIso } from '../../lib/format'
 import { useAssignees } from '../../tasks/api'
 
 /** The students a document belongs to: one receipt for forty students is one document with forty links (R10-01). */
@@ -145,7 +145,7 @@ export function SecretCard({ details }: { details: DocumentDetails }) {
     <section className="card" aria-labelledby="document-secret">
       <div className="pane-head">
         <h2 id="document-secret">{t('library.secret.title')}</h2>
-        <div className="actions">
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginInlineStart: 'auto' }}>
           {details.secret && (
             <button type="button" className="btn" onClick={() => setGranting(true)}>
               + {t('library.secret.grant')}
@@ -241,7 +241,7 @@ function GrantDialog({ id, open, onClose }: { id: string; open: boolean; onClose
     if (!userId || !until) return setError(t('library.secret.required'))
     grant.mutate(
       // Until the end of the chosen day.
-      { userId, endsAt: new Date(`${until}T23:59:59`).toISOString(), reason: reason.trim() || null },
+      { userId, endsAt: endOfCompanyDay(until), reason: reason.trim() || null },
       {
         onSuccess: onClose,
         onError: (err) => setError(err instanceof ApiError && err.status === 400 ? t('library.secret.invalid') : t('common.saveError')),

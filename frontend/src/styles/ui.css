@@ -930,6 +930,11 @@ fieldset.field > legend {
   min-height: 0;
 }
 
+.field .checks.stack {
+  flex-direction: column;
+  gap: 8px;
+}
+
 .danger-text {
   color: #b5400c;
 }

@@ -142,7 +142,7 @@ describe('Employee departure (R09-04)', () => {
       url: '/api/departures/dep1/decide',
       body: { decision: 'Handover', permissions: ['applications.route'], note: null },
     })
-    expect((calls[0].body as { handoverUntil: string }).handoverUntil).toBe(new Date('2026-12-31T23:59:59').toISOString())
+    expect((calls[0].body as { handoverUntil: string }).handoverUntil).toBe('2026-12-31T20:59:59.000Z')
 
     // Open tasks go to someone else, never back to the one leaving.
     await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'نقل المهام المفتوحة' })))
