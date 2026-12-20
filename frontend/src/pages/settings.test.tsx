@@ -203,7 +203,7 @@ describe('Settings: company logo', () => {
         calls.push({ url, method, body: (init!.body as FormData).get('file') })
         return new Response(null, { status: 204 })
       }
-      return uploaded ? new Response(new Blob(['png'], { type: 'image/png' })) : json({}, 404)
+      return uploaded ? new Response('png', { headers: { 'Content-Type': 'image/png' } }) : json({}, 404)
     }
     mockApi({ signedIn: admin, routes: [logo] })
     await renderApp('/settings')
