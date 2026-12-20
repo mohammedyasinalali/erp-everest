@@ -7,12 +7,8 @@
     "agents": "Agents",
     "employees": "Employees",
     "documents": "Documents",
-    "comingSoon": "Coming soon",
-    "finance": "Finance",
     "admissions": "Admissions",
     "sales": "Sales",
-    "marketing": "Marketing",
-    "it": "IT",
     "system": "System",
     "settings": "Settings",
     "users": "Users",
@@ -46,7 +42,6 @@
     "delegations": "Delegations"
   },
   "common": {
-    "soon": "Soon",
     "notFound": "Page not found",
     "backHome": "Back to home",
     "cancel": "Cancel",

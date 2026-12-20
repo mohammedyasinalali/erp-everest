@@ -7,12 +7,8 @@
     "agents": "الوكلاء",
     "employees": "الموظفين",
     "documents": "المستندات",
-    "comingSoon": "قريباً",
-    "finance": "المالية",
     "admissions": "القبولات",
     "sales": "المبيعات",
-    "marketing": "التسويق",
-    "it": "IT",
     "system": "النظام",
     "settings": "الإعدادات",
     "users": "المستخدمين",
@@ -47,7 +43,6 @@
     "delegations": "التفويضات"
   },
   "common": {
-    "soon": "قريباً",
     "notFound": "الصفحة مو موجودة",
     "backHome": "رجوع للرئيسية",
     "cancel": "إلغاء",

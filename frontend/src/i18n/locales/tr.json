@@ -7,12 +7,8 @@
     "agents": "Acenteler",
     "employees": "Çalışanlar",
     "documents": "Belgeler",
-    "comingSoon": "Yakında",
-    "finance": "Finans",
     "admissions": "Kabuller",
     "sales": "Satış",
-    "marketing": "Pazarlama",
-    "it": "BT",
     "system": "Sistem",
     "settings": "Ayarlar",
     "users": "Kullanıcılar",
@@ -42,7 +38,6 @@
     "delegations": "Yetki devirleri"
   },
   "common": {
-    "soon": "Yakında",
     "notFound": "Sayfa bulunamadı",
     "backHome": "Ana sayfaya dön",
     "cancel": "İptal",

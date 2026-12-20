@@ -33,20 +33,6 @@ export function NavGroup({ title, items }: { title?: string; items: NavItem[] })
   )
 }
 
-export function SoonItem({ labelKey }: { labelKey: string }) {
-  const { t } = useTranslation()
-  return (
-    <span className={`${styles.link} ${styles.soon}`}>
-      {t(labelKey)}
-      <small>{t('common.soon')}</small>
-    </span>
-  )
-}
-
-export function NavHeading({ children }: { children: ReactNode }) {
-  return <div className={styles.group}>{children}</div>
-}
-
 /** Sidebar + top bar + page content. Used by both the staff app and the agent portal. */
 export default function Shell({
   tag,

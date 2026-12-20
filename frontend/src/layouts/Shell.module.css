@@ -110,20 +110,6 @@
   background: var(--orange);
 }
 
-.soon {
-  color: var(--side-muted);
-  cursor: default;
-}
-
-.soon:hover {
-  background: none;
-}
-
-.soon small {
-  margin-inline-start: auto;
-  font-size: 11px;
-}
-
 .main {
   flex: 1;
   min-width: 0;
