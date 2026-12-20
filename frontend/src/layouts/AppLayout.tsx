@@ -4,9 +4,7 @@ import { useAuth } from '../auth/context'
 import { can, managerPositions } from '../auth/types'
 import QuickSearch from '../components/QuickSearch'
 import { api } from '../lib/api'
-import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
-
-const comingSoon = ['nav.finance', 'nav.marketing', 'nav.it']
+import Shell, { NavGroup } from './Shell'
 
 /** Shell for company users (Admin and Staff). */
 export default function AppLayout() {
@@ -93,10 +91,6 @@ export default function AppLayout() {
         <>
           <NavGroup title={t('nav.work')} items={workLinks} />
           <NavGroup title={t('nav.management')} items={managementLinks} />
-          <NavHeading>{t('nav.comingSoon')}</NavHeading>
-          {comingSoon.map((key) => (
-            <SoonItem key={key} labelKey={key} />
-          ))}
           <NavGroup title={t('nav.system')} items={systemLinks} />
         </>
       }
