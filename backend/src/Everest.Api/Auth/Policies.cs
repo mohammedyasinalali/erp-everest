@@ -22,7 +22,8 @@ public static class Policies
 
     public static readonly string[] AllPermissions =
     [
-        Permissions.ManageUsers, Permissions.ManageManagerAccounts, Permissions.CreateAgents, Permissions.Export,
+        Permissions.ManageUsers, Permissions.ManageManagerAccounts, Permissions.CreateAgents, Permissions.ManageAgents,
+        Permissions.ManageEnrollments, Permissions.Export,
         Permissions.ViewAudit, Permissions.ProcessAdmissions, Permissions.EditRegistered, Permissions.ChangePassport,
         Permissions.SeeStudentOwner, Permissions.TransferAgents, Permissions.ApproveAgentTransfers, Permissions.ImportData,
         Permissions.ManageAgreements, Permissions.ChooseRoute, Permissions.ManageCommissions, Permissions.ReviewCommissions,

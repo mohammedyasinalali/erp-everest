@@ -32,23 +32,27 @@ internal static class StudentEndpoints
         students.MapGet("/{id:guid}", GetAsync).AuditView("Student");
         students.MapPost("/", CreateAsync);
         students.MapPut("/{id:guid}", UpdateAsync);
-        students.MapDelete("/{id:guid}", DeleteAsync);
-        students.MapPost("/{id:guid}/enrollments", AddEnrollmentAsync);
+        // Removing a student record that has nothing on it is a correction before registration: admissions (R01-04).
+        students.MapDelete("/{id:guid}", DeleteAsync).RequireAuthorization(Policies.For(Permissions.ProcessAdmissions));
+        students.MapPost("/{id:guid}/enrollments", AddEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
 
         var enrollments = api.MapGroup("/enrollments").WithTags("Students").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfEnrollment));
-        enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync);
-        enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync);
+        // A registration is changed or removed by the deputy and the CEO only (R01-04).
+        enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
+        enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
         enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync);
         enrollments.MapPost("/{id:guid}/commission/approve", ApproveCommissionAsync)
             .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
-        enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync);
+        enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync)
+            .RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
 
         var installments = api.MapGroup("/installments").WithTags("Students").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfInstallment));
-        installments.MapPut("/{id:guid}", ChangeInstallmentAsync);
-        installments.MapDelete("/{id:guid}", DeleteInstallmentAsync);
-        installments.MapPost("/{id:guid}/payment", RecordPaymentAsync).DisableAntiforgery();
+        installments.MapPut("/{id:guid}", ChangeInstallmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
+        installments.MapDelete("/{id:guid}", DeleteInstallmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
+        installments.MapPost("/{id:guid}/payment", RecordPaymentAsync).DisableAntiforgery()
+            .RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
 
         var universities = api.MapGroup("/universities").WithTags("Universities").RequireAuthorization(Policies.Staff);
         universities.MapGet("/", UniversitiesAsync);
@@ -359,6 +363,12 @@ internal static class StudentEndpoints
         if (enrollment is null)
         {
             return TypedResults.NotFound();
+        }
+
+        // A registration made from an application is cancelled on the application, which keeps its history (R01-04).
+        if (await db.Applications.AnyAsync(a => a.EnrollmentId == id))
+        {
+            return Problems.Conflict("from_application", "This registration came from an application; cancel it there.");
         }
 
         if (await db.InstallmentFundings.AnyAsync(f => f.EnrollmentId == id))
@@ -729,5 +739,8 @@ internal static class StudentEndpoints
             .SingleOrDefaultAsync(e => e.Installments.Any(i => i.Id == installmentId));
 
     private static async Task<EnrollmentView> ViewAsync(EverestDbContext db, Guid enrollmentId, DateOnly today) =>
-        StudentViews.ToView(await db.Enrollments.AsNoTracking().WithDetails().SingleAsync(e => e.Id == enrollmentId), today);
+        StudentViews.ToView(
+            await db.Enrollments.AsNoTracking().WithDetails().SingleAsync(e => e.Id == enrollmentId),
+            today,
+            (await StudentViews.FromApplicationsAsync(db, [enrollmentId])).Count > 0);
 }

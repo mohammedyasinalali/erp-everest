@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
 import { useAgent, useSetAgentStatus } from '../../agents/api'
 import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import type { AgentProfile } from '../../agents/types'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
@@ -44,6 +45,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const { state } = useAuth()
   const navigate = useNavigate()
   const isAdmin = state.user?.role === 'Admin'
+  const mayManage = can(state.user, 'agents.manage')
 
   const tabs: { key: Tab; count?: number }[] = [
     { key: 'installments', count: agent.installmentCount },
@@ -124,10 +126,12 @@ function Profile({ agent }: { agent: AgentProfile }) {
           <button type="button" className="btn" onClick={() => setAddingTask(true)}>
             + {t('tasks.short')}
           </button>
-          <button type="button" className="btn" onClick={() => setEditing(true)}>
-            {t('common.edit')}
-          </button>
-          {suspended ? (
+          {mayManage && (
+            <button type="button" className="btn" onClick={() => setEditing(true)}>
+              {t('common.edit')}
+            </button>
+          )}
+          {!mayManage ? null : suspended ? (
             <button
               type="button"
               className="btn primary"

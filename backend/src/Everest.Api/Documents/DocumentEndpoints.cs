@@ -40,7 +40,8 @@ internal static class DocumentEndpoints
             .VisibleTo(db, await DocumentAccess.ForAsync(db, http.User, clock.Now))
             .Where(r => showArchived ? r.ArchivedAt != null : r.ArchivedAt == null)
             .Matching(search)
-            .InState(state, today);
+            .InState(state, today)
+            .InMarketOf(db, MarketScope.For(http.User));
         if (category is { } wanted)
         {
             rows = rows.Where(r => r.Category == wanted);
@@ -63,7 +64,7 @@ internal static class DocumentEndpoints
         switch (category)
         {
             case DocumentCategory.Agent:
-                return TypedResults.Ok(await db.Agents.OrderBy(a => a.FullName)
+                return TypedResults.Ok(await MarketScope.For(http.User).Agents(db.Agents).OrderBy(a => a.FullName)
                     .Select(a => new PartyOption(a.Id, a.FullName)).ToListAsync());
             case DocumentCategory.University:
                 return TypedResults.Ok(await db.Universities.OrderBy(u => u.Name)
@@ -146,8 +147,15 @@ internal static class DocumentEndpoints
     }
 
     private static async Task<Results<Ok<DocumentDetails>, NotFound>> GetAgentPaperAsync(
-        Guid id, EverestDbContext db, CompanyClock clock)
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
+        // Another market's agent, or the founder's, has no papers as far as a market manager can tell (R03-02).
+        var scope = MarketScope.For(http.User);
+        if (scope.IsLimited && !await db.AgentDocuments.AnyAsync(d => d.Id == id && d.Agent.Portfolio == scope.Market))
+        {
+            return TypedResults.NotFound();
+        }
+
         var details = await FindAgentPaperAsync(id, db, clock);
         return details is null ? TypedResults.NotFound() : TypedResults.Ok(details);
     }

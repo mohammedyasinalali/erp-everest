@@ -94,6 +94,31 @@ internal sealed class MarketScope
     }
 
     /// <summary>
+    /// Whether a stored file may be opened: a file that belongs to a student, an application, an agent's paper or a
+    /// payment receipt goes with that record's market, as the record itself does (R11-02). Files of nothing in a market
+    /// (treasury proofs, company documents) are left to their own rules.
+    /// </summary>
+    public async Task<bool> MayOpenFileAsync(EverestDbContext db, Guid fileId)
+    {
+        var market = Market;
+        if (market is null)
+        {
+            return true;
+        }
+
+        // Each query finds a record holding the file that sits outside the market; one is enough to refuse.
+        return !await db.StudentFiles.AnyAsync(f => f.FileId == fileId
+                                                    && (f.Student.Agent == null || f.Student.Agent.Portfolio != market))
+               && !await db.ApplicationFiles.AnyAsync(f => f.FileId == fileId
+                                                           && !db.Applications.Any(a => a.Id == f.ApplicationId
+                                                               && db.Agents.Any(g => g.Id == a.AgentId && g.Portfolio == market)))
+               && !await db.AgentDocuments.AnyAsync(d => d.FileId == fileId && d.Agent.Portfolio != market)
+               && !await db.PaymentReceipts.AnyAsync(r => r.FileId == fileId
+                                                          && (r.Installment.Enrollment.Student.Agent == null
+                                                              || r.Installment.Enrollment.Student.Agent.Portfolio != market));
+    }
+
+    /// <summary>
     /// Refuses a request about one record outside the user's market as if it didn't exist. Added to a
     /// route group; <paramref name="portfolioOf"/> finds the portfolio behind the route's <c>id</c>
     /// (<c>Missing</c> when there is no such record, which the endpoint then answers itself).

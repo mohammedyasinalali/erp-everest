@@ -89,6 +89,12 @@ internal static class FileEndpoints
             return true;
         }
 
+        // A market manager opens the files of their own market's students, applications, agents and receipts only.
+        if (!await Agents.MarketScope.For(http.User).MayOpenFileAsync(db, fileId))
+        {
+            return false;
+        }
+
         // A third party's authorization behind a settlement: the treasury only.
         if (await db.Allocations.AsNoTracking().AnyAsync(a => a.AuthorizationFileId == fileId))
         {
