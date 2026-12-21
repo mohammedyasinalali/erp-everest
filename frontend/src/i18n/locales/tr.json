@@ -1017,6 +1017,17 @@
       "genders": {
         "Male": "Erkek",
         "Female": "Kadın"
+      },
+      "errors": {
+        "summary": "Şu alanları düzeltin: {{fields}}.",
+        "degree": "Dereceyi seçin.",
+        "fullName": "Ad soyad yazın.",
+        "passportNumber": "Pasaport numarası çok kısa: en az 5 harf ve rakam olmalı.",
+        "passportTaken": "Bu pasaport zaten kayıtlı.",
+        "email": "E-posta geçerli değil. Örnek: name@example.com",
+        "birthDate": "Tarih eksik veya geçersiz.",
+        "agentId": "Listeden bir acente seçin.",
+        "other": "Bu değer kabul edilmiyor."
       }
     },
     "enrollment": {

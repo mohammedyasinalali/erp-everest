@@ -107,6 +107,46 @@ describe('Registering a student', () => {
     expect(await screen.findByRole('heading', { name: 'الأوراق المطلوبة: بكالوريوس' })).toBeInTheDocument()
   })
 
+  it('says under each field what is wrong, all at once', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls, () => student) })
+    await renderApp('/students/new')
+
+    const passport = await screen.findByLabelText('رقم الجواز', {}, slow)
+    const email = screen.getByLabelText('الإيميل (اختياري)')
+    fireEvent.change(passport, { target: { value: 'k' } })
+    fireEvent.change(email, { target: { value: 'k' } })
+    const next = screen.getByRole('button', { name: 'التالي: الأوراق' })
+    await act(async () => fireEvent.click(next))
+
+    expect(calls).toHaveLength(0)
+    expect(screen.getByLabelText('الاسم الكامل')).toHaveAccessibleDescription('اكتب الاسم الكامل.')
+    expect(screen.getByLabelText('الاسم الكامل')).toHaveFocus()
+    expect(passport).toHaveAccessibleDescription('رقم الجواز قصير: لازم يكون 5 أحرف وأرقام على الأقل.')
+    expect(screen.getByLabelText('بلد إصدار الجواز')).toBeInvalid()
+    expect(email).toBeInvalid()
+    expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: الاسم الكامل، رقم الجواز، بلد إصدار الجواز، الإيميل (اختياري).')
+
+    // Correcting a field clears only its own message.
+    fireEvent.change(passport, { target: { value: 'N1234567' } })
+    expect(passport).toBeValid()
+    expect(email).toBeInvalid()
+  })
+
+  it('marks the fields the API refuses', async () => {
+    const calls: Call[] = []
+    const refuse: Route = () => json({ title: 'One or more validation errors occurred.', errors: { PassportNumber: ['Too short.'], agentId: ['?'] } }, 400)
+    mockApi({ signedIn: staff, routes: routes(calls, () => student, [], refuse) })
+    await renderApp('/students/s9/register?step=details')
+
+    const next = await screen.findByRole('button', { name: 'التالي: الأوراق' }, slow)
+    await act(async () => fireEvent.click(next))
+    expect(calls).toHaveLength(1)
+    expect(screen.getByLabelText('رقم الجواز')).toBeInvalid()
+    expect(screen.getByLabelText('الوكيل')).toBeInvalid()
+    expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: رقم الجواز، الوكيل.')
+  })
+
   it('asks for each paper the degree needs, and not for translations', async () => {
     const calls: Call[] = []
     let files: StudentFile[] = basics.slice(0, 3)

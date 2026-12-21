@@ -90,13 +90,13 @@ public class Student : Entity
 
         if (country is null)
         {
-            throw new DomainException("The passport's issuing country is required.");
+            throw new DomainException("The passport's issuing country is required.", "passportCountry");
         }
 
         var key = Passports.Key(number);
         if (key.Length < 5)
         {
-            throw new DomainException("The passport number looks too short.");
+            throw new DomainException("The passport number looks too short.", "passportNumber");
         }
 
         PassportNumber = number;
