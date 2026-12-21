@@ -1,18 +1,14 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { usePortalStudents } from '../../applications/api'
 import { StagePill } from '../../applications/ui'
 import QueryState from '../../components/QueryState'
 import { formatDate } from '../../lib/format'
 import PortalPageHead from './PortalPageHead'
-import PortalStudentFormDialog from './PortalStudentFormDialog'
 
 export default function PortalStudentsPage() {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
   const students = usePortalStudents()
-  const [adding, setAdding] = useState(false)
 
   return (
     <>
@@ -20,9 +16,9 @@ export default function PortalStudentsPage() {
       <section className="card">
         <div className="pane-head">
           <p>{t('portal.students.explainer')}</p>
-          <button type="button" className="btn primary sm" onClick={() => setAdding(true)}>
+          <Link to="/portal/students/new" className="btn primary sm">
             + {t('students.add')}
-          </button>
+          </Link>
         </div>
         <QueryState query={students}>
           {(rows) =>
@@ -45,11 +41,16 @@ export default function PortalStudentsPage() {
                         <td>
                           <Link to={`/portal/students/${s.id}`}>
                             <b>{s.fullName}</b>
-                          </Link>
+                          </Link>{' '}
                           <small className="muted" dir="ltr">
-                            {' '}
                             {s.code}
                           </small>
+                          {s.missingPapers > 0 && (
+                            <>
+                              {' '}
+                              <span className="pill warn">{t('applications.papersList.missingCount', { count: s.missingPapers })}</span>
+                            </>
+                          )}
                         </td>
                         <td dir="ltr">{s.passportNumber ?? '—'}</td>
                         <td>
@@ -72,14 +73,6 @@ export default function PortalStudentsPage() {
           }
         </QueryState>
       </section>
-      <PortalStudentFormDialog
-        open={adding}
-        onClose={() => setAdding(false)}
-        onSaved={(s) => {
-          setAdding(false)
-          void navigate(`/portal/students/${s.id}`)
-        }}
-      />
     </>
   )
 }

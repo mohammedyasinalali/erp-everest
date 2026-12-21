@@ -6,8 +6,8 @@ import type {
   ApplicationRow,
   ApplicationsPage,
   ApplicationStage,
+  ApplyToPrograms,
   IntakeTerm,
-  NewApplication,
   PortalSaveStudent,
   PortalStudentProfile,
   PortalStudentRow,
@@ -56,13 +56,18 @@ export function useApplication(id: string) {
   })
 }
 
-/** Staff: `/students/{id}/applications`; agents: `/portal/students/{id}/applications`. */
-export function useCreateApplication(base: string) {
+/** `base` is `/students/{id}` for staff, `/portal/students/{id}` for agents. */
+export function useApply(base: string) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: (body: NewApplication) => api.post<ApplicationDetail>(`${base}/applications`, body),
+    mutationFn: (body: ApplyToPrograms) => api.post<ApplicationRow[]>(`${base}/applications/batch`, body),
     onSuccess: refresh,
   })
+}
+
+export function useRemoveStudentFile(base: string) {
+  const refresh = useRefresh()
+  return useMutation({ mutationFn: (fileId: string) => api.delete<void>(`${base}/files/${fileId}`), onSuccess: refresh })
 }
 
 export function useUploadStudentFile(base: string) {
@@ -141,6 +146,7 @@ export function usePortalStudents() {
 
 export function usePortalStudent(id: string) {
   return useQuery({
+    enabled: id !== '',
     queryKey: applicationKeys.portalStudent(id),
     queryFn: ({ signal }) => api.get<PortalStudentProfile>(`/portal/students/${id}`, { signal }),
   })

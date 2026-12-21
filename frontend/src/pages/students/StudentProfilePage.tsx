@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import { fileUrl } from '../../agents/api'
 import { countryName } from '../../applications/text'
-import { ApplicationsTable, NewApplicationDialog, StudentFilesCard } from '../../applications/ui'
+import AppliedNotice from '../../applications/AppliedNotice'
+import { StudentPapersCard } from '../../applications/PapersChecklist'
+import { EditStudentDialog } from '../../applications/StudentDetails'
+import { ApplicationsTable } from '../../applications/ui'
 import ReceiptStatusPill from '../../agents/ReceiptStatusPill'
 import { commissionStatusPill } from '../../agents/types'
 import Dialog from '../../components/Dialog'
@@ -20,11 +23,11 @@ import {
   useReviewStudentReceipt,
   useStudent,
 } from '../../students/api'
+import { toRegistered } from '../../students/registered'
 import type { EnrollmentView, StudentInstallment, StudentProfile } from '../../students/types'
 import NotFoundPage from '../NotFoundPage'
 import EnrollmentFormDialog from './EnrollmentFormDialog'
 import { CommissionDialog, InstallmentDialog, RecordPaymentDialog } from './InstallmentDialogs'
-import StudentFormDialog from './StudentFormDialog'
 import StudentDocumentsCard from './StudentDocumentsCard'
 import StudentFundingCard from './StudentFundingCard'
 import StudentServicesCard from './StudentServicesCard'
@@ -55,7 +58,8 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
-  const [applying, setApplying] = useState(false)
+  const location = useLocation()
+  const registered = toRegistered(s)
   const [editingEnrollment, setEditingEnrollment] = useState<EnrollmentView | null>(null)
   const [installmentFor, setInstallmentFor] = useState<{ enrollment: EnrollmentView; installment: StudentInstallment | null } | null>(null)
   const [paying, setPaying] = useState<{ enrollment: EnrollmentView; installment: StudentInstallment } | null>(null)
@@ -153,11 +157,12 @@ function Profile({ student: s }: { student: StudentProfile }) {
               + {t('students.enroll')}
             </button>
           )}
-          <button type="button" className="btn primary" onClick={() => setApplying(true)}>
-            + {t('applications.new.title')}
-          </button>
+          <Link to={`/students/${s.id}/register`} className="btn primary">
+            {s.applications.length + s.enrollments.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
+          </Link>
         </div>
       </div>
+      <AppliedNotice state={location.state} />
 
       {error && (
         <p className="notice" role="alert">
@@ -176,24 +181,13 @@ function Profile({ student: s }: { student: StudentProfile }) {
         )}
       </section>
 
-      <StudentFilesCard files={s.files} base={`/students/${s.id}`} />
+      <StudentPapersCard student={registered} base={`/students/${s.id}`} />
 
       <StudentServicesCard studentId={s.id} enrollments={s.enrollments} />
 
       <StudentFundingCard studentId={s.id} enrollments={s.enrollments} />
 
       <StudentDocumentsCard studentId={s.id} />
-
-      <NewApplicationDialog
-        open={applying}
-        base={`/students/${s.id}`}
-        allowFee
-        onClose={() => setApplying(false)}
-        onCreated={(created) => {
-          setApplying(false)
-          void navigate(`/applications/${created.application.id}`)
-        }}
-      />
 
       {s.enrollments.length === 0 && (
         <section className="card">
@@ -357,7 +351,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
       ))}
 
       <TaskFormDialog open={addingTask} about={{ kind: 'student', id: s.id, name: s.fullName }} onClose={() => setAddingTask(false)} />
-      <StudentFormDialog open={editing} student={s} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
+      <EditStudentDialog open={editing} student={registered} onClose={() => setEditing(false)} />
       <EnrollmentFormDialog open={enrolling} student={s} onClose={() => setEnrolling(false)} />
       <EnrollmentFormDialog
         open={editingEnrollment !== null}

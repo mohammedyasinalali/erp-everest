@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { usePortalStudent } from '../../applications/api'
 import type { PortalStudentProfile } from '../../applications/types'
 import { countryName } from '../../applications/text'
-import { ApplicationsTable, NewApplicationDialog, StudentFilesCard } from '../../applications/ui'
+import AppliedNotice from '../../applications/AppliedNotice'
+import { StudentPapersCard } from '../../applications/PapersChecklist'
+import { EditStudentDialog } from '../../applications/StudentDetails'
+import { ApplicationsTable } from '../../applications/ui'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
-import PortalStudentFormDialog from './PortalStudentFormDialog'
 
 export default function PortalStudentPage() {
   const { id = '' } = useParams()
@@ -21,9 +23,8 @@ export default function PortalStudentPage() {
 function Profile({ student: s }: { student: PortalStudentProfile }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
-  const [applying, setApplying] = useState(false)
+  const { state } = useLocation()
 
   return (
     <>
@@ -60,11 +61,12 @@ function Profile({ student: s }: { student: PortalStudentProfile }) {
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>
-          <button type="button" className="btn primary" onClick={() => setApplying(true)}>
-            + {t('applications.new.title')}
-          </button>
+          <Link to={`/portal/students/${s.id}/register`} className="btn primary">
+            {s.applications.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
+          </Link>
         </div>
       </div>
+      <AppliedNotice state={state} />
 
       <section className="card" aria-labelledby="portal-student-applications">
         <h2 id="portal-student-applications">{t('applications.title')}</h2>
@@ -75,19 +77,9 @@ function Profile({ student: s }: { student: PortalStudentProfile }) {
         )}
       </section>
 
-      <StudentFilesCard files={s.files} base={`/portal/students/${s.id}`} />
+      <StudentPapersCard student={s} base={`/portal/students/${s.id}`} />
 
-      <PortalStudentFormDialog open={editing} student={s} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
-      <NewApplicationDialog
-        open={applying}
-        base={`/portal/students/${s.id}`}
-        allowFee={false}
-        onClose={() => setApplying(false)}
-        onCreated={(created) => {
-          setApplying(false)
-          void navigate(`/portal/applications/${created.application.id}`)
-        }}
-      />
+      <EditStudentDialog portal open={editing} student={s} onClose={() => setEditing(false)} />
     </>
   )
 }

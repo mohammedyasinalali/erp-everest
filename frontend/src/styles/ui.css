@@ -1218,32 +1218,6 @@ button.task-check:hover {
   border-bottom: 1px solid var(--line);
 }
 
-.program-pick {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 4px 10px;
-  margin: 0 0 12px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.radio-row {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-}
-
-.radio-row:last-child {
-  border-bottom: 0;
-}
-
-.radio-row small {
-  display: block;
-}
-
 .filters .count {
   opacity: 0.7;
   font-size: 12px;
@@ -1321,4 +1295,276 @@ dl.facts dt {
 
 dl.facts dd {
   margin: 0;
+}
+
+/* Registering a student: steps, papers to tick off, programs picked */
+.notice.good {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.stepper {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.stepper li {
+  flex: 1;
+}
+
+.stepper button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border: 0;
+  border-top: 3px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: start;
+}
+
+.stepper button:disabled {
+  cursor: default;
+}
+
+.stepper button span {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--white);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.stepper .done button {
+  border-color: var(--blue-line);
+  color: var(--text);
+}
+
+.stepper .done button span {
+  background: var(--blue-soft);
+  border-color: var(--blue-line);
+  color: var(--blue);
+}
+
+.stepper .now button {
+  border-color: var(--blue);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stepper .now button span {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--white);
+}
+
+.register-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  margin-top: 16px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+  font-size: 14px;
+}
+
+.register-foot > span {
+  flex: 1;
+}
+
+/* Many universities on a phone: two lines are enough. */
+.foot-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.field.choice {
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+
+.field.choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choices label {
+  position: relative;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choices span {
+  display: block;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.choices input:checked + span {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.choices input:focus-visible + span {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.papers,
+.picked {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.papers-more {
+  margin: 22px 0 4px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.paper {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.paper:last-child,
+.picked li:last-child {
+  border-bottom: 0;
+}
+
+.paper.over {
+  background: var(--blue-soft);
+}
+
+.paper-mark {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px dashed var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.paper.done .paper-mark {
+  border: 0;
+  background: var(--blue);
+  color: var(--white);
+}
+
+.paper-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.paper-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.paper-file a {
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+
+.paper-error {
+  display: block;
+  color: #a24b10;
+}
+
+.paper-pick {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  cursor: pointer;
+}
+
+.paper-pick:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.picked-none {
+  margin: 0;
+}
+
+.picked li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.picked li > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+.picked small {
+  display: block;
+}
+
+.picked-fee {
+  width: 150px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+@media (max-width: 720px) {
+  .stepper button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .register-foot {
+    flex-wrap: wrap;
+  }
 }

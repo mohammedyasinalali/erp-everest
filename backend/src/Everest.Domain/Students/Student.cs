@@ -1,5 +1,6 @@
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
+using Everest.Domain.Universities;
 
 namespace Everest.Domain.Students;
 
@@ -32,6 +33,15 @@ public class Student : Entity
 
     public string? Email { get; private set; }
 
+    public Gender? Gender { get; private set; }
+
+    public string? FatherName { get; private set; }
+
+    public string? MotherName { get; private set; }
+
+    /// <summary>The degree they want to study: it decides which papers their file needs. Null for older files.</summary>
+    public Degree? Degree { get; private set; }
+
     /// <summary>The agent who brought this student. Null for students who came directly.</summary>
     public Guid? AgentId { get; private set; }
 
@@ -54,6 +64,15 @@ public class Student : Entity
         Phone = Guard.Optional(phone);
         Email = Guard.Optional(email);
         BirthDate = birthDate;
+    }
+
+    /// <summary>What the universities' forms ask for beyond the contact details.</summary>
+    public void SetApplicantDetails(Degree? degree, Gender? gender, string? fatherName, string? motherName)
+    {
+        Degree = degree;
+        Gender = gender;
+        FatherName = Guard.Optional(fatherName);
+        MotherName = Guard.Optional(motherName);
     }
 
     /// <summary>Sets the passport and the country that issued it; both or neither.</summary>

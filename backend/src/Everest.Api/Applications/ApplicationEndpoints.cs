@@ -28,7 +28,9 @@ internal static class ApplicationEndpoints
         var students = api.MapGroup("/students").WithTags("Applications").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfStudent));
         students.MapPost("/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
+        students.MapDelete("/{id:guid}/files/{fileId:guid}", RemoveStudentFileAsync);
         students.MapPost("/{id:guid}/applications", CreateAsync);
+        students.MapPost("/{id:guid}/applications/batch", ApplyAsync);
 
         var applications = api.MapGroup("/applications").WithTags("Applications").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfApplication));
@@ -76,6 +78,48 @@ internal static class ApplicationEndpoints
 
         var created = (await ApplicationViews.LoadAsync(db, result.Application!.Id))!;
         return TypedResults.Created($"/api/applications/{created.Id}", await ApplicationViews.DetailAsync(db, created, http.User));
+    }
+
+    /// <summary>Several programs in one step: all are applied to, or none.</summary>
+    private static async Task<Results<Created<List<ApplicationRow>>, NotFound, ValidationProblem, ProblemHttpResult>> ApplyAsync(
+        Guid id, ApplyRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var result = await StudentRecords.CreateApplicationsAsync(db, student, request, http.User.UserId(), clock.Now);
+        if (result.Invalid is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (result.Conflict is { } conflict)
+        {
+            return conflict;
+        }
+
+        return TypedResults.Created($"/api/students/{id}", await ApplicationViews.RowsAsync(db, result.Applications!));
+    }
+
+    /// <summary>A paper uploaded by mistake: removed by who uploaded it or by admissions, before any application.</summary>
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> RemoveStudentFileAsync(
+        Guid id, Guid fileId, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        var file = await db.StudentFiles.Include(f => f.File).SingleOrDefaultAsync(f => f.Id == fileId && f.StudentId == id);
+        if (file is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (file.UploadedById != http.User.UserId() && !http.User.Can(Permissions.ProcessAdmissions))
+        {
+            return Problems.Forbidden("admissions_only", "Only admissions or whoever uploaded a paper can remove it.");
+        }
+
+        return await StudentRecords.RemoveFileAsync(db, storage, file) is { } problem ? problem : TypedResults.NoContent();
     }
 
     /// <summary>
@@ -158,6 +202,13 @@ internal static class ApplicationEndpoints
                                                    && StudentApplication.OpenStages.Contains(a.Stage)))
         {
             return StudentRecords.OpenApplicationExists();
+        }
+
+        // Another degree may need more papers than the file was opened with.
+        if (program.Degree != application.Program.Degree
+            && await StudentRecords.MissingPapersAsync(db, application.StudentId, [program.Degree]) is { } missing)
+        {
+            return missing;
         }
 
         try

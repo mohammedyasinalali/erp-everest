@@ -240,6 +240,7 @@ public class AgentOwnersTests(ApiFactory factory)
         var universityId = await ProgramsTests.UniversityAsync(manager);
         var program = await ProgramsTests.CreateAsync(manager, ProgramsTests.Body(universityId, annualFee: 5000));
 
+        await TestPapers.UploadAsync(manager, $"/api/students/{student.Id}");
         var created = await ReadAsync<ApplicationDetail>(
             await manager.PostAsJsonAsync($"/api/students/{student.Id}/applications",
                 new { programId = program.Id, intakeYear = 2027, intakeTerm = "Fall" }),

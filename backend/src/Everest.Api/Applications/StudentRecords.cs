@@ -5,6 +5,7 @@ using Everest.Api.Files;
 using Everest.Domain.Applications;
 using Everest.Domain.Common;
 using Everest.Domain.Students;
+using Everest.Domain.Universities;
 using Everest.Infrastructure.Files;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
@@ -64,10 +65,11 @@ internal static class StudentRecords
     public static bool IsOpenApplicationClash(DbUpdateException ex) =>
         ex.InnerException is PostgresException { ConstraintName: "ux_applications_one_open_per_university" };
 
-    public static ProblemHttpResult OpenApplicationExists() =>
+    public static ProblemHttpResult OpenApplicationExists(Guid? programId = null) =>
         Problems.Conflict(
             "open_application_exists",
-            "The student already has an open application at this university. Wait until it is accepted or rejected.");
+            "The student already has an open application at this university. Wait until it is accepted or rejected.",
+            new() { ["programId"] = programId });
 
     public static ProblemHttpResult PassportChangeNeedsReview() =>
         Problems.Forbidden("passport_change_needs_review", "Changing a passport on file is done by admissions after checking it.");
@@ -113,50 +115,125 @@ internal static class StudentRecords
         return (new StudentFileRow(added.Id, added.Kind, ApplicationViews.ToDto(added.File), added.CreatedAt, agentId != null), null);
     }
 
-    public record NewApplication(StudentApplication? Application, ValidationProblem? Invalid, ProblemHttpResult? Conflict);
+    public static async Task<List<StudentFileKind>> PapersOnFileAsync(EverestDbContext db, Guid studentId) =>
+        await db.StudentFiles.Where(f => f.StudentId == studentId).Select(f => f.Kind).Distinct().ToListAsync();
+
+    /// <summary>409 naming the papers this degree still needs, or null when the file is complete.</summary>
+    public static async Task<ProblemHttpResult?> MissingPapersAsync(EverestDbContext db, Guid studentId, IEnumerable<Degree> degrees)
+    {
+        var onFile = await PapersOnFileAsync(db, studentId);
+        var missing = degrees.SelectMany(d => StudentPapers.Missing(d, onFile)).Distinct().Select(k => k.ToString()).ToList();
+        return missing.Count == 0
+            ? null
+            : Problems.Conflict(
+                "papers_missing", "Upload the student's required papers before applying.", new() { ["missing"] = missing });
+    }
 
     /// <summary>
-    /// A new application: the program carries the university, degree, faculty and language, the request the
-    /// semester, and the fee defaults to the program's (R01-02). One open application per university.
+    /// Removes a paper uploaded by mistake, while nothing was sent to a university yet. After the first
+    /// application the papers stay: a better copy is added next to them.
     /// </summary>
-    public static async Task<NewApplication> CreateApplicationAsync(
-        EverestDbContext db, Student student, CreateApplicationRequest request, Guid userId, DateTimeOffset now)
+    public static async Task<ProblemHttpResult?> RemoveFileAsync(EverestDbContext db, IFileStorage storage, StudentFile file)
     {
-        var program = await db.Programs.Include(p => p.University).SingleOrDefaultAsync(p => p.Id == request.ProgramId);
-        if (program is null)
+        if (await db.Applications.AnyAsync(a => a.StudentId == file.StudentId))
+        {
+            return Problems.Conflict("has_applications", "Papers stay on file once the student has applied. Upload a new copy instead.");
+        }
+
+        var key = file.File.StorageKey;
+        db.StudentFiles.Remove(file);
+        db.StoredFiles.Remove(file.File);
+        await db.SaveChangesAsync();
+        await storage.DeleteAsync(key);
+        return null;
+    }
+
+    public const int MaxPrograms = 10;
+
+    public record NewApplications(List<StudentApplication>? Applications, ValidationProblem? Invalid, ProblemHttpResult? Conflict);
+
+    /// <summary>
+    /// New applications, all or none: each program carries its university, degree, faculty and language, the
+    /// request the semester, and the fee defaults to the program's (R01-02). One open application per university,
+    /// and none before the papers its degree needs are on file.
+    /// </summary>
+    public static async Task<NewApplications> CreateApplicationsAsync(
+        EverestDbContext db, Student student, ApplyRequest request, Guid userId, DateTimeOffset now)
+    {
+        if (request.Programs is not { Count: > 0 and <= MaxPrograms })
+        {
+            return new(null, Problems.Validation("programs", $"Choose between 1 and {MaxPrograms} programs."), null);
+        }
+
+        var ids = request.Programs.Select(p => p.ProgramId).ToHashSet();
+        var programs = await db.Programs.Include(p => p.University).Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+        if (programs.Count != ids.Count)
         {
             return new(null, Problems.Validation("programId", "Program not found."), null);
         }
 
-        if (await db.Applications.AnyAsync(a =>
-                a.StudentId == student.Id && a.UniversityId == program.UniversityId && StudentApplication.OpenStages.Contains(a.Stage)))
+        if (programs.Values.FirstOrDefault(p => p.Status == ProgramStatus.QuotaFull) is { } full)
         {
-            return new(null, null, OpenApplicationExists());
+            return new(null, null, Problems.Conflict(
+                "quota_full", "The program has no seats left.", new() { ["programId"] = full.Id }));
         }
 
-        StudentApplication application;
+        var universities = programs.Values.Select(p => p.UniversityId).ToHashSet();
+        if (universities.Count != request.Programs.Count)
+        {
+            return new(null, null, Problems.Conflict("same_university", "Choose one program per university."));
+        }
+
+        if (await db.Applications.Where(a =>
+                a.StudentId == student.Id && universities.Contains(a.UniversityId) && StudentApplication.OpenStages.Contains(a.Stage))
+            .Select(a => (Guid?)a.UniversityId).FirstOrDefaultAsync() is { } taken)
+        {
+            return new(null, null, OpenApplicationExists(programs.Values.First(p => p.UniversityId == taken).Id));
+        }
+
+        if (await MissingPapersAsync(db, student.Id, programs.Values.Select(p => p.Degree)) is { } missing)
+        {
+            return new(null, null, missing);
+        }
+
+        var applications = new List<StudentApplication>();
         try
         {
-            var fee = new Money(request.Fee ?? program.EffectiveFee, program.Currency);
-            application = new StudentApplication(student, program, request.IntakeYear, request.IntakeTerm, fee, userId, now);
+            foreach (var choice in request.Programs)
+            {
+                var program = programs[choice.ProgramId];
+                var fee = new Money(choice.Fee ?? program.EffectiveFee, program.Currency);
+                applications.Add(new StudentApplication(student, program, request.IntakeYear, request.IntakeTerm, fee, userId, now));
+            }
         }
         catch (DomainException ex)
         {
             return new(null, Problems.Validation("application", ex.Message), null);
         }
 
-        db.Applications.Add(application);
+        db.Applications.AddRange(applications);
         try
         {
             await db.SaveChangesAsync();
         }
         catch (DbUpdateException ex) when (IsOpenApplicationClash(ex))
         {
-            db.Entry(application).State = EntityState.Detached;
+            applications.ForEach(a => db.Entry(a).State = EntityState.Detached);
             return new(null, null, OpenApplicationExists());
         }
 
-        return new(application, null, null);
+        return new(applications, null, null);
+    }
+
+    public record NewApplication(StudentApplication? Application, ValidationProblem? Invalid, ProblemHttpResult? Conflict);
+
+    /// <summary>One application, by the same rules.</summary>
+    public static async Task<NewApplication> CreateApplicationAsync(
+        EverestDbContext db, Student student, CreateApplicationRequest request, Guid userId, DateTimeOffset now)
+    {
+        var result = await CreateApplicationsAsync(
+            db, student, new(request.IntakeYear, request.IntakeTerm, [new(request.ProgramId, request.Fee)]), userId, now);
+        return new(result.Applications?.Single(), result.Invalid, result.Conflict);
     }
 
     /// <summary>Stores an upload and attaches it to the application (saved with the next SaveChanges).</summary>

@@ -186,7 +186,7 @@
       "none": "Henüz öğrenci eklemediniz.",
       "added": "Eklendi",
       "noApplications": "Başvuru yok",
-      "applyHint": "Henüz başvuru yok. “Yeni başvuru”ya basıp programı seçin."
+      "applyHint": "Bu öğrenci için henüz başvuru yok."
     },
     "applications": {
       "steps": {
@@ -972,6 +972,7 @@
     "filterLabel": "Göster",
     "filters": {
       "All": "Tümü",
+      "MissingPapers": "Evrakı eksik",
       "MissingReceipts": "Eksik dekont",
       "PendingReview": "İncelenecek",
       "Direct": "Doğrudan gelen"
@@ -997,7 +998,6 @@
     "enrolledOn": "Kayıt {{date}}",
     "paidOf": "Ödenen",
     "form": {
-      "addTitle": "Öğrenci ekle",
       "editTitle": "Öğrenciyi düzenle",
       "fullName": "Ad soyad",
       "nationality": "Uyruk",
@@ -1008,7 +1008,16 @@
       "noAgent": "Acente yok: doğrudan geldi",
       "agentHint": "Öğrenciyi getiren acente. Komisyon ona ait olur.",
       "agentChangeHint": "Önceden kaydedilen komisyonlar eski acentede kalır.",
-      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin."
+      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin.",
+      "degree": "Okumak istediği derece",
+      "asInPassport": "Pasaporttaki gibi",
+      "fatherName": "Baba adı",
+      "motherName": "Anne adı",
+      "gender": "Cinsiyet",
+      "genders": {
+        "Male": "Erkek",
+        "Female": "Kadın"
+      }
     },
     "enrollment": {
       "addTitle": "Üniversiteye kaydet",
@@ -1396,7 +1405,7 @@
     "search": "Başvuru kodu, öğrenci kodu, ad veya pasaporta göre ara…",
     "open": "Açık",
     "none": "Burada başvuru yok.",
-    "noneForStudent": "Henüz başvuru yok. Bir programa başvurmak için “Yeni başvuru”ya basın.",
+    "noneForStudent": "Bu öğrenci için henüz başvuru yok.",
     "cols": {
       "code": "Kod",
       "student": "Öğrenci",
@@ -1457,15 +1466,17 @@
       "Other": "Diğer"
     },
     "papers": "Öğrenci evrakı",
-    "noPapers": "Henüz bir şey yüklenmedi.",
-    "uploadPaper": "Evrak yükle",
-    "paperKind": "Evrak türü",
     "paperKinds": {
       "Passport": "Pasaport",
+      "NationalId": "Kimlik",
       "Photo": "Fotoğraf",
-      "Diploma": "Diploma",
+      "Diploma": "Lise diploması",
       "Transcript": "Transkript",
+      "BachelorDiploma": "Lisans diploması",
+      "MasterDiploma": "Yüksek lisans diploması",
+      "RecommendationLetter": "Tavsiye mektubu",
       "LanguageCertificate": "Dil belgesi",
+      "Translation": "Tercümeler",
       "Other": "Diğer"
     },
     "visa": {
@@ -1503,16 +1514,12 @@
     },
     "new": {
       "title": "Yeni başvuru",
-      "subtitle": "Programı seçin: üniversite, derece, fakülte ve dil onunla gelir.",
       "submit": "Başvur",
-      "search": "Program",
       "searchHint": "Üniversite veya program ara…",
-      "noPrograms": "Eşleşen program yok.",
       "pickProgram": "Bir program seçin.",
       "term": "Dönem",
       "year": "Yıl",
       "fee": "Anlaşılan ücret (isteğe bağlı)",
-      "feeHint": "Boş = programın katalog ücreti.",
       "badFee": "Ücret sıfırdan büyük bir sayı olmalı."
     },
     "errors": {
@@ -1551,6 +1558,52 @@
       "note": "Not (isteğe bağlı)",
       "reasonRequired": "Öğrenci ödeme yaptı, yolun neden değiştiğini yazın.",
       "notCovered": "Bu anlaşma bu üniversiteyi kapsamıyor veya artık yürürlükte değil."
+    },
+    "papersList": {
+      "missing": "Eksik",
+      "missingCount": "{{count}} evrak eksik",
+      "complete": "Evrak tamam",
+      "optional": "İsteğe bağlı",
+      "uploading": "Yükleniyor…",
+      "another": "Başka dosya yükle",
+      "uploadNamed": "{{name}} yükle",
+      "removeNamed": "Sil: {{name}}, {{file}}",
+      "removeNotYours": "Evrakı yalnızca kabul birimi veya yükleyen kişi silebilir.",
+      "removeLate": "Başvurudan sonra evrak dosyada kalır. Yerine yeni bir kopya yükleyin.",
+      "withEverest": "Everest'te mevcut"
+    },
+    "register": {
+      "title": "Öğrenci kaydı",
+      "steps": {
+        "details": "Öğrenci bilgileri",
+        "papers": "Evrak",
+        "programs": "Programlar"
+      },
+      "hints": {
+        "details": "Dereceyi seçin ve bilgileri pasaporttaki gibi doldurun.",
+        "papers": "Her evrakı kendi yerine yükleyin. İstediğiniz zaman çıkıp devam edebilirsiniz.",
+        "programs": "Önce dönemi, sonra her biri ayrı üniversitede bir veya daha fazla program seçin."
+      },
+      "savedAsYouGo": "Öğrenci dosyası bu adımdan itibaren kaydedilir.",
+      "toPapers": "İleri: evrak",
+      "toPrograms": "İleri: programlar",
+      "back": "Geri",
+      "required": "Gerekli evrak: {{degree}}",
+      "papersFirst": "Başvurmak için eksik evrakı yükleyin.",
+      "continue": "Kayda devam et",
+      "pickedTitle": "Seçilen programlar",
+      "pickHint": "Henüz seçim yok. Aşağıdaki listede programın yanındaki “Seç”e basın.",
+      "pick": "Seç",
+      "unpick": "Çıkar",
+      "pickedOne": "Seçildi",
+      "full": "Kontenjan doldu",
+      "openHere": "Bu üniversitede açık başvuru var",
+      "pickedHere": "Bu üniversiteden bir program seçtiniz",
+      "max": "Bir seferde en fazla {{count}} program",
+      "otherFee": "Anlaşılan ücret",
+      "extraPapers": "Seçilen programın derecesi için ek evrak",
+      "applyMany": "{{count}} başvuru gönder",
+      "applied": "{{count}} başvuru kabul birimine gönderildi."
     }
   },
   "imports": {

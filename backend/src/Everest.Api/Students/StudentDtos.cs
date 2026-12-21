@@ -3,6 +3,7 @@ using Everest.Api.Agents;
 using Everest.Api.Common;
 using Everest.Domain.Common;
 using Everest.Domain.Students;
+using Everest.Domain.Universities;
 
 namespace Everest.Api.Students;
 
@@ -13,6 +14,8 @@ public enum StudentListFilter
     Direct,
     MissingReceipts,
     PendingReview,
+    /// <summary>Required papers for the degree they want aren't all on file.</summary>
+    MissingPapers,
 }
 
 public record NamedRef(Guid Id, string Name);
@@ -29,7 +32,9 @@ public record StudentListItem(
     int MissingReceipts,
     int PendingReview,
     /// <summary>The next installment still waiting for a receipt, if any.</summary>
-    DateOnly? NextDueOn);
+    DateOnly? NextDueOn,
+    /// <summary>Required papers still missing for the degree they want.</summary>
+    int MissingPapers = 0);
 
 public record StudentsSummary(int Total, int Direct, int WithMissingReceipts, int ReceiptsToReview);
 
@@ -81,7 +86,8 @@ public record StudentProfile(
     /// <summary>The signed-in user may change a passport already on file.</summary>
     bool CanChangePassport,
     /// <summary>The student's ID in the old Excel files, when they came from an import.</summary>
-    string? LegacyCode = null);
+    string? LegacyCode = null,
+    Everest.Api.Applications.ApplicantDetails? Applicant = null);
 
 public record SaveStudentRequest(
     [Required, MaxLength(200)] string FullName,
@@ -93,7 +99,12 @@ public record SaveStudentRequest(
     Guid? AgentId,
     /// <summary>The passport's issuing country, ISO two letters (SY, IR, TR…). Required with a passport number.</summary>
     [MaxLength(2)] string? PassportCountry = null,
-    DateOnly? BirthDate = null);
+    DateOnly? BirthDate = null,
+    /// <summary>The degree they want to study: it decides which papers their file needs.</summary>
+    Degree? Degree = null,
+    Gender? Gender = null,
+    [MaxLength(200)] string? FatherName = null,
+    [MaxLength(200)] string? MotherName = null);
 
 public record InstallmentInput(decimal Amount, Currency Currency, DateOnly DueOn);
 

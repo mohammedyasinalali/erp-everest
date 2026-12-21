@@ -202,7 +202,7 @@
       "none": "You haven't added students yet.",
       "added": "Added",
       "noApplications": "No applications",
-      "applyHint": "No applications yet. Press “New application” and pick the program."
+      "applyHint": "No applications for this student yet."
     },
     "applications": {
       "steps": {
@@ -1011,6 +1011,7 @@
     "filterLabel": "Show",
     "filters": {
       "All": "All",
+      "MissingPapers": "Papers missing",
       "MissingReceipts": "Missing receipts",
       "PendingReview": "To review",
       "Direct": "Came directly"
@@ -1038,7 +1039,6 @@
     "enrolledOn": "Enrolled {{date}}",
     "paidOf": "Paid",
     "form": {
-      "addTitle": "Add student",
       "editTitle": "Edit student",
       "fullName": "Full name",
       "nationality": "Nationality",
@@ -1049,7 +1049,16 @@
       "noAgent": "No agent: came directly",
       "agentHint": "The agent who brought the student. Commissions go to them.",
       "agentChangeHint": "Commissions already recorded stay with the previous agent.",
-      "invalid": "Some details are invalid. Check the fields and try again."
+      "invalid": "Some details are invalid. Check the fields and try again.",
+      "degree": "Degree they want to study",
+      "asInPassport": "As in the passport",
+      "fatherName": "Father's name",
+      "motherName": "Mother's name",
+      "gender": "Gender",
+      "genders": {
+        "Male": "Male",
+        "Female": "Female"
+      }
     },
     "enrollment": {
       "addTitle": "Enroll at a university",
@@ -1440,7 +1449,7 @@
     "search": "Search by application code, student code, name or passport…",
     "open": "Open",
     "none": "No applications here.",
-    "noneForStudent": "No applications yet. Press “New application” to apply to a program.",
+    "noneForStudent": "No applications for this student yet.",
     "cols": {
       "code": "Code",
       "student": "Student",
@@ -1501,15 +1510,17 @@
       "Other": "Other"
     },
     "papers": "Student papers",
-    "noPapers": "Nothing uploaded yet.",
-    "uploadPaper": "Upload a paper",
-    "paperKind": "Kind of paper",
     "paperKinds": {
       "Passport": "Passport",
+      "NationalId": "ID card",
       "Photo": "Photo",
-      "Diploma": "Diploma",
+      "Diploma": "High school diploma",
       "Transcript": "Transcript",
+      "BachelorDiploma": "Bachelor's diploma",
+      "MasterDiploma": "Master's diploma",
+      "RecommendationLetter": "Recommendation letter",
       "LanguageCertificate": "Language certificate",
+      "Translation": "Translations",
       "Other": "Other"
     },
     "visa": {
@@ -1547,16 +1558,12 @@
     },
     "new": {
       "title": "New application",
-      "subtitle": "Pick the program: university, degree, faculty and language come with it.",
       "submit": "Apply",
-      "search": "Program",
       "searchHint": "Search university or program…",
-      "noPrograms": "No matching programs.",
       "pickProgram": "Pick a program.",
       "term": "Semester",
       "year": "Year",
       "fee": "Agreed fee (optional)",
-      "feeHint": "Empty = the program's catalog fee.",
       "badFee": "The fee must be a number above zero."
     },
     "errors": {
@@ -1595,6 +1602,54 @@
       "note": "Note (optional)",
       "reasonRequired": "The student has paid, so write why the route changes.",
       "notCovered": "That agreement doesn't cover this university or is no longer in force."
+    },
+    "papersList": {
+      "missing": "Missing",
+      "missingCount": "{{count}} papers missing",
+      "missingCount_one": "1 paper missing",
+      "complete": "Papers complete",
+      "optional": "Optional",
+      "uploading": "Uploading…",
+      "another": "Upload another",
+      "uploadNamed": "Upload {{name}}",
+      "removeNamed": "Delete {{name}}: {{file}}",
+      "removeNotYours": "Only admissions or whoever uploaded a paper can delete it.",
+      "removeLate": "Papers stay on file after applying. Upload a new copy instead.",
+      "withEverest": "On file at Everest"
+    },
+    "register": {
+      "title": "Register a student",
+      "steps": {
+        "details": "Student details",
+        "papers": "Papers",
+        "programs": "Programs"
+      },
+      "hints": {
+        "details": "Choose the degree and fill in the details as they are in the passport.",
+        "papers": "Upload each paper in its place. You can leave and come back any time.",
+        "programs": "Choose the semester, then one program or more, each at another university."
+      },
+      "savedAsYouGo": "The student's file is saved from this step on.",
+      "toPapers": "Next: papers",
+      "toPrograms": "Next: programs",
+      "back": "Back",
+      "required": "Required papers: {{degree}}",
+      "papersFirst": "Upload the missing papers to apply.",
+      "continue": "Continue registering",
+      "pickedTitle": "Selected programs",
+      "pickHint": "Nothing yet. Press “Select” next to a program in the list below.",
+      "pick": "Select",
+      "unpick": "Remove",
+      "pickedOne": "Selected",
+      "full": "No seats left",
+      "openHere": "Open application at this university",
+      "pickedHere": "You selected a program at this university",
+      "max": "At most {{count}} programs at once",
+      "otherFee": "Agreed fee",
+      "extraPapers": "More papers for the selected program's degree",
+      "applyMany": "Send {{count}} applications",
+      "applied": "{{count}} applications sent to admissions.",
+      "applied_one": "The application was sent to admissions."
     }
   },
   "imports": {

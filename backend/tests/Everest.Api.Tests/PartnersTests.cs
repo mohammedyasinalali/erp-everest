@@ -71,6 +71,7 @@ public class PartnersTests(ApiFactory factory)
             passportCountry = "SY",
             agentId,
         }), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(staff, $"/api/students/{student.Id}");
         return await ReadAsync<ApplicationDetail>(await staff.PostAsJsonAsync(
             $"/api/students/{student.Id}/applications", new { programId = created.Id, intakeYear = 2027, intakeTerm = "Fall" }),
             HttpStatusCode.Created);
