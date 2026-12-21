@@ -54,6 +54,8 @@ export interface MovementRow {
   operationOn: string
   recordedAt: string
   recordedBy: string | null
+  /** Who recorded it: they may refuse it in transit, and may not approve their own funding. */
+  recordedById: string
   counterparty: string | null
   actualRecipient: string | null
   description: string | null

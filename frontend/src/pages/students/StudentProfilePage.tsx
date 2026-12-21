@@ -28,6 +28,7 @@ import { CommissionDialog, InstallmentDialog, RecordPaymentDialog } from './Inst
 import StudentDocumentsCard from './StudentDocumentsCard'
 import StudentFundingCard from './StudentFundingCard'
 import StudentServicesCard from './StudentServicesCard'
+import { mayGiveTasks } from '../../tasks/types'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 
 export default function StudentProfilePage() {
@@ -113,9 +114,11 @@ function Profile({ student: s }: { student: StudentProfile }) {
         }
         actions={
           <>
-            <button type="button" className="btn" onClick={() => setAddingTask(true)}>
-              + {t('tasks.short')}
-            </button>
+            {mayGiveTasks(state.user) && (
+              <button type="button" className="btn" onClick={() => setAddingTask(true)}>
+                + {t('tasks.short')}
+              </button>
+            )}
             {mayDeleteStudent && s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
               <button type="button" className="btn danger" onClick={() => setConfirm({ kind: 'student' })}>
                 {t('common.delete')}
@@ -216,7 +219,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                 ) : (
                   <span className="muted">{t('students.commission.none')}</span>
                 )}{' '}
-                {s.agent && e.commission?.status !== 'Paid' && e.commission?.status !== 'PayoutRequested' && (
+                {e.canSetCommission && e.commission?.status !== 'Paid' && e.commission?.status !== 'PayoutRequested' && (
                   <button type="button" className="link-btn" onClick={() => setCommissionFor(e)}>
                     {e.commission ? t('common.edit') : t('students.commission.set')}
                   </button>

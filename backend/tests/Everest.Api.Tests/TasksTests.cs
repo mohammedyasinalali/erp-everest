@@ -107,7 +107,7 @@ public class TasksTests(ApiFactory factory)
     [Fact]
     public async Task Tasks_without_approval_finish_at_once_and_can_be_reopened()
     {
-        var sara = await factory.NewUserAsync("Staff");
+        var sara = await factory.NewUserAsync("Staff", position: "SalesManager");
         var task = await CreateAsync(sara, Body("Scan contract", await MeAsync(sara)));
         var done = (await (await sara.PostAsync($"/api/tasks/{task.Id}/complete", null)).Content.ReadFromJsonAsync<TaskRow>(Json))!;
         Assert.Equal(WorkTaskStatus.Done, done.Status);
@@ -195,16 +195,19 @@ public class TasksTests(ApiFactory factory)
         var me = await MeAsync(employee);
         var other = await MeAsync(colleague);
 
-        // Not to a colleague, and not to a department for anyone in it to take.
+        // Not to a colleague, not to a department for anyone in it to take, and not to themselves either.
         Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync("/api/tasks", Body("For you", other))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync("/api/tasks", Body("For anyone"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync("/api/tasks", Body("For me", me))).StatusCode);
 
-        // A reminder to themselves is fine, but it can't be handed on afterwards.
-        var own = await CreateAsync(employee, Body("Call the student back", me));
-        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"/api/tasks/{own.Id}", Body("Now yours", other))).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await employee.PutAsJsonAsync($"/api/tasks/{own.Id}", Body("Call them tomorrow", me))).StatusCode);
-
+        // A manager gives them one: they finish it, but don't edit it.
         var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
+        var given = await CreateAsync(manager, Body("For you", me));
+        Assert.Equal(me, given.Assignee!.Id);
+        var seen = Assert.Single(await ListAsync(employee, "view=Mine"), t => t.Id == given.Id);
+        Assert.True(seen.CanComplete);
+        Assert.False(seen.CanEdit);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"/api/tasks/{given.Id}", Body("Mine now", me))).StatusCode);
         Assert.Equal(other, (await CreateAsync(manager, Body("For you", other))).Assignee!.Id);
     }
 

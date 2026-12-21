@@ -74,13 +74,26 @@ internal static class StudentRecords
     public static ProblemHttpResult PassportChangeNeedsReview() =>
         Problems.Forbidden("passport_change_needs_review", "Changing a passport on file is done by admissions after checking it.");
 
-    public static async Task<List<StudentFileRow>> FilesAsync(EverestDbContext db, Guid studentId, Guid? agentId = null) =>
-        (await db.StudentFiles.AsNoTracking().Include(f => f.File)
-            .Where(f => f.StudentId == studentId && (agentId == null || f.AgentId == agentId))
-            .OrderBy(f => f.CreatedAt)
-            .ToListAsync())
-        .Select(f => new StudentFileRow(f.Id, f.Kind, ApplicationViews.ToDto(f.File), f.CreatedAt, f.AgentId != null))
-        .ToList();
+    /// <summary>
+    /// The papers on file; an agent's view (<paramref name="agentId"/>) only their own uploads. <paramref name="mayRemove"/>:
+    /// who may take a paper off, by the endpoint's rule (none: anyone who sees it).
+    /// </summary>
+    public static async Task<List<StudentFileRow>> FilesAsync(
+        EverestDbContext db, Guid studentId, Guid? agentId = null, Func<StudentFile, bool>? mayRemove = null)
+    {
+        var applied = await db.Applications.AnyAsync(a => a.StudentId == studentId);
+        return (await db.StudentFiles.AsNoTracking().Include(f => f.File)
+                .Where(f => f.StudentId == studentId && (agentId == null || f.AgentId == agentId))
+                .OrderBy(f => f.CreatedAt)
+                .ToListAsync())
+            .Select(f => new StudentFileRow(
+                f.Id, f.Kind, ApplicationViews.ToDto(f.File), f.CreatedAt, f.AgentId != null, !applied && (mayRemove?.Invoke(f) ?? true)))
+            .ToList();
+    }
+
+    /// <summary>Staff take a paper off when they uploaded it, or when they are admissions.</summary>
+    public static bool StaffMayRemove(StudentFile file, ClaimsPrincipal user) =>
+        file.UploadedById == user.UserId() || user.Can(Permissions.ProcessAdmissions);
 
     public static async Task<List<ApplicationRow>> ApplicationsAsync(EverestDbContext db, Guid studentId, Guid? agentId = null)
     {
@@ -122,7 +135,9 @@ internal static class StudentRecords
             throw;
         }
 
-        return (new StudentFileRow(added.Id, added.Kind, ApplicationViews.ToDto(added.File), added.CreatedAt, agentId != null), null);
+        // Whoever uploaded it may take it off again, until the student applies.
+        var applied = await db.Applications.AnyAsync(a => a.StudentId == student.Id);
+        return (new StudentFileRow(added.Id, added.Kind, ApplicationViews.ToDto(added.File), added.CreatedAt, agentId != null, !applied), null);
     }
 
     public static async Task<List<StudentFileKind>> PapersOnFileAsync(EverestDbContext db, Guid studentId) =>

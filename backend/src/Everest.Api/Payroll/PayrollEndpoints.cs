@@ -31,6 +31,7 @@ internal static class PayrollEndpoints
 
         payroll.MapGet("/months/{month}", MonthAsync).RequireAuthorization(manage);
         payroll.MapPost("/months/{month}/close", CloseAsync).RequireAuthorization(manage);
+        payroll.MapGet("/employees/{id:guid}", EmployeeAsync).RequireAuthorization(manage);
         payroll.MapGet("/employees/{id:guid}/contracts", ContractsAsync).RequireAuthorization(manage).AuditView("PayContract");
         payroll.MapPost("/employees/{id:guid}/contracts", AddContractAsync).RequireAuthorization(manage);
         payroll.MapPost("/contracts/{id:guid}/decide", DecideContractAsync).RequireAuthorization(approve);
@@ -267,6 +268,13 @@ internal static class PayrollEndpoints
     }
 
     // ── Contracts ────────────────────────────────────────────────────────────
+
+    private static async Task<Results<Ok<PayrollEmployee>, NotFound>> EmployeeAsync(Guid id, EverestDbContext db) =>
+        await db.Employees.AsNoTracking().Where(e => e.Id == id)
+            .Select(e => new PayrollEmployee(e.Id, e.FullName, e.JobTitle, e.Department, e.HiredOn))
+            .SingleOrDefaultAsync() is { } employee
+            ? TypedResults.Ok(employee)
+            : TypedResults.NotFound();
 
     private static async Task<Results<Ok<List<ContractRow>>, NotFound>> ContractsAsync(Guid id, EverestDbContext db)
     {

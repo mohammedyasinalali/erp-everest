@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can, type Permission } from '../../auth/types'
 import StatBox from '../../components/StatBox'
 import { formatDate, formatMoneyList, type Money } from '../../lib/format'
 import type { Comparison, ManagementSummary, Metric, Pace } from '../../reports/types'
@@ -10,6 +12,16 @@ import type { Comparison, ManagementSummary, Metric, Pace } from '../../reports/
  * collections, profit, registrations and the target. With `query`, every figure opens the rows behind it; a saved
  * daily report shows the figures as they were, without links.
  */
+/** What opens the page behind each waiting item; without it the item is a number, not a link. */
+const opens: Partial<Record<string, Permission>> = {
+  CommissionsToReview: 'commissions.manage',
+  ClaimsOpen: 'commissions.manage',
+  OffersPending: 'leads.manage',
+  PersonalFunding: 'treasury.view',
+  CashDifferences: 'treasury.view',
+  PayrollApprovals: 'payroll.approve',
+}
+
 export default function ManagementView({ summary, query }: { summary: ManagementSummary; query: string | null }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -23,6 +35,8 @@ export default function ManagementView({ summary, query }: { summary: Management
   const cash = summary.collections.map((c) => ({ amount: c.cash, currency: c.currency }))
   const profit = summary.profit.map((p) => ({ amount: p.profit, currency: p.currency }))
   const waiting = summary.approvals.filter((a) => a.count > 0)
+  const user = useAuth().state.user
+  const mayOpen = (kind: string) => !opens[kind] || can(user, opens[kind])
   const liquidity = summary.liquidity.lines ?? []
   const available = liquidity.map((l) => ({ amount: l.available, currency: l.currency }))
 
@@ -79,7 +93,7 @@ export default function ManagementView({ summary, query }: { summary: Management
           <ul className="approvals" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
             {waiting.map((a) => (
               <li key={a.kind}>
-                {query === null ? (
+                {query === null || !mayOpen(a.kind) ? (
                   t(`reports.approvals.${a.kind}`, { count: a.count })
                 ) : (
                   <Link to={a.link}>{t(`reports.approvals.${a.kind}`, { count: a.count })}</Link>

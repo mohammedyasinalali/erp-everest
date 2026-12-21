@@ -66,7 +66,9 @@ public record EnrollmentView(
     List<MoneyDto> Paid,
     bool CanDelete,
     /// <summary>Whose book the profit counts in, fixed at the first confirmed payment (R03-04).</summary>
-    string? CreditedTo = null);
+    string? CreditedTo = null,
+    /// <summary>The signed-in user enters the agent's share on it (the account owner, the deputy, the CEO).</summary>
+    bool CanSetCommission = false);
 
 public record StudentProfile(
     Guid Id,
@@ -89,7 +91,9 @@ public record StudentProfile(
     string? LegacyCode = null,
     Everest.Api.Applications.ApplicantDetails? Applicant = null,
     string FirstName = "",
-    string? LastName = null);
+    string? LastName = null,
+    /// <summary>The signed-in user enters the agent's share when registering the student (the agent's account owner).</summary>
+    bool CanSetCommission = false);
 
 public record SaveStudentRequest(
     // Together with the space between them they fit the full name (200).

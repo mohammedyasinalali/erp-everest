@@ -50,7 +50,9 @@ public record MovementRow(
     Guid? ReversedById,
     Guid? CostCentreId = null,
     SpendingClass? SpendingClass = null,
-    Guid? EnrollmentId = null);
+    Guid? EnrollmentId = null,
+    /// <summary>Who recorded it: they may refuse it in transit, and may not approve their own funding.</summary>
+    Guid RecordedById = default);
 
 public record CountRow(
     Guid Id,

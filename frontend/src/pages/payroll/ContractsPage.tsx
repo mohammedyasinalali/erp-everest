@@ -6,11 +6,10 @@ import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
-import { useEmployee } from '../../employees/api'
 import { ApiError } from '../../lib/api'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
 import { refused } from '../../lib/refusal'
-import { useAddContract, useContracts } from '../../payroll/api'
+import { useAddContract, useContracts, usePayrollEmployee } from '../../payroll/api'
 import type { ContractRow } from '../../payroll/types'
 import Decide, { ApprovalPill } from './Decide'
 
@@ -21,7 +20,7 @@ import Decide, { ApprovalPill } from './Decide'
 export default function ContractsPage() {
   const { id = '' } = useParams()
   const { t, i18n } = useTranslation()
-  const employee = useEmployee(id)
+  const employee = usePayrollEmployee(id)
   const contracts = useContracts(id)
   const { state } = useAuth()
   const [adding, setAdding] = useState(false)
@@ -43,9 +42,12 @@ export default function ContractsPage() {
               </p>
             </div>
             <div className="actions">
-              <Link className="btn" to={`/employees/${e.id}`}>
-                {t('payroll.contracts.profile')}
-              </Link>
+              {/* The HR file is the admins'; payroll lent by a delegation doesn't open it. */}
+              {state.user?.role === 'Admin' && (
+                <Link className="btn" to={`/employees/${e.id}`}>
+                  {t('payroll.contracts.profile')}
+                </Link>
+              )}
               <button type="button" className="btn primary" onClick={() => setAdding(true)}>
                 {t('payroll.contracts.add')}
               </button>

@@ -15,6 +15,7 @@ import { formatDate, formatMoneyList } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
 import AgentFormDialog from './AgentFormDialog'
 import AgentOwnerCard from './AgentOwnerCard'
+import { mayGiveTasks } from '../../tasks/types'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 import CommissionsTab from './tabs/CommissionsTab'
 import DocumentsTab from './tabs/DocumentsTab'
@@ -124,9 +125,11 @@ function Profile({ agent }: { agent: AgentProfile }) {
               {t('agents.createLogin')}
             </button>
           )}
-          <button type="button" className="btn" onClick={() => setAddingTask(true)}>
-            + {t('tasks.short')}
-          </button>
+          {mayGiveTasks(state.user) && (
+            <button type="button" className="btn" onClick={() => setAddingTask(true)}>
+              + {t('tasks.short')}
+            </button>
+          )}
           {mayManage && (
             <button type="button" className="btn" onClick={() => setEditing(true)}>
               {t('common.edit')}

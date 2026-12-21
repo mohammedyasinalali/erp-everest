@@ -660,8 +660,6 @@
       "tempPassword": "Geçici şifre",
       "generate": "Oluştur",
       "tempHint": "İlk girişte değiştirecek.",
-      "ownRole": "Kendi rolünüzü değiştiremezsiniz.",
-      "agentRole": "Acente hesabı acentesine bağlıdır; rolü değişmez.",
       "position": "Pozisyon",
       "agentAccount": "Acente hesabı"
     },
@@ -684,7 +682,6 @@
       "lastAdmin": "Olmadı: en az bir aktif yönetici kalmalı.",
       "ceoOnly": "Müdür ve yönetim hesaplarını yalnızca Genel Müdür değiştirir."
     },
-    "ceoOnlyShort": "Yalnızca Genel Müdür",
     "resetTwoFactor": "İki adımlıyı sıfırla",
     "resetTwoFactorTitle": "{{name}} için iki adımlı giriş sıfırlansın mı?",
     "resetTwoFactorBody": "Telefon kaybolduğunda: iki adımlı giriş kapanır, kurtarma kodları geçersiz olur ve tüm cihazlardan çıkış yapılır. Pozisyonu gerektiriyorsa bir sonraki girişte yeniden kurar."
@@ -910,7 +907,6 @@
   },
   "settings": {
     "subtitle": "Şirket ayarları",
-    "readOnly": "Bu ayarları yalnızca yöneticiler ve İnsan Kaynakları değiştirebilir.",
     "weekend": {
       "title": "Haftalık tatil",
       "subtitle": "Haftanın tatil günleri. İzinden sayılmaz. Değişiklikler yalnızca yeni taleplere uygulanır.",
@@ -1280,9 +1276,7 @@
       "subjectStudent": "Öğrenci",
       "subjectAgent": "Acente",
       "badAssignee": "Hesabı artık etkin değil. Başka birini seçin.",
-      "badSubject": "Artık mevcut değil. Başka birini seçin.",
-      "forMe": "Ben",
-      "forMeHint": "Başkalarına görev yalnızca yöneticiler verir. Bu, kendiniz için bir hatırlatma."
+      "badSubject": "Artık mevcut değil. Başka birini seçin."
     },
     "short": "Görev"
   },
@@ -1537,8 +1531,6 @@
     "passportRequired": "Pasaport numarası gerekli.",
     "passportCountryRequired": "Pasaportu veren ülkeyi seçin.",
     "passportLocked": "Kayıtlı pasaportu kabul birimi kontrol ettikten sonra değiştirir.",
-    "passportLockedHint": "Pasaport kayıtlı: kabul birimi kontrol ederek değiştirir; eskisi kayıtta kalır.",
-    "passportLockedAgent": "Pasaportu değiştirmek için Everest kabul birimiyle iletişime geçin.",
     "duplicate": {
       "staff": "Bu pasaportla kayıtlı bir öğrenci var: {{name}} ({{code}}).",
       "owner": "Sorumlu: {{owner}}.",
@@ -2314,7 +2306,6 @@
       "receivedIn": "Alınan {{currency}}",
       "rate": "Dolar başına {{currency}}",
       "on": "İşlem günü",
-      "todayOnly": "Bugün. Önceki bir gün yardımcı veya CEO gerektirir.",
       "counterparty": "Kimin için / kimden (borçlu veya alacaklı)",
       "recipient": "Fiilen kim aldı",
       "description": "Açıklama",

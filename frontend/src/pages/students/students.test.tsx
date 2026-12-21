@@ -71,6 +71,7 @@ const omar: StudentProfile = {
   files: [],
   applications: [],
   canChangePassport: true,
+  canSetCommission: true,
   applicant: { degree: null, gender: null, fatherName: null, motherName: null },
   enrollments: [
     {
@@ -86,6 +87,7 @@ const omar: StudentProfile = {
       total: [{ amount: 4200, currency: 'USD' }],
       paid: [],
       canDelete: false,
+      canSetCommission: true,
     },
   ],
 }
@@ -201,6 +203,22 @@ describe('Student profile', () => {
     await waitFor(() => expect(navCalls()).toBeGreaterThan(before))
   })
 
+  it("shows the agent's share to someone who may not enter it without a way to change it", async () => {
+    const notTheirs: StudentProfile = {
+      ...omar,
+      canSetCommission: false,
+      enrollments: omar.enrollments.map((e) => ({ ...e, canSetCommission: false })),
+    }
+    mockApi({ signedIn: officer, routes: [(url, method) => (method === 'GET' && url === '/api/students/s1' ? json(notTheirs) : undefined), ...routes([])] })
+    await renderApp('/students/s1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(within(card).getByText('$450')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'تعديل' })).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ تسجيل بجامعة' })))
+    expect(within(screen.getByRole('dialog', { name: 'تسجيل بجامعة' })).queryByLabelText('عمولة أحمد العلي')).not.toBeInTheDocument()
+  })
+
   it('enrolls at a new university with a generated plan', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: officer, routes: routes(calls) })
@@ -291,6 +309,7 @@ describe('Student profile', () => {
           file: { id: 'x1', fileName: 'scan.pdf', contentType: 'application/pdf', sizeBytes: 100 },
           uploadedAt: '2026-11-02T10:00:00Z',
           byAgent: true,
+          canRemove: false,
         },
       ],
     }

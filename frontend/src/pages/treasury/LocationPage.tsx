@@ -36,7 +36,7 @@ function Location({ view }: { view: LocationView }) {
   const record = can(user, 'treasury.record')
   const supervise = can(user, 'treasury.supervise')
   // Moving money needs the other locations: only finance and the management see them.
-  const all = useTreasury()
+  const all = useTreasury(seesTreasury)
   const [recording, setRecording] = useState(false)
   const [funding, setFunding] = useState(false)
   const [editing, setEditing] = useState(false)

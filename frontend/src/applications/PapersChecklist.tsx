@@ -31,7 +31,6 @@ export default function PapersChecklist({
           required={required}
           files={student.files.filter((f) => f.kind === kind)}
           onFile={student.papersOnFile.includes(kind)}
-          canRemove={student.applications.length === 0}
         />
       ))}
     </ul>
@@ -44,14 +43,12 @@ function PaperRow({
   onFile,
   base,
   required,
-  canRemove,
 }: {
   kind: StudentFileKind
   files: StudentFile[]
   onFile: boolean
   base: string
   required: boolean
-  canRemove: boolean
 }) {
   const { t, i18n } = useTranslation()
   const { accept, send, error, setError, pending } = usePaperUpload(base, kind)
@@ -105,7 +102,7 @@ function PaperRow({
               <bdi>{formatSize(f.file.sizeBytes)}</bdi> · {formatDate(f.uploadedAt, i18n.language, { withYear: true })}
               {f.byAgent && ` · ${t('applications.byAgent')}`}
             </span>
-            {canRemove && (
+            {f.canRemove && (
               <button
                 type="button"
                 className="link-btn"

@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAgents } from '../../agents/api'
-import { useAuth } from '../../auth/context'
-import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import { refused } from '../../lib/refusal'
@@ -26,12 +24,9 @@ export default function TaskFormDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const user = useAuth().state.user
-  // The managers give tasks to others; everyone else writes reminders for themselves only.
-  const mayAssign = user?.role === 'Admin' || can(user, 'tasks.assign')
   const save = useSaveTask(task?.id)
   // The pickers' lists only load once the dialog opens: it sits closed on every student and agent page.
-  const assignees = useAssignees({ enabled: open && mayAssign })
+  const assignees = useAssignees({ enabled: open })
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [assigneeId, setAssigneeId] = useState('')
@@ -69,10 +64,10 @@ export default function TaskFormDialog({
         title: title.trim(),
         description: description.trim() || null,
         department,
-        assigneeId: mayAssign ? assigneeId || null : (user?.id ?? null),
+        assigneeId: assigneeId || null,
         dueOn: dueOn || null,
         priority: urgent ? 'High' : 'Normal',
-        requiresApproval: mayAssign && approval,
+        requiresApproval: approval,
         studentId: subject === 'student' ? subjectId : null,
         agentId: subject === 'agent' ? subjectId : null,
       },
@@ -117,33 +112,17 @@ export default function TaskFormDialog({
         <textarea name="description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <div className="field-row">
-        {mayAssign ? (
-          <label className="field">
-            <span>{t('tasks.form.assignee')}</span>
-            <select name="assigneeId" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-              <option value="">{t('tasks.form.nobody')}</option>
-              {(assignees.data ?? []).map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <label className="field">
-            <span id="task-for-me-label">{t('tasks.form.assignee')}</span>
-            <input
-              name="assigneeId"
-              readOnly
-              value={t('tasks.form.forMe')}
-              aria-labelledby="task-for-me-label"
-              aria-describedby="task-for-me"
-            />
-            <small id="task-for-me" className="muted">
-              {t('tasks.form.forMeHint')}
-            </small>
-          </label>
-        )}
+        <label className="field">
+          <span>{t('tasks.form.assignee')}</span>
+          <select name="assigneeId" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+            <option value="">{t('tasks.form.nobody')}</option>
+            {(assignees.data ?? []).map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span>{t('tasks.form.department')}</span>
           <select name="department" value={department} onChange={(e) => setDepartment(e.target.value as Department)}>
@@ -166,14 +145,12 @@ export default function TaskFormDialog({
           </label>
         </div>
       </div>
-      {mayAssign && (
-        <div className="field checks" style={{ paddingTop: 0 }}>
-          <label>
-            <input name="requiresApproval" type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />{' '}
-            {t('tasks.form.approval')}
-          </label>
-        </div>
-      )}
+      <div className="field checks" style={{ paddingTop: 0 }}>
+        <label>
+          <input name="requiresApproval" type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />{' '}
+          {t('tasks.form.approval')}
+        </label>
+      </div>
       <div className="field-row">
         <label className="field">
           <span>{t('tasks.form.subject')}</span>

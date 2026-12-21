@@ -157,6 +157,8 @@ export interface StudentFile {
   file: FileRef
   uploadedAt: string
   byAgent: boolean
+  /** The viewer may take it off the file (only before the student applies). */
+  canRemove: boolean
 }
 
 /** Several programs for one student in one step: all are applied to, or none. */

@@ -119,7 +119,7 @@ internal static class DashboardEndpoints
 
         // ── Employees and leave (admins) ──────────────────────────────────────
         DashboardEmployees? employees = null;
-        var leaveRequests = new List<(Guid Id, Guid EmployeeId, string Name, int Days, DateOnly From, DateOnly To, DateTimeOffset At, int OverBy)>();
+        var leaveRequests = new List<(Guid Id, Guid EmployeeId, string Name, int Days, DateOnly From, DateOnly To, DateTimeOffset At, int OverBy, bool CanReview)>();
         if (isAdmin)
         {
             employees = new DashboardEmployees(
@@ -134,7 +134,8 @@ internal static class DashboardEndpoints
                 .Where(e => asking.Contains(e.Id)).ToListAsync();
             leaveRequests = employeesAsking
                 .SelectMany(e => e.LeaveRequests.Where(r => r.Status == LeaveStatus.Pending)
-                    .Select(r => (r.Id, e.Id, e.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt, e.AnnualLeaveOverBy(r, calendar))))
+                    .Select(r => (r.Id, e.Id, e.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt, e.AnnualLeaveOverBy(r, calendar),
+                        Employees.LeaveChain.ReviewerFor(http.User, e) is { } role && r.CanBeReviewedBy(role))))
                 .OrderByDescending(r => r.RequestedAt)
                 .ToList();
         }
@@ -149,7 +150,8 @@ internal static class DashboardEndpoints
             LeaveData(r.Name, r.Days, r.From, r.To, r.OverBy),
             r.At,
             $"/employees/{r.EmployeeId}",
-            r.Id)));
+            // Approving from here only for whoever's step it is: never one's own request.
+            r.CanReview ? r.Id : null)));
         reminders.AddRange(toReview
             .GroupBy(r => r.AgentId)
             .Select(g => new Reminder(

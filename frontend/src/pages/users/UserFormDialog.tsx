@@ -127,21 +127,24 @@ export default function UserFormDialog({
       onSubmit={submit}
       onClose={onClose}
     >
-      <label className="field">
-        <span>{t('users.form.position')}</span>
-        <select name="position" value={kind} disabled={roleLocked} onChange={(e) => setKind(e.target.value as Kind)}>
-          {choices.map((k) => (
-            <option key={k} value={k}>
-              {k === 'Agent' ? t('users.form.agentAccount') : t(`positions.${k}`)}
-            </option>
-          ))}
-        </select>
-        {roleLocked && (
-          <small className="muted">
-            {isSelf ? t('users.form.ownRole') : lockedByCeo ? t('users.errors.ceoOnly') : t('users.form.agentRole')}
-          </small>
-        )}
-      </label>
+      {roleLocked ? (
+        // One's own position, a manager's (the CEO's call) and an agent account's aren't changed here: just shown.
+        <div className="field">
+          <span>{t('users.form.position')}</span>
+          <p className="field-text">{kind === 'Agent' ? t('users.form.agentAccount') : t(`positions.${kind}`)}</p>
+        </div>
+      ) : (
+        <label className="field">
+          <span>{t('users.form.position')}</span>
+          <select name="position" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            {choices.map((k) => (
+              <option key={k} value={k}>
+                {k === 'Agent' ? t('users.form.agentAccount') : t(`positions.${k}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {creating && role === 'Agent' && (
         <label className="field">

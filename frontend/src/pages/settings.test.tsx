@@ -80,11 +80,14 @@ describe('Settings: work calendar', () => {
     expect(field('endsOn')).toHaveAccessibleDescription(/والعطلة أقل من شهر/)
   })
 
-  it('is read-only for other staff', async () => {
+  it('shows other staff the weekend with nothing to change', async () => {
     mockApi({ signedIn: staff, routes: routes([], false) })
     await renderApp('/settings')
-    expect(await screen.findByRole('note')).toHaveTextContent('المدير وقسم الموارد البشرية بس')
-    expect(within(screen.getByRole('group', { name: 'العطلة الأسبوعية' })).getByRole('button', { name: 'الجمعة' })).toBeDisabled()
+    await screen.findByRole('heading', { name: 'العطلة الأسبوعية' })
+    expect(screen.queryByRole('group', { name: 'العطلة الأسبوعية' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'الجمعة' })).not.toBeInTheDocument()
+    expect(screen.getByText('السبت والأحد')).toBeInTheDocument()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'حفظ' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '+ إضافة' })).not.toBeInTheDocument()
   })

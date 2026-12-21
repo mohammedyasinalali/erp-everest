@@ -7,6 +7,7 @@ import Icon, { type IconName } from '../components/Icon'
 import QueryState from '../components/QueryState'
 import { useReviewLeave } from '../employees/api'
 import { useTasksSummary } from '../tasks/api'
+import { mayGiveTasks } from '../tasks/types'
 import { api, ApiError } from '../lib/api'
 import { formatMoneyList, type Money } from '../lib/format'
 import { iconFor, messageText, timeAgo } from '../notifications/text'
@@ -261,6 +262,7 @@ function Decisions({ dashboard: d }: { dashboard: Dashboard }) {
 /** "Task distribution", after the mockup: open count, overdue and awaiting approval, progress per department. */
 function TasksCard() {
   const { t } = useTranslation()
+  const mayGive = mayGiveTasks(useAuth().state.user)
   const summary = useTasksSummary()
   const s = summary.data
   return (
@@ -305,9 +307,11 @@ function TasksCard() {
       ) : (
         s && <p className="empty">{t('home.tasks.none')}</p>
       )}
-      <Link to="/tasks?new=1" className="btn primary">
-        + {t('tasks.add')}
-      </Link>
+      {mayGive && (
+        <Link to="/tasks?new=1" className="btn primary">
+          + {t('tasks.add')}
+        </Link>
+      )}
     </section>
   )
 }

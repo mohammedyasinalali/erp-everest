@@ -7,6 +7,15 @@ export type PayLineKind = 'Salary' | 'Overtime' | 'Incentive' | 'Deduction'
 export type PayProblem = 'no_contract' | 'currency'
 export type CannotClose = 'not_ended' | 'previous_open' | 'later_closed'
 
+/** Who the contracts belong to: enough for the payroll page, without the HR file. */
+export interface PayrollEmployee {
+  id: string
+  fullName: string
+  jobTitle: string
+  department: Department
+  hiredOn: string
+}
+
 export interface ContractRow {
   id: string
   effectiveFrom: string

@@ -685,8 +685,6 @@
       "tempPassword": "Temporary password",
       "generate": "Generate",
       "tempHint": "They change it the first time they sign in.",
-      "ownRole": "You can't change your own role.",
-      "agentRole": "An agent account belongs to its agent; its role can't change.",
       "position": "Position",
       "agentAccount": "Agent account"
     },
@@ -709,7 +707,6 @@
       "lastAdmin": "That didn't work: there must always be at least one active admin.",
       "ceoOnly": "Only the CEO changes accounts of managers and management."
     },
-    "ceoOnlyShort": "CEO only",
     "resetTwoFactor": "Reset two-step",
     "resetTwoFactorTitle": "Reset two-step sign-in for {{name}}?",
     "resetTwoFactorBody": "For a lost phone: two-step sign-in is turned off, the recovery codes stop working, and they are signed out everywhere. If their position requires it, they set it up again at their next sign-in."
@@ -948,7 +945,6 @@
   },
   "settings": {
     "subtitle": "Company settings",
-    "readOnly": "Only admins and Human Resources can change these settings.",
     "weekend": {
       "title": "Weekly days off",
       "subtitle": "Days off each week. They don't count as leave. Changes apply to new requests only.",
@@ -1324,9 +1320,7 @@
       "subjectStudent": "Student",
       "subjectAgent": "Agent",
       "badAssignee": "Their account is no longer active. Choose someone else.",
-      "badSubject": "It no longer exists. Choose another.",
-      "forMe": "Me",
-      "forMeHint": "Only managers give tasks to others. This one is a reminder for you."
+      "badSubject": "It no longer exists. Choose another."
     },
     "short": "Task"
   },
@@ -1581,8 +1575,6 @@
     "passportRequired": "The passport number is required.",
     "passportCountryRequired": "Choose the country that issued the passport.",
     "passportLocked": "Changing a passport on file is done by admissions after checking it.",
-    "passportLockedHint": "Passport on file: admissions change it after checking; the old one stays in the activity log.",
-    "passportLockedAgent": "To change the passport, contact Everest admissions.",
     "duplicate": {
       "staff": "A student with this passport is already registered: {{name}} ({{code}}).",
       "owner": "Responsible: {{owner}}.",
@@ -2360,7 +2352,6 @@
       "receivedIn": "Received in {{currency}}",
       "rate": "{{currency}} per dollar",
       "on": "Day it happened",
-      "todayOnly": "Today. An earlier day needs the deputy or the CEO.",
       "counterparty": "For or from whom (who owes or is owed)",
       "recipient": "Who actually took it",
       "description": "Description",

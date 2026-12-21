@@ -40,17 +40,19 @@ internal static class StudentViews
             enrollments.Select(e => ToView(e, today, fromApplications.Contains(e.Id)) with
             {
                 CreditedTo = e.CreditedOwnerId is { } o ? credited.GetValueOrDefault(o) : null,
+                CanSetCommission = (e.Commission?.Agent ?? s.Agent) is { } agent && Commissions.AgentShares.CanEnter(user, agent),
             }).ToList(),
             s.Code,
             s.PassportCountry,
             s.BirthDate,
-            await Applications.StudentRecords.FilesAsync(db, s.Id),
+            await Applications.StudentRecords.FilesAsync(db, s.Id, mayRemove: f => Applications.StudentRecords.StaffMayRemove(f, user)),
             await Applications.StudentRecords.ApplicationsAsync(db, s.Id),
             user.Can(Everest.Infrastructure.Identity.Permissions.ChangePassport),
             s.LegacyCode,
             Applications.ApplicantDetails.Of(s),
             s.FirstName,
-            s.LastName);
+            s.LastName,
+            s.Agent is { } owner && Commissions.AgentShares.CanEnter(user, owner));
     }
 
     /// <summary>Registrations made from an application, which only the application cancels (R01-04).</summary>

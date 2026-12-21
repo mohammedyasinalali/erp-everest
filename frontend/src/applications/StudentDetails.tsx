@@ -103,34 +103,41 @@ function StudentFields({
           <input name="lastName" required maxLength={99} value={form.lastName} onChange={set('lastName')} placeholder={t('students.form.asInPassport')} />
         </label>
       </div>
-      <div className="field-row">
-        <label className="field">
-          <span>{t('students.form.passport')}</span>
-          <input
-            name="passportNumber"
-            dir="ltr"
-            required={complete || portal}
-            maxLength={50}
-            value={form.passportNumber}
-            onChange={set('passportNumber')}
-            readOnly={locked}
-          />
-        </label>
-        {locked ? (
-          <label className="field">
+      {locked ? (
+        // Without the right to change it, the passport on file is just shown.
+        <div className="field-row">
+          <div className="field">
+            <span>{t('students.form.passport')}</span>
+            <p className="field-text" dir="ltr">
+              {form.passportNumber}
+            </p>
+          </div>
+          <div className="field">
             <span>{t('applications.passportCountry')}</span>
-            <input readOnly value={countryName(form.passportCountry, i18n.language)} />
+            <p className="field-text">{countryName(form.passportCountry, i18n.language)}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="field-row">
+          <label className="field">
+            <span>{t('students.form.passport')}</span>
+            <input
+              name="passportNumber"
+              dir="ltr"
+              required={complete || portal}
+              maxLength={50}
+              value={form.passportNumber}
+              onChange={set('passportNumber')}
+            />
           </label>
-        ) : (
           <CountrySelect
             required={complete || portal}
             label={t('applications.passportCountry')}
             value={form.passportCountry}
             onChange={(code) => setForm((f) => ({ ...f, passportCountry: code }))}
           />
-        )}
-      </div>
-      {locked && <small className="muted">{t(portal ? 'applications.passportLockedAgent' : 'applications.passportLockedHint')}</small>}
+        </div>
+      )}
       <div className="field-row">
         <label className="field">
           <span>{t('students.form.nationality')}</span>

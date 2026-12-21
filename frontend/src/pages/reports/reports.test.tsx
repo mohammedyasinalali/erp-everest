@@ -223,6 +223,20 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     )
   })
 
+  it('lists what waits for others without a link to a page the viewer cannot open', async () => {
+    const deputy: CurrentUser = { ...admin, position: 'Deputy', permissions: ['reports.view', 'commissions.manage'] }
+    const waiting = { ...summary, approvals: [
+      { kind: 'PayrollApprovals', count: 3, link: '/payroll/approvals' },
+      { kind: 'CommissionsToReview', count: 2, link: '/commissions?status=Met' },
+    ] }
+    mockApi({ signedIn: deputy, routes: [(url) => (url.includes('/api/reports/management') && !url.includes('/management/') ? json(waiting) : undefined), ...routes([])] })
+    await renderApp('/management')
+    const now = await screen.findByRole('region', { name: 'السيولة والالتزامات والموافقات' }, slow)
+    expect(now).toHaveTextContent('3 بنود رواتب بتستنى موافقة')
+    expect(within(now).queryByRole('link', { name: '3 بنود رواتب بتستنى موافقة' })).not.toBeInTheDocument()
+    expect(within(now).getByRole('link', { name: /^2 / })).toHaveAttribute('href', '/commissions?status=Met')
+  })
+
   it('is only for the management', async () => {
     const consultant: CurrentUser = { ...staff, position: 'SalesConsultant', permissions: ['leads.manage'] }
     mockApi({ signedIn: consultant, routes: routes([]) })

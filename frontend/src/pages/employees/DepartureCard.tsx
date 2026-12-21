@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
@@ -256,6 +257,7 @@ type Step = 'decide' | 'reassign' | 'complete' | 'cancel'
 function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
   const { t, i18n } = useTranslation()
   const query = useDeparture(e.id)
+  const me = useAuth().state.user?.id
   const [opening, setOpening] = useState(false)
   const [step, setStep] = useState<Step | null>(null)
   const date = (d: string) => formatDate(d, i18n.language, { withYear: true })
@@ -311,9 +313,12 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
                   )}
                   {open && (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
-                      <button type="button" className={`btn ${d.decision === 'Pending' ? 'primary' : ''}`} onClick={() => setStep('decide')}>
-                        {t(d.decision === 'Pending' ? 'departure.decide' : 'departure.changeDecision')}
-                      </button>
+                      {/* Someone else decides on one's own account. */}
+                      {d.userId !== me && (
+                        <button type="button" className={`btn ${d.decision === 'Pending' ? 'primary' : ''}`} onClick={() => setStep('decide')}>
+                          {t(d.decision === 'Pending' ? 'departure.decide' : 'departure.changeDecision')}
+                        </button>
+                      )}
                       {d.checklist.openTasks.length > 0 && (
                         <button type="button" className="btn" onClick={() => setStep('reassign')}>
                           {t('departure.reassign')}

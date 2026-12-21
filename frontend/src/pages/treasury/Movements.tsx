@@ -45,10 +45,14 @@ export default function Movements({ rows, rights, empty, today }: { rows: Moveme
     if (m.status === 'InTransit') {
       const list: MovementAction[] = []
       if (receiver || rights.supervise) list.push('confirm')
-      if (receiver || rights.supervise || rights.record) list.push('decline')
+      if (receiver || rights.supervise || m.recordedById === rights.me) list.push('decline')
       return list
     }
-    if (m.status === 'AwaitingApproval') return rights.supervise ? ['approve', 'decline'] : []
+    // Someone else approves the money a person put in themselves.
+    if (m.status === 'AwaitingApproval') {
+      if (!rights.supervise) return []
+      return m.recordedById === rights.me ? ['decline'] : ['approve', 'decline']
+    }
     if (m.status === 'Posted' && m.kind !== 'Reversal' && !m.reversedById && rights.supervise) return ['reverse']
     return []
   }

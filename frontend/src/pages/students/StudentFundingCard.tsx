@@ -252,11 +252,14 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
         <input name="cashback" inputMode="decimal" placeholder="0" value={cash} disabled={available <= 0 && !split?.cashback} onChange={(e) => setCash(e.target.value)} />
         <small className="muted">{available > 0 ? t('funding.cashbackAvailable', { amount: fmt(available) }) : t('funding.noCashback')}</small>
       </label>
-      <label className="field">
-        <span>{t('funding.advance')}</span>
-        <input name="advance" inputMode="decimal" placeholder="0" value={advance} disabled={owed || !pays} onChange={(e) => setAdvance(e.target.value)} />
-        <small className="muted">{owed ? t('funding.advanceFixed') : pays ? t('funding.advanceNote') : t('funding.advanceFinance')}</small>
-      </label>
+      {/* Finance pays the advance out of the treasury: nobody else is offered one. */}
+      {(pays || owed) && (
+        <label className="field">
+          <span>{t('funding.advance')}</span>
+          <input name="advance" inputMode="decimal" placeholder="0" value={advance} disabled={owed} onChange={(e) => setAdvance(e.target.value)} />
+          <small className="muted">{owed ? t('funding.advanceFixed') : t('funding.advanceNote')}</small>
+        </label>
+      )}
       {(amountOrZero(advance) ?? 0) > 0 && (
         <>
           {newAdvance && (
