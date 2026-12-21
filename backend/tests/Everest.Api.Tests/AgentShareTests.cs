@@ -100,7 +100,7 @@ public class AgentShareTests(ApiFactory factory)
         var asked = await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/request-payout", new { }));
         Assert.Equal((1, 0), (asked.Count, asked.Held));
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(share, Share(700))).StatusCode);
-        var paid = await ReadAsync<PayoutResult>(await ceo.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/approve-payout", new { }));
+        var paid = await ReadAsync<PayoutResult>(await ceo.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/approve-payout", await TestMoney.PayoutAsync(factory)));
         Assert.Equal(800m, Assert.Single(paid.Total).Amount);
     }
 
@@ -122,8 +122,9 @@ public class AgentShareTests(ApiFactory factory)
         var portal = (await agent.GetFromJsonAsync<Everest.Api.Portal.PortalCommissions>("/api/portal/commissions", Json))!;
         Assert.Equal(before.Rows.Count, portal.Rows.Count);
 
-        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
-        (await finance.PostAsync($"/api/enrollments/{enrollment.Id}/commission/approve", null)).EnsureSuccessStatusCode();
+        // Registered directly, with no commission of Everest's to cap it: the deputy approves.
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        (await deputy.PostAsync($"/api/enrollments/{enrollment.Id}/commission/approve", null)).EnsureSuccessStatusCode();
         portal = (await agent.GetFromJsonAsync<Everest.Api.Portal.PortalCommissions>("/api/portal/commissions", Json))!;
         Assert.Equal(before.Rows.Count + 1, portal.Rows.Count);
     }

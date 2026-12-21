@@ -225,7 +225,7 @@ internal static class TreasuryEndpoints
     /// into their custody. Nothing goes on a closed day; an earlier day needs the deputy or the CEO; a location can't
     /// pay out more than it holds: a shortfall is never covered by money that isn't there (R07-02).
     /// </summary>
-    private static async Task<Results<Created<MovementRow>, ValidationProblem, ProblemHttpResult>> RecordAsync(
+    private static async Task<IResult> RecordAsync(
         [FromForm] CashMovementKind kind,
         [FromForm] Guid? fromId,
         [FromForm] Guid? toId,
@@ -240,6 +240,11 @@ internal static class TreasuryEndpoints
         [FromForm] Guid? costCentreId,
         [FromForm] SpendingClass? spendingClass,
         [FromForm] string? registration,
+        [FromForm] Guid? settlesId,
+        [FromForm] PartyKind? advanceTo,
+        [FromForm] Guid? advancePartyId,
+        [FromForm] string? advancePartyName,
+        [FromForm] DateOnly? advanceDueOn,
         IFormFile? file,
         HttpContext http,
         EverestDbContext db,
@@ -284,6 +289,16 @@ internal static class TreasuryEndpoints
         if (await DateProblemAsync(http, books, clock, day) is { } dateProblem)
         {
             return dateProblem;
+        }
+
+        // Every payment says what it's for (R08-02): a cost centre, a debt it pays, or an advance it opens. The last two
+        // aren't spending of their own: the debt already is, and the advance is set against something later.
+        var purposes = new[] { costCentreId is not null, settlesId is not null, advanceTo is not null }.Count(x => x);
+        if (kind == CashMovementKind.Payment ? purposes != 1 : settlesId is not null || advanceTo is not null)
+        {
+            return Problems.Validation("costCentreId", kind == CashMovementKind.Payment
+                ? "Choose what it's for: a cost centre, a debt the company owes, or an advance."
+                : "Only a payment pays a debt or opens an advance.");
         }
 
         // A payment is booked to a cost centre, against its budget for the month (R08-02).
@@ -339,6 +354,17 @@ internal static class TreasuryEndpoints
         }
 
         db.CashMovements.Add(movement);
+        if (settlesId is { } debtId && await SettleAsync(db, movement, debtId, me, clock.Now) is { } settleProblem)
+        {
+            return settleProblem;
+        }
+
+        if (advanceTo is { } partyKind
+            && await AdvanceAsync(db, movement, partyKind, advancePartyId, advancePartyName, advanceDueOn, me) is { } advanceProblem)
+        {
+            return advanceProblem;
+        }
+
         await db.SaveChangesAsync();
         await tx.CommitAsync();
 
@@ -366,6 +392,61 @@ internal static class TreasuryEndpoints
         }
 
         return TypedResults.Created($"/api/treasury/movements/{movement.Id}", await RowAsync(db, movement));
+    }
+
+    /// <summary>The whole payment settles a debt the company owes, in the same step.</summary>
+    private static async Task<IResult?> SettleAsync(EverestDbContext db, CashMovement movement, Guid debtId, Guid me, DateTimeOffset at)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM obligations WHERE id = {debtId} FOR UPDATE");
+        var debt = await db.Obligations.SingleOrDefaultAsync(o => o.Id == debtId);
+        if (debt is null)
+        {
+            return Problems.Validation("settlesId", "Choose the debt it pays.");
+        }
+
+        if (await Commissions.AgentDebts.IsCommissionAsync(db, debtId))
+        {
+            return Problems.Conflict("commission_payout", "An agent's commission is paid from the agent's page, once the CEO approves the payout.");
+        }
+
+        try
+        {
+            db.Allocations.Add(Allocation.FromCash(movement, 0, debt, movement.Amount, movement.OperationOn, me, at, null));
+            return null;
+        }
+        catch (AllocationExceedsBalance ex)
+        {
+            return Problems.Conflict("exceeds", ex.Message, new Dictionary<string, object?> { ["available"] = ex.Available });
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("settlesId", ex.Message);
+        }
+    }
+
+    /// <summary>The whole payment is an advance (R07-04): it stays open on whoever took it until it's set against something.</summary>
+    private static async Task<IResult?> AdvanceAsync(
+        EverestDbContext db, CashMovement movement, PartyKind partyKind, Guid? partyId, string? partyName, DateOnly? dueOn, Guid me)
+    {
+        var name = partyKind == PartyKind.Other
+            ? partyName
+            : partyId is { } pid ? await ObligationEndpoints.PartyNameAsync(db, partyKind, pid) : null;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return Problems.Validation("advancePartyId", "Choose who the advance is to.");
+        }
+
+        try
+        {
+            db.Obligations.Add(new Obligation(ObligationKind.Advance, ObligationDirection.OwedToUs, partyKind,
+                partyKind == PartyKind.Other ? null : partyId, name, movement.Amount, movement.Currency, movement.OperationOn, dueOn,
+                movement.Description ?? "Advance", me, null, movement));
+            return null;
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("advanceDueOn", ex.Message);
+        }
     }
 
     /// <summary>
@@ -553,8 +634,14 @@ internal static class TreasuryEndpoints
             return dateProblem;
         }
 
+        // A commission collected with it is taken back in the same step: that amount is outstanding again.
+        var collectedFor = await db.PartnerCommissions.Include(c => c.Collections).Include(c => c.Claims).AsSplitQuery()
+            .Where(c => c.Collections.Any(x => x.MovementId == id && x.ReversedAt == null))
+            .ToListAsync();
+        var collections = collectedFor.SelectMany(c => c.Collections.Where(x => x.MovementId == id && x.ReversedAt is null)
+            .Select(x => (Commission: c, Collection: x))).ToList();
         // What it settled or opened has to be undone first, or the same money would count twice.
-        if ((await books.UsedAsync([movement.Id])).GetValueOrDefault(movement.Id) > 0)
+        if ((await books.UsedAsync([movement.Id])).GetValueOrDefault(movement.Id) > collections.Sum(c => c.Collection.Amount))
         {
             return Problems.Conflict("allocated", "Reverse its allocations, and cancel what it opened, first.");
         }
@@ -563,6 +650,10 @@ internal static class TreasuryEndpoints
         try
         {
             reversal = movement.Reverse(http.User.UserId(), clock.Now, clock.Today, request.Reason);
+            foreach (var (commission, collection) in collections)
+            {
+                commission.TakeBack(collection, http.User.UserId(), clock.Now);
+            }
         }
         catch (DomainException ex)
         {

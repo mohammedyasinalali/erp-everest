@@ -1,10 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
+import CashSource from '../../components/CashSource'
 import Dialog from '../../components/Dialog'
+import FileDrop from '../../components/FileDrop'
 import QueryState from '../../components/QueryState'
 import {
   useCollect,
+  useCollectionCash,
   useCommission,
   useConfirm,
   useDecideClaim,
@@ -17,6 +22,7 @@ import { beforeConfirmation, commissionPill, type ClaimDecision, type ClaimReaso
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, parseAmount, todayIso } from '../../lib/format'
 import { collectionTypes, type CollectionType, type EligibilityCondition } from '../../partners/types'
+import { cashSourceProblem, noCashSource } from '../../treasury/types'
 import NotFoundPage from '../NotFoundPage'
 
 /** Tax and additions are often nothing: empty or 0 is fine. */
@@ -31,7 +37,11 @@ function formatDateTime(iso: string, lang: string): string {
 function errorText(err: unknown, t: (key: string) => string): string {
   if (err instanceof ApiError) {
     if (err.code === 'stale') return t('partnerCommissions.errors.stale')
+    if (err.code === 'finance_only') return t('partnerCommissions.errors.financeOnly')
+    if (err.code === 'exceeds') return t('partnerCommissions.errors.receiptUsed')
+    if (err.code && ['period_closed', 'backdate_not_allowed'].includes(err.code)) return t(`treasury.errors.${err.code}`)
     if (err.status === 403) return t('partnerCommissions.errors.forbidden')
+    if (err.errors.file) return t('partnerCommissions.errors.file')
     if (err.errors.reason) return t('partnerCommissions.errors.reason')
     if (err.errors.note) return t('partnerCommissions.errors.note')
     if (err.status === 400) return t('partnerCommissions.errors.invalid')
@@ -108,7 +118,10 @@ function Commission({ c }: { c: CommissionDetail }) {
           <Fact label={t('partnerCommissions.amount.fee')}>
             <bdi>{formatMoney(c.fee, lang)}</bdi>
           </Fact>
-          <Fact label={t('partnerCommissions.amount.calculated')}>{c.calculated === null ? t('partnerCommissions.amount.manual') : money(c.calculated)}</Fact>
+          <Fact label={t('partnerCommissions.amount.calculated')}>
+            {c.calculated !== null ? money(c.calculated) : t(`partnerCommissions.amount.${c.base === 'AmountPaid' ? 'waitsForPayment' : 'manual'}`)}
+            {c.base === 'AmountPaid' && c.calculated !== null && <small className="muted"> · {t('partnerCommissions.amount.onPaid')}</small>}
+          </Fact>
           <Fact label={t('partnerCommissions.amount.gross')}>{money(c.gross)}</Fact>
           {c.tax > 0 && <Fact label={t('partnerCommissions.amount.tax')}>{money(c.tax)}</Fact>}
           {c.bonus > 0 && <Fact label={t('partnerCommissions.amount.bonus')}>{money(c.bonus)}</Fact>}
@@ -156,10 +169,15 @@ function Commission({ c }: { c: CommissionDetail }) {
         ) : (
           <p className="muted">{c.status === 'Met' ? t('partnerCommissions.review.waiting') : t('partnerCommissions.review.notYet')}</p>
         )}
-        {c.status === 'Met' && c.canReview && (
+        {c.needsReconfirmation && (
+          <p className="notice" role="status">
+            {t('partnerCommissions.review.changed')} {money(c.calculated ?? 0)}
+          </p>
+        )}
+        {(c.status === 'Met' || c.needsReconfirmation) && c.canReview && (
           <div className="actions">
             <button type="button" className="btn primary" onClick={() => setDialog('confirm')}>
-              {t('partnerCommissions.review.confirm')}
+              {t(c.needsReconfirmation ? 'partnerCommissions.review.again' : 'partnerCommissions.review.confirm')}
             </button>
           </div>
         )}
@@ -198,10 +216,17 @@ function Commission({ c }: { c: CommissionDetail }) {
               </thead>
               <tbody>
                 {c.collections.map((x) => (
-                  <tr key={x.id}>
+                  <tr key={x.id} className={x.reversedAt ? 'muted' : undefined}>
                     <td>{formatDate(x.receivedOn, lang, { withYear: true })}</td>
                     <td>{t(`partners.collections.${x.kind}`)}</td>
-                    <td>{money(x.amount)}</td>
+                    <td>
+                      {money(x.amount)}
+                      {x.reversedAt && (
+                        <div>
+                          <small className="pill muted">{t('partnerCommissions.collect.reversed')}</small>
+                        </div>
+                      )}
+                    </td>
                     <td className="hide-sm">
                       {x.note}
                       {x.recordedBy && <small className="muted"> · {x.recordedBy}</small>}
@@ -394,11 +419,13 @@ function AmountsDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
 function ConfirmDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void }) {
   const { t } = useTranslation()
   const confirm = useConfirm(c.id)
-  const [amount, setAmount] = useState(String(c.total))
+  // The student paid more since: the agreement's new figure, with the same tax and additions.
+  const total = c.needsReconfirmation && c.calculated !== null ? c.calculated - c.tax + c.bonus : c.total
+  const [amount, setAmount] = useState(String(total))
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const value = parseAmount(amount)
-  const differs = value !== null && value !== c.total
+  const differs = value !== null && value !== total
 
   const submit = () => {
     if (value === null || value <= 0) return setError(t('partnerCommissions.errors.invalid'))
@@ -459,8 +486,16 @@ function InvoiceDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
 
 function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void }) {
   const { t, i18n } = useTranslation()
+  const { state } = useAuth()
   const collect = useCollect(c.id)
-  const [kind, setKind] = useState<CollectionType>('Cash')
+  // Cash is entered by finance; grants and restricted balances never touch the treasury.
+  const kinds = collectionTypes.filter((k) => k !== 'Cash' || can(state.user, 'treasury.record'))
+  const [kind, setKind] = useState<CollectionType>(kinds[0])
+  const inCash = kind === 'Cash'
+  const cash = useCollectionCash(c.currency, inCash)
+  const [source, setSource] = useState(noCashSource)
+  const [file, setFile] = useState<File | null>(null)
+  const [exception, setException] = useState('')
   const [amount, setAmount] = useState(String(c.outstanding))
   const [on, setOn] = useState(todayIso())
   const [note, setNote] = useState('')
@@ -475,16 +510,31 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
     if (value > c.outstanding) return setError(t('partnerCommissions.errors.tooMuch'))
     const face = nominal.trim() ? parseAmount(nominal) : null
     if (inGrants && nominal.trim() && face === null) return setError(t('partnerCommissions.errors.invalid'))
-    collect.mutate(
-      {
-        kind,
-        amount: value,
-        receivedOn: on,
-        note: note.trim() || null,
-        ...(inGrants ? { grantNominalValue: face, grantValidUntil: validUntil || null } : {}),
-      },
-      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
-    )
+    if (inCash) {
+      const missing = cashSourceProblem(source, c.currency)
+      if (missing) return setError(missing === 'rate' ? t('treasury.record.rateNeeded', { currency: c.currency }) : t('partnerCommissions.errors.cashPlace'))
+      if (source.locationId && !file && !exception.trim()) return setError(t('treasury.record.proofNeeded'))
+    }
+    const form = new FormData()
+    const add = (name: string, text: string) => text && form.append(name, text)
+    add('kind', kind)
+    add('amount', String(value))
+    if (!source.movementId || !inCash) add('receivedOn', on)
+    add('note', note.trim())
+    if (inGrants) {
+      add('grantNominalValue', face === null ? '' : String(face))
+      add('grantValidUntil', validUntil)
+    }
+    if (inCash) {
+      add('locationId', source.locationId)
+      add('movementId', source.movementId)
+      if (source.locationId) {
+        if (c.currency !== 'USD') add('usdRate', source.rate.trim())
+        add('exceptionReason', file ? '' : exception.trim())
+        if (file) form.append('file', file)
+      }
+    }
+    collect.mutate(form, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })
   }
 
   return (
@@ -495,7 +545,7 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
       <label className="field">
         <span>{t('partnerCommissions.collect.kind')}</span>
         <select value={kind} onChange={(e) => setKind(e.target.value as CollectionType)}>
-          {collectionTypes.map((k) => (
+          {kinds.map((k) => (
             <option key={k} value={k}>
               {t(`partners.collections.${k}`)}
             </option>
@@ -503,6 +553,32 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
         </select>
       </label>
       <AmountField label={t('partnerCommissions.collect.amount')} value={amount} onChange={setAmount} required />
+      {inCash && (
+        <>
+          <CashSource
+            label={t('partnerCommissions.collect.into')}
+            currency={c.currency}
+            locations={cash.data?.locations ?? []}
+            movements={cash.data?.receipts ?? []}
+            value={source}
+            onChange={setSource}
+          />
+          {source.locationId && (
+            <>
+              <div className="field">
+                <span>{t('treasury.record.proof')}</span>
+                <FileDrop file={file} onChange={setFile} />
+              </div>
+              {!file && (
+                <label className="field">
+                  <span>{t('treasury.record.exception')}</span>
+                  <input value={exception} maxLength={500} onChange={(e) => setException(e.target.value)} />
+                </label>
+              )}
+            </>
+          )}
+        </>
+      )}
       {inGrants && (
         <>
           <p className="muted">{t('grants.fromCommission')}</p>
@@ -513,10 +589,13 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
           </label>
         </>
       )}
-      <label className="field">
-        <span>{t('partnerCommissions.collect.date')}</span>
-        <input type="date" required max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
-      </label>
+      {/* A receipt already entered has its own day. */}
+      {!(inCash && source.movementId) && (
+        <label className="field">
+          <span>{t('partnerCommissions.collect.date')}</span>
+          <input type="date" required max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
+        </label>
+      )}
       <label className="field">
         <span>{t('partnerCommissions.collect.note')}</span>
         <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />

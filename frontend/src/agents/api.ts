@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type {
+  ApprovePayout,
   AgentDocumentRow,
   AgentDocuments,
   AgentListFilter,
@@ -96,6 +97,7 @@ function useInvalidateMoney() {
       client.invalidateQueries({ queryKey: agentKeys.all }),
       client.invalidateQueries({ queryKey: ['students'] }),
       client.invalidateQueries({ queryKey: ['dashboard'] }),
+      client.invalidateQueries({ queryKey: ['treasury'] }),
       client.invalidateQueries({ queryKey: ['nav-counts'] }),
     ])
 }
@@ -137,11 +139,11 @@ export function useRequestPayout(id: string) {
   })
 }
 
-/** The CEO approves the payouts accounting asked for: they are paid. */
+/** The CEO approves the payouts accounting asked for: they are paid out of the treasury. */
 export function useApprovePayout(id: string) {
   const invalidate = useInvalidateMoney()
   return useMutation({
-    mutationFn: () => api.post<PayoutResult>(`/agents/${id}/commissions/approve-payout`, {}),
+    mutationFn: (body: ApprovePayout) => api.post<PayoutResult>(`/agents/${id}/commissions/approve-payout`, body),
     onSuccess: invalidate,
   })
 }

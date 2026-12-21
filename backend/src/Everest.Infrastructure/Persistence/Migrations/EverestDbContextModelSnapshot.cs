@@ -2583,6 +2583,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("kind");
 
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -2600,6 +2604,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("recorded_by_id");
 
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reversed_at");
+
+                    b.Property<Guid?>("ReversedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversed_by_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2610,8 +2622,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("CommissionId")
                         .HasDatabaseName("ix_commission_collections_commission_id");
 
+                    b.HasIndex("MovementId")
+                        .HasDatabaseName("ix_commission_collections_movement_id");
+
                     b.HasIndex("RecordedById")
                         .HasDatabaseName("ix_commission_collections_recorded_by_id");
+
+                    b.HasIndex("ReversedById")
+                        .HasDatabaseName("ix_commission_collections_reversed_by_id");
 
                     b.ToTable("commission_collections", null, t =>
                         {
@@ -3785,6 +3803,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("entered_by_id");
 
+                    b.Property<Guid?>("ObligationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("obligation_id");
+
                     b.Property<DateOnly?>("PaidOn")
                         .HasColumnType("date")
                         .HasColumnName("paid_on");
@@ -3804,6 +3826,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PayoutRequestedById")
                         .HasColumnType("uuid")
                         .HasColumnName("payout_requested_by_id");
+
+                    b.Property<decimal>("Settled")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("settled");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3850,6 +3877,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("EnteredById")
                         .HasDatabaseName("ix_commissions_entered_by_id");
 
+                    b.HasIndex("ObligationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_commissions_obligation_id");
+
                     b.HasIndex("PayoutApprovedById")
                         .HasDatabaseName("ix_commissions_payout_approved_by_id");
 
@@ -3862,6 +3893,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("commissions", null, t =>
                         {
                             t.HasCheckConstraint("ck_commissions_paid_on", "(status = 'Paid') = (paid_on IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_commissions_settled", "settled >= 0 AND settled <= amount");
                         });
                 });
 
@@ -6975,12 +7008,24 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_commission_collections_partner_commissions_commission_id");
 
+                    b.HasOne("Everest.Domain.Treasury.CashMovement", null)
+                        .WithMany()
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commission_collections_cash_movements_movement_id");
+
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("RecordedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_commission_collections_users_recorded_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReversedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commission_collections_users_reversed_by_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Partners.Partner", b =>
@@ -7283,6 +7328,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EnteredById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_commissions_users_entered_by_id");
+
+                    b.HasOne("Everest.Domain.Treasury.Obligation", null)
+                        .WithMany()
+                        .HasForeignKey("ObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commissions_obligations_obligation_id");
 
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()

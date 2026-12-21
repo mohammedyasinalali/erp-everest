@@ -64,7 +64,7 @@ function Obligation({ view }: { view: ObligationView }) {
           </p>
         </div>
         <div className="actions">
-          {supervise && o.status !== 'Cancelled' && o.settled === 0 && (
+          {supervise && o.status !== 'Cancelled' && o.settled === 0 && !o.isCommission && (
             <button type="button" className="btn" onClick={() => { setReason(''); setError(null); setAsking({ action: 'cancel' }) }}>
               {t('treasury.obligations.cancel')}
             </button>
@@ -98,6 +98,12 @@ function Obligation({ view }: { view: ObligationView }) {
         <h2 id="ob-about">{t('treasury.obligations.reason')}</h2>
         <p>{o.originKind === 'PersonalFunding' ? `${t('treasury.kinds.PersonalFunding')} · ${o.reason}` : o.reason}</p>
         {o.originKind && <p className="muted">{t('treasury.obligations.openedBy', { kind: t(`treasury.kinds.${o.originKind}`) })}</p>}
+        {o.isCommission && (
+          <p className="muted">
+            {t('treasury.obligations.commission')}{' '}
+            {o.partyId && <Link to={`/agents/${o.partyId}`}>{t('treasury.obligations.commissionLink')}</Link>}
+          </p>
+        )}
         {o.cancelReason && <p className="notice">{t('treasury.obligations.cancelled', { reason: o.cancelReason })}</p>}
         {o.createdBy && <small className="muted">{o.createdBy}</small>}
       </section>
@@ -193,6 +199,7 @@ function errorText(t: TFunction, e: unknown, currency: ObligationView['obligatio
   const available = Number(e.details?.available)
   if (e.code === 'exceeds' && Number.isFinite(available)) return t('treasury.allocations.exceeds', { money: formatMoney({ amount: available, currency }, lang) })
   if (e.code && ['period_closed', 'backdate_not_allowed', 'future_date'].includes(e.code)) return t(`treasury.errors.${e.code}`)
+  if (e.code && ['commission_held', 'commission_payout', 'commission_debt'].includes(e.code)) return t(`treasury.errors.${e.code}`)
   if (e.code === 'cannot_cancel') return t('treasury.obligations.cannotCancel')
   if (Object.keys(e.errors)[0] === 'file') return t('treasury.allocations.authorizationNeeded')
   return t('common.saveError')

@@ -72,7 +72,8 @@ public class NotificationsTests(ApiFactory factory)
         (await admin.PostAsJsonAsync($"/api/receipts/{scenario.PendingReceiptId}/reject", new { reason = "المبلغ ناقص" }))
             .EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync($"/api/agents/{scenario.AgentId}/commissions/request-payout", new { })).EnsureSuccessStatusCode();
-        (await admin.PostAsJsonAsync($"/api/agents/{scenario.AgentId}/commissions/approve-payout", new { })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/agents/{scenario.AgentId}/commissions/approve-payout", await TestMoney.PayoutAsync(factory, eur: 1000)))
+            .EnsureSuccessStatusCode();
 
         var bell = await BellAsync(agent);
         Assert.Equal(2, bell.Unread);
@@ -161,7 +162,7 @@ public class NotificationsTests(ApiFactory factory)
         var admin = await factory.AdminAsync();
         await admin.PostAsJsonAsync($"/api/receipts/{scenario.PendingReceiptId}/confirm", new { });
         await admin.PostAsJsonAsync($"/api/agents/{scenario.AgentId}/commissions/request-payout", new { });
-        await admin.PostAsJsonAsync($"/api/agents/{scenario.AgentId}/commissions/approve-payout", new { });
+        await admin.PostAsJsonAsync($"/api/agents/{scenario.AgentId}/commissions/approve-payout", await TestMoney.PayoutAsync(factory, eur: 1000));
 
         var bell = await BellAsync(agent);
         Assert.Equal(2, bell.Unread);

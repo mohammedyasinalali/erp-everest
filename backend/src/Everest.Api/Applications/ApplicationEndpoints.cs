@@ -254,6 +254,12 @@ internal static class ApplicationEndpoints
                 await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
             }
 
+            // The student certificate is in: the agent's approved share is owed now.
+            if (stage == ApplicationStage.Completed && application.Enrollment?.Commission is { } share)
+            {
+                await Commissions.AgentDebts.OpenAsync(db, [share], clock.Today, http.User.UserId());
+            }
+
             await db.SaveChangesAsync();
         }
         catch (Exception ex) when (ex is DomainException or DbUpdateConcurrencyException)

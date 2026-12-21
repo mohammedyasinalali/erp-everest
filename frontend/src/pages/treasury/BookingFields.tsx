@@ -7,10 +7,7 @@ import { useCostCentres } from '../../treasury/api'
 import { overrunLink } from '../../treasury/booking'
 import { spendingClasses, type Booking, type SpendingClass } from '../../treasury/types'
 
-/**
- * What spending is booked to (R08-02): the cost centre and its class, both or neither, and the application code when
- * it's a service for one student.
- */
+/** What spending is booked to (R08-02): the cost centre and its class, and the application code when it's a service for one student. */
 export default function BookingFields({ value, onChange }: { value: Booking; onChange: (b: Booking) => void }) {
   const { t } = useTranslation()
   const centres = useCostCentres(true).data?.filter((c) => c.isActive) ?? []
@@ -21,7 +18,7 @@ export default function BookingFields({ value, onChange }: { value: Booking; onC
         <label className="field">
           <span>{t('budgets.booking.centre')}</span>
           <select value={value.costCentreId} onChange={(e) => onChange({ ...value, costCentreId: e.target.value })}>
-            <option value="">{t('budgets.booking.none')}</option>
+            <option value="">—</option>
             {centres.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.code} · {c.name}

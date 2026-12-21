@@ -3,10 +3,12 @@ using Everest.Infrastructure.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
+using Everest.Api.Treasury;
 using Everest.Domain.Notifications;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
 using Everest.Domain.Students;
+using Everest.Domain.Treasury;
 using Everest.Infrastructure.Files;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -91,13 +93,10 @@ internal static class AgentTabEndpoints
         }
 
         var due = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.Due).ToListAsync();
-        var everest = await Commissions.AgentShares.EverestAsync(db, due.Select(c => c.EnrollmentId).ToList());
-        var dueIds = due.Select(c => c.EnrollmentId).ToList();
-        var disputed = await Disputes.DisputeEndpoints.DisputedEnrollments(db).Where(e => dueIds.Contains(e)).ToListAsync();
         // A registration another source claims is held until the dispute is settled (R03-03).
-        var held = due.Where(c => disputed.Contains(c.EnrollmentId)
-                                  || Commissions.AgentShares.Held(c, everest.GetValueOrDefault(c.EnrollmentId))).ToList();
-        var asked = due.Except(held).ToList();
+        var held = await Commissions.AgentShares.HeldAsync(db, due);
+        var asked = due.Where(c => !held.Contains(c.EnrollmentId)).ToList();
+        await Commissions.AgentDebts.OpenAsync(db, asked, clock.Today, http.User.UserId());
         foreach (var commission in asked)
         {
             commission.RequestPayout(http.User.UserId(), clock.Now);
@@ -112,12 +111,18 @@ internal static class AgentTabEndpoints
             return Problems.Conflict("commissions_changed", "The commissions changed meanwhile. Reload and try again.");
         }
 
-        return TypedResults.Ok(new PayoutResult(asked.Count, MoneyTotals.Sum(asked.Select(c => c.Amount)), held.Count));
+        return TypedResults.Ok(new PayoutResult(asked.Count, Left(asked), due.Count - asked.Count));
     }
 
-    /// <summary>The CEO approves the payouts accounting asked for: they are paid, and the agent is told.</summary>
-    private static async Task<Results<Ok<PayoutResult>, NotFound, ValidationProblem, ProblemHttpResult>> ApprovePayoutAsync(
-        Guid id, ApprovePayoutRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    private static List<MoneyDto> Left(IEnumerable<Commission> commissions) =>
+        MoneyTotals.Sum(commissions.Select(c => new Money(c.Remaining, c.Amount.Currency)));
+
+    /// <summary>
+    /// The CEO approves the payouts accounting asked for (R05-01): what's left of each, after what was set against
+    /// grants and advances, goes out of the treasury as one payment per currency, and the agent is told.
+    /// </summary>
+    private static async Task<IResult> ApprovePayoutAsync(
+        Guid id, ApprovePayoutRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock, Notifier notifier)
     {
         if (!await db.Agents.AnyAsync(a => a.Id == id))
         {
@@ -130,19 +135,59 @@ internal static class AgentTabEndpoints
             return Problems.Validation("paidOn", "The payment date can't be in the future.");
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync();
+        // Lock what's owed first, so a grant set against it at the same moment can't be paid as well.
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM obligations WHERE id IN (SELECT obligation_id FROM commissions WHERE agent_id = {id} AND status = 'PayoutRequested') ORDER BY id FOR UPDATE");
         var requested = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.PayoutRequested).ToListAsync();
-        var requestedIds = requested.Select(c => c.EnrollmentId).ToList();
-        var disputed = await Disputes.DisputeEndpoints.DisputedEnrollments(db).Where(e => requestedIds.Contains(e)).ToListAsync();
-        // A dispute opened after the request still stops the payment (R03-03); the request stays.
-        var asked = requested.Where(c => !disputed.Contains(c.EnrollmentId)).ToList();
-        foreach (var commission in asked)
+        // A dispute or a claim opened after the request still stops the payment (R03-03); the request stays.
+        var held = await Commissions.AgentShares.HeldAsync(db, requested);
+        var asked = requested.Where(c => !held.Contains(c.EnrollmentId)).ToList();
+        var total = Left(asked);
+        await Commissions.AgentDebts.OpenAsync(db, asked, paidOn, http.User.UserId());
+        var debtIds = asked.Select(c => c.ObligationId).OfType<Guid>().ToList();
+        await db.Obligations.Where(o => debtIds.Contains(o.Id)).LoadAsync();
+        var debts = db.Obligations.Local.Where(o => debtIds.Contains(o.Id)).ToDictionary(o => o.Id);
+        var agentName = await db.Agents.Where(a => a.Id == id).Select(a => a.FullName).SingleAsync();
+        foreach (var group in asked.GroupBy(c => c.Amount.Currency).OrderBy(g => g.Key))
         {
-            commission.ApprovePayout(http.User.UserId(), clock.Now, paidOn);
+            var sources = (request.From ?? []).Where(f => f.Currency == group.Key).ToList();
+            if (sources.Count != 1)
+            {
+                return Problems.Validation("from", $"Choose the one safe or account the {group.Key} is paid from.");
+            }
+
+            var (payment, problem) = await CashDesk.PostAsync(db, books, http, clock, CashMovementKind.Payment, sources[0].LocationId, "from",
+                group.Key, group.Sum(c => c.Remaining), sources[0].UsdRate, paidOn, agentName, $"Commissions ({group.Count()})", null,
+                string.IsNullOrWhiteSpace(request.Note) ? "Payout approved: attach the transfer's proof" : request.Note);
+            if (problem is not null)
+            {
+                return problem;
+            }
+
+            decimal used = 0;
+            foreach (var commission in group)
+            {
+                var left = commission.Remaining;
+                try
+                {
+                    db.Allocations.Add(Allocation.FromCash(
+                        payment!, used, debts[commission.ObligationId!.Value], left, paidOn, http.User.UserId(), clock.Now, null));
+                    commission.ApprovePayout(http.User.UserId(), clock.Now, paidOn);
+                }
+                catch (DomainException ex)
+                {
+                    return Problems.Validation("paidOn", ex.Message);
+                }
+
+                used += left;
+            }
         }
 
         try
         {
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -150,7 +195,6 @@ internal static class AgentTabEndpoints
             return Problems.Conflict("commissions_changed", "The commissions changed meanwhile. Reload and try again.");
         }
 
-        var total = MoneyTotals.Sum(asked.Select(c => c.Amount));
         if (asked.Count > 0)
         {
             await notifier.ToAgentAsync(id, NotificationType.CommissionsPaid, new()
@@ -200,6 +244,7 @@ internal static class AgentTabEndpoints
         {
             var enrollment = await db.Installments.Where(i => i.Id == receipt.InstallmentId).Select(i => i.Enrollment).SingleAsync();
             await db.CreditFirstPaymentAsync(enrollment, clock.Now);
+            await Commissions.CommissionHooks.PaymentConfirmedAsync(db, enrollment.Id, clock.Today);
         }
 
         try

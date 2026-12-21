@@ -1,4 +1,5 @@
 using Everest.Domain.Partners;
+using Everest.Domain.Treasury;
 using Everest.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -36,6 +37,7 @@ internal sealed class PartnerCommissionConfiguration : IEntityTypeConfiguration<
         builder.Ignore(c => c.Net);
         builder.Ignore(c => c.OpenClaim);
         builder.Ignore(c => c.IsConfirmed);
+        builder.Ignore(c => c.NeedsReconfirmation);
 
         // One commission per application: rerouting reprices it rather than opening another.
         builder.HasIndex(c => c.ApplicationId).IsUnique();
@@ -61,6 +63,8 @@ internal sealed class CommissionCollectionConfiguration : IEntityTypeConfigurati
         builder.Property(c => c.Amount).HasPrecision(18, 2);
         builder.Property(c => c.Note).HasMaxLength(1000);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.RecordedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.ReversedById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CashMovement>().WithMany().HasForeignKey(c => c.MovementId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

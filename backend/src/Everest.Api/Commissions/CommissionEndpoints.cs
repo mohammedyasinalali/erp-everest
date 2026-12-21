@@ -1,12 +1,18 @@
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Files;
 using Everest.Api.Students;
+using Everest.Api.Treasury;
 using Everest.Domain.Applications;
 using Everest.Domain.Common;
 using Everest.Domain.Partners;
+using Everest.Domain.Students;
+using Everest.Domain.Treasury;
+using Everest.Infrastructure.Files;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -28,22 +34,37 @@ internal static class CommissionEndpoints
         var commissions = api.MapGroup("/commissions").WithTags("Commissions")
             .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
         commissions.MapGet("/", ListAsync);
+        commissions.MapGet("/cash", CashAsync);
         commissions.MapGet("/{id:guid}", GetAsync);
         commissions.MapPut("/{id:guid}", SaveAmountsAsync);
         commissions.MapPut("/{id:guid}/conditions", SetConditionsAsync);
         commissions.MapPost("/{id:guid}/confirm", ConfirmAsync).RequireAuthorization(review);
         commissions.MapPost("/{id:guid}/invoice", InvoiceAsync);
-        commissions.MapPost("/{id:guid}/collections", CollectAsync);
+        commissions.MapPost("/{id:guid}/collections", CollectAsync).DisableAntiforgery();
         commissions.MapPost("/{id:guid}/claims", OpenClaimAsync);
         commissions.MapPost("/claims/{id:guid}/decide", DecideAsync).RequireAuthorization(review);
     }
+
+    /// <summary>
+    /// What waits for the deputy (R05-01): conditions met, or confirmed on the amount paid before the student paid more.
+    /// The second is <see cref="PartnerCommission.NeedsReconfirmation"/>.
+    /// </summary>
+    internal static readonly System.Linq.Expressions.Expression<Func<PartnerCommission, bool>> WaitsForReview = c =>
+        c.Status == PartnerCommissionStatus.Met
+        || (c.ConfirmedAmount != null && c.Agreement.Base == CommissionBase.AmountPaid && c.ExceptionReason == null
+            && c.Calculated != null && c.Calculated != c.Gross
+            && c.Status != PartnerCommissionStatus.UnderReview && c.Status != PartnerCommissionStatus.Closed);
 
     private static async Task<Ok<CommissionsPage>> ListAsync(
         EverestDbContext db, PartnerCommissionStatus? status = null, bool all = false, string? search = null, int page = 1)
     {
         page = Math.Clamp(page, 1, 10_000);
         var query = db.PartnerCommissions.AsNoTracking();
-        if (status is { } s)
+        if (status == PartnerCommissionStatus.Met)
+        {
+            query = query.Where(WaitsForReview);
+        }
+        else if (status is { } s)
         {
             query = query.Where(c => c.Status == s);
         }
@@ -119,20 +140,121 @@ internal static class CommissionEndpoints
         Guid id, InvoiceRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
         ChangeAsync(db, http, id, "number", c => c.Invoice(request.Number, request.InvoicedOn ?? clock.Today));
 
-    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CollectAsync(
-        Guid id, CollectRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    /// <summary>Where a cash collection can go: the open locations in its currency, and receipts already entered and not used.</summary>
+    private static async Task<Ok<CollectionCash>> CashAsync(Currency currency, EverestDbContext db, TreasuryBooks books) =>
+        TypedResults.Ok(new CollectionCash(
+            await db.CashLocations.AsNoTracking().Where(l => l.ClosedOn == null && l.Currency == currency)
+                .OrderBy(l => l.Name).Select(l => new NamedRef(l.Id, l.Name)).ToListAsync(),
+            await CashDesk.FreeAsync(db, books, CashMovementKind.Receipt, currency)));
+
+    /// <summary>
+    /// Records what the partner paid (R05-03). Cash enters the treasury in the same step, as a new receipt or one already
+    /// entered, so liquidity goes up by the cash alone and the money is never entered twice.
+    /// </summary>
+    private static async Task<IResult> CollectAsync(
+        Guid id,
+        [FromForm] CollectionType kind,
+        [FromForm] decimal amount,
+        [FromForm] DateOnly? receivedOn,
+        [FromForm] string? note,
+        [FromForm] decimal? grantNominalValue,
+        [FromForm] DateOnly? grantValidUntil,
+        [FromForm] Guid? locationId,
+        [FromForm] Guid? movementId,
+        [FromForm] decimal? usdRate,
+        [FromForm] string? exceptionReason,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        TreasuryBooks books,
+        IFileStorage storage,
+        CompanyClock clock)
     {
+        var request = new CollectRequest(
+            kind, amount, receivedOn, note, grantNominalValue, grantValidUntil, locationId, movementId, usdRate, exceptionReason);
+        if (note?.Length > 1000)
+        {
+            return Problems.Validation("note", "The note is too long.");
+        }
+
         var on = request.ReceivedOn ?? clock.Today;
         if (on > clock.Today)
         {
             return Problems.Validation("receivedOn", "The date can't be in the future.");
         }
 
+        var isCash = request.Kind == CollectionType.Cash;
+        if (isCash ? (request.LocationId is null) == (request.MovementId is null) : (request.LocationId ?? request.MovementId) is not null)
+        {
+            return Problems.Validation("locationId", isCash
+                ? "Say where the cash went: a safe or an account, or a receipt already entered."
+                : "Only cash goes into the treasury.");
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        Guid? receiptId = null;
+        if (isCash)
+        {
+            if (!http.User.Can(Permissions.RecordCash))
+            {
+                return Problems.Forbidden("finance_only", "Cash is entered by finance.");
+            }
+
+            var about = await db.PartnerCommissions.Where(c => c.Id == id)
+                .Select(c => new { c.Currency, Partner = c.Agreement.Partner.Name, c.Application.Code }).SingleOrDefaultAsync();
+            if (about is null)
+            {
+                return TypedResults.NotFound();
+            }
+
+            if (request.Amount <= 0)
+            {
+                return Problems.Validation("amount", "Enter the amount received.");
+            }
+
+            if (request.MovementId is { } existing)
+            {
+                var (picked, _, problem) = await CashDesk.PickAsync(db, books, CashMovementKind.Receipt, existing, "movementId", about.Currency, request.Amount);
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
+                receiptId = picked!.Id;
+                on = picked.OperationOn;
+            }
+            else
+            {
+                Domain.Files.StoredFile? evidence = null;
+                if (file is not null)
+                {
+                    var stored = await FileUploads.SaveAsync(file, "treasury", storage);
+                    if (stored.Error is { } error)
+                    {
+                        return Problems.Validation("file", error);
+                    }
+
+                    evidence = stored.File!;
+                    db.StoredFiles.Add(evidence);
+                }
+
+                var (posted, problem) = await CashDesk.PostAsync(db, books, http, clock, CashMovementKind.Receipt, request.LocationId!.Value,
+                    "locationId", about.Currency, request.Amount, request.UsdRate, on, about.Partner, $"Commission {about.Code}", evidence?.Id,
+                    request.ExceptionReason);
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
+                receiptId = posted!.Id;
+            }
+        }
+
         // Paid in grants: the grant enters the stock at what was collected, so selling it later shows only its own result (R06).
         var grantNumber = request.Kind == CollectionType.Scholarships ? (await db.Grants.MaxAsync(g => (int?)g.Number) ?? 0) + 1 : 0;
-        return await ChangeAsync(db, http, id, "amount", c =>
+        var result = await ChangeAsync(db, http, id, "amount", c =>
         {
-            var collection = c.Collect(request.Kind, request.Amount, on, request.Note, http.User.UserId(), clock.Now);
+            var collection = c.Collect(request.Kind, request.Amount, on, request.Note, http.User.UserId(), clock.Now, receiptId);
             db.Add(collection);
             if (request.Kind == CollectionType.Scholarships)
             {
@@ -141,6 +263,12 @@ internal static class CommissionEndpoints
                     http.User.UserId(), clock.Now, request.GrantValidUntil, request.Note));
             }
         });
+        if (result.Result is Ok<CommissionDetail>)
+        {
+            await tx.CommitAsync();
+        }
+
+        return result;
     }
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> OpenClaimAsync(
@@ -255,17 +383,19 @@ internal static class CommissionEndpoints
             c.InvoicedOn,
             c.Entitlement,
             c.CollectedTotal,
-            c.Collections.GroupBy(x => x.Kind).OrderBy(g => g.Key).Select(g => new CollectedByKind(g.Key, g.Sum(x => x.Amount))).ToList(),
+            c.Collections.Where(x => x.ReversedAt is null).GroupBy(x => x.Kind).OrderBy(g => g.Key).Select(g => new CollectedByKind(g.Key, g.Sum(x => x.Amount))).ToList(),
             c.Losses,
             c.Outstanding,
             c.ReducedFrom,
             c.ReducedOn,
             c.Collections.OrderBy(x => x.ReceivedOn).ThenBy(x => x.RecordedAt)
-                .Select(x => new CollectionRow(x.Id, x.Kind, x.Amount, x.ReceivedOn, x.Note, Name(x.RecordedById), x.RecordedAt)).ToList(),
+                .Select(x => new CollectionRow(x.Id, x.Kind, x.Amount, x.ReceivedOn, x.Note, Name(x.RecordedById), x.RecordedAt, x.MovementId, x.ReversedAt)).ToList(),
             c.Claims.OrderByDescending(x => x.OpenedAt)
                 .Select(x => new ClaimRow(x.Id, x.Reason, x.Details, x.StatusBefore, Name(x.OpenedById), x.OpenedAt, x.Decision,
                     x.ApprovedLoss, x.RecoverFromAgent, x.DecisionNote, Name(x.DecidedById), x.DecidedAt)).ToList(),
-            http.User.Can(Permissions.ReviewCommissions));
+            http.User.Can(Permissions.ReviewCommissions),
+            c.Agreement.Base,
+            c.NeedsReconfirmation);
     }
 }
 
@@ -279,12 +409,46 @@ internal static class CommissionHooks
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
         if (commission is null)
         {
-            db.PartnerCommissions.Add(PartnerCommission.Open(application, agreement));
+            db.PartnerCommissions.Add(PartnerCommission.Open(application, agreement, await PaidAsync(db, application.EnrollmentId)));
         }
         else
         {
-            commission.Reroute(agreement, application.Fee, today);
+            commission.Reroute(agreement, application.Fee, await PaidAsync(db, application.EnrollmentId), today);
         }
+    }
+
+    /// <summary>
+    /// What the student paid the university so far: the confirmed receipts on the registration's installments, those
+    /// just confirmed and not saved yet included. Null when nothing was paid, or in more than one currency, which is
+    /// worked out by hand (R04-02).
+    /// </summary>
+    public static async Task<Money?> PaidAsync(EverestDbContext db, Guid? enrollmentId)
+    {
+        if (enrollmentId is null)
+        {
+            return null;
+        }
+
+        var installments = await db.Installments.Where(i => i.EnrollmentId == enrollmentId).Select(i => i.Id).ToListAsync();
+        await db.PaymentReceipts.Where(r => installments.Contains(r.InstallmentId)).LoadAsync();
+        var paid = db.PaymentReceipts.Local
+            .Where(r => installments.Contains(r.InstallmentId) && r.Status == ReceiptStatus.Confirmed)
+            .Select(r => r.AmountPaid)
+            .ToList();
+        return paid.Select(m => m.Currency).Distinct().Count() == 1 ? new Money(paid.Sum(m => m.Amount), paid[0].Currency) : null;
+    }
+
+    /// <summary>
+    /// The student paid the university: a commission on the amount paid follows (R04-02: 3000 paid at 30% gives 900).
+    /// One the deputy already confirmed keeps its amount and goes back on the review list.
+    /// </summary>
+    public static async Task PaymentConfirmedAsync(EverestDbContext db, Guid enrollmentId, DateOnly today)
+    {
+        var commission = await db.PartnerCommissions
+            .Include(c => c.Application).ThenInclude(a => a.Student)
+            .Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections)
+            .SingleOrDefaultAsync(c => c.Application.EnrollmentId == enrollmentId && c.Agreement.Base == CommissionBase.AmountPaid);
+        commission?.Reprice(commission.Application.Fee, await PaidAsync(db, enrollmentId), today);
     }
 
     /// <summary>The fee changed: an unconfirmed commission follows it.</summary>
@@ -292,7 +456,7 @@ internal static class CommissionHooks
     {
         var commission = await db.PartnerCommissions.Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections)
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
-        commission?.Reprice(application.Fee, today);
+        commission?.Reprice(application.Fee, await PaidAsync(db, application.EnrollmentId), today);
     }
 
     /// <summary>

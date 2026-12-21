@@ -113,8 +113,8 @@ public class ReportsTests(ApiFactory factory)
         var before = await SummaryAsync(ceo, q);
 
         var url = await CollectableAsync(ceo, finance);
-        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 800 }));
-        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Scholarships", amount = 300 }));
+        await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Cash", 800, await TestMoney.SafeAsync(factory, 0)));
+        await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Scholarships", 300));
 
         var after = await SummaryAsync(ceo, q);
         decimal Cash(ManagementSummary s) => s.Collections.Where(c => c.Currency.ToString() == "USD").Sum(c => c.Cash);
@@ -192,8 +192,9 @@ public class ReportsTests(ApiFactory factory)
 
         var before = (await deputy.GetFromJsonAsync<List<AlertRow>>("/api/reports/alerts", Json))!;
         var url = await CollectableAsync(ceo, finance);
-        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 200 }));
-        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 1200 }));
+        var safe = await TestMoney.SafeAsync(factory, 0);
+        await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Cash", 200, safe));
+        await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Cash", 1200, safe));
 
         var raised = (await deputy.GetFromJsonAsync<List<AlertRow>>("/api/reports/alerts", Json))!
             .Where(a => before.All(b => b.Id != a.Id)).ToList();

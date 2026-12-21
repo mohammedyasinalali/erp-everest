@@ -1,5 +1,6 @@
 using Everest.Api.Common;
 using Everest.Domain.Common;
+using Everest.Domain.Partners;
 using Everest.Domain.Treasury;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -47,7 +48,8 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
 
     /// <summary>
     /// How much of each movement is already spoken for: allocated to an obligation, or the amount of an obligation it
-    /// opened (an advance paid out, money taken in ahead, an employee's own money). Reversed and cancelled ones don't count.
+    /// opened (an advance paid out, money taken in ahead, an employee's own money), or the partner's commission it
+    /// collected. Reversed and cancelled ones don't count.
     /// </summary>
     public async Task<Dictionary<Guid, decimal>> UsedAsync(IReadOnlyCollection<Guid> movementIds)
     {
@@ -61,7 +63,12 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
             .GroupBy(o => o.OriginMovementId!.Value)
             .Select(g => new { Id = g.Key, Sum = g.Sum(o => o.Amount) })
             .ToListAsync();
-        return allocated.Concat(opened).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Sum));
+        var collected = await db.Set<CommissionCollection>().AsNoTracking()
+            .Where(c => c.MovementId != null && movementIds.Contains(c.MovementId.Value) && c.ReversedAt == null)
+            .GroupBy(c => c.MovementId!.Value)
+            .Select(g => new { Id = g.Key, Sum = g.Sum(c => c.Amount) })
+            .ToListAsync();
+        return allocated.Concat(opened).Concat(collected).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Sum));
     }
 
     public async Task<DateOnly?> ClosedThroughAsync() =>

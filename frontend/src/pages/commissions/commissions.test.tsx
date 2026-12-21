@@ -48,6 +48,8 @@ const base: CommissionDetail = {
   collections: [],
   claims: [],
   canReview: false,
+  base: 'TuitionFee',
+  needsReconfirmation: false,
 }
 
 const page: CommissionsPage = {
@@ -76,6 +78,7 @@ const page: CommissionsPage = {
 }
 
 function body(init?: RequestInit) {
+  if (init?.body instanceof FormData) return Object.fromEntries(init.body.entries())
   return init?.body ? JSON.parse(String(init.body)) : undefined
 }
 
@@ -88,6 +91,12 @@ function routes(calls: Call[], start: CommissionDetail, next: (c: CommissionDeta
       const call = { url, method, body: body(init) }
       calls.push(call)
       if (url.includes('/api/commissions?')) return json(page)
+      if (url.includes('/api/commissions/cash')) {
+        return json({
+          locations: [{ id: 'safe', name: 'الخزنة الرئيسية' }],
+          receipts: [{ id: 'r1', operationOn: '2026-11-10', amount: 1000, free: 700, currency: 'USD', counterparty: 'بهتشه شهير', description: null }],
+        })
+      }
       if (method !== 'GET') current = next(current, call)
       return json(current)
     },
@@ -173,11 +182,64 @@ describe('Everest commissions', { timeout: 20000 }, () => {
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     expect(within(dialog).getByRole('alert')).toHaveTextContent('أكبر من الباقي')
 
+    // Cash has to go somewhere, with its proof or why there's none.
     await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ'), { target: { value: '800' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    await waitFor(() => expect(calls.find((c) => c.url.endsWith('/collections'))?.body).toMatchObject({ kind: 'Cash', amount: 800 }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار لوين دخلت المصاري.')
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'الخزنة الرئيسية' })).toBeInTheDocument())
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('لوين دخلت المصاري'), { target: { value: 'l:safe' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('ارفع الإثبات أو اكتب ليش ما في.')
+    expect(calls.some((c) => c.url.endsWith('/collections'))).toBe(false)
+
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('ليش ما في إثبات'), { target: { value: 'الإشعار لاحقاً' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/collections'))?.body).toMatchObject({
+        kind: 'Cash', amount: '800', locationId: 'safe', exceptionReason: 'الإشعار لاحقاً',
+      }),
+    )
     const collection = await screen.findByRole('region', { name: 'الفوترة والتحصيل' }, slow)
     await waitFor(() => expect(within(collection).getByText('نقدي', { selector: 'dt' })).toBeInTheDocument())
+  })
+
+  it('uses a receipt already entered, and leaves grants out of the treasury', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls, { ...base, status: 'Confirmed', confirmedAmount: 2000 }) })
+    await renderApp('/commissions/c1')
+    const open = async () => {
+      const add = await screen.findByRole('button', { name: 'سجّل تحصيل' }, slow)
+      await act(async () => fireEvent.click(add))
+      return screen.getByRole('dialog')
+    }
+    let dialog = await open()
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: /بهتشه شهير · باقي \$700/ })).toBeInTheDocument())
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ'), { target: { value: '700' } }))
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('لوين دخلت المصاري'), { target: { value: 'm:r1' } }))
+    // The receipt has its own day and proof.
+    expect(within(dialog).queryByLabelText('التاريخ')).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.find((c) => c.url.endsWith('/collections'))?.body).toEqual({ kind: 'Cash', amount: '700', movementId: 'r1' }))
+
+    dialog = await open()
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('النوع'), { target: { value: 'RestrictedBalance' } }))
+    expect(within(dialog).queryByLabelText('لوين دخلت المصاري')).not.toBeInTheDocument()
+  })
+
+  it('asks the deputy again when the student pays more on a commission of the amount paid', async () => {
+    const calls: Call[] = []
+    const more: CommissionDetail = {
+      ...base, status: 'Confirmed', base: 'AmountPaid', calculated: 1800, gross: 900, total: 900, confirmedAmount: 900, entitlement: 900,
+      outstanding: 900, needsReconfirmation: true, canReview: true,
+    }
+    mockApi({ signedIn: admin, routes: routes(calls, more) })
+    await renderApp('/commissions/c1')
+    expect(await screen.findByText(/الطالب دفع زيادة بعد التأكيد/, {}, slow)).toHaveTextContent('$1,800')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'أكّد المبلغ الجديد' })))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('المبلغ المؤكد')).toHaveValue('1800')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أكّد العمولة' })))
+    await waitFor(() => expect(calls.find((c) => c.url.endsWith('/confirm'))?.body).toEqual({ amount: 1800, note: null }))
   })
 
   it('a refusal opens a claim that only the deputy or the CEO decides', async () => {

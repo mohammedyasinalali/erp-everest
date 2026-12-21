@@ -208,12 +208,13 @@ internal static class DisputeEndpoints
                 var enrollment = await db.Enrollments.Include(e => e.Commission).SingleAsync(e => e.Id == enrollmentId);
                 if (enrollment.Commission is { } share && share.AgentId != source)
                 {
-                    if (share.Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested)
+                    if (share.Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested || share.Settled > 0)
                     {
                         return Problems.Conflict("commission_paid",
                             "The losing agent's share was already paid or asked for. Settle the payment first.");
                     }
 
+                    await Commissions.AgentDebts.WithdrawAsync(db, share, http.User.UserId(), clock.Now);
                     enrollment.ClearCommission();
                 }
             }

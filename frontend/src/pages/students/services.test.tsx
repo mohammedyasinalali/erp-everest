@@ -217,6 +217,7 @@ describe('Installment funding', () => {
         universityRemaining: 500,
         advanceDueOn: '2026-11-10',
         advanceObligationId: 'o1',
+        advanceMovementId: 'm1',
         advanceOwed: 300,
         advanceLate: true,
         responsible: { id: 'u1', name: 'سارة' },
@@ -230,6 +231,13 @@ describe('Installment funding', () => {
 
   function fundingRoutes(calls: Call[]): Route[] {
     return [
+      (url) =>
+        url.endsWith('/funding/cash')
+          ? json({
+              locations: [{ id: 'safe', name: 'الخزنة الرئيسية' }],
+              payments: [{ id: 'p1', operationOn: '2026-11-10', amount: 300, free: 300, currency: 'USD', counterparty: 'عمر الشامي', description: null }],
+            })
+          : undefined,
       (url, method, init) => {
         if (method === 'GET') return undefined
         calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
@@ -271,13 +279,19 @@ describe('Installment funding', () => {
     fireEvent.change(within(dialog).getByLabelText(/^سلفة إيفرست/), { target: { value: '300' } })
     fireEvent.change(within(dialog).getByLabelText('موعد سداد السلفة'), { target: { value: '2027-02-01' } })
     expect(within(dialog).getByText(/الباقي للجامعة: ⁨\$200⁩/)).toBeInTheDocument()
+    // The advance goes out of the treasury, so it says from where.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار من وين اندفعت السلفة.')
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'الخزنة الرئيسية' })).toBeInTheDocument())
+    expect(within(dialog).getByRole('option', { name: /عمر الشامي · باقي \$300/ })).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('السلفة من وين اندفعت'), { target: { value: 'l:safe' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
 
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({
       url: '/api/installments/i2/funding',
       method: 'PUT',
-      body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01' },
+      body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01', locationId: 'safe', movementId: null },
     })
   })
 })

@@ -554,8 +554,8 @@
     "Due": "Due",
     "Paid": "Paid",
     "payTitle": "Approve commission payout",
-    "payBody_one": "{{count}} commission will be marked as paid today, totalling {{total}}.",
-    "payBody_other": "{{count}} commissions will be marked as paid today, totalling {{total}}.",
+    "payBody_one": "{{count}} commission will be paid out of the treasury, totalling {{total}}.",
+    "payBody_other": "{{count}} commissions will be paid out of the treasury, totalling {{total}}.",
     "payConfirm": "Confirm payment",
     "AwaitingCertificate": "Awaiting student certificate",
     "Entered": "Awaiting accounting",
@@ -574,7 +574,19 @@
     "underReview": "Claim open",
     "enteredBy": "Entered by {{name}}",
     "approvedBy": "Approved by {{name}}",
-    "heldNotice": "Payout requested for {{count}}. {{held}} held for review: above Everest's commission or with an open claim."
+    "heldNotice": "Payout requested for {{count}}. {{held}} held for review: above Everest's commission or with an open claim.",
+    "remaining": "{{money}} left after offsets",
+    "inTreasury": "Open its debt in the treasury",
+    "payFrom": "Pay {{money}} from",
+    "payNote": "Note (optional)",
+    "payProof": "The payment is entered in the treasury; attach the transfer's proof there.",
+    "heldPayout": "{{count}} paid. {{held}} are held for review and were not paid.",
+    "errors": {
+      "from": "Choose where the {{currency}} is paid from.",
+      "commissions_changed": "The commissions changed meanwhile. Reload and try again.",
+      "everest_commission_missing": "Everest's own commission on this registration is not known yet. Choose the application's route first: the agent's share can't go above it.",
+      "deputy_only": "This registration has no commission of Everest's to compare with: the deputy or the CEO approves it."
+    }
   },
   "report": {
     "explainer": "The agent's activity since the start of the contract",
@@ -1787,7 +1799,9 @@
       "reducedText": "On {{date}} it was",
       "edit": "Edit the amount",
       "hint": "The commission before tax, then tax and additions. Anything different from the agreement needs a reason.",
-      "agreementGives": "The agreement gives"
+      "agreementGives": "The agreement gives",
+      "waitsForPayment": "Waits for the student's first confirmed payment",
+      "onPaid": "on the amount paid"
     },
     "conditions": {
       "title": "Eligibility conditions",
@@ -1803,7 +1817,9 @@
       "confirm": "Confirm the commission",
       "waiting": "Every condition is met. Waiting for the deputy’s review.",
       "notYet": "Reviewed once every condition is met.",
-      "hint": "Once confirmed, the amount and conditions are locked and collection starts."
+      "hint": "Once confirmed, the amount and conditions are locked and collection starts.",
+      "changed": "The student paid more since it was confirmed. The agreement now gives",
+      "again": "Confirm the new amount"
     },
     "collect": {
       "title": "Invoice and collection",
@@ -1813,11 +1829,13 @@
       "invoice": "Invoice number",
       "invoiceAction": "Record an invoice",
       "add": "Record a collection",
-      "hint": "Cash, restricted balance or scholarships. Never more than what is outstanding: record any extra as an advance or a difference for review.",
+      "hint": "Cash enters the treasury in the same step. Restricted balances and grants never count as liquidity. No more than what is outstanding.",
       "date": "Date",
       "kind": "Type",
       "amount": "Amount",
-      "note": "Note"
+      "note": "Note",
+      "into": "Where the cash went",
+      "reversed": "Reversed with its receipt"
     },
     "claims": {
       "title": "Review claims",
@@ -1853,7 +1871,11 @@
       "tooMuch": "That is more than what is outstanding. Record the extra as an advance or a difference for review.",
       "details": "Write what happened.",
       "loss": "The loss must be above zero and no more than what is outstanding.",
-      "decision": "Explain the decision."
+      "decision": "Explain the decision.",
+      "cashPlace": "Choose where the cash went.",
+      "financeOnly": "Cash is entered by finance.",
+      "receiptUsed": "That receipt has less than this left.",
+      "file": "The proof must be a PDF or an image, up to 10MB."
     },
     "status": {
       "Expected": "Expected",
@@ -2270,14 +2292,35 @@
       "proofNeeded": "Attach the proof or say why there's none.",
       "insufficient": "That location holds only {{money}}. Cash that isn't there isn't recorded.",
       "personalTitle": "I put my own money in",
-      "personalNote": "The company then owes it to you. It counts in the custody once the deputy or the CEO approves."
+      "personalNote": "The company then owes it to you. It counts in the custody once the deputy or the CEO approves.",
+      "purpose": "What it is for",
+      "purposes": {
+        "spending": "Spending",
+        "debt": "Paying a debt we owe",
+        "advance": "An advance"
+      },
+      "purposeNotes": {
+        "spending": "Counts on the cost centre's budget this month.",
+        "debt": "The debt goes down in the same step, and it is not counted as spending again.",
+        "advance": "Not spending: it stays open on whoever took it until it comes back or is set against something."
+      },
+      "debt": "The debt",
+      "noDebts": "We owe nothing open in this currency. Agents' commissions are paid from the agent's page.",
+      "debtNeeded": "Choose the debt it pays.",
+      "debtExceeds": "Only {{money}} of the debt is left.",
+      "debtChanged": "Part of the debt was settled meanwhile. Reload and try again.",
+      "partyNeeded": "Choose who took the advance.",
+      "advanceDueOn": "Due back (optional)"
     },
     "errors": {
       "insufficient": "That location doesn't hold this much.",
       "period_closed": "Those days are closed. Reopening them needs the CEO.",
       "backdate_not_allowed": "An earlier day needs the deputy or the CEO.",
       "future_date": "A movement can't be dated in the future.",
-      "location_closed": "That location is closed."
+      "location_closed": "That location is closed.",
+      "commission_held": "This commission is held for review: nothing is set against it until that is settled.",
+      "commission_payout": "An agent's commission is paid from the agent's page, once the CEO approves the payout.",
+      "commission_debt": "It is an agent's commission: change or remove the share on the registration."
     },
     "movements": {
       "title": "Movements",
@@ -2388,7 +2431,9 @@
       "cancel": "Cancel it",
       "cancelled": "Cancelled: {{reason}}",
       "cannotCancel": "Reverse its allocations first.",
-      "apart": "Advances and debts are kept apart from commissions and never count as liquidity."
+      "apart": "Advances and debts are kept apart from commissions and never count as liquidity.",
+      "commission": "An agent's commission: grants and advances can be set against it, and the CEO approves paying the rest.",
+      "commissionLink": "Open the agent's page"
     },
     "allocations": {
       "title": "Allocations",
@@ -2614,11 +2659,11 @@
     "booking": {
       "title": "Booking the spending",
       "centre": "Cost centre",
-      "none": "Not spending",
       "class": "Class",
       "registration": "Application code (student service)",
       "note": "When it is for one student, enter their application code so it counts on their registration only.",
-      "classNeeded": "Choose the class: fixed, variable, seasonal or exceptional."
+      "classNeeded": "Choose the class: fixed, variable, seasonal or exceptional.",
+      "centreNeeded": "Choose the cost centre: all spending is booked to one."
     },
     "errors": {
       "overBudget": "This passes the budget by {{money}} and needs the CEO's leave first.",
@@ -2978,12 +3023,12 @@
     "attach": "Attach agreement",
     "remove": "Remove split",
     "removeTitle": "Remove the split of installment {{number}} ({{university}})",
-    "removeAdvance": "The student's advance debt is cancelled too, as long as nothing was paid back.",
+    "removeAdvance": "The student's advance is cancelled, as long as nothing was paid back. The payment stays in the treasury: reverse it if the money came back, or pick it in the new split.",
     "dialogTitle": "Split installment {{number}} · {{university}}",
     "dialogSubtitle": "The installment is {{amount}}. What's left for the university is worked out.",
     "cashbackAvailable": "Approved cashback available: {{amount}}",
     "noCashback": "No approved cashback on this registration.",
-    "advanceNote": "The advance is recorded once as the student's debt in the treasury.",
+    "advanceNote": "The advance goes out of the treasury and stays on the student until it is paid back.",
     "advanceFixed": "The student already owes this advance. Remove the split and enter it again to change it.",
     "dueOn": "Advance due back",
     "responsible": "Consultant answerable",
@@ -2994,8 +3039,12 @@
       "parts": "Check the amounts: the parts can't pass the installment, and an owed advance can't change.",
       "due": "Set the day the advance is due back.",
       "cashback": "More cashback than approved. Available: {{available}}.",
-      "paid": "The student already paid back part of the advance. Reverse it in the treasury first."
-    }
+      "paid": "The student already paid back part of the advance. Reverse it in the treasury first.",
+      "from": "Choose where the advance was paid from.",
+      "paymentUsed": "That payment has less than this left."
+    },
+    "from": "Where the advance was paid from",
+    "advanceFinance": "Advances are paid out by finance."
   },
   "disputes": {
     "title": "Source disputes",
@@ -3276,5 +3325,10 @@
       "Backup": "Backup",
       "RestoreTest": "Restore test"
     }
+  },
+  "cashSource": {
+    "locations": "Safe or account",
+    "movements": "Already entered",
+    "none": "There is no safe or account in {{currency}}. Add one in the treasury first."
   }
 }

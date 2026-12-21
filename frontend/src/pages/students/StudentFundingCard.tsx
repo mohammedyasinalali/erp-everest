@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { fileUrl } from '../../agents/api'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
+import CashSource from '../../components/CashSource'
 import Dialog from '../../components/Dialog'
 import QueryState from '../../components/QueryState'
 import { formatDate, formatMoney, isolated, todayIso, type Currency } from '../../lib/format'
-import { useAttachAgreement, useRemoveFunding, useSaveFunding, useStudentFunding } from '../../studentServices/api'
+import { useAdvanceCash, useAttachAgreement, useRemoveFunding, useSaveFunding, useStudentFunding } from '../../studentServices/api'
 import { amountOrZero, serviceError } from '../../studentServices/text'
 import type { CashbackLine, FundingRow } from '../../studentServices/types'
 import type { EnrollmentView, StudentInstallment } from '../../students/types'
 import { useAssignees } from '../../tasks/api'
+import { cashSourceProblem, noCashSource } from '../../treasury/types'
 
 interface Target {
   enrollment: EnrollmentView
@@ -20,7 +22,7 @@ interface Target {
 
 /**
  * How each installment is covered (R02-04): what the student put in, the approved cashback and Everest's advance, kept
- * apart, with what's still owed to the university. The advance is the student's debt to Everest.
+ * apart, with what's still owed to the university. The advance goes out of the treasury and the student owes it back.
  */
 export default function StudentFundingCard({ studentId, enrollments }: { studentId: string; enrollments: EnrollmentView[] }) {
   const { t, i18n } = useTranslation()
@@ -193,6 +195,11 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
   const [note, setNote] = useState(split?.note ?? '')
   const [error, setError] = useState<string | null>(null)
   const owed = split?.advanceObligationId != null
+  const { state } = useAuth()
+  const pays = can(state.user, 'treasury.record')
+  const [source, setSource] = useState(noCashSource)
+  const newAdvance = !owed && (amountOrZero(advance) ?? 0) > 0
+  const cashFrom = useAdvanceCash(installment.id, pays && newAdvance)
   const parts = [student, cash, advance].map(amountOrZero)
   const remaining = parts.every((p) => p !== null) ? installment.amount.amount - parts.reduce<number>((a, p) => a + (p ?? 0), 0) : null
   const available = cashback ? cashback.approved - cashback.used + (split?.cashback ?? 0) : 0
@@ -208,6 +215,11 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
       setError(t('funding.errors.due'))
       return
     }
+    const missing = newAdvance ? cashSourceProblem(source, currency) : null
+    if (missing) {
+      setError(missing === 'rate' ? t('treasury.record.rateNeeded', { currency }) : t('funding.errors.from'))
+      return
+    }
     save.mutate(
       {
         installmentId: installment.id,
@@ -218,6 +230,9 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
         responsibleId: responsibleId || null,
         guarantors: guarantors.trim() || null,
         note: note.trim() || null,
+        locationId: (newAdvance && source.locationId) || null,
+        movementId: (newAdvance && source.movementId) || null,
+        usdRate: newAdvance && source.locationId && currency !== 'USD' ? Number(source.rate) : null,
       },
       { onSuccess: onClose, onError: (e) => setError(serviceError(e, t)) },
     )
@@ -249,11 +264,21 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
       </label>
       <label className="field">
         <span>{t('funding.advance')}</span>
-        <input inputMode="decimal" placeholder="0" value={advance} disabled={owed} onChange={(e) => setAdvance(e.target.value)} />
-        <small className="muted">{owed ? t('funding.advanceFixed') : t('funding.advanceNote')}</small>
+        <input inputMode="decimal" placeholder="0" value={advance} disabled={owed || !pays} onChange={(e) => setAdvance(e.target.value)} />
+        <small className="muted">{owed ? t('funding.advanceFixed') : pays ? t('funding.advanceNote') : t('funding.advanceFinance')}</small>
       </label>
       {(amountOrZero(advance) ?? 0) > 0 && (
         <>
+          {newAdvance && (
+            <CashSource
+              label={t('funding.from')}
+              currency={currency}
+              locations={cashFrom.data?.locations ?? []}
+              movements={cashFrom.data?.payments ?? []}
+              value={source}
+              onChange={setSource}
+            />
+          )}
           <label className="field">
             <span>{t('funding.dueOn')}</span>
             <input type="date" required min={todayIso()} disabled={owed} value={dueOn} onChange={(e) => setDueOn(e.target.value)} />

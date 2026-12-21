@@ -67,12 +67,12 @@ public class CommissionsTests(ApiFactory factory)
         Assert.NotNull(confirmed.ConfirmedBy);
 
         await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/invoice", new { number = "INV-1" }));
-        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 800 }));
-        var collected = await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections",
-            new { kind = "Scholarships", amount = 700, note = "منحة 50%" }));
+        var safe = await TestMoney.SafeAsync(factory, 0);
+        await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Cash", 800, safe));
+        var collected = await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Scholarships", 700, note: "منحة 50%"));
         Assert.Equal((PartnerCommissionStatus.PartlyCollected, 200m), (collected.Status, collected.Outstanding));
         Assert.Equal(800m, collected.CollectedByKind.Single(k => k.Kind == CollectionType.Cash).Amount);
-        var tooMuch = await finance.PostAsJsonAsync($"{url}/collections", new { kind = "Cash", amount = 300 });
+        var tooMuch = await TestMoney.CollectAsync(finance, url, "Cash", 300, safe);
         Assert.Equal(HttpStatusCode.BadRequest, tooMuch.StatusCode);
 
         // R05-04: the partner refuses the rest. Finance opens the claim; only the deputy or the CEO decides it.

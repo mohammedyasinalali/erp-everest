@@ -27,9 +27,10 @@ export function overrunAsked(params: URLSearchParams): { centreId: string; curre
 
 export const noBooking: Booking = { costCentreId: '', spendingClass: '', registration: '' }
 
-/** A booking missing its class: the API would refuse it, so it's caught before sending. */
-export function bookingIncomplete(b: Booking) {
-  return b.costCentreId !== '' && b.spendingClass === ''
+/** What a booking is missing, as the text to show: the API would refuse it, so it's caught before sending. */
+export function bookingProblem(b: Booking, required: boolean): 'centreNeeded' | 'classNeeded' | null {
+  if (b.costCentreId === '') return required ? 'centreNeeded' : null
+  return b.spendingClass === '' ? 'classNeeded' : null
 }
 
 /** Puts a booking on a movement's form; nothing when it isn't booked. */

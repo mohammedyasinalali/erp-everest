@@ -1,0 +1,51 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useParties } from '../../treasury/api'
+import { partyKinds, type Party, type PartyKind } from '../../treasury/types'
+
+/** Who a debt or an advance is with: someone in the system, found by name, or anyone else by name. */
+export default function PartyFields({ value, onChange }: { value: Party; onChange: (p: Party) => void }) {
+  const { t } = useTranslation()
+  const [search, setSearch] = useState('')
+  const parties = useParties(value.kind, search.trim(), true)
+  return (
+    <>
+      <div className="toolbar">
+        <label className="field">
+          <span>{t('treasury.obligations.partyKind')}</span>
+          <select value={value.kind} onChange={(e) => onChange({ ...value, kind: e.target.value as PartyKind, id: '' })}>
+            {partyKinds.map((k) => (
+              <option key={k} value={k}>
+                {t(`treasury.partyKinds.${k}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {value.kind === 'Other' ? (
+          <label className="field">
+            <span>{t('treasury.obligations.partyName')}</span>
+            <input value={value.name} maxLength={200} onChange={(e) => onChange({ ...value, name: e.target.value })} />
+          </label>
+        ) : (
+          <label className="field">
+            <span>{t('treasury.obligations.find')}</span>
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </label>
+        )}
+      </div>
+      {value.kind !== 'Other' && (
+        <label className="field">
+          <span>{t('treasury.obligations.party')}</span>
+          <select value={value.id} onChange={(e) => onChange({ ...value, id: e.target.value })}>
+            <option value="">—</option>
+            {parties.data?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
+  )
+}

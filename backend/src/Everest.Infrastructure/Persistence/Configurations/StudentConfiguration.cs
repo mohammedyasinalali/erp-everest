@@ -107,10 +107,16 @@ internal sealed class CommissionConfiguration : IEntityTypeConfiguration<Commiss
 {
     public void Configure(EntityTypeBuilder<Commission> builder)
     {
-        builder.ToTable("commissions", t => t.HasCheckConstraint(
-            "ck_commissions_paid_on",
-            "(status = 'Paid') = (paid_on IS NOT NULL)"));
+        builder.ToTable("commissions", t =>
+        {
+            t.HasCheckConstraint("ck_commissions_paid_on", "(status = 'Paid') = (paid_on IS NOT NULL)");
+            t.HasCheckConstraint("ck_commissions_settled", "settled >= 0 AND settled <= amount");
+        });
         builder.MapMoney(c => c.Amount, "amount");
+        builder.Property(c => c.Settled).HasPrecision(18, 2);
+        builder.Ignore(c => c.Remaining);
+        builder.HasIndex(c => c.ObligationId).IsUnique();
+        builder.HasOne<Everest.Domain.Treasury.Obligation>().WithMany().HasForeignKey(c => c.ObligationId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(c => c.Status).HasEnumAsString();
         builder.Property<uint>("Version").IsRowVersion();
         builder.HasOne(c => c.Agent).WithMany().HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Restrict);

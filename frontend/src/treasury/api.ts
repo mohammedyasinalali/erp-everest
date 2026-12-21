@@ -26,10 +26,11 @@ import type {
   TreasuryOverview,
 } from './types'
 
-export function useTreasury() {
+export function useTreasury(enabled = true) {
   return useQuery({
     queryKey: ['treasury', 'overview'],
     queryFn: ({ signal }) => api.get<TreasuryOverview>('/treasury', { signal }),
+    enabled,
   })
 }
 
@@ -120,7 +121,7 @@ export interface ObligationFilters {
   all?: boolean
 }
 
-export function useObligations(filters: ObligationFilters) {
+export function useObligations(filters: ObligationFilters, enabled = true) {
   const params = new URLSearchParams()
   if (filters.direction) params.set('direction', filters.direction)
   if (filters.kind) params.set('kind', filters.kind)
@@ -129,6 +130,7 @@ export function useObligations(filters: ObligationFilters) {
   return useQuery({
     queryKey: ['treasury', 'obligations', filters],
     queryFn: ({ signal }) => api.get<ObligationsView>(`/treasury/obligations${qs ? `?${qs}` : ''}`, { signal }),
+    enabled,
   })
 }
 

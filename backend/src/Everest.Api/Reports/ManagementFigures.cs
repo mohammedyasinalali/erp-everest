@@ -327,7 +327,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     private Task<List<CollectionRow>> CollectionRowsAsync(Range r) =>
         (from c in db.Set<CommissionCollection>().AsNoTracking()
          join pc in db.PartnerCommissions on c.CommissionId equals pc.Id
-         where c.ReceivedOn >= r.From && c.ReceivedOn <= r.To
+         where c.ReceivedOn >= r.From && c.ReceivedOn <= r.To && c.ReversedAt == null
          orderby c.ReceivedOn
          select new CollectionRow(pc.Id, pc.Application.Code, pc.Application.Student.FullName, pc.Currency, c.Kind, c.Amount, c.ReceivedOn))
         .ToListAsync();
@@ -346,7 +346,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 Student = pc.Application.Student.FullName,
                 pc.Currency,
                 Entitlement = pc.ConfirmedAmount ?? (pc.Gross - pc.Tax + pc.Bonus),
-                Collected = db.Set<CommissionCollection>().Where(c => c.CommissionId == pc.Id).Sum(c => (decimal?)c.Amount) ?? 0,
+                Collected = db.Set<CommissionCollection>().Where(c => c.CommissionId == pc.Id && c.ReversedAt == null).Sum(c => (decimal?)c.Amount) ?? 0,
                 Losses = db.CommissionClaims.Where(c => c.CommissionId == pc.Id).Sum(c => c.ApprovedLoss) ?? 0,
                 Confirmed = pc.ConfirmedAmount != null,
             })
@@ -364,7 +364,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
         db.Commissions.AsNoTracking()
             .Where(c => statuses.Contains(c.Status))
             .OrderBy(c => c.Agent.FullName)
-            .Select(c => new CommissionRow(c.AgentId, c.Agent.FullName, c.Enrollment.Student.FullName, c.Status, c.Amount.Currency, c.Amount.Amount))
+            .Select(c => new CommissionRow(c.AgentId, c.Agent.FullName, c.Enrollment.Student.FullName, c.Status, c.Amount.Currency, c.Amount.Amount - c.Settled))
             .ToListAsync();
 
     private record ProfitRow(
@@ -450,7 +450,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     private async Task<List<ApprovalItem>> ApprovalsAsync() =>
     [
-        new("CommissionsToReview", await db.PartnerCommissions.CountAsync(c => c.Status == PartnerCommissionStatus.Met), "/commissions?status=Met"),
+        new("CommissionsToReview", await db.PartnerCommissions.CountAsync(Commissions.CommissionEndpoints.WaitsForReview), "/commissions?status=Met"),
         new("ClaimsOpen", await db.PartnerCommissions.CountAsync(c => c.Status == PartnerCommissionStatus.UnderReview), "/commissions?status=UnderReview"),
         new("SharesToApprove", await db.Commissions.CountAsync(c => c.Status == CommissionStatus.Entered), "/management/shares"),
         new("PayoutsRequested", await db.Commissions.CountAsync(c => c.Status == CommissionStatus.PayoutRequested), "/management/payouts"),

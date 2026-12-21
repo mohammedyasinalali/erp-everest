@@ -58,6 +58,9 @@ function routes(calls: Call[]): Route[] {
       if (!url.includes('/api/treasury')) return undefined
       calls.push({ url, method, body: body(init) })
       if (url.includes('/api/treasury/obligations/adv')) return json(view)
+      if (url.includes('/api/treasury/obligations/owed-a')) {
+        return json({ ...view, obligation: { ...sameAgent, isCommission: true }, allocations: [], counterparts: [advance] } satisfies ObligationView)
+      }
       if (url.includes('/api/treasury/obligations')) {
         return json({
           totals: [{ direction: 'OwedToUs', kind: 'Advance', currency: 'USD', balance: 15500, count: 1, overdue: 0 }],
@@ -82,6 +85,14 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     expect(screen.getAllByText('$15,500').length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'وكيل أ' })).toHaveAttribute('href', '/treasury/obligations/adv')
     expect(screen.getByText('متأخرة 15 يوم')).toBeInTheDocument()
+  })
+
+  it("sends an agent's commission to the agent's page to be paid", async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/treasury/obligations/owed-a')
+    expect(await screen.findByRole('link', { name: 'افتح صفحة الوكيل' }, slow)).toHaveAttribute('href', '/agents/agent-a')
+    expect(screen.getByRole('button', { name: 'خصّص' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ألغِ الذمة' })).not.toBeInTheDocument()
   })
 
   it('offsets an advance against the same agent and needs the authorization for another party', async () => {

@@ -121,16 +121,18 @@ public sealed class AlertInterceptor(IAuditActorAccessor actors, TimeProvider cl
             }
         }
 
-        // An approval pays all of an agent's requested payouts at once: one alert per agent and currency.
+        // An approval pays all of an agent's requested payouts at once: one alert per agent and currency, for the cash
+        // that went out. A commission settled in full against a grant or an advance pays nothing.
         var paid = tracker.Entries<Commission>()
-            .Where(e => e.State == EntityState.Modified && Became(e, nameof(Commission.Status), CommissionStatus.Paid))
-            .Select(e => e.Entity)
-            .GroupBy(c => (c.AgentId, c.Amount.Currency));
+            .Where(e => e.State == EntityState.Modified && Became(e, nameof(Commission.Status), CommissionStatus.Paid)
+                        && e.Property(c => c.PayoutApprovedAt).IsModified)
+            .Select(e => (Commission: e.Entity, Paid: e.Entity.Settled - e.Property(c => c.Settled).OriginalValue))
+            .GroupBy(p => (p.Commission.AgentId, p.Commission.Amount.Currency));
         foreach (var g in paid)
         {
-            var total = g.Sum(c => c.Amount.Amount);
+            var total = g.Sum(p => p.Paid);
             found.Add(new Candidate(AlertKind.LargePayout,
-                Money(total, g.Key.Currency, ("agent", g.First().Agent?.FullName), ("count", g.Count().ToString(CultureInfo.InvariantCulture))),
+                Money(total, g.Key.Currency, ("agent", g.First().Commission.Agent?.FullName), ("count", g.Count().ToString(CultureInfo.InvariantCulture))),
                 $"/agents/{g.Key.AgentId}", g.Key.Currency, total));
         }
 

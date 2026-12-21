@@ -1,4 +1,4 @@
-import type { Money } from '../lib/format'
+import type { Currency, Money } from '../lib/format'
 
 export type AgentStatus = 'Active' | 'Suspended'
 export type AgentListFilter = 'All' | 'MissingReceipts' | 'Active' | 'Suspended'
@@ -196,6 +196,8 @@ export interface CommissionRow {
   amount: Money
   status: CommissionStatus
   paidOn: string | null
+  /** Still owed: less what was set against a grant or an advance. */
+  remaining: number
 }
 
 /** A row on the agent's commissions tab, for staff. */
@@ -211,6 +213,8 @@ export interface StaffCommissionRow extends CommissionRow {
   difference: Money | null
   everestReducedOn: string | null
   everestUnderReview: boolean
+  /** What the company owes the agent for it, in the treasury. */
+  obligationId: string | null
 }
 
 export interface StaffCommissions {
@@ -218,6 +222,12 @@ export interface StaffCommissions {
   canEnter: boolean
   canRequestPayout: boolean
   canApprovePayout: boolean
+}
+
+/** The payout: each currency comes out of one safe or account. */
+export interface ApprovePayout {
+  from: { currency: Currency; locationId: string; usdRate: number | null }[]
+  note: string | null
 }
 
 export interface PayoutResult {

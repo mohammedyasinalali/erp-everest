@@ -425,7 +425,13 @@ internal static class GrantEndpoints
                     return (IResult)(Problems.Validation("offsetObligationId", "That isn't something the company owes this agent."));
                 }
 
+                if (await Commissions.AgentDebts.HeldAsync(db, offsetId))
+                {
+                    return (IResult)(Commissions.AgentDebts.HeldProblem());
+                }
+
                 db.Allocations.Add(Allocation.Between(source, owed, sale.Price, day, me, clock.Now, $"Grant G-{grant.Number}", null));
+                await Commissions.AgentDebts.FollowAsync(db, day, source);
             }
         }
         catch (AllocationExceedsBalance ex)
@@ -571,6 +577,7 @@ internal static class GrantEndpoints
                 {
                     var source = await db.Obligations.SingleAsync(o => o.Id == offset.SourceId);
                     offset.Reverse(owed, source, me, clock.Now, "Grant sale cancelled");
+                    await Commissions.AgentDebts.FollowAsync(db, day, source);
                 }
 
                 if (owed.Settled == 0 && owed.CancelledAt is null)

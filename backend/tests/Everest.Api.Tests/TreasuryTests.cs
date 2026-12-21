@@ -36,7 +36,7 @@ public class TreasuryTests(ApiFactory factory)
 
     internal static MultipartFormDataContent Form(
         string kind, Guid? from = null, Guid? to = null, decimal amount = 0, string? on = null, string? exception = "Receipt to follow",
-        bool file = false, decimal? toAmount = null, decimal? rate = null)
+        bool file = false, decimal? toAmount = null, decimal? rate = null, Guid? centre = null)
     {
         var form = new MultipartFormDataContent
         {
@@ -58,6 +58,8 @@ public class TreasuryTests(ApiFactory factory)
         Add("exceptionReason", exception);
         Add("toAmount", toAmount?.ToString(CultureInfo.InvariantCulture));
         Add("usdRate", rate?.ToString(CultureInfo.InvariantCulture));
+        Add("costCentreId", centre?.ToString());
+        Add("spendingClass", centre is null ? null : "Variable");
         if (file)
         {
             var pdf = new ByteArrayContent("%PDF-1.4 proof"u8.ToArray());
@@ -133,8 +135,9 @@ public class TreasuryTests(ApiFactory factory)
         var deputy = await DeputyAsync();
         var custodian = await factory.NewUserAsync("Staff", position: "SalesConsultant");
         var custody = await LocationAsync(ceo, await IdOfAsync(custodian), 100, "Custody");
+        var centre = await TestMoney.GeneralCentreAsync(finance);
 
-        var refused = await finance.PostAsync("/api/treasury/movements", Form("Payment", custody.Id, amount: 150));
+        var refused = await finance.PostAsync("/api/treasury/movements", Form("Payment", custody.Id, amount: 150, centre: centre));
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Equal("insufficient", await CodeAsync(refused));
         // Only finance enters company movements; an employee only their own money into their own custody.
@@ -150,7 +153,7 @@ public class TreasuryTests(ApiFactory factory)
         Assert.Equal(150m, (await RowAsync(custodian, custody.Id)).Balance);
 
         // Now it holds enough. With proof attached it leaves the follow-up list.
-        var paid = await MoveAsync(finance, Form("Payment", custody.Id, amount: 150));
+        var paid = await MoveAsync(finance, Form("Payment", custody.Id, amount: 150, centre: centre));
         Assert.True(paid.NeedsEvidence);
         var pdf = new ByteArrayContent("%PDF-1.4 proof"u8.ToArray());
         pdf.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
@@ -245,8 +248,9 @@ public class TreasuryTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await finance.PostAsJsonAsync($"/api/treasury/counts/{count.Id}/resolve", new { reason = "x" })).StatusCode);
 
         // The 50 was a payment entered twice: the deputy reverses the second one, and the next count matches.
-        await MoveAsync(finance, Form("Payment", custody.Id, amount: 50));
-        var twice = await MoveAsync(finance, Form("Payment", custody.Id, amount: 50));
+        var centre = await TestMoney.GeneralCentreAsync(finance);
+        await MoveAsync(finance, Form("Payment", custody.Id, amount: 50, centre: centre));
+        var twice = await MoveAsync(finance, Form("Payment", custody.Id, amount: 50, centre: centre));
         Assert.Equal(HttpStatusCode.Forbidden, (await finance.PostAsJsonAsync($"/api/treasury/movements/{twice.Id}/reverse", new { reason = "Twice" })).StatusCode);
         var reversal = await ReadAsync<MovementRow>(await deputy.PostAsJsonAsync($"/api/treasury/movements/{twice.Id}/reverse", new { reason = "Entered twice" }));
         Assert.Equal((CashMovementKind.Reversal, twice.Id, (Guid?)custody.Id), (reversal.Kind, reversal.ReversalOfId!.Value, reversal.ToId));

@@ -187,6 +187,8 @@ export interface ObligationRow {
   costCentreId?: string | null
   spendingClass?: SpendingClass | null
   enrollmentId?: string | null
+  /** An agent's commission: paid from the agent's page once the CEO approves the payout. */
+  isCommission?: boolean
 }
 
 export interface AllocationRow {
@@ -240,6 +242,39 @@ export interface ObligationsView {
   totals: ObligationTotal[]
   items: ObligationRow[]
 }
+
+/** A posted movement with money not yet set against anything. */
+export interface FreeMovement {
+  id: string
+  operationOn: string
+  amount: number
+  free: number
+  currency: Currency
+  counterparty: string | null
+  description: string | null
+}
+
+/** Where cash goes in or out: a location, or a movement already entered. The rate is for a location not in dollars. */
+export interface CashSourceValue {
+  locationId: string
+  movementId: string
+  rate: string
+}
+export const noCashSource: CashSourceValue = { locationId: '', movementId: '', rate: '' }
+
+/** What keeps a choice from being sent: nothing chosen, or no rate for another currency. */
+export function cashSourceProblem(v: CashSourceValue, currency: Currency): 'missing' | 'rate' | null {
+  if (!v.locationId && !v.movementId) return 'missing'
+  return v.locationId && currency !== 'USD' && !(Number(v.rate) > 0) ? 'rate' : null
+}
+
+/** Who a debt or an advance is with, as a form edits it. */
+export interface Party {
+  kind: PartyKind
+  id: string
+  name: string
+}
+export const partyMissing = (p: Party) => (p.kind === 'Other' ? !p.name.trim() : !p.id)
 
 export interface PartyOption {
   id: string
