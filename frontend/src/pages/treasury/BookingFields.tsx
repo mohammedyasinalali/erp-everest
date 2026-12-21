@@ -51,7 +51,7 @@ export default function BookingFields({ value, onChange, required = false }: { v
           <input
             name="registration"
             dir="ltr"
-            placeholder="EVER-000123"
+            placeholder="EVR-00123-1"
             maxLength={20}
             disabled={!value.costCentreId}
             value={value.registration}

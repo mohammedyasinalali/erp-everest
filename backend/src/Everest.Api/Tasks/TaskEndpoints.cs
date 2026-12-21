@@ -50,6 +50,10 @@ internal static class TaskEndpoints
 
     private static bool CanManage(WorkTask t, ClaimsPrincipal user) => IsAdmin(user) || t.CreatedById == user.UserId();
 
+    /// <summary>Without <see cref="Permissions.AssignTasks"/> a task is only ever for its writer.</summary>
+    private static bool MayAssign(SaveTaskRequest r, ClaimsPrincipal user) =>
+        IsAdmin(user) || user.Can(Permissions.AssignTasks) || r.AssigneeId == user.UserId();
+
     private static bool CanComplete(WorkTask t, ClaimsPrincipal user) =>
         t.Status == WorkTaskStatus.Open && (CanManage(t, user) || t.AssigneeId == user.UserId());
 
@@ -183,9 +187,14 @@ internal static class TaskEndpoints
         return null;
     }
 
-    private static async Task<Results<Created<TaskRow>, ValidationProblem>> CreateAsync(
+    private static async Task<Results<Created<TaskRow>, ForbidHttpResult, ValidationProblem>> CreateAsync(
         SaveTaskRequest r, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
+        if (!MayAssign(r, http.User))
+        {
+            return TypedResults.Forbid();
+        }
+
         if (await CheckAsync(r, db) is { } problem)
         {
             return problem;
@@ -217,7 +226,7 @@ internal static class TaskEndpoints
             return TypedResults.NotFound();
         }
 
-        if (!CanManage(task, http.User))
+        if (!CanManage(task, http.User) || !MayAssign(r, http.User))
         {
             return TypedResults.Forbid();
         }

@@ -716,7 +716,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("code")
-                        .HasDefaultValueSql("'EVER-' || lpad(nextval('application_code_seq')::text, 6, '0')");
+                        .HasDefaultValueSql("''");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -4325,7 +4325,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("code")
-                        .HasDefaultValueSql("'STU-' || lpad(nextval('student_code_seq')::text, 6, '0')");
+                        .HasDefaultValueSql("next_student_code()");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")

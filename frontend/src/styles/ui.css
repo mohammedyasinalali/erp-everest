@@ -1249,7 +1249,7 @@ button.task-check:hover {
   font-size: 12px;
 }
 
-/* Codes such as EVER-000001 never break at the hyphen. */
+/* Codes such as EVR-00013-1 never break at the hyphen. */
 .code {
   white-space: nowrap;
 }
@@ -1741,4 +1741,9 @@ dl.facts dd {
   .register-foot {
     flex-wrap: wrap;
   }
+}
+
+/* A card's own action, at the far end of its heading line. */
+.pane-head > .pane-end {
+  margin-inline-start: auto;
 }

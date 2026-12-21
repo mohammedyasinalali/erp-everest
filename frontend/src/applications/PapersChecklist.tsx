@@ -144,8 +144,11 @@ function PaperRow({
   )
 }
 
-/** The papers on a student's page: what their degree needs, then the rest. */
-export function StudentPapersCard({ student, base }: { student: RegisteredStudent; base: string }) {
+/**
+ * The papers on a student's page: what their degree needs, then the rest. `zip`: where admissions downloads them
+ * all at once, each named by the student's code, to submit them on a university's system.
+ */
+export function StudentPapersCard({ student, base, zip }: { student: RegisteredStudent; base: string; zip?: string }) {
   const { t } = useTranslation()
   const required = requiredPapers[student.applicant.degree ?? 'Bachelor']
   const missing = missingPapers([student.applicant.degree ?? 'Bachelor'], student.papersOnFile).length
@@ -157,6 +160,11 @@ export function StudentPapersCard({ student, base }: { student: RegisteredStuden
         <span className={`pill ${missing > 0 ? 'warn' : 'ok'}`}>
           {missing > 0 ? t('applications.papersList.missingCount', { count: missing }) : t('applications.papersList.complete')}
         </span>
+        {zip && student.papersOnFile.length > 0 && (
+          <a className="btn sm pane-end" href={zip} download title={t('applications.papersList.zipHint', { code: student.code })}>
+            {t('applications.papersList.zip')}
+          </a>
+        )}
       </div>
       <PapersChecklist student={student} kinds={[...required, ...more]} base={base} required />
       <h3 className="papers-more">{t('applications.papersList.optional')}</h3>

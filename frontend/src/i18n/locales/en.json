@@ -1324,7 +1324,9 @@
       "subjectStudent": "Student",
       "subjectAgent": "Agent",
       "badAssignee": "Their account is no longer active. Choose someone else.",
-      "badSubject": "It no longer exists. Choose another."
+      "badSubject": "It no longer exists. Choose another.",
+      "forMe": "Me",
+      "forMeHint": "Only managers give tasks to others. This one is a reminder for you."
     },
     "short": "Task"
   },
@@ -1615,7 +1617,9 @@
       "removeNamed": "Delete {{name}}: {{file}}",
       "removeNotYours": "Only admissions or whoever uploaded a paper can delete it.",
       "removeLate": "Papers stay on file after applying. Upload a new copy instead.",
-      "withEverest": "On file at Everest"
+      "withEverest": "On file at Everest",
+      "zip": "Download all papers",
+      "zipHint": "One zip, each paper named {{code}} and what it is, ready for the university's system"
     },
     "register": {
       "title": "Register a student",
@@ -2734,7 +2738,7 @@
       "registration": "Application code (student service)",
       "note": "When it is for one student, enter their application code so it counts on their registration only.",
       "centreClosed": "That cost centre is closed. Choose another.",
-      "registrationUnknown": "No registration has that code. Check it, e.g. EVER-000123"
+      "registrationUnknown": "No registration has that code. Check it, e.g. EVR-00123-1"
     },
     "errors": {
       "overBudget": "This passes the budget by {{money}} and needs the CEO's leave first.",

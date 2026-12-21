@@ -82,7 +82,7 @@ public class BudgetTests(ApiFactory factory)
         // A payment is classed when it's booked; a centre that doesn't exist, or a code with no registration, is refused.
         Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(finance, safe.Id, 10, centre.Id, spendingClass: null)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(finance, safe.Id, 10, Guid.NewGuid())).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(finance, safe.Id, 10, centre.Id, registration: "EVER-999999")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync(finance, safe.Id, 10, centre.Id, registration: "EVR-99999-9")).StatusCode);
 
         // No budget yet: it isn't stopped, it shows as unbudgeted.
         var first = await ReadAsync<MovementRow>(await PayAsync(finance, safe.Id, 300, centre.Id, "Seasonal"), HttpStatusCode.Created);
