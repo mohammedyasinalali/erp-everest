@@ -25,6 +25,7 @@ const list = [
     missingReceipts: 0,
     pendingReview: 1,
     nextDueOn: '2026-12-05',
+    missingPapers: 2,
   },
   {
     id: 's2',
@@ -38,6 +39,7 @@ const list = [
     missingReceipts: 1,
     pendingReview: 0,
     nextDueOn: '2026-11-15',
+    missingPapers: 0,
   },
 ]
 
@@ -67,6 +69,7 @@ const omar: StudentProfile = {
   files: [],
   applications: [],
   canChangePassport: true,
+  applicant: { degree: null, gender: null, fatherName: null, motherName: null },
   enrollments: [
     {
       id: 'e1',
@@ -120,39 +123,16 @@ describe('Students list', () => {
     const lana = screen.getByText('لانا خوري').closest('tr')!
     expect(within(lana).getByText('مباشر (بلا وكيل)')).toBeInTheDocument()
     expect(within(lana).getByText('1 ناقص')).toBeInTheDocument()
+    expect(within(lana).queryByText(/ناقص ورق/)).not.toBeInTheDocument()
+    expect(screen.getByText('ناقص ورقتين')).toBeInTheDocument()
     expect(within(screen.getByText('عمر الشامي').closest('tr')!).getByText('1 للمراجعة')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'الطلاب' })).toBeInTheDocument()
   })
 
-  it('adds a student with an agent and opens their page', async () => {
-    const calls: Call[] = []
-    mockApi({ signedIn: officer, routes: routes(calls) })
-    const { router } = await renderApp('/students')
-
-    const add = await screen.findByRole('button', { name: '+ إضافة طالب' })
-    await act(async () => fireEvent.click(add))
-    const dialog = screen.getByRole('dialog', { name: 'إضافة طالب' })
-    fireEvent.change(within(dialog).getByLabelText('الاسم الكامل'), { target: { value: '  ريم  ' } })
-    const agentSelect = within(dialog).getByLabelText('الوكيل')
-    await within(dialog).findByRole('option', { name: 'أحمد العلي' })
-    fireEvent.change(agentSelect, { target: { value: 'a1' } })
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-
-    expect(calls[0]).toEqual({
-      url: '/api/students',
-      method: 'POST',
-      body: {
-        fullName: 'ريم',
-        nationality: null,
-        passportNumber: null,
-        passportCountry: null,
-        birthDate: null,
-        phone: null,
-        email: null,
-        agentId: 'a1',
-      },
-    })
-    await waitFor(() => expect(router.state.location.pathname).toBe('/students/s9'))
+  it('adds a student from the registration page', async () => {
+    mockApi({ signedIn: officer, routes: routes([]) })
+    await renderApp('/students')
+    expect(await screen.findByRole('link', { name: '+ إضافة طالب' })).toHaveAttribute('href', '/students/new')
   })
 })
 

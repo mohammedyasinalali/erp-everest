@@ -31,6 +31,10 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.HasIndex(s => s.LegacyCode).IsUnique().HasFilter("legacy_code IS NOT NULL");
         builder.Property(s => s.Phone).HasMaxLength(40);
         builder.Property(s => s.Email).HasMaxLength(254);
+        builder.Property(s => s.Gender).HasEnumAsString();
+        builder.Property(s => s.Degree).HasEnumAsString();
+        builder.Property(s => s.FatherName).HasMaxLength(200);
+        builder.Property(s => s.MotherName).HasMaxLength(200);
         builder.HasOne(s => s.Agent).WithMany().HasForeignKey(s => s.AgentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(s => s.FullName);
     }

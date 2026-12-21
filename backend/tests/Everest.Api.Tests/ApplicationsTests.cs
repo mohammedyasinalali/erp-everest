@@ -183,6 +183,7 @@ public class ApplicationsTests(ApiFactory factory)
             programs.Add(await ProgramAsync(admissions));
         }
 
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
         var applications = new List<ApplicationDetail>();
         foreach (var program in programs)
         {
@@ -231,6 +232,7 @@ public class ApplicationsTests(ApiFactory factory)
         var program = await ProgramAsync(admissions);
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
         var id = (await ReadAsync<ApplicationDetail>(
             await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created)).Application.Id;
 
@@ -276,6 +278,7 @@ public class ApplicationsTests(ApiFactory factory)
         var other = await ProgramAsync(admissions);
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
         var id = (await ReadAsync<ApplicationDetail>(
             await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created)).Application.Id;
 
@@ -332,6 +335,7 @@ public class ApplicationsTests(ApiFactory factory)
         var passportScan = await ReadAsync<StudentFileRow>(
             await agent.PostAsync($"/api/portal/students/{student.Id}/files", FileForm(("kind", "Passport"))), HttpStatusCode.Created);
         Assert.True(passportScan.ByAgent);
+        await TestPapers.UploadAsync(agent, $"/api/portal/students/{student.Id}", "NationalId", "Diploma", "Transcript");
 
         var applied = await ReadAsync<ApplicationDetail>(
             await ApplyAsync(agent, $"/api/portal/students/{student.Id}/applications", program.Id), HttpStatusCode.Created);

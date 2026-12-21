@@ -10,6 +10,7 @@ const slow = { timeout: 5000 }
 type Call = { url: string; method: string; body: unknown }
 
 const student: StudentProfile = {
+  applicant: { degree: null, gender: null, fatherName: null, motherName: null },
   id: 's1',
   fullName: 'عمر الشامي',
   nationality: null,

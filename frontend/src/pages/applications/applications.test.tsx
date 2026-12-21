@@ -132,22 +132,17 @@ describe('Admissions queue', () => {
                 409,
               )
             : undefined,
-        (url) => (url.includes('/api/students?') ? json([]) : undefined),
-        (url) => (url.endsWith('/api/students/summary') ? json({ total: 0, direct: 0, withMissingReceipts: 0, receiptsToReview: 0 }) : undefined),
         (url) => (url.includes('/api/agents?') ? json([]) : undefined),
       ],
     })
-    await renderApp('/students')
+    await renderApp('/students/new')
 
-    const button = await screen.findByRole('button', { name: '+ إضافة طالب' }, slow)
-    await act(async () => fireEvent.click(button))
-    const dialog = screen.getByRole('dialog', { name: 'إضافة طالب' })
-    fireEvent.change(within(dialog).getByLabelText('الاسم الكامل'), { target: { value: 'عمر' } })
-    fireEvent.change(within(dialog).getByLabelText('رقم الجواز'), { target: { value: 'n 123-456' } })
-    fireEvent.change(within(dialog).getByLabelText('بلد إصدار الجواز'), { target: { value: 'SY' } })
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    fireEvent.change(await screen.findByLabelText('الاسم الكامل', {}, slow), { target: { value: 'عمر' } })
+    fireEvent.change(screen.getByLabelText('رقم الجواز'), { target: { value: 'n 123-456' } })
+    fireEvent.change(screen.getByLabelText('بلد إصدار الجواز'), { target: { value: 'SY' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'التالي: الأوراق' })))
 
-    const alert = await within(dialog).findByRole('alert')
+    const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('عمر الشامي (STU-000001)')
     expect(alert).toHaveTextContent('المسؤول: أحمد العلي')
     expect(within(alert).getByRole('link', { name: 'افتح ملفه' })).toHaveAttribute('href', '/students/s1')
@@ -166,6 +161,8 @@ const portalStudent: PortalStudentProfile = {
   email: null,
   files: [],
   applications: [row],
+  applicant: { degree: null, gender: null, fatherName: null, motherName: null },
+  papersOnFile: ['Passport'],
 }
 
 describe('Agent portal applications', () => {
@@ -177,7 +174,9 @@ describe('Agent portal applications', () => {
 
     expect(await screen.findByRole('heading', { name: /عمر الشامي/ }, slow)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'EVER-000001' })).toHaveAttribute('href', '/portal/applications/p1')
-    expect(screen.getByText('لسا ما انرفع أي ورقة.')).toBeInTheDocument()
+    // A paper from the agent before them is on file, but they don't open it.
+    expect(screen.getByText('موجودة عند إيفرست')).toBeInTheDocument()
+    expect(screen.getByText('ناقص 3 أوراق')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'طلابي' })[0]).toBeInTheDocument()
   })
 

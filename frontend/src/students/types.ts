@@ -1,8 +1,9 @@
-import type { ApplicationRow, StudentFile } from '../applications/types'
+import type { ApplicantDetails, ApplicationRow, Gender, StudentFile } from '../applications/types'
 import type { CommissionStatus, InstallmentStatus, Receipt } from '../agents/types'
 import type { Currency, Money } from '../lib/format'
+import type { Degree } from '../programs/types'
 
-export type StudentListFilter = 'All' | 'Direct' | 'MissingReceipts' | 'PendingReview'
+export type StudentListFilter = 'All' | 'Direct' | 'MissingReceipts' | 'PendingReview' | 'MissingPapers'
 
 export interface NamedRef {
   id: string
@@ -21,6 +22,8 @@ export interface StudentListItem {
   missingReceipts: number
   pendingReview: number
   nextDueOn: string | null
+  /** Required papers still missing for the degree they want. */
+  missingPapers: number
 }
 
 export interface StudentsSummary {
@@ -74,6 +77,7 @@ export interface StudentProfile {
   canChangePassport: boolean
   /** The student's ID in the old Excel files, when they came from an import. */
   legacyCode?: string | null
+  applicant: ApplicantDetails
 }
 
 export interface SaveStudentRequest {
@@ -85,6 +89,10 @@ export interface SaveStudentRequest {
   phone: string | null
   email: string | null
   agentId: string | null
+  degree: Degree | null
+  gender: Gender | null
+  fatherName: string | null
+  motherName: string | null
 }
 
 export interface InstallmentInput {

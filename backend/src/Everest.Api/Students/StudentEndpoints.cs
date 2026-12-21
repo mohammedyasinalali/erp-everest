@@ -121,11 +121,15 @@ internal static class StudentEndpoints
                     .Where(i => i.Enrollment.StudentId == s.Id
                                 && !i.Receipts.Any(r => r.Status == ReceiptStatus.Pending || r.Status == ReceiptStatus.Confirmed))
                     .Min(i => (DateOnly?)i.DueOn),
+                s.Degree,
+                Papers = db.StudentFiles.Where(f => f.StudentId == s.Id).Select(f => f.Kind).ToList(),
             })
             .ToListAsync();
 
-        return TypedResults.Ok(rows.Select(r => new StudentListItem(
-            r.Id, r.Code, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue)).ToList());
+        var items = rows.Select(r => new StudentListItem(
+            r.Id, r.Code, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue,
+            r.Degree is { } degree ? StudentPapers.Missing(degree, r.Papers).Count : 0));
+        return TypedResults.Ok((filter == StudentListFilter.MissingPapers ? items.Where(i => i.MissingPapers > 0) : items).ToList());
     }
 
     private static async Task<Ok<StudentsSummary>> SummaryAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
@@ -178,6 +182,7 @@ internal static class StudentEndpoints
             student = new Student(request.FullName, agent);
             student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
+            student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
         }
         catch (DomainException ex)
         {
@@ -240,6 +245,7 @@ internal static class StudentEndpoints
         {
             student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
+            student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)

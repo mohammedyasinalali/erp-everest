@@ -57,6 +57,12 @@ public record ApplicationsPage(List<ApplicationRow> Items, bool HasMore, Diction
 
 public record CreateApplicationRequest(Guid ProgramId, int IntakeYear, IntakeTerm IntakeTerm, decimal? Fee = null);
 
+public record ProgramChoice(Guid ProgramId, decimal? Fee = null);
+
+/// <summary>Several programs for one student in one step, all for the same semester.</summary>
+public record ApplyRequest(
+    int IntakeYear, IntakeTerm IntakeTerm, [Required, MinLength(1), MaxLength(StudentRecords.MaxPrograms)] List<ProgramChoice> Programs);
+
 public record UpdateApplicationRequest(Guid ProgramId, int IntakeYear, IntakeTerm IntakeTerm, decimal Fee);
 
 public record VisaRequest(VisaStatus Status, [MaxLength(500)] string? Note);
@@ -75,7 +81,9 @@ public record PortalStudentRow(
     string? PassportCountry,
     int Applications,
     ApplicationStage? LatestStage,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    /// <summary>Papers still missing for the degree they want.</summary>
+    int MissingPapers);
 
 public record PortalStudentProfile(
     Guid Id,
@@ -88,7 +96,15 @@ public record PortalStudentProfile(
     string? Phone,
     string? Email,
     List<StudentFileRow> Files,
-    List<ApplicationRow> Applications);
+    List<ApplicationRow> Applications,
+    ApplicantDetails Applicant,
+    /// <summary>The kinds Everest has on file, including papers another agent sent (which this one doesn't open).</summary>
+    List<StudentFileKind> PapersOnFile);
+
+public record ApplicantDetails(Degree? Degree, Gender? Gender, string? FatherName, string? MotherName)
+{
+    public static ApplicantDetails Of(Student s) => new(s.Degree, s.Gender, s.FatherName, s.MotherName);
+}
 
 public record PortalSaveStudentRequest(
     [Required, MaxLength(200)] string FullName,
@@ -97,4 +113,8 @@ public record PortalSaveStudentRequest(
     [MaxLength(2)] string? PassportCountry,
     DateOnly? BirthDate,
     [MaxLength(40)] string? Phone,
-    [EmailAddress, MaxLength(254)] string? Email);
+    [EmailAddress, MaxLength(254)] string? Email,
+    Degree? Degree = null,
+    Gender? Gender = null,
+    [MaxLength(200)] string? FatherName = null,
+    [MaxLength(200)] string? MotherName = null);

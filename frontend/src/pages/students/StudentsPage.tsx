@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
 import QueryState from '../../components/QueryState'
@@ -7,16 +7,14 @@ import StatBox from '../../components/StatBox'
 import { formatDate } from '../../lib/format'
 import { useStudents, useStudentsSummary } from '../../students/api'
 import type { StudentListFilter, StudentListItem } from '../../students/types'
-import StudentFormDialog from './StudentFormDialog'
 
-const filters: StudentListFilter[] = ['All', 'MissingReceipts', 'PendingReview', 'Direct']
+const filters: StudentListFilter[] = ['All', 'MissingPapers', 'MissingReceipts', 'PendingReview', 'Direct']
 
 export default function StudentsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<StudentListFilter>('All')
   const [search, setSearch] = useState('')
-  const [adding, setAdding] = useState(false)
   const summary = useStudentsSummary()
   const students = useStudents(filter, search)
 
@@ -28,9 +26,9 @@ export default function StudentsPage() {
           <p>{t('students.subtitle')}</p>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+          <Link to="/students/new" className="btn primary">
             + {t('students.add')}
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -102,15 +100,6 @@ export default function StudentsPage() {
           }
         </QueryState>
       </section>
-
-      <StudentFormDialog
-        open={adding}
-        onClose={() => setAdding(false)}
-        onSaved={(student) => {
-          setAdding(false)
-          void navigate(`/students/${student.id}`)
-        }}
-      />
     </>
   )
 }
@@ -134,6 +123,7 @@ function StudentRow({ student: s, onOpen }: { student: StudentListItem; onOpen: 
             </small>
           </div>
           <ContactButtons phone={s.phone} name={s.fullName} />
+          {s.missingPapers > 0 && <span className="pill warn">{t('applications.papersList.missingCount', { count: s.missingPapers })}</span>}
         </div>
       </td>
       <td>{s.universities.length > 0 ? s.universities.join('، ') : <span className="muted">{t('students.notEnrolled')}</span>}</td>
