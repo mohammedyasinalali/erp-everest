@@ -58,8 +58,9 @@ public class FundingTests(ApiFactory factory)
         var url = $"/api/installments/{installmentId}/funding";
 
         // R02-04 acceptance: 500 from the student, 200 cashback and a 300 advance on a 1500 installment.
+        var safe = await TestMoney.SafeAsync(factory, 1000);
         var split = await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url,
-            new { studentShare = 500, cashback = 200, advance = 300, advanceDueOn = "2027-01-15", guarantors = "أبو أحمد" }));
+            new { studentShare = 500, cashback = 200, advance = 300, advanceDueOn = "2027-01-15", guarantors = "أبو أحمد", locationId = safe }));
         Assert.Equal((500m, 200m, 300m, 500m), (split.StudentShare, split.Cashback, split.Advance, split.UniversityRemaining));
         Assert.Equal(300m, split.AdvanceOwed);
         Assert.NotNull(split.AdvanceObligationId);
@@ -116,7 +117,11 @@ public class FundingTests(ApiFactory factory)
 
         var (_, _, installmentId) = await RegisteredAsync(ceo, 0);
         var split = await ReadAsync<FundingRow>(await ceo.PutAsJsonAsync($"/api/installments/{installmentId}/funding",
-            new { studentShare = 0, cashback = 0, advance = 300, advanceDueOn = "2026-11-20", responsibleId = consultantId }));
+            new
+            {
+                studentShare = 0, cashback = 0, advance = 300, advanceDueOn = "2026-11-20", responsibleId = consultantId,
+                locationId = await TestMoney.SafeAsync(factory, 1000),
+            }));
         Assert.False(split.AdvanceLate);
 
         // The due day passes (the test clock is fixed, so the day is moved back instead).

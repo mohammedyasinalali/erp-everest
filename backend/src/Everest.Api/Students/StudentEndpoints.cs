@@ -357,7 +357,8 @@ internal static class StudentEndpoints
         return TypedResults.Ok(await ViewAsync(db, id, clock.Today));
     }
 
-    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteEnrollmentAsync(Guid id, EverestDbContext db)
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteEnrollmentAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var enrollment = await db.Enrollments.WithDetails().SingleOrDefaultAsync(e => e.Id == id);
         if (enrollment is null)
@@ -381,6 +382,7 @@ internal static class StudentEndpoints
             return Problems.Conflict("enrollment_in_use", "Enrollments with receipts or a paid commission can't be deleted.");
         }
 
+        await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
         db.Enrollments.Remove(enrollment);
         await db.SaveChangesAsync();
         return TypedResults.NoContent();
@@ -416,10 +418,12 @@ internal static class StudentEndpoints
                     return Problems.Validation(refusal.Field, refusal.Message);
                 }
 
+                await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
                 enrollment.EnterShare(share, http.User.UserId(), clock.Now);
             }
             else
             {
+                await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
                 enrollment.ClearCommission();
             }
 
@@ -453,8 +457,13 @@ internal static class StudentEndpoints
                 "Another source claims this registration. The commission waits until the dispute is settled.");
         }
 
-        var everest = await Commissions.AgentShares.EverestAsync(db, [id]);
-        if (Commissions.AgentShares.Refusal(commission.Amount, everest.GetValueOrDefault(id)) is { } refusal)
+        var everest = (await Commissions.AgentShares.EverestAsync(db, [id])).GetValueOrDefault(id);
+        if (everest is null && await Commissions.AgentShares.NoCapProblemAsync(db, http.User, id) is { } noCap)
+        {
+            return noCap;
+        }
+
+        if (Commissions.AgentShares.Refusal(commission.Amount, everest) is { } refusal)
         {
             return Problems.Validation(refusal.Field, refusal.Message);
         }
@@ -465,6 +474,7 @@ internal static class StudentEndpoints
             var awaitingCertificate = await db.Applications.AnyAsync(a =>
                 a.EnrollmentId == id && a.Stage != ApplicationStage.Completed);
             commission.Approve(http.User.UserId(), clock.Now, awaitingCertificate);
+            await Commissions.AgentDebts.OpenAsync(db, [commission], clock.Today, http.User.UserId());
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -610,6 +620,7 @@ internal static class StudentEndpoints
 
         installment.RecordPayment(paidOn, amountPaid, stored.File!, http.User.UserId(), clock.Now);
         await db.CreditFirstPaymentAsync(installment.Enrollment, clock.Now);
+        await Commissions.CommissionHooks.PaymentConfirmedAsync(db, installment.EnrollmentId, clock.Today);
         try
         {
             await db.SaveChangesAsync();

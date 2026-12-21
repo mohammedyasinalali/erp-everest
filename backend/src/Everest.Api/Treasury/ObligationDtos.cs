@@ -26,7 +26,9 @@ public record ObligationRow(
     string? CancelReason,
     Guid? CostCentreId = null,
     SpendingClass? SpendingClass = null,
-    Guid? EnrollmentId = null);
+    Guid? EnrollmentId = null,
+    /// <summary>An agent's commission: paid from the agent's page once the CEO approves the payout.</summary>
+    bool IsCommission = false);
 
 /// <summary>One allocation as seen from an obligation: what settled it, and what was on the other side.</summary>
 public record AllocationRow(

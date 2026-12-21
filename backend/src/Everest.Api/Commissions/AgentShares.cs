@@ -7,6 +7,7 @@ using Everest.Domain.Sales;
 using Everest.Domain.Students;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Commissions;
@@ -50,7 +51,7 @@ internal static class AgentShares
     /// <summary>
     /// Why this share can't be entered or approved (the field "cap" or "currency", and a message), or null. It never
     /// goes above what Everest itself gets less the student's cashback (R05-02), and is entered in the same currency so
-    /// the two can be compared.
+    /// the two can be compared. With no commission of Everest's yet there's nothing to compare: see <see cref="NoCapProblemAsync"/>.
     /// </summary>
     public static (string Field, string Message)? Refusal(Money share, EverestSide? everest)
     {
@@ -72,11 +73,43 @@ internal static class AgentShares
     }
 
     /// <summary>
-    /// Why a payout waits for review: Everest's commission went below the share after it was approved, or a review
-    /// claim is open on it. Shown as a difference to review; nothing is taken back automatically.
+    /// Why this user can't approve a share Everest has no commission of its own to cap it by (R05-02), or null. An
+    /// application waits for its route. A registration entered directly has none, so the deputy or the CEO approves it.
     /// </summary>
-    public static bool Held(Commission share, EverestSide? everest) =>
-        everest is not null && (everest.Commission.OpenClaim is not null || Refusal(share.Amount, everest) is not null);
+    public static async Task<ProblemHttpResult?> NoCapProblemAsync(EverestDbContext db, ClaimsPrincipal user, Guid enrollmentId)
+    {
+        if (await db.Applications.AnyAsync(a => a.EnrollmentId == enrollmentId))
+        {
+            return Common.Problems.Conflict("everest_commission_missing",
+                "Everest's own commission on this registration isn't known yet. Choose its route first: the agent's share can't go above it.");
+        }
+
+        return user.Can(Permissions.ReviewCommissions)
+            ? null
+            : Common.Problems.Forbidden("deputy_only",
+                "This registration has no commission of Everest's to compare with: the deputy or the CEO approves the agent's share.");
+    }
+
+    /// <summary>
+    /// The registrations whose share waits for review, so nothing is paid or set against it: another source claims it
+    /// (R03-03), Everest's commission went below the share or isn't known yet, or a review claim is open on it (R05-02).
+    /// Shown as a difference to review; nothing is taken back automatically.
+    /// </summary>
+    public static async Task<HashSet<Guid>> HeldAsync(EverestDbContext db, IReadOnlyCollection<Commission> shares)
+    {
+        var ids = shares.Select(c => c.EnrollmentId).ToList();
+        var everest = await EverestAsync(db, ids);
+        var disputed = await Disputes.DisputeEndpoints.DisputedEnrollments(db).Where(e => ids.Contains(e)).ToListAsync();
+        var applied = await db.Applications.Where(a => a.EnrollmentId != null && ids.Contains(a.EnrollmentId.Value))
+            .Select(a => a.EnrollmentId!.Value).ToListAsync();
+        return shares
+            .Where(c => disputed.Contains(c.EnrollmentId)
+                        || (everest.GetValueOrDefault(c.EnrollmentId) is { } side
+                            ? side.Commission.OpenClaim is not null || Refusal(c.Amount, side) is not null
+                            : applied.Contains(c.EnrollmentId)))
+            .Select(c => c.EnrollmentId)
+            .ToHashSet();
+    }
 }
 
 /// <summary>Everest's commission on a registration and the cashback promised on it.</summary>

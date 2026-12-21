@@ -27,7 +27,14 @@ public record CommissionTotal(PartnerCommissionStatus Status, Currency Currency,
 
 public record CommissionsPage(List<CommissionRow> Items, bool HasMore, List<CommissionTotal> Totals);
 
-public record CollectionRow(Guid Id, CollectionType Kind, decimal Amount, DateOnly ReceivedOn, string? Note, string? RecordedBy, DateTimeOffset RecordedAt);
+public record CollectionRow(Guid Id, CollectionType Kind, decimal Amount, DateOnly ReceivedOn, string? Note, string? RecordedBy, DateTimeOffset RecordedAt,
+    /// <summary>The treasury receipt the cash came in with.</summary>
+    Guid? MovementId = null,
+    /// <summary>Taken back with its receipt: kept, not counted.</summary>
+    DateTimeOffset? ReversedAt = null);
+
+/// <summary>Where a cash collection can go: a location, or a receipt already in the treasury.</summary>
+public record CollectionCash(List<NamedRef> Locations, List<Treasury.FreeMovement> Receipts);
 
 public record ClaimRow(
     Guid Id,
@@ -86,7 +93,10 @@ public record CommissionDetail(
     List<CollectionRow> Collections,
     List<ClaimRow> Claims,
     /// <summary>The deputy and the CEO confirm and decide claims.</summary>
-    bool CanReview);
+    bool CanReview,
+    CommissionBase Base,
+    /// <summary>The student paid more since it was confirmed: the agreement now gives <c>Calculated</c>.</summary>
+    bool NeedsReconfirmation);
 
 public record SaveAmountsRequest(decimal Gross, decimal Tax, decimal Bonus, DateOnly? ExpectedOn, [MaxLength(1000)] string? Reason);
 
@@ -98,10 +108,12 @@ public record InvoiceRequest([MaxLength(64)] string Number, DateOnly? InvoicedOn
 
 /// <summary>
 /// What the partner paid. Paid in grants, the grant enters the stock at the amount collected (R06): its face value
-/// (the tuition it takes off) and last day can be given, the face value defaulting to the amount.
+/// (the tuition it takes off) and last day can be given, the face value defaulting to the amount. Cash goes into a
+/// location of the treasury as a new receipt, with its proof or why there's none, or is a receipt already entered there.
 /// </summary>
 public record CollectRequest(CollectionType Kind, decimal Amount, DateOnly? ReceivedOn, [MaxLength(1000)] string? Note,
-    decimal? GrantNominalValue = null, DateOnly? GrantValidUntil = null);
+    decimal? GrantNominalValue = null, DateOnly? GrantValidUntil = null, Guid? LocationId = null, Guid? MovementId = null,
+    decimal? UsdRate = null, [MaxLength(500)] string? ExceptionReason = null);
 
 public record OpenClaimRequest(ClaimReason Reason, [MaxLength(2000)] string Details);
 

@@ -106,8 +106,7 @@ public class PayrollTests(ApiFactory factory)
         var debt = obligations.Items.Single();
         Assert.Equal((ObligationDirection.OwedByUs, 1500m), (debt.Direction, debt.Amount));
         var safe = await SafeAsync(ceo, await IdOfAsync(ceo), 5000);
-        var payment = await MoveAsync(ceo, "Payment", safe.Id, 900);
-        await ReadAsync<AllocationRow>(await ceo.PostAsync("/api/treasury/allocations", Allocate(debt.Id, 900, movement: payment.Id)), HttpStatusCode.Created);
+        await MoveAsync(ceo, "Payment", safe.Id, 900, ("settlesId", debt.Id));
         slip = await ReadAsync<PayslipView>(await deputy.GetAsync($"/api/payroll/payslips/{row.PayslipId}"));
         Assert.Equal((900m, 600m), (slip.Paid, slip.Left));
 

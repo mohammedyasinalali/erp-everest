@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Everest.Api.Common;
 using Everest.Domain.Agents;
+using Everest.Domain.Common;
 using Everest.Domain.Students;
 
 namespace Everest.Api.Agents;
@@ -33,7 +34,9 @@ public record AgentDocumentRow(Guid Id, AgentDocumentType Type, string Title, Da
 public record AgentDocumentsResponse(List<AgentDocumentRow> Documents, List<AgentDocumentType> MissingRequired);
 
 public record AgentCommissionRow(
-    Guid Id, string StudentName, string UniversityName, MoneyDto Amount, CommissionStatus Status, DateOnly? PaidOn);
+    Guid Id, string StudentName, string UniversityName, MoneyDto Amount, CommissionStatus Status, DateOnly? PaidOn,
+    /// <summary>Still owed: less what was set against a grant or an advance.</summary>
+    decimal Remaining);
 
 /// <summary>A row on the agent's commissions tab, for staff. Everest's own commission only for those who manage commissions.</summary>
 public record StaffCommissionRow(
@@ -54,11 +57,19 @@ public record StaffCommissionRow(
     MoneyDto? Difference,
     DateOnly? EverestReducedOn,
     /// <summary>A review claim is open on Everest's commission.</summary>
-    bool EverestUnderReview);
+    bool EverestUnderReview,
+    /// <summary>Still owed: less what was set against a grant or an advance.</summary>
+    decimal Remaining,
+    /// <summary>What the company owes the agent for it in the treasury.</summary>
+    Guid? ObligationId);
 
 public record StaffCommissions(List<StaffCommissionRow> Rows, bool CanEnter, bool CanRequestPayout, bool CanApprovePayout);
 
-public record ApprovePayoutRequest(DateOnly? PaidOn);
+/// <summary>The safe or account a currency is paid from, with its rate to the dollar when it isn't dollars.</summary>
+public record PayoutSource(Currency Currency, Guid LocationId, decimal? UsdRate = null);
+
+/// <summary>Each currency asked for is paid from one location. The transfer's proof is attached to the payment later.</summary>
+public record ApprovePayoutRequest(DateOnly? PaidOn, List<PayoutSource>? From = null, [MaxLength(500)] string? Note = null);
 
 /// <summary>How many were asked for or paid, their total, and how many were held for review.</summary>
 public record PayoutResult(int Count, List<MoneyDto> Total, int Held);

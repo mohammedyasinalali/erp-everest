@@ -5,6 +5,7 @@ using Everest.Api.Files;
 using Everest.Api.Notifications;
 using Everest.Api.Students;
 using Everest.Api.Tasks;
+using Everest.Api.Treasury;
 using Everest.Domain.Common;
 using Everest.Domain.Notifications;
 using Everest.Domain.Sales;
@@ -35,6 +36,7 @@ internal static class FundingEndpoints
 
         var installments = api.MapGroup("/installments").WithTags("Funding").RequireAuthorization(manage)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfInstallment));
+        installments.MapGet("/{id:guid}/funding/cash", CashAsync);
         installments.MapPut("/{id:guid}/funding", SaveAsync);
         installments.MapDelete("/{id:guid}/funding", RemoveAsync);
         installments.MapPost("/{id:guid}/funding/agreement", AttachAsync).DisableAntiforgery();
@@ -79,7 +81,7 @@ internal static class FundingEndpoints
             .ToDictionaryAsync(i => i.Id);
         var obligationIds = fundings.Where(f => f.AdvanceObligationId != null).Select(f => f.AdvanceObligationId!.Value).ToList();
         var owed = await db.Obligations.Where(o => obligationIds.Contains(o.Id))
-            .Select(o => new { o.Id, Owed = o.CancelledAt == null ? o.Amount - o.Settled : 0 }).ToDictionaryAsync(o => o.Id, o => o.Owed);
+            .Select(o => new { o.Id, o.OriginMovementId, Owed = o.CancelledAt == null ? o.Amount - o.Settled : 0 }).ToDictionaryAsync(o => o.Id);
         var userIds = fundings.Where(f => f.ResponsibleId != null).Select(f => f.ResponsibleId!.Value).Distinct().ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).Select(u => new { u.Id, u.FullName }).ToDictionaryAsync(u => u.Id, u => u.FullName);
         var fileIds = fundings.Where(f => f.AgreementFileId != null).Select(f => f.AgreementFileId!.Value).ToList();
@@ -90,7 +92,7 @@ internal static class FundingEndpoints
             .Select(f =>
             {
                 var i = installments[f.InstallmentId];
-                decimal? left = f.AdvanceObligationId is { } o ? owed.GetValueOrDefault(o) : null;
+                decimal? left = f.AdvanceObligationId is { } o ? owed.GetValueOrDefault(o)?.Owed ?? 0 : null;
                 return new FundingRow(
                     f.Id, f.InstallmentId, f.EnrollmentId, i.Number, i.University, f.Currency, i.Amount,
                     f.StudentShare, f.Cashback, f.Advance, f.UniversityRemaining(i.Amount),
@@ -98,15 +100,31 @@ internal static class FundingEndpoints
                     f.ResponsibleId is { } r ? new NamedRef(r, users.GetValueOrDefault(r, "")) : null,
                     f.Guarantors,
                     f.AgreementFileId is { } a ? new FileRef(a, files.GetValueOrDefault(a, "")) : null,
-                    f.Note);
+                    f.Note,
+                    f.AdvanceObligationId is { } ob ? owed.GetValueOrDefault(ob)?.OriginMovementId : null);
             })
             .OrderBy(r => r.University).ThenBy(r => r.InstallmentNumber)
             .ToList();
     }
 
-    /// <summary>Enters or changes an installment's split. The advance, once owed, changes only by removing the split.</summary>
-    private static async Task<Results<Ok<FundingRow>, NotFound, ValidationProblem, ProblemHttpResult>> SaveAsync(
-        Guid id, FundingRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<AdvanceCash>, NotFound>> CashAsync(Guid id, EverestDbContext db, TreasuryBooks books)
+    {
+        var currency = await db.Installments.Where(i => i.Id == id).Select(i => (Currency?)i.Amount.Currency).SingleOrDefaultAsync();
+        return currency is not { } c
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(new AdvanceCash(
+                await db.CashLocations.AsNoTracking().Where(l => l.ClosedOn == null && l.Currency == c)
+                    .OrderBy(l => l.Name).Select(l => new NamedRef(l.Id, l.Name)).ToListAsync(),
+                await CashDesk.FreeAsync(db, books, CashMovementKind.Payment, c)));
+    }
+
+    /// <summary>
+    /// Enters or changes an installment's split. A new advance (R02-04, R07-04) goes out with its payment from the
+    /// treasury and stays open on the student as an advance, never as spending; once owed, it changes only by removing
+    /// the split.
+    /// </summary>
+    private static async Task<IResult> SaveAsync(
+        Guid id, FundingRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
     {
         var installment = await db.Installments.Include(i => i.Enrollment).ThenInclude(e => e.Student).SingleOrDefaultAsync(i => i.Id == id);
         if (installment is null)
@@ -142,6 +160,7 @@ internal static class FundingEndpoints
         }
 
         var me = http.User.UserId();
+        await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
             if (funding is null)
@@ -160,8 +179,45 @@ internal static class FundingEndpoints
             if (funding.Advance > 0 && funding.AdvanceObligationId is null)
             {
                 var student = installment.Enrollment.Student;
-                var owed = new Obligation(ObligationKind.Debt, ObligationDirection.OwedToUs, PartyKind.Student, student.Id, student.FullName,
-                    funding.Advance, currency, clock.Today, funding.AdvanceDueOn, $"Advance for installment {installment.Number}", me);
+                var reason = $"Advance for installment {installment.Number}";
+                if ((request.LocationId is null) == (request.MovementId is null))
+                {
+                    return Problems.Validation("locationId", "Say what the advance was paid from: a safe or an account, or a payment already entered.");
+                }
+
+                if (!http.User.Can(Permissions.RecordCash))
+                {
+                    return Problems.Forbidden("finance_only", "Cash is entered by finance.");
+                }
+
+                CashMovement payment;
+                decimal used = 0;
+                if (request.MovementId is { } existing)
+                {
+                    var (picked, already, problem) = await CashDesk.PickAsync(
+                        db, books, CashMovementKind.Payment, existing, "movementId", currency, funding.Advance);
+                    if (problem is not null)
+                    {
+                        return problem;
+                    }
+
+                    (payment, used) = (picked!, already);
+                }
+                else
+                {
+                    var (posted, problem) = await CashDesk.PostAsync(db, books, http, clock, CashMovementKind.Payment, request.LocationId!.Value,
+                        "locationId", currency, funding.Advance, request.UsdRate, clock.Today, student.FullName, reason, null,
+                        string.IsNullOrWhiteSpace(request.PaymentNote) ? "Student advance: attach the payment's proof" : request.PaymentNote);
+                    if (problem is not null)
+                    {
+                        return problem;
+                    }
+
+                    payment = posted!;
+                }
+
+                var owed = new Obligation(ObligationKind.Advance, ObligationDirection.OwedToUs, PartyKind.Student, student.Id, student.FullName,
+                    funding.Advance, currency, clock.Today, funding.AdvanceDueOn, reason, me, null, payment, used);
                 db.Obligations.Add(owed);
                 funding.Owe(owed.Id);
             }
@@ -174,6 +230,7 @@ internal static class FundingEndpoints
         try
         {
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
         }
         catch (DbUpdateException)
         {
@@ -183,7 +240,10 @@ internal static class FundingEndpoints
         return TypedResults.Ok((await RowsAsync(db, clock, [funding]))[0]);
     }
 
-    /// <summary>Removes a split entered by mistake, and the advance the student owes on it while nothing was paid.</summary>
+    /// <summary>
+    /// Removes a split entered by mistake, and the advance the student owes on it while nothing was paid back. The money
+    /// did go out: its payment stays in the treasury, free to be chosen when the split is entered again, or reversed there.
+    /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> RemoveAsync(
         Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {

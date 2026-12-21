@@ -55,7 +55,14 @@ export default function PortalCommissionsPage() {
                         <tr key={row.id}>
                           <td>{row.studentName}</td>
                           <td>{row.universityName}</td>
-                          <td>{formatMoney(row.amount, lang)}</td>
+                          <td>
+                            {formatMoney(row.amount, lang)}
+                            {row.status !== 'Paid' && row.remaining < row.amount.amount && (
+                              <small className="muted" style={{ display: 'block' }}>
+                                {t('commissions.remaining', { money: formatMoney({ amount: row.remaining, currency: row.amount.currency }, lang) })}
+                              </small>
+                            )}
+                          </td>
                           <td>
                             <span className={`pill ${commissionStatusPill[row.status]}`}>
                               {row.status === 'Paid' ? t('portal.commissions.paidPill') : t(`commissions.${row.status}`)}

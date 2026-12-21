@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { applicationKeys } from '../applications/api'
 import { api } from '../lib/api'
-import type { CollectionType, EligibilityCondition } from '../partners/types'
-import type { ClaimDecision, ClaimReason, CommissionDetail, CommissionsPage, CommissionStatus, SaveAmounts } from './types'
+import type { Currency } from '../lib/format'
+import type { EligibilityCondition } from '../partners/types'
+import type { ClaimDecision, ClaimReason, CollectionCash, CommissionDetail, CommissionsPage, CommissionStatus, SaveAmounts } from './types'
 
 export const commissionKeys = {
   all: ['commissions'] as const,
@@ -42,6 +43,9 @@ function useChange<T>(id: string, send: (body: T) => Promise<CommissionDetail>) 
       client.setQueryData(commissionKeys.detail(id), detail)
       void client.invalidateQueries({ queryKey: ['commissions', 'list'] })
       void client.invalidateQueries({ queryKey: applicationKeys.detail(detail.applicationId) })
+      // Cash collected is a receipt in the treasury.
+      void client.invalidateQueries({ queryKey: ['treasury'] })
+      void client.invalidateQueries({ queryKey: ['commissions', 'cash'] })
     },
   })
 }
@@ -59,18 +63,15 @@ export const useInvoice = (id: string) =>
   useChange(id, (body: { number: string; invoicedOn: string }) => api.post<CommissionDetail>(`/commissions/${id}/invoice`, body))
 
 export const useCollect = (id: string) =>
-  useChange(
-    id,
-    (body: {
-      kind: CollectionType
-      amount: number
-      receivedOn: string
-      note: string | null
-      grantNominalValue?: number | null
-      grantValidUntil?: string | null
-    }) =>
-    api.post<CommissionDetail>(`/commissions/${id}/collections`, body),
-  )
+  useChange(id, (form: FormData) => api.upload<CommissionDetail>(`/commissions/${id}/collections`, form))
+
+export function useCollectionCash(currency: Currency, enabled: boolean) {
+  return useQuery({
+    queryKey: ['commissions', 'cash', currency],
+    queryFn: ({ signal }) => api.get<CollectionCash>(`/commissions/cash?currency=${currency}`, { signal }),
+    enabled,
+  })
+}
 
 export const useOpenClaim = (id: string) =>
   useChange(id, (body: { reason: ClaimReason; details: string }) => api.post<CommissionDetail>(`/commissions/${id}/claims`, body))

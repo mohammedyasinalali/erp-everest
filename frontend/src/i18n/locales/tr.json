@@ -531,7 +531,7 @@
     "Due": "Ödenecek",
     "Paid": "Ödendi",
     "payTitle": "Komisyon ödemesini onayla",
-    "payBody": "{{count}} komisyon bugün ödendi olarak işaretlenecek, toplam {{total}}.",
+    "payBody": "{{count}} komisyon hazineden ödenecek, toplam {{total}}.",
     "payConfirm": "Ödemeyi onayla",
     "AwaitingCertificate": "Öğrenci belgesi bekleniyor",
     "Entered": "Muhasebe onayı bekleniyor",
@@ -549,7 +549,19 @@
     "underReview": "Açık talep var",
     "enteredBy": "Giren: {{name}}",
     "approvedBy": "Onaylayan: {{name}}",
-    "heldNotice": "{{count}} için ödeme talep edildi. {{held}} inceleme için bekletiliyor: Everest komisyonundan fazla veya açık talep var."
+    "heldNotice": "{{count}} için ödeme talep edildi. {{held}} inceleme için bekletiliyor: Everest komisyonundan fazla veya açık talep var.",
+    "remaining": "Mahsuptan sonra kalan {{money}}",
+    "inTreasury": "Hazinedeki borcunu aç",
+    "payFrom": "{{money}} şuradan ödensin",
+    "payNote": "Not (isteğe bağlı)",
+    "payProof": "Ödeme hazineye kaydedilir; transfer belgesini oradan ekleyin.",
+    "heldPayout": "{{count}} ödendi. {{held}} incelemede, ödenmedi.",
+    "errors": {
+      "from": "{{currency}} ödemesinin kaynağını seçin.",
+      "commissions_changed": "Komisyonlar bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
+      "everest_commission_missing": "Bu kayıtta Everest komisyonu henüz belli değil. Önce başvurunun yolunu seçin: acente payı onu aşamaz.",
+      "deputy_only": "Bu kayıtta karşılaştırılacak Everest komisyonu yok: vekil veya CEO onaylar."
+    }
   },
   "report": {
     "explainer": "Sözleşme başından beri acentenin faaliyeti",
@@ -1743,7 +1755,9 @@
       "reducedText": "{{date}} tarihinde",
       "edit": "Tutarı düzenle",
       "hint": "Vergiden önceki komisyon, sonra vergi ve ekler. Anlaşmadan farklı her tutar bir neden ister.",
-      "agreementGives": "Anlaşmaya göre"
+      "agreementGives": "Anlaşmaya göre",
+      "waitsForPayment": "Öğrencinin onaylanan ilk ödemesi bekleniyor",
+      "onPaid": "ödenen tutar üzerinden"
     },
     "conditions": {
       "title": "Hak ediş koşulları",
@@ -1759,7 +1773,9 @@
       "confirm": "Komisyonu onayla",
       "waiting": "Tüm koşullar sağlandı. Müdür yardımcısının incelemesi bekleniyor.",
       "notYet": "Tüm koşullar sağlandığında incelenir.",
-      "hint": "Onaydan sonra tutar ve koşullar kilitlenir, tahsilat başlar."
+      "hint": "Onaydan sonra tutar ve koşullar kilitlenir, tahsilat başlar.",
+      "changed": "Öğrenci onaydan sonra daha fazla ödedi. Sözleşmeye göre yeni tutar",
+      "again": "Yeni tutarı onayla"
     },
     "collect": {
       "title": "Fatura ve tahsilat",
@@ -1769,11 +1785,13 @@
       "invoice": "Fatura numarası",
       "invoiceAction": "Fatura kaydet",
       "add": "Tahsilat kaydet",
-      "hint": "Nakit, kısıtlı bakiye veya burs. Kalandan fazlası kabul edilmez: fazlası avans veya inceleme farkı olarak kaydedilir.",
+      "hint": "Nakit aynı adımda hazineye girer. Kısıtlı bakiye ve hibeler likiditeye sayılmaz. Kalandan fazlası kabul edilmez.",
       "date": "Tarih",
       "kind": "Tür",
       "amount": "Tutar",
-      "note": "Not"
+      "note": "Not",
+      "into": "Nakit nereye girdi",
+      "reversed": "Makbuzuyla geri alındı"
     },
     "claims": {
       "title": "İnceleme talepleri",
@@ -1809,7 +1827,11 @@
       "tooMuch": "Bu tutar kalandan fazla. Fazlasını avans veya inceleme farkı olarak kaydedin.",
       "details": "Ne olduğunu yazın.",
       "loss": "Zarar sıfırdan büyük olmalı ve kalanı aşmamalı.",
-      "decision": "Kararı açıklayın."
+      "decision": "Kararı açıklayın.",
+      "cashPlace": "Nakdin nereye girdiğini seçin.",
+      "financeOnly": "Nakdi finans girer.",
+      "receiptUsed": "O makbuzda bu kadar tutar kalmadı.",
+      "file": "Belge en fazla 10MB PDF veya görsel olmalı."
     },
     "status": {
       "Expected": "Beklenen",
@@ -2226,14 +2248,35 @@
       "proofNeeded": "Belgeyi ekleyin veya neden olmadığını yazın.",
       "insufficient": "Bu yerde yalnızca {{money}} var. Olmayan nakit kaydedilmez.",
       "personalTitle": "Kendi paramı koydum",
-      "personalNote": "Şirket bunu size borçlanır. Yardımcı veya CEO onaylayınca zimmete sayılır."
+      "personalNote": "Şirket bunu size borçlanır. Yardımcı veya CEO onaylayınca zimmete sayılır.",
+      "purpose": "Ne için",
+      "purposes": {
+        "spending": "Harcama",
+        "debt": "Borcumuzun ödemesi",
+        "advance": "Avans"
+      },
+      "purposeNotes": {
+        "spending": "Masraf merkezinin bu ayki bütçesine yazılır.",
+        "debt": "Borç aynı adımda düşer, tekrar harcama sayılmaz.",
+        "advance": "Harcama değildir: geri gelene veya mahsup edilene kadar alanın üzerinde açık kalır."
+      },
+      "debt": "Borç",
+      "noDebts": "Bu para biriminde açık borcumuz yok. Acente komisyonları acente sayfasından ödenir.",
+      "debtNeeded": "Ödenen borcu seçin.",
+      "debtExceeds": "Borçtan yalnızca {{money}} kaldı.",
+      "debtChanged": "Bu arada borcun bir kısmı kapandı. Sayfayı yenileyip tekrar deneyin.",
+      "partyNeeded": "Avansı kimin aldığını seçin.",
+      "advanceDueOn": "Geri ödeme tarihi (isteğe bağlı)"
     },
     "errors": {
       "insufficient": "Bu yerde bu kadar para yok.",
       "period_closed": "Bu günler kapalı. Açmak CEO gerektirir.",
       "backdate_not_allowed": "Önceki bir gün yardımcı veya CEO gerektirir.",
       "future_date": "Hareket ileri tarihli olamaz.",
-      "location_closed": "Bu yer kapalı."
+      "location_closed": "Bu yer kapalı.",
+      "commission_held": "Bu komisyon incelemede: sonuçlanana kadar mahsup yapılamaz.",
+      "commission_payout": "Acente komisyonu, CEO onayından sonra acente sayfasından ödenir.",
+      "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin."
     },
     "movements": {
       "title": "Hareketler",
@@ -2344,7 +2387,9 @@
       "cancel": "İptal et",
       "cancelled": "İptal: {{reason}}",
       "cannotCancel": "Önce tahsislerini geri alın.",
-      "apart": "Avans ve borçlar komisyonlardan ayrı tutulur ve likiditeye sayılmaz."
+      "apart": "Avans ve borçlar komisyonlardan ayrı tutulur ve likiditeye sayılmaz.",
+      "commission": "Acente komisyonu: hibe ve avansla mahsup edilebilir, kalanı CEO onayıyla ödenir.",
+      "commissionLink": "Acente sayfasını aç"
     },
     "allocations": {
       "title": "Tahsisler",
@@ -2570,11 +2615,11 @@
     "booking": {
       "title": "Harcama kaydı",
       "centre": "Masraf merkezi",
-      "none": "Harcama değil",
       "class": "Harcama türü",
       "registration": "Başvuru kodu (öğrenci hizmeti)",
       "note": "Tek bir öğrenci içinse, yalnızca onun kaydına yazılması için başvuru kodunu girin.",
-      "classNeeded": "Türü seçin: sabit, değişken, sezonluk ya da istisnai."
+      "classNeeded": "Türü seçin: sabit, değişken, sezonluk ya da istisnai.",
+      "centreNeeded": "Masraf merkezini seçin: her harcama bir merkeze yazılır."
     },
     "errors": {
       "overBudget": "Bu harcama bütçeyi {{money}} aşıyor; önce CEO izni gerekir.",
@@ -2934,12 +2979,12 @@
     "attach": "Sözleşme ekle",
     "remove": "Dağıtımı sil",
     "removeTitle": "{{number}}. taksitin dağıtımını sil ({{university}})",
-    "removeAdvance": "Hiç geri ödeme yapılmadıysa öğrencinin avans borcu da iptal edilir.",
+    "removeAdvance": "Geri ödeme yapılmadıysa öğrencinin avansı iptal edilir. Ödeme hazinede kalır: para döndüyse ters kayıt yapın veya yeni dağıtımda seçin.",
     "dialogTitle": "{{number}}. taksiti dağıt · {{university}}",
     "dialogSubtitle": "Taksit {{amount}}. Üniversiteye kalan otomatik hesaplanır.",
     "cashbackAvailable": "Kullanılabilir onaylı nakit iade: {{amount}}",
     "noCashback": "Bu kayıtta onaylı nakit iade yok.",
-    "advanceNote": "Avans hazinede bir kez öğrencinin borcu olarak kaydedilir.",
+    "advanceNote": "Avans hazineden çıkar ve geri ödenene kadar öğrencinin üzerinde kalır.",
     "advanceFixed": "Öğrenci bu avansı zaten borçlu. Değiştirmek için dağıtımı silip yeniden girin.",
     "dueOn": "Avans geri ödeme tarihi",
     "responsible": "Sorumlu danışman",
@@ -2950,8 +2995,12 @@
       "parts": "Tutarları kontrol edin: parçalar taksiti aşamaz ve borçlanılan avans değişmez.",
       "due": "Avansın geri ödeme tarihini girin.",
       "cashback": "Onaylanandan fazla nakit iade. Kullanılabilir: {{available}}.",
-      "paid": "Öğrenci avansın bir kısmını geri ödedi. Önce hazinede ters kayıt yapın."
-    }
+      "paid": "Öğrenci avansın bir kısmını geri ödedi. Önce hazinede ters kayıt yapın.",
+      "from": "Avansın nereden ödendiğini seçin.",
+      "paymentUsed": "O ödemede bu kadar tutar kalmadı."
+    },
+    "from": "Avans nereden ödendi",
+    "advanceFinance": "Avansı finans öder."
   },
   "disputes": {
     "title": "Kaynak anlaşmazlıkları",
@@ -3232,5 +3281,10 @@
       "Backup": "Yedekleme",
       "RestoreTest": "Geri yükleme testi"
     }
+  },
+  "cashSource": {
+    "locations": "Kasa veya hesap",
+    "movements": "Önceden girilmiş hareket",
+    "none": "{{currency}} kasası veya hesabı yok. Önce hazineden ekleyin."
   }
 }

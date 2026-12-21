@@ -1,5 +1,6 @@
 import type { Currency, Money } from '../lib/format'
-import type { CollectionType, EligibilityCondition, NamedRef } from '../partners/types'
+import type { CollectionType, CommissionBase, EligibilityCondition, NamedRef } from '../partners/types'
+import type { FreeMovement } from '../treasury/types'
 
 export type CommissionStatus =
   | 'Expected'
@@ -80,6 +81,16 @@ export interface CollectionRow {
   note: string | null
   recordedBy: string | null
   recordedAt: string
+  /** The treasury receipt the cash came in with. */
+  movementId: string | null
+  /** Taken back with its receipt: kept, not counted. */
+  reversedAt: string | null
+}
+
+/** Where cash collected in a currency can go: a location, or a receipt already in the treasury. */
+export interface CollectionCash {
+  locations: NamedRef[]
+  receipts: FreeMovement[]
 }
 
 export interface ClaimRow {
@@ -138,6 +149,9 @@ export interface CommissionDetail {
   collections: CollectionRow[]
   claims: ClaimRow[]
   canReview: boolean
+  base: CommissionBase
+  /** The student paid more since it was confirmed: the agreement now gives `calculated`. */
+  needsReconfirmation: boolean
 }
 
 /** Everest's commission as it shows on the application. */

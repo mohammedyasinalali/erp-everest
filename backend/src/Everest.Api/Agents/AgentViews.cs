@@ -130,11 +130,12 @@ internal static class AgentViews
                 c.Amount,
                 c.Status,
                 c.PaidOn,
+                Remaining = c.Amount.Amount - c.Settled,
             })
             .ToListAsync();
 
         return rows.Select(c => new AgentCommissionRow(
-            c.Id, c.Student, c.University, MoneyDto.From(c.Amount), c.Status, c.PaidOn)).ToList();
+            c.Id, c.Student, c.University, MoneyDto.From(c.Amount), c.Status, c.PaidOn, c.Remaining)).ToList();
     }
 
     /// <summary>The agent's commissions for staff: who entered and approved each, against Everest's own commission.</summary>
@@ -161,6 +162,9 @@ internal static class AgentViews
             : [];
         var me = user.UserId();
         var agent = await db.Agents.AsNoTracking().SingleAsync(a => a.Id == agentId);
+        // With no commission of Everest's to compare with, only the deputy or the CEO approves, and never an application's.
+        var reviews = user.Can(Permissions.ReviewCommissions);
+        var applied = await Students.StudentViews.FromApplicationsAsync(db, rows.Select(r => r.Commission.EnrollmentId));
 
         var result = rows.Select(r =>
         {
@@ -180,11 +184,14 @@ internal static class AgentViews
                 c.PaidOn,
                 c.EnteredById is { } entered ? names.GetValueOrDefault(entered) : null,
                 c.ApprovedById is { } approved ? names.GetValueOrDefault(approved) : null,
-                manages && c.Status == CommissionStatus.Entered && c.EnteredById != me,
+                manages && c.Status == CommissionStatus.Entered && c.EnteredById != me
+                    && (e is not null || (reviews && !applied.Contains(c.EnrollmentId))),
                 e is null ? null : new MoneyDto(e.Room, e.Commission.Currency),
                 c.Status == CommissionStatus.Paid ? null : over,
                 e?.Commission.ReducedOn,
-                e?.Commission.OpenClaim is not null);
+                e?.Commission.OpenClaim is not null,
+                c.Remaining,
+                c.ObligationId);
         }).ToList();
 
         return new StaffCommissions(

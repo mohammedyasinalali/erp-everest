@@ -176,8 +176,12 @@ internal static class PortalEndpoints
         static List<MoneyDto> Sum(IEnumerable<AgentCommissionRow> list) =>
             MoneyTotals.Sum(list.Select(r => new Money(r.Amount.Amount, r.Amount.Currency)));
 
+        // What was set against a grant or an advance is no longer owed.
+        static List<MoneyDto> Left(IEnumerable<AgentCommissionRow> list) =>
+            MoneyTotals.Sum(list.Select(r => new Money(r.Remaining, r.Amount.Currency)));
+
         return TypedResults.Ok(new PortalCommissions(
-            Sum(due),
+            Left(due),
             due.Count,
             Sum(paid),
             lastPaidOn,

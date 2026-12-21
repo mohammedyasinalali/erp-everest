@@ -273,7 +273,7 @@ public class StudentsTests(ApiFactory factory)
         var admin = await factory.AdminAsync();
         (await admin.PostAsync($"/api/enrollments/{enrollment.Id}/commission/approve", null)).EnsureSuccessStatusCode();
         (await admin.PostAsJsonAsync($"/api/agents/{agentId}/commissions/request-payout", new { })).EnsureSuccessStatusCode();
-        (await admin.PostAsJsonAsync($"/api/agents/{agentId}/commissions/approve-payout", new { })).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/agents/{agentId}/commissions/approve-payout", await TestMoney.PayoutAsync(factory, eur: 1000))).EnsureSuccessStatusCode();
 
         var cleared = await staff.PutAsJsonAsync($"/api/enrollments/{enrollment.Id}/commission", new { amount = (object?)null });
         Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);

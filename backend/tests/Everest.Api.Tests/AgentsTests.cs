@@ -372,7 +372,8 @@ public class AgentsTests(ApiFactory factory)
         Assert.False((await GetAsync<StaffCommissions>(finance, url)).CanApprovePayout);
         Assert.Equal(3, (await GetAsync<StaffCommissions>(admin, url)).Rows.Count(c => c.Status == CommissionStatus.PayoutRequested));
 
-        var paid = await PartnersTests.ReadAsync<PayoutResult>(await admin.PostAsJsonAsync($"{url}/approve-payout", new { }));
+        var paid = await PartnersTests.ReadAsync<PayoutResult>(
+            await admin.PostAsJsonAsync($"{url}/approve-payout", await TestMoney.PayoutAsync(factory, eur: 1000)));
         Assert.Equal(3, paid.Count);
 
         var after = (await GetAsync<StaffCommissions>(admin, url)).Rows;

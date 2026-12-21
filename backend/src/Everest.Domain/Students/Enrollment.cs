@@ -97,7 +97,8 @@ public class Enrollment : Entity
 
     /// <summary>Whether the whole enrollment can be deleted: no receipts and no paid commission.</summary>
     public bool CanBeDeleted =>
-        _installments.All(i => i.Receipts.Count == 0) && Commission?.Status is not (CommissionStatus.Paid or CommissionStatus.PayoutRequested);
+        _installments.All(i => i.Receipts.Count == 0) && Commission?.Status is not (CommissionStatus.Paid or CommissionStatus.PayoutRequested)
+        && Commission?.Settled is not > 0;
 
     /// <summary>Removes the commission while it's still due (e.g. it was entered by mistake).</summary>
     public void ClearCommission()
@@ -107,6 +108,7 @@ public class Enrollment : Entity
             throw new DomainException("A paid commission cannot be removed.");
         }
 
+        Commission?.EnsureUntouched();
         Commission = null;
     }
 

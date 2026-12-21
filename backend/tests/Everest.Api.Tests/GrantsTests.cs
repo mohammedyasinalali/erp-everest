@@ -78,6 +78,8 @@ public class GrantsTests(ApiFactory factory)
             amount,
             currency = "USD",
             reason = "Agent's share",
+            costCentreId = await TestMoney.GeneralCentreAsync(ceo),
+            spendingClass = "Variable",
         }), HttpStatusCode.Created);
 
     private static async Task<ObligationRow> ObligationAsync(HttpClient ceo, Guid id) =>
@@ -241,10 +243,8 @@ public class GrantsTests(ApiFactory factory)
         var url = $"/api/commissions/{row.Id}";
         await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
-        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/collections", new
-        {
-            kind = "Scholarships", amount = 700, note = "منحة 50%", grantNominalValue = 2500, grantValidUntil = "2027-08-31",
-        }));
+        await ReadAsync<CommissionDetail>(await finance.PostAsync($"{url}/collections", TestMoney.Form(
+            ("kind", "Scholarships"), ("amount", 700), ("note", "منحة 50%"), ("grantNominalValue", 2500), ("grantValidUntil", "2027-08-31"))));
 
         var stock = await ReadAsync<GrantsView>(await finance.GetAsync($"/api/grants?universityId={universityId}"));
         var grant = Assert.Single(stock.Rows);

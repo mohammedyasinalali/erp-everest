@@ -111,7 +111,8 @@ internal static class AgentEndpoints
             .ToListAsync();
         var pending = await scope.Receipts(db.PaymentReceipts).CountAsync(r =>
             r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null);
-        var due = await scope.Commissions(db.Commissions).Where(c => Commissions.AgentShares.Owed.Contains(c.Status)).Select(c => c.Amount).ToListAsync();
+        var due = await scope.Commissions(db.Commissions).Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
+            .Select(c => new { c.Amount.Currency, Left = c.Amount.Amount - c.Settled }).ToListAsync();
 
         return TypedResults.Ok(new AgentsSummary(
             byStatus.FirstOrDefault(s => s.Key == AgentStatus.Active)?.Count ?? 0,
@@ -119,7 +120,7 @@ internal static class AgentEndpoints
             pending,
             missing.Sum(),
             missing.Count,
-            MoneyTotals.Sum(due)));
+            MoneyTotals.Sum(due.Select(c => new Money(c.Left, c.Currency)))));
     }
 
     private static async Task<Results<Ok<AgentProfile>, NotFound>> GetAsync(
@@ -184,8 +185,9 @@ internal static class AgentEndpoints
         var monthStart = new DateOnly(today.Year, today.Month, 1);
         var installments = db.InstallmentsOf(agent.Id);
         var commissions = await db.Commissions.Where(c => c.AgentId == agent.Id)
-            .Select(c => new { c.Status, c.Amount }).ToListAsync();
-        var due = commissions.Where(c => Commissions.AgentShares.Owed.Contains(c.Status)).Select(c => c.Amount).ToList();
+            .Select(c => new { c.Status, c.Amount, c.Settled }).ToListAsync();
+        var due = commissions.Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
+            .Select(c => new Money(c.Amount.Amount - c.Settled, c.Amount.Currency)).ToList();
 
         return new AgentProfile(
             agent.Id,
@@ -328,8 +330,8 @@ internal static class AgentEndpoints
     {
         var rows = await db.Commissions
             .Where(c => Commissions.AgentShares.Owed.Contains(c.Status) && agentIds.Contains(c.AgentId))
-            .Select(c => new { c.AgentId, c.Amount })
+            .Select(c => new { c.AgentId, c.Amount.Currency, Left = c.Amount.Amount - c.Settled })
             .ToListAsync();
-        return rows.GroupBy(r => r.AgentId).ToDictionary(g => g.Key, g => MoneyTotals.Sum(g.Select(r => r.Amount)));
+        return rows.GroupBy(r => r.AgentId).ToDictionary(g => g.Key, g => MoneyTotals.Sum(g.Select(r => new Money(r.Left, r.Currency))));
     }
 }

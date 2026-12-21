@@ -41,6 +41,18 @@ public class Commission : Entity
 
     public DateTimeOffset? PayoutApprovedAt { get; private set; }
 
+    /// <summary>
+    /// What the company owes the agent for it in the treasury, opened once it's owed (R06-02, R07-04). A grant or an
+    /// advance set against it, and the payout, all settle that one debt, so it's never paid twice.
+    /// </summary>
+    public Guid? ObligationId { get; private set; }
+
+    /// <summary>How much of it was settled: paid out, or set against a grant or an advance.</summary>
+    public decimal Settled { get; private set; }
+
+    /// <summary>What the agent is still owed.</summary>
+    public decimal Remaining => Amount.Amount - Settled;
+
     /// <summary>Approved and not yet paid or asked for: the amount can still be corrected (and approved again).</summary>
     public bool IsOpen => Status is CommissionStatus.Entered or CommissionStatus.Due or CommissionStatus.AwaitingCertificate;
 
@@ -75,6 +87,8 @@ public class Commission : Entity
             throw new DomainException("The payout was already asked for: the commission can't be changed.");
         }
 
+        EnsureUntouched();
+        ObligationId = null;
         Amount = amount;
         Status = CommissionStatus.Entered;
         EnteredById = byUserId;
@@ -117,7 +131,60 @@ public class Commission : Entity
             throw new DomainException("A paid commission cannot be changed.");
         }
 
+        EnsureUntouched();
         Amount = amount;
+    }
+
+    /// <summary>Ties it to what the company now owes the agent for it.</summary>
+    public void Owe(Guid obligationId)
+    {
+        if (Status is not (CommissionStatus.Due or CommissionStatus.PayoutRequested))
+        {
+            throw new DomainException("The commission isn't owed yet.");
+        }
+
+        if (ObligationId is not null)
+        {
+            throw new DomainException("What's owed for it is already open.");
+        }
+
+        ObligationId = obligationId;
+    }
+
+    /// <summary>
+    /// Follows its debt: settled in full, it's paid; opened again by a reversal, it's owed again and the payout is asked
+    /// for from the start.
+    /// </summary>
+    public void Follow(decimal settled, DateOnly on)
+    {
+        if (settled < 0 || settled > Amount.Amount)
+        {
+            throw new DomainException("That isn't what was settled of this commission.");
+        }
+
+        Settled = settled;
+        if (Remaining == 0 && Status is CommissionStatus.Due or CommissionStatus.PayoutRequested)
+        {
+            Status = CommissionStatus.Paid;
+            PaidOn = on;
+        }
+        else if (Remaining > 0 && Status == CommissionStatus.Paid)
+        {
+            Status = CommissionStatus.Due;
+            PaidOn = null;
+            PayoutRequestedById = null;
+            PayoutRequestedAt = null;
+            PayoutApprovedById = null;
+            PayoutApprovedAt = null;
+        }
+    }
+
+    internal void EnsureUntouched()
+    {
+        if (Settled > 0)
+        {
+            throw new DomainException("Part of it was already set against a grant or an advance. Reverse that first.");
+        }
     }
 
     /// <summary>Accounting asks for the payout of an owed commission (it never pays by itself).</summary>
@@ -133,7 +200,7 @@ public class Commission : Entity
         PayoutRequestedAt = at;
     }
 
-    /// <summary>The CEO approves the payout: the commission is paid.</summary>
+    /// <summary>The CEO approves the payout: what was left of the commission is paid.</summary>
     public void ApprovePayout(Guid byUserId, DateTimeOffset at, DateOnly paidOn)
     {
         if (Status != CommissionStatus.PayoutRequested)
@@ -142,6 +209,7 @@ public class Commission : Entity
         }
 
         Status = CommissionStatus.Paid;
+        Settled = Amount.Amount;
         PaidOn = paidOn;
         PayoutApprovedById = byUserId;
         PayoutApprovedAt = at;
@@ -161,6 +229,7 @@ public class Commission : Entity
         }
 
         Status = CommissionStatus.Paid;
+        Settled = Amount.Amount;
         PaidOn = paidOn;
     }
 }

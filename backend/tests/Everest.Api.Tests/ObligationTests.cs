@@ -8,6 +8,7 @@ using Everest.Domain.Agents;
 using Everest.Domain.Partners;
 using Everest.Domain.Treasury;
 using Everest.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static Everest.Api.Tests.PartnersTests;
 
@@ -53,6 +54,9 @@ public class ObligationTests(ApiFactory factory)
             reason = "made up for the test",
             legacyRef,
             originMovementId = origin,
+            // Whatever the company owes is booked as spending.
+            costCentreId = direction == "OwedByUs" && kind == "Debt" ? await TestMoney.GeneralCentreAsync(client) : (Guid?)null,
+            spendingClass = direction == "OwedByUs" && kind == "Debt" ? "Variable" : null,
         }), HttpStatusCode.Created);
 
     internal static MultipartFormDataContent Allocate(Guid target, decimal amount, Guid? movement = null, Guid? source = null, bool file = false)
@@ -85,15 +89,11 @@ public class ObligationTests(ApiFactory factory)
     private static async Task<ObligationView> ViewAsync(HttpClient client, Guid id) =>
         await ReadAsync<ObligationView>(await client.GetAsync($"/api/treasury/obligations/{id}"));
 
-    internal static async Task<MovementRow> MoveAsync(HttpClient client, string kind, Guid location, decimal amount)
+    internal static async Task<MovementRow> MoveAsync(
+        HttpClient client, string kind, Guid location, decimal amount, params (string Name, object? Value)[] more)
     {
-        var form = new MultipartFormDataContent
-        {
-            { new StringContent(kind), "kind" },
-            { new StringContent(amount.ToString(CultureInfo.InvariantCulture)), "amount" },
-            { new StringContent(location.ToString()), kind == "Payment" ? "fromId" : "toId" },
-            { new StringContent("Receipt to follow"), "exceptionReason" },
-        };
+        var form = TestMoney.Form([
+            ("kind", kind), ("amount", amount), (kind == "Payment" ? "fromId" : "toId", location), ("exceptionReason", "Receipt to follow"), .. more]);
         return await ReadAsync<MovementRow>(await client.PostAsync("/api/treasury/movements", form), HttpStatusCode.Created);
     }
 
@@ -120,8 +120,8 @@ public class ObligationTests(ApiFactory factory)
         var safe = await SafeAsync(ceo, await IdOfAsync(finance), 30000);
 
         // The advance leaves the safe once, as a payment, and opens what the agent owes back.
-        var payment = await MoveAsync(finance, "Payment", safe.Id, 20000);
-        var advance = await OweAsync(finance, "OwedToUs", 20000, "Agent", agent, "Advance", origin: payment.Id);
+        var payment = await MoveAsync(finance, "Payment", safe.Id, 20000, ("advanceTo", "Agent"), ("advancePartyId", agent), ("advanceDueOn", "2026-12-01"));
+        var advance = (await ReadAsync<ObligationsView>(await finance.GetAsync($"/api/treasury/obligations?partyKind=Agent&partyId={agent}"))).Items.Single();
         Assert.Equal(PartyKind.Agent, advance.PartyKind);
         Assert.Equal(CashMovementKind.Payment, advance.OriginKind);
         Assert.Equal(10000m, await BalanceAsync(finance, safe.Id));
@@ -261,7 +261,9 @@ public class ObligationTests(ApiFactory factory)
         {
             kind = "Debt", direction = "OwedToUs", partyKind = "Agent", partyId = Guid.NewGuid(), amount = 10, currency = "USD", reason = "x",
         })).StatusCode);
-        var parties = await ReadAsync<List<PartyOption>>(await finance.GetAsync("/api/treasury/parties?kind=Agent&q=وكيل"));
+        // By the whole name: the list stops at 30, and other tests add agents too.
+        var agentName = await factory.WithDbAsync(db => db.Agents.Where(a => a.Id == agent).Select(a => a.FullName).SingleAsync());
+        var parties = await ReadAsync<List<PartyOption>>(await finance.GetAsync($"/api/treasury/parties?kind=Agent&q={Uri.EscapeDataString(agentName)}"));
         Assert.Contains(parties, p => p.Id == agent);
 
         // R08-01: an opening balance from the old records comes in once.

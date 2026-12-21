@@ -124,7 +124,7 @@ export default function Movements({ rows, rights, empty, today }: { rows: Moveme
                 </td>
                 <td>
                   <div className="actions">
-                    {today && rights.record && m.status === 'Posted' && !m.reversedById && (m.kind === 'Payment' || m.kind === 'Receipt') && (
+                    {today && rights.record && m.status === 'Posted' && !m.reversedById && !m.costCentreId && (m.kind === 'Payment' || m.kind === 'Receipt') && (
                       <button type="button" className="btn small" onClick={() => setOpening(m)}>
                         {t('treasury.obligations.open')}
                       </button>

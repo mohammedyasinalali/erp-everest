@@ -80,7 +80,10 @@ public class PartnerCommission : Entity
 
     public Currency Currency { get; private set; }
 
-    /// <summary>What the agreement gives on the application's fee; null when it can't tell (e.g. based on the amount paid).</summary>
+    /// <summary>
+    /// What the agreement gives on the application's fee, or on what the student paid the university so far; null when it
+    /// can't tell (nothing paid yet, or another currency).
+    /// </summary>
     public decimal? Calculated { get; private set; }
 
     /// <summary>The commission before tax, as entered (the agreement's figure unless someone changed it).</summary>
@@ -133,7 +136,7 @@ public class PartnerCommission : Entity
     /// <summary>What the partner owes: the confirmed amount once confirmed, the entered total before.</summary>
     public decimal Entitlement => ConfirmedAmount ?? Total;
 
-    public decimal CollectedTotal => _collections.Sum(c => c.Amount);
+    public decimal CollectedTotal => _collections.Where(c => c.ReversedAt is null).Sum(c => c.Amount);
 
     public decimal Losses => _claims.Sum(c => c.ApprovedLoss ?? 0);
 
@@ -146,20 +149,29 @@ public class PartnerCommission : Entity
 
     public bool IsConfirmed => ConfirmedAmount is not null;
 
+    /// <summary>
+    /// The student paid more after the deputy confirmed a commission on the amount paid: the agreement now gives another
+    /// figure, shown for the deputy to confirm again. Nothing changes by itself.
+    /// </summary>
+    public bool NeedsReconfirmation => CanReconfirm && ExceptionReason is null && Calculated is { } c && c != Gross;
+
+    private bool CanReconfirm =>
+        IsConfirmed && Agreement?.Base == CommissionBase.AmountPaid && OpenClaim is null && Status != PartnerCommissionStatus.Closed;
+
     private PartnerCommission()
     {
     }
 
     /// <summary>Opens the commission when the route is chosen.</summary>
-    public static PartnerCommission Open(StudentApplication application, Agreement agreement)
+    public static PartnerCommission Open(StudentApplication application, Agreement agreement, Money? paid = null)
     {
         var commission = new PartnerCommission { Application = application, ApplicationId = application.Id };
-        commission.Price(agreement, application.Fee);
+        commission.Price(agreement, application.Fee, paid);
         return commission;
     }
 
     /// <summary>The CEO chose another route: priced again from the new agreement. Not once the deputy confirmed it.</summary>
-    public void Reroute(Agreement agreement, Money fee, DateOnly today)
+    public void Reroute(Agreement agreement, Money fee, Money? paid, DateOnly today)
     {
         EnsureBeforeConfirmation();
         if (agreement.Id == AgreementId)
@@ -168,19 +180,33 @@ public class PartnerCommission : Entity
         }
 
         var before = Total;
-        Price(agreement, fee);
+        Price(agreement, fee, paid);
         NoteReduction(before, today);
     }
 
-    /// <summary>The application's fee changed: the agreement's figure follows, and so does the entered one unless it was changed by hand.</summary>
-    public void Reprice(Money fee, DateOnly today)
+    /// <summary>
+    /// The application's fee changed, or the student paid the university: the agreement's figure follows, and so does the
+    /// entered one unless it was changed by hand. A confirmed commission keeps its amount; one on the amount paid shows
+    /// the new figure for the deputy to confirm again.
+    /// </summary>
+    public void Reprice(Money fee, Money? paid, DateOnly today)
     {
-        if (IsConfirmed || OpenClaim is not null)
+        if (OpenClaim is not null || Status == PartnerCommissionStatus.Closed)
         {
             return;
         }
 
-        var calculated = Agreement.Calculate(fee)?.Amount;
+        var calculated = Agreement.Calculate(fee, paid)?.Amount;
+        if (IsConfirmed)
+        {
+            if (Agreement.Base == CommissionBase.AmountPaid && calculated is not null)
+            {
+                Calculated = calculated;
+            }
+
+            return;
+        }
+
         var before = Total;
         if (ExceptionReason is null && calculated is { } amount)
         {
@@ -240,15 +266,21 @@ public class PartnerCommission : Entity
         Status = StatusFromConditions();
     }
 
-    /// <summary>The deputy's review (R05-01). A different amount from the entered total needs a note.</summary>
+    /// <summary>
+    /// The deputy's review (R05-01). A different amount from the entered total needs a note. A commission on the amount
+    /// paid is confirmed again when the student pays more, never under what was already collected.
+    /// </summary>
     public void Confirm(decimal? amount, string? note, Guid byUserId, DateTimeOffset at, DateOnly today)
     {
-        if (Status != PartnerCommissionStatus.Met)
+        var again = CanReconfirm;
+        if (Status != PartnerCommissionStatus.Met && !again)
         {
             throw new DomainException("Only a commission whose conditions are all met can be confirmed.");
         }
 
-        var confirmed = amount ?? Total;
+        var before = Entitlement;
+        var total = again && ExceptionReason is null && Calculated is { } now ? now - Tax + Bonus : Total;
+        var confirmed = amount ?? total;
         _ = new Money(confirmed, Currency);
         if (confirmed <= 0)
         {
@@ -256,17 +288,21 @@ public class PartnerCommission : Entity
         }
 
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        if (confirmed != Total && note is null)
+        if (confirmed != total && note is null)
         {
             throw new CommissionReasonRequired("Write why the confirmed amount differs from the entered one.");
         }
 
-        if (confirmed < Losses)
+        if (confirmed < Losses + CollectedTotal)
         {
-            throw new DomainException("The confirmed amount can't be less than the losses already approved.");
+            throw new DomainException("The confirmed amount can't be less than what was collected and the losses already approved.");
         }
 
-        var before = Total;
+        if (total != Total)
+        {
+            Gross = Calculated!.Value;
+        }
+
         ConfirmedAmount = confirmed;
         ConfirmNote = note;
         ConfirmedById = byUserId;
@@ -293,8 +329,12 @@ public class PartnerCommission : Entity
         Status = PartnerCommissionStatus.Invoiced;
     }
 
-    /// <summary>Money, restricted balance or scholarships received from the partner (R05-03). Never more than what is outstanding.</summary>
-    public CommissionCollection Collect(CollectionType kind, decimal amount, DateOnly on, string? note, Guid byUserId, DateTimeOffset at)
+    /// <summary>
+    /// Money, restricted balance or scholarships received from the partner (R05-03). Never more than what is outstanding.
+    /// Cash comes with the treasury receipt that brought it in (<paramref name="movementId"/>), so it's entered once.
+    /// </summary>
+    public CommissionCollection Collect(CollectionType kind, decimal amount, DateOnly on, string? note, Guid byUserId, DateTimeOffset at,
+        Guid? movementId = null)
     {
         if (Status is not (PartnerCommissionStatus.Confirmed or PartnerCommissionStatus.Invoiced or PartnerCommissionStatus.PartlyCollected))
         {
@@ -313,10 +353,31 @@ public class PartnerCommission : Entity
                 $"Only {Outstanding:0.##} {Currency} is outstanding. Record the extra as an advance or a difference for review.");
         }
 
-        var collection = new CommissionCollection(this, kind, amount, on, note, byUserId, at);
+        if (movementId is not null && kind != CollectionType.Cash)
+        {
+            throw new DomainException("Only cash comes in through the treasury.");
+        }
+
+        var collection = new CommissionCollection(this, kind, amount, on, note, byUserId, at, movementId);
         _collections.Add(collection);
         Status = Settled();
         return collection;
+    }
+
+    /// <summary>The treasury receipt a cash collection came with was reversed: that amount is outstanding again.</summary>
+    public void TakeBack(CommissionCollection collection, Guid byUserId, DateTimeOffset at)
+    {
+        if (!_collections.Contains(collection))
+        {
+            throw new DomainException("That collection isn't on this commission.");
+        }
+
+        collection.Reverse(byUserId, at);
+        // A review claim, or a loss already written off, stays as it was decided.
+        if (OpenClaim is null)
+        {
+            Status = Settled();
+        }
     }
 
     /// <summary>Opens a review claim (R05-04). The commission stays where it is until the claim is decided.</summary>
@@ -372,12 +433,12 @@ public class PartnerCommission : Entity
         }
     }
 
-    private void Price(Agreement agreement, Money fee)
+    private void Price(Agreement agreement, Money fee, Money? paid)
     {
         Agreement = agreement;
         AgreementId = agreement.Id;
         Currency = agreement.Currency;
-        Calculated = agreement.Calculate(fee)?.Amount;
+        Calculated = agreement.Calculate(fee, paid)?.Amount;
         Gross = Calculated ?? 0;
         Tax = 0;
         Bonus = 0;
@@ -450,11 +511,20 @@ public class CommissionCollection : Entity
 
     public DateTimeOffset RecordedAt { get; private set; }
 
+    /// <summary>The treasury receipt the cash came in with; null for a balance or scholarships, which never touch the treasury.</summary>
+    public Guid? MovementId { get; private set; }
+
+    /// <summary>Taken back with the receipt it came with, entered by mistake. Kept, and no longer counted.</summary>
+    public DateTimeOffset? ReversedAt { get; private set; }
+
+    public Guid? ReversedById { get; private set; }
+
     private CommissionCollection()
     {
     }
 
-    internal CommissionCollection(PartnerCommission commission, CollectionType kind, decimal amount, DateOnly on, string? note, Guid byUserId, DateTimeOffset at)
+    internal CommissionCollection(PartnerCommission commission, CollectionType kind, decimal amount, DateOnly on, string? note, Guid byUserId,
+        DateTimeOffset at, Guid? movementId)
     {
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (note is { Length: > 1000 })
@@ -469,6 +539,18 @@ public class CommissionCollection : Entity
         Note = note;
         RecordedById = byUserId;
         RecordedAt = at;
+        MovementId = movementId;
+    }
+
+    internal void Reverse(Guid byUserId, DateTimeOffset at)
+    {
+        if (ReversedAt is not null)
+        {
+            throw new DomainException("It's already taken back.");
+        }
+
+        ReversedAt = at;
+        ReversedById = byUserId;
     }
 }
 

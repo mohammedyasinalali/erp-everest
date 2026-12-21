@@ -253,6 +253,9 @@ public class AgentOwnersTests(ApiFactory factory)
             $"/api/enrollments/{registered.EnrollmentId}/commission", new { amount = new { amount = 600m, currency = "USD" } }));
         Assert.Equal(CommissionStatus.Entered, withCommission.Commission!.Status);
         var admin = await factory.AdminAsync();
+        // Everest's own commission caps the share, so the route comes first: 15% of 5000.
+        var partner = await PartnersTests.InForceAsync(admin, new { kind = "University", universityId }, PartnersTests.Terms(15));
+        await ReadAsync<ApplicationDetail>(await admin.PutAsJsonAsync($"/api/applications/{id}/route", new { agreementId = partner.Versions[0].Id }));
         var approved = await ReadAsync<EnrollmentView>(
             await admin.PostAsync($"/api/enrollments/{registered.EnrollmentId}/commission/approve", null));
         Assert.Equal(CommissionStatus.AwaitingCertificate, approved.Commission!.Status);

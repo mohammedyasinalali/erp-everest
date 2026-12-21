@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type {
+  AdvanceCash,
   DocumentRow,
   FundingRow,
   SaveDocument,
@@ -79,6 +80,14 @@ export const useSaveFunding = () =>
   useServiceMutation(({ installmentId, ...body }: SaveFunding & { installmentId: string }) =>
     api.put<FundingRow>(`/installments/${installmentId}/funding`, body),
   )
+
+export function useAdvanceCash(installmentId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...serviceKeys.all, 'advance-cash', installmentId] as const,
+    queryFn: ({ signal }) => api.get<AdvanceCash>(`/installments/${installmentId}/funding/cash`, { signal }),
+    enabled,
+  })
+}
 
 export const useRemoveFunding = () =>
   useServiceMutation((installmentId: string) => api.delete<void>(`/installments/${installmentId}/funding`))

@@ -168,18 +168,18 @@ public class PartnerCommissionTests
         commission.SetConditions([EligibilityCondition.PaymentProof]);
 
         var (_, other) = Routed(rate: 10);
-        commission.Reroute(other, application.Fee, Today);
+        commission.Reroute(other, application.Fee, null, Today);
         Assert.Equal(800, commission.Total);
         Assert.Equal(PartnerCommissionStatus.Conditional, commission.Status); // the met condition still counts
         Assert.Equal(2000, commission.ReducedFrom);
 
-        commission.Reprice(new Money(9000, Currency.USD), Today);
+        commission.Reprice(new Money(9000, Currency.USD), null, Today);
         Assert.Equal(900, commission.Total);
 
         commission.SetConditions([EligibilityCondition.PaymentProof, EligibilityCondition.EnrollmentConfirmed]);
         commission.Confirm(null, null, Deputy, Now, Today);
-        Assert.Throws<DomainException>(() => commission.Reroute(agreement, application.Fee, Today));
-        commission.Reprice(new Money(4000, Currency.USD), Today);
+        Assert.Throws<DomainException>(() => commission.Reroute(agreement, application.Fee, null, Today));
+        commission.Reprice(new Money(4000, Currency.USD), null, Today);
         Assert.Equal(900, commission.Entitlement); // a confirmed amount doesn't follow the fee
     }
 }

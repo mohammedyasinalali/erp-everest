@@ -136,6 +136,10 @@ public static class DemoDataSeeder
         majdEng.AddInstallment(new Money(4500, Currency.EUR), new DateOnly(2026, 12, 1));
 
         await db.SaveChangesAsync();
+        // What the agents are owed shows in the treasury too.
+        await Commissions.AgentDebts.OpenAsync(db, await db.Commissions.ToListAsync(),
+            services.GetRequiredService<Everest.Api.Common.CompanyClock>().Today, reviewer);
+        await db.SaveChangesAsync();
 
         // A login for Ahmad so the agent portal can be tried too.
         var users = services.GetRequiredService<UserManager<ApplicationUser>>();
