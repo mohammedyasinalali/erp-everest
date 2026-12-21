@@ -149,7 +149,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("employee", ex.Message);
+            return Problems.Validation("employee", ex);
         }
 
         employee.Notes = Clean(request.Notes);
@@ -187,7 +187,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("employee", ex.Message);
+            return Problems.Validation("employee", ex);
         }
 
         employee.Notes = Clean(request.Notes);
@@ -243,7 +243,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("managerId", ex.Message);
+            return Problems.Validation("managerId", ex);
         }
     }
 
@@ -274,7 +274,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("leftOn", ex.Message);
+            return Problems.Validation("leftOn", ex);
         }
 
         await db.SaveChangesAsync();
@@ -325,7 +325,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("leave", ex.Message);
+            return Problems.Validation("leave", ex);
         }
 
         if (await EmployeeViews.SaveLeaveAsync(db) is { } conflict)
@@ -422,7 +422,7 @@ internal static class EmployeeEndpoints
         catch (DomainException ex)
         {
             return request.Status == LeaveStatus.Pending
-                ? Problems.Validation("note", ex.Message)
+                ? Problems.Validation("note", ex)
                 : Problems.Conflict("already_reviewed", ex.Message);
         }
 
@@ -487,7 +487,7 @@ internal static class EmployeeEndpoints
         catch (DomainException ex)
         {
             return request.Status == LeaveStatus.Pending
-                ? Problems.Validation("note", ex.Message)
+                ? Problems.Validation("note", ex)
                 : Problems.Conflict("already_reviewed", ex.Message);
         }
 

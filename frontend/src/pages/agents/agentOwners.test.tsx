@@ -164,7 +164,7 @@ describe('Agent account owners', () => {
     const owner = await within(dialog).findByRole('option', { name: 'ليلى' })
     fireEvent.change(owner.closest('select')!, { target: { value: 'e1' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'ابعت الطلب' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اكتب سبب النقل.')
+    expect(within(dialog).getByRole('textbox')).toHaveAccessibleDescription('هالحقل لازم.')
     expect(posts).toHaveLength(0)
 
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'إعادة توزيع' } })

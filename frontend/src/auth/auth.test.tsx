@@ -54,6 +54,8 @@ describe('Authentication', () => {
     await renderApp('/login')
     await submitLogin()
     expect(await screen.findByRole('alert')).toHaveTextContent('الإيميل أو كلمة السر غلط.')
+    // Not under one of the two: that would say which emails have an account.
+    expect(document.querySelector('[aria-invalid]')).toBeNull()
   })
 
   it('tells the user when the account is locked', async () => {

@@ -68,7 +68,7 @@ public class CostCentre : Entity
         Code = Guard.Required(code, "The code").ToUpperInvariant();
         if (Code.Length > MaxCodeLength)
         {
-            throw new DomainException("The code is too long.");
+            throw new DomainException("The code is too long.", "code");
         }
 
         Department = department;
@@ -80,12 +80,12 @@ public class CostCentre : Entity
         Name = Guard.Required(name, "The name");
         if (Name.Length > MaxNameLength)
         {
-            throw new DomainException("The name is too long.");
+            throw new DomainException("The name is too long.", "name");
         }
 
         if (!Enum.IsDefined(allocationBase))
         {
-            throw new DomainException("Choose how its spending is spread.");
+            throw new DomainException("Choose how its spending is spread.", "allocationBase");
         }
 
         AllocationBase = allocationBase;
@@ -147,7 +147,7 @@ public class Budget : Entity
         // Zero is a real budget: nothing may be spent without the CEO's approval.
         if (amount < 0 || decimal.Round(amount, 2) != amount)
         {
-            throw new DomainException("The amount can't be below zero, and has at most two decimals.");
+            throw new DomainException("The amount can't be below zero, and has at most two decimals.", "amount");
         }
 
         CostCentreId = costCentreId;
@@ -239,14 +239,14 @@ public class BudgetOverrun : Entity
 
         if (amount <= 0 || decimal.Round(amount, 2) != amount)
         {
-            throw new DomainException("The amount must be above zero, with at most two decimals.");
+            throw new DomainException("The amount must be above zero, with at most two decimals.", "amount");
         }
 
         CostCentreId = costCentreId;
         Month = month;
         Currency = currency;
         Amount = amount;
-        Reason = Budgets.Text(reason) ?? throw new DomainException("Say why the budget isn't enough.");
+        Reason = Budgets.Text(reason) ?? throw new DomainException("Say why the budget isn't enough.", "reason");
         RequestedById = byId;
         RequestedAt = at;
     }
@@ -331,12 +331,12 @@ internal static class SpendingBooking
         {
             return spendingClass is null && enrollmentId is null
                 ? (null, null, null)
-                : throw new DomainException("Choose the cost centre it's booked to.");
+                : throw new DomainException("Choose the cost centre it's booked to.", "costCentreId");
         }
 
         if (spendingClass is not { } c || !Enum.IsDefined(c))
         {
-            throw new DomainException("Say whether it's fixed, variable, seasonal or exceptional.");
+            throw new DomainException("Say whether it's fixed, variable, seasonal or exceptional.", "spendingClass");
         }
 
         return (costCentreId, spendingClass, enrollmentId);

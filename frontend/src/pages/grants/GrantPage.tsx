@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import {
   useApproveGrantLoss,
@@ -30,7 +31,7 @@ import {
 } from '../../grants/types'
 import { formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
 import { useUniversities } from '../../students/api'
-import { emptySale, saleBody, saleError, type SaleDraft } from '../../grants/sale'
+import { emptySale, grantProblem, saleBody, saleCheck, saleProblem, type SaleDraft } from '../../grants/sale'
 import { SaleFields } from './SaleFields'
 
 type Action = 'value' | 'market' | 'approve' | 'request' | 'sell' | 'swap' | 'withdraw'
@@ -184,6 +185,7 @@ function GrantView({ d }: { d: GrantDetail }) {
         <AmountDialog
           title={t('grants.actions.value')}
           subtitle={t('grants.valueNote')}
+          name="valuation"
           label={t('grants.fields.capital')}
           initial={g.valuation}
           action={valueGrant}
@@ -195,6 +197,7 @@ function GrantView({ d }: { d: GrantDetail }) {
         <AmountDialog
           title={t('grants.actions.market')}
           subtitle={t('grants.marketNote')}
+          name="price"
           label={t('grants.fields.market')}
           initial={g.marketPrice}
           optional
@@ -207,6 +210,8 @@ function GrantView({ d }: { d: GrantDetail }) {
         <AmountDialog
           title={t('grants.actions.approveLoss')}
           subtitle={t('grants.approveNote', { capital: formatMoney({ amount: g.valuation ?? 0, currency: g.currency }, i18n.language) })}
+          name="floor"
+          max={g.valuation}
           label={t('grants.fields.lossFloor')}
           initial={g.lossFloor}
           noteLabel={t('grants.writtenApproval')}
@@ -220,6 +225,8 @@ function GrantView({ d }: { d: GrantDetail }) {
         <AmountDialog
           title={t('grants.actions.requestLoss')}
           subtitle={t('grants.requestNote')}
+          name="price"
+          max={g.valuation}
           label={t('grants.sell.price')}
           initial={null}
           noteLabel={t('grants.fields.note')}
@@ -338,10 +345,12 @@ function SalesTable({ sales, currency }: { sales: GrantSaleRow[]; currency: Curr
   )
 }
 
-/** One amount, and a note when the action takes one. */
+/** One amount, and a note when the action takes one. With `max`, the grant's capital: a price above it needs no approval. */
 function AmountDialog<TVars>({
   title,
   subtitle,
+  name,
+  max,
   label,
   initial,
   optional,
@@ -354,6 +363,9 @@ function AmountDialog<TVars>({
 }: {
   title: string
   subtitle: string
+  /** What the API calls the amount. */
+  name: string
+  max?: number | null
   label: string
   initial: number | null
   optional?: boolean
@@ -367,19 +379,21 @@ function AmountDialog<TVars>({
   const { t } = useTranslation()
   const [amount, setAmount] = useState(initial === null ? '' : String(initial))
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [sent, setSent] = useState(false)
+
+  const value = parseAmount(amount)
+
+  function check() {
+    if (!amount.trim()) return {}
+    return { [name]: value === null ? t('form.amount') : !!max && value > max && t('grants.errors.aboveCapital') }
+  }
 
   function submit() {
     if (sent) return onClose()
-    const value = amount.trim() ? parseAmount(amount) : null
-    if ((value === null && !(optional && !amount.trim())) || (noteRequired && !note.trim())) {
-      setError(t('grants.errors.incomplete'))
-      return
-    }
     action.mutate(toVars(value, note.trim()), {
       onSuccess: () => (done ? setSent(true) : onClose()),
-      onError: (e) => setError(saleError(e, t)),
+      onError: (e) => setProblem(grantProblem(e, t, max ? { [name]: t('grants.errors.aboveCapital') } : {})),
     })
   }
 
@@ -390,26 +404,23 @@ function AmountDialog<TVars>({
       subtitle={subtitle}
       submitLabel={sent ? t('grants.close') : t('common.save')}
       submitting={action.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       {sent ? (
         <p className="notice">{done}</p>
       ) : (
         <>
           <label className="field">
             <span>{label}</span>
-            <input inputMode="decimal" dir="ltr" required={!optional} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <input name={name} inputMode="decimal" dir="ltr" required={!optional} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           {noteLabel && (
             <label className="field">
               <span>{noteLabel}</span>
-              <input maxLength={1000} required={noteRequired} value={note} onChange={(e) => setNote(e.target.value)} />
+              <input name="note" maxLength={1000} required={noteRequired} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           )}
         </>
@@ -422,16 +433,12 @@ function SellDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const sell = useSellGrant(d.grant.id)
   const [draft, setDraft] = useState<SaleDraft>(emptySale)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const capital = formatMoney({ amount: d.grant.valuation ?? 0, currency: d.grant.currency }, i18n.language)
 
   function submit() {
     const body = saleBody(draft)
-    if (!body) {
-      setError(t('grants.errors.saleIncomplete'))
-      return
-    }
-    sell.mutate(body, { onSuccess: onClose, onError: (e) => setError(saleError(e, t)) })
+    if (body) sell.mutate(body, { onSuccess: onClose, onError: (e) => setProblem(saleProblem(e, t, draft.kind)) })
   }
 
   return (
@@ -441,14 +448,11 @@ function SellDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
       subtitle={t('grants.sell.capitalNote', { capital })}
       submitLabel={t('grants.actions.sell')}
       submitting={sell.isPending}
+      check={() => saleCheck(draft, t)}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <SaleFields draft={draft} onChange={setDraft} currency={d.grant.currency} />
     </Dialog>
   )
@@ -466,14 +470,11 @@ function SwapDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
   const [faculties, setFaculties] = useState('')
   const [language, setLanguage] = useState(d.grant.language ?? '')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function submit() {
     const face = parseAmount(nominal)
-    if (face === null || !note.trim()) {
-      setError(t('grants.errors.incomplete'))
-      return
-    }
+    if (face === null) return
     swap.mutate(
       {
         universityId,
@@ -485,20 +486,25 @@ function SwapDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
         language: language.trim() || null,
         note: note.trim(),
       },
-      { onSuccess: (r) => navigate(`/grants/${r.grant.id}`), onError: (e) => setError(saleError(e, t)) },
+      { onSuccess: (r) => navigate(`/grants/${r.grant.id}`), onError: (e) => setProblem(grantProblem(e, t)) },
     )
   }
 
   return (
-    <Dialog open title={t('grants.actions.swap')} subtitle={t('grants.swapNote')} submitLabel={t('common.save')} submitting={swap.isPending} onSubmit={submit} onClose={onClose}>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
+    <Dialog
+      open
+      title={t('grants.actions.swap')}
+      subtitle={t('grants.swapNote')}
+      submitLabel={t('common.save')}
+      submitting={swap.isPending}
+      check={() => ({ nominalValue: parseAmount(nominal) === null && t('form.amount') })}
+      problem={problem}
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <label className="field">
         <span>{t('grants.fields.university')}</span>
-        <select value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
+        <select name="universityId" value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
           {(universities.data ?? []).map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
@@ -509,28 +515,28 @@ function SwapDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
       <div className="toolbar">
         <label className="field">
           <span>{t('grants.fields.nominal')}</span>
-          <input required inputMode="decimal" dir="ltr" value={nominal} onChange={(e) => setNominal(e.target.value)} />
+          <input name="nominalValue" required inputMode="decimal" dir="ltr" value={nominal} onChange={(e) => setNominal(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('grants.swapOn')}</span>
-          <input type="date" max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
+          <input name="on" type="date" required min={d.grant.receivedOn} max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('grants.fields.validUntil')}</span>
-          <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+          <input name="validUntil" type="date" min={on} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>{t('grants.fields.faculties')}</span>
-        <input maxLength={500} value={faculties} onChange={(e) => setFaculties(e.target.value)} />
+        <input name="faculties" maxLength={500} value={faculties} onChange={(e) => setFaculties(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.fields.language')}</span>
-        <input maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
+        <input name="language" maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.swapEvidence')}</span>
-        <input required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -542,7 +548,7 @@ function WithdrawDialog({ d, onClose }: { d: GrantDetail; onClose: () => void })
   const [reason, setReason] = useState<WithdrawalReason>(d.grant.expired ? 'Expired' : 'ReturnedToSource')
   const [on, setOn] = useState(todayIso())
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
     <Dialog
       open
@@ -550,17 +556,13 @@ function WithdrawDialog({ d, onClose }: { d: GrantDetail; onClose: () => void })
       subtitle={t('grants.withdrawNote')}
       submitLabel={t('common.save')}
       submitting={withdraw.isPending}
-      onSubmit={() => withdraw.mutate({ reason, on, note: note.trim() || null }, { onSuccess: onClose, onError: (e) => setError(saleError(e, t)) })}
+      problem={problem}
+      onSubmit={() => withdraw.mutate({ reason, on, note: note.trim() || null }, { onSuccess: onClose, onError: (e) => setProblem(grantProblem(e, t)) })}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('grants.withdrawReason')}</span>
-        <select value={reason} onChange={(e) => setReason(e.target.value as WithdrawalReason)}>
+        <select name="reason" value={reason} onChange={(e) => setReason(e.target.value as WithdrawalReason)}>
           {withdrawals.map((w) => (
             <option key={w} value={w}>
               {t(`grants.withdrawals.${w}`)}
@@ -570,11 +572,11 @@ function WithdrawDialog({ d, onClose }: { d: GrantDetail; onClose: () => void })
       </label>
       <label className="field">
         <span>{t('grants.swapOn')}</span>
-        <input type="date" max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
+        <input name="on" type="date" required min={d.grant.receivedOn} max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.fields.note')}</span>
-        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -586,7 +588,7 @@ function TrackDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => voi
   const [application, setApplication] = useState(sale.applicationCode ?? '')
   const [issuance, setIssuance] = useState<GrantIssuance>(sale.issuance)
   const [delivered, setDelivered] = useState(sale.deliveredOn ?? '')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
     <Dialog
       open
@@ -594,26 +596,25 @@ function TrackDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => voi
       subtitle={t('grants.trackNote')}
       submitLabel={t('common.save')}
       submitting={track.isPending}
+      check={() => ({
+        application: issuance === 'Issued' && !application.trim() && !sale.applicationCode && t('grants.errors.nameStudent'),
+      })}
+      problem={problem}
       onSubmit={() =>
         track.mutate(
           { id: sale.id, application: application.trim() || null, issuance, deliveredOn: delivered || null },
-          { onSuccess: onClose, onError: (e) => setError(saleError(e, t)) },
+          { onSuccess: onClose, onError: (e) => setProblem(grantProblem(e, t, { sale: t('grants.errors.saleCancelled') })) },
         )
       }
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('grants.sell.application')}</span>
-        <input dir="ltr" maxLength={40} value={application} onChange={(e) => setApplication(e.target.value)} />
+        <input name="application" dir="ltr" maxLength={40} value={application} onChange={(e) => setApplication(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.issuance')}</span>
-        <select value={issuance} onChange={(e) => setIssuance(e.target.value as GrantIssuance)}>
+        <select name="issuance" value={issuance} onChange={(e) => setIssuance(e.target.value as GrantIssuance)}>
           {issuances
             .filter((i) => i !== 'Refused')
             .map((i) => (
@@ -625,7 +626,7 @@ function TrackDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => voi
       </label>
       <label className="field">
         <span>{t('grants.deliveredOn')}</span>
-        <input type="date" max={todayIso()} value={delivered} onChange={(e) => setDelivered(e.target.value)} />
+        <input name="deliveredOn" type="date" min={sale.soldOn} max={todayIso()} value={delivered} onChange={(e) => setDelivered(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -637,27 +638,37 @@ function CancelDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => vo
   const [reason, setReason] = useState<GrantSaleCancellation>('NotAdmitted')
   const [refund, setRefund] = useState('')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+
+  const back = parseAmount(refund)
 
   function submit() {
-    const back = refund.trim() ? parseAmount(refund) : null
-    if ((refund.trim() && back === null) || !note.trim()) {
-      setError(t('grants.errors.incomplete'))
-      return
-    }
-    cancel.mutate({ id: sale.id, reason, refund: back, note: note.trim(), on: null }, { onSuccess: onClose, onError: (e) => setError(saleError(e, t)) })
+    cancel.mutate(
+      { id: sale.id, reason, refund: back, note: note.trim(), on: null },
+      {
+        onSuccess: onClose,
+        onError: (e) => setProblem(grantProblem(e, t, { refund: t('grants.errors.refund'), sale: t('grants.errors.saleCancelled') })),
+      },
+    )
   }
 
   return (
-    <Dialog open title={t('grants.actions.cancelSale')} subtitle={t('grants.cancelNote')} submitLabel={t('common.save')} submitting={cancel.isPending} onSubmit={submit} onClose={onClose}>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
+    <Dialog
+      open
+      title={t('grants.actions.cancelSale')}
+      subtitle={t('grants.cancelNote')}
+      submitLabel={t('common.save')}
+      submitting={cancel.isPending}
+      check={() => ({
+        refund: !!refund.trim() && (back === null ? t('form.amount') : back > sale.price && t('grants.errors.refund')),
+      })}
+      problem={problem}
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <label className="field">
         <span>{t('grants.cancelReason')}</span>
-        <select value={reason} onChange={(e) => setReason(e.target.value as GrantSaleCancellation)}>
+        <select name="reason" value={reason} onChange={(e) => setReason(e.target.value as GrantSaleCancellation)}>
           {cancellations.map((c) => (
             <option key={c} value={c}>
               {t(`grants.cancellations.${c}`)}
@@ -667,11 +678,11 @@ function CancelDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => vo
       </label>
       <label className="field">
         <span>{t('grants.refund')}</span>
-        <input inputMode="decimal" dir="ltr" value={refund} onChange={(e) => setRefund(e.target.value)} />
+        <input name="refund" inputMode="decimal" dir="ltr" value={refund} onChange={(e) => setRefund(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.fields.note')}</span>
-        <input required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )

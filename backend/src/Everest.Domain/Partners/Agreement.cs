@@ -160,14 +160,14 @@ public class Agreement : Entity
 
         if (endsOn is { } end && end < effectiveFrom)
         {
-            throw new DomainException("The end date is before the start.");
+            throw new DomainException("The end date is before the start.", "endsOn");
         }
 
-        CheckRate(rateKind, rate, "The commission");
-        var list = discounts.Select(d => d with { Label = Guard.Required(d.Label, "Discount") }).ToList();
-        foreach (var d in list)
+        CheckRate(rateKind, rate, "The commission", "rate");
+        var list = discounts.Select((d, i) => d with { Label = Guard.Required(d.Label, "Discount", $"discounts[{i}].label") }).ToList();
+        for (var i = 0; i < list.Count; i++)
         {
-            CheckRate(d.Kind, d.Value, $"The discount \"{d.Label}\"");
+            CheckRate(list[i].Kind, list[i].Value, $"The discount \"{list[i].Label}\"", $"discounts[{i}].value");
         }
 
         EffectiveFrom = effectiveFrom;
@@ -220,12 +220,12 @@ public class Agreement : Entity
     {
         if (Rate <= 0)
         {
-            throw new DomainException("Set the commission before putting the version in force.");
+            throw new DomainException("Set the commission before putting the version in force.", "rate");
         }
 
         if (kind == PartnerKind.Company && UniversityIds.Count == 0)
         {
-            throw new DomainException("Choose the universities this company's agreement covers.");
+            throw new DomainException("Choose the universities this company's agreement covers.", "universityIds");
         }
     }
 
@@ -246,23 +246,23 @@ public class Agreement : Entity
 
         if (lastDay < EffectiveFrom.AddDays(-1))
         {
-            throw new DomainException("The end date is before the start.");
+            throw new DomainException("The end date is before the start.", "lastDay");
         }
 
         Status = AgreementStatus.Ended;
         EndsOn = EndsOn is { } end && end < lastDay ? end : lastDay;
     }
 
-    private static void CheckRate(RateKind kind, decimal value, string what)
+    private static void CheckRate(RateKind kind, decimal value, string what, string field)
     {
         if (value < 0 || (kind == RateKind.Percent && value > 100))
         {
-            throw new DomainException($"{what} must be between 0 and 100%.");
+            throw new DomainException($"{what} must be between 0 and 100%.", field);
         }
 
         if (decimal.Round(value, 2) != value)
         {
-            throw new DomainException($"{what} can have at most two decimal places.");
+            throw new DomainException($"{what} can have at most two decimal places.", field);
         }
     }
 }

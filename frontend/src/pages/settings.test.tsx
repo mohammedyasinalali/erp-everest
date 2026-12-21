@@ -62,6 +62,24 @@ describe('Settings: work calendar', () => {
     expect(calls).toContainEqual({ url: '/api/calendar/holidays/h1', method: 'DELETE', body: undefined })
   })
 
+  it('says what is wrong with a holiday under its fields', async () => {
+    const tooLong: Route = (url, method) =>
+      method === 'POST' && url.endsWith('/calendar/holidays') ? json({ errors: { endsOn: ['Too long'] } }, 400) : undefined
+    mockApi({ signedIn: admin, routes: [tooLong, ...routes([], true)] })
+    await renderApp('/settings')
+    const card = (await screen.findByRole('heading', { name: 'العطل الرسمية' })).closest('section')!
+    const field = (name: string) => card.querySelector(`[name="${name}"]`)!
+    const add = () => act(async () => fireEvent.click(within(card).getByRole('button', { name: '+ إضافة' })))
+
+    await add()
+    expect(field('name')).toHaveAccessibleDescription('هالحقل لازم.')
+    fireEvent.change(field('name'), { target: { value: 'عيد' } })
+    fireEvent.change(field('startsOn'), { target: { value: '2027-03-01' } })
+    fireEvent.change(field('endsOn'), { target: { value: '2027-05-01' } })
+    await add()
+    expect(field('endsOn')).toHaveAccessibleDescription(/والعطلة أقل من شهر/)
+  })
+
   it('is read-only for other staff', async () => {
     mockApi({ signedIn: staff, routes: routes([], false) })
     await renderApp('/settings')

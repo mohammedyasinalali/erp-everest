@@ -24,11 +24,12 @@ describe('Two-step sign-in', () => {
     await submitLogin()
 
     expect(await screen.findByRole('heading', { name: 'التحقق بخطوتين' })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('الكود'), { target: { value: '000000' } })
+    const code = screen.getByLabelText('الكود')
+    fireEvent.change(code, { target: { value: '000000' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'تأكيد' })))
-    expect(await screen.findByRole('alert')).toHaveTextContent('الكود مو صحيح')
+    expect(code).toHaveAccessibleDescription('الكود مو صحيح. جرّب كمان مرة.')
 
-    fireEvent.change(screen.getByLabelText('الكود'), { target: { value: '123456' } })
+    fireEvent.change(code, { target: { value: '123456' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'تأكيد' })))
     expect(await screen.findByRole('link', { name: 'الوكلاء' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/agents')
@@ -36,6 +37,18 @@ describe('Two-step sign-in', () => {
       { code: '000000', isRecoveryCode: false },
       { code: '123456', isRecoveryCode: false },
     ])
+  })
+
+  it('goes back to the password and says why when the second step took too long', async () => {
+    const expired: Route = (url) => (url.endsWith('/auth/login/two-factor') ? json({ title: 'x', code: 'two_factor_expired' }, 401) : undefined)
+    mockApi({ signedIn: null, loginResult: { status: 401, code: 'two_factor_required' }, routes: [expired] })
+    await renderApp('/login')
+    await submitLogin()
+    fireEvent.change(await screen.findByLabelText('الكود'), { target: { value: '123456' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'تأكيد' })))
+
+    expect(screen.getByRole('heading', { name: 'تسجيل الدخول' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('طوّلت شوي. سجّل دخولك من جديد.')
   })
 
   it('accepts a recovery code instead', async () => {

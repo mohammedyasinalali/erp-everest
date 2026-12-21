@@ -58,7 +58,7 @@ public class Installment : Entity
     {
         if (amount.Amount == 0)
         {
-            throw new DomainException("Installment amount must be greater than zero.");
+            throw new DomainException("Installment amount must be greater than zero.", "amount");
         }
     }
 

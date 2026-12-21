@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
 import { currencies, formatMoney, parseAmount, type Currency } from '../../lib/format'
 import { useSaveObligation } from '../../treasury/api'
+import { bookingBody, bookingRefusals, noBooking } from '../../treasury/booking'
+import { treasuryRefusal } from '../../treasury/refusal'
 import {
   directions,
   obligationKinds,
-  partyMissing,
   type MovementRow,
   type ObligationDirection,
   type ObligationKind,
@@ -17,7 +19,6 @@ import {
 } from '../../treasury/types'
 import BookingFields, { OverBudget } from './BookingFields'
 import PartyFields from './PartyFields'
-import { bookingBody, bookingProblem, noBooking } from '../../treasury/booking'
 
 /**
  * Enters what someone owes the company or what it owes them, or an open advance (R07-03, R07-04). Opened from a posted
@@ -52,25 +53,14 @@ export default function ObligationDialog({
   const [dueOn, setDueOn] = useState('')
   const [reason, setReason] = useState(origin?.description ?? '')
   const [legacyRef, setLegacyRef] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [booking, setBooking] = useState<Booking>(noBooking)
   // Only a debt the company owes is spending (R08-02).
   const bookable = direction === 'OwedByUs' && kind === 'Debt' && !origin
 
   function submit() {
-    const value = parseAmount(amount)
     const linked = party.kind !== 'Other'
-    if (value === null || !(value > 0) || !reason.trim() || partyMissing(party)) {
-      setError(t('treasury.obligations.incomplete'))
-      return
-    }
-    // An old balance brought in isn't this month's spending, so it needs no cost centre.
-    const unbooked = bookable ? bookingProblem(booking, !legacyRef.trim()) : null
-    if (unbooked) {
-      setError(t(`budgets.booking.${unbooked}`))
-      return
-    }
-    setError(null)
+    setProblem(null)
     save.reset()
     save.mutate(
       {
@@ -79,7 +69,7 @@ export default function ObligationDialog({
         partyKind: party.kind,
         partyId: linked ? party.id : null,
         partyName: linked ? null : party.name.trim(),
-        amount: value,
+        amount: parseAmount(amount)!,
         currency,
         openedOn,
         dueOn: dueOn || null,
@@ -94,18 +84,21 @@ export default function ObligationDialog({
           void navigate(`/treasury/obligations/${row.id}`)
         },
         onError: (e) => {
-          const field = e instanceof ApiError ? Object.keys(e.errors)[0] : undefined
           const code = e instanceof ApiError ? e.code : undefined
           const available = e instanceof ApiError ? Number(e.details?.available) : NaN
           if (code === 'over_budget') return
-          setError(
-            code === 'exceeds' && Number.isFinite(available)
-              ? t('treasury.allocations.exceeds', { money: formatMoney({ amount: available, currency }, i18n.language) })
-              : field === 'legacyRef' ? t('treasury.location.legacyTaken')
-                : field && ['costCentreId', 'spendingClass', 'registration'].includes(field) ? (e as ApiError).errors[field][0]
-                : code && ['period_closed', 'backdate_not_allowed', 'future_date'].includes(code) ? t(`treasury.errors.${code}`)
-                  : t('common.saveError'),
-          )
+          if (code === 'exceeds' && Number.isFinite(available)) {
+            const money = formatMoney({ amount: available, currency }, i18n.language)
+            return setProblem({ fields: { amount: t('treasury.allocations.exceeds', { money }) } })
+          }
+          const known = {
+            ...bookingRefusals(t),
+            partyId: t('form.needsChoice'),
+            dueOn: t('treasury.obligations.dueTooEarly'),
+            legacyRef: t('treasury.location.legacyTaken'),
+            originMovementId: t('treasury.obligations.originGone'),
+          }
+          setProblem(treasuryRefusal(e, t, known, canBackdate && 'openedOn'))
         },
       },
     )
@@ -118,19 +111,16 @@ export default function ObligationDialog({
       subtitle={origin ? t('treasury.obligations.fromMovement', { kind: t(`treasury.kinds.${origin.kind}`) }) : t('treasury.obligations.addNote')}
       submitLabel={t('treasury.obligations.save')}
       submitting={save.isPending}
+      check={() => ({ amount: parseAmount(amount) === null && t('form.amount') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <OverBudget error={save.error} />
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.obligations.direction')}</span>
-          <select value={direction} disabled={!!origin} onChange={(e) => setDirection(e.target.value as ObligationDirection)}>
+          <select name="direction" value={direction} disabled={!!origin} onChange={(e) => setDirection(e.target.value as ObligationDirection)}>
             {directions.map((d) => (
               <option key={d} value={d}>
                 {t(`treasury.directions.${d}`)}
@@ -140,7 +130,7 @@ export default function ObligationDialog({
         </label>
         <label className="field">
           <span>{t('treasury.obligations.kind')}</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as ObligationKind)}>
+          <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as ObligationKind)}>
             {obligationKinds.map((k) => (
               <option key={k} value={k}>
                 {t(`treasury.obligationKinds.${k}`)}
@@ -149,15 +139,15 @@ export default function ObligationDialog({
           </select>
         </label>
       </div>
-      <PartyFields value={party} onChange={setParty} />
+      <PartyFields value={party} onChange={setParty} names={{ kind: 'partyKind', id: 'partyId', name: 'partyName' }} />
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.record.amount')}</span>
-          <input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input name="amount" required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('treasury.location.currency')}</span>
-          <select value={currency} disabled={!!origin} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select name="currency" value={currency} disabled={!!origin} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -167,23 +157,24 @@ export default function ObligationDialog({
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.obligations.openedOn')}</span>
-          <input type="date" value={openedOn} max={today} disabled={!canBackdate} onChange={(e) => setOpenedOn(e.target.value)} />
+          <input name="openedOn" type="date" required value={openedOn} max={today} disabled={!canBackdate} onChange={(e) => setOpenedOn(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('treasury.obligations.dueOn')}</span>
-          <input type="date" value={dueOn} min={openedOn} onChange={(e) => setDueOn(e.target.value)} />
+          <input name="dueOn" type="date" value={dueOn} min={openedOn} onChange={(e) => setDueOn(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>{t('treasury.obligations.reason')}</span>
-        <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        <input name="reason" required value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
-      {bookable && <BookingFields value={booking} onChange={setBooking} />}
+      {/* An old balance brought in isn't this month's spending, so it needs no cost centre. */}
+      {bookable && <BookingFields required={!legacyRef.trim()} value={booking} onChange={setBooking} />}
       {!origin && (
         <>
           <label className="field">
             <span>{t('treasury.location.legacyRef')}</span>
-            <input value={legacyRef} maxLength={80} onChange={(e) => setLegacyRef(e.target.value)} />
+            <input name="legacyRef" value={legacyRef} maxLength={80} onChange={(e) => setLegacyRef(e.target.value)} />
           </label>
           <small className="muted">{t('treasury.location.legacyNote')}</small>
         </>

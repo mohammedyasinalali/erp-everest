@@ -97,7 +97,8 @@ internal static class DisputeEndpoints
 
         if (request.SubmittedOn > clock.Today || request.IncumbentSubmittedOn > clock.Today)
         {
-            return Problems.Validation("submittedOn", "Papers can't have been sent in the future.");
+            return Problems.Validation(request.SubmittedOn > clock.Today ? "submittedOn" : "incumbentSubmittedOn",
+                "Papers can't have been sent in the future.");
         }
 
         if (!Enum.IsDefined(request.ClaimantKind) || !await ClaimantExistsAsync(db, request.ClaimantKind, request.ClaimantId))
@@ -133,7 +134,7 @@ internal static class DisputeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("claimantId", ex.Message);
+            return Problems.Validation("claimantId", ex);
         }
 
         try
@@ -195,7 +196,7 @@ internal static class DisputeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(ex.Message.StartsWith("Choose", StringComparison.Ordinal) ? "winnerClaimId" : "decision", ex.Message);
+            return Problems.Validation(ex.Message.StartsWith("Choose", StringComparison.Ordinal) ? "winnerClaimId" : "decision", ex);
         }
 
         // The winner becomes the application's source; a consultant's win makes it a direct one.

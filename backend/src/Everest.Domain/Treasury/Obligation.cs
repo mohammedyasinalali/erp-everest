@@ -134,23 +134,23 @@ public class Obligation : Entity
         {
             throw new DomainException(partyKind == PartyKind.Other
                 ? "Someone outside the system is named, not linked."
-                : "Choose who it is with.");
+                : "Choose who it is with.", partyKind == PartyKind.Other ? "partyName" : "partyId");
         }
 
         PartyName = Guard.Required(partyName, "Who it is with");
         if (PartyName.Length > MaxPartyLength)
         {
-            throw new DomainException("The name is too long.");
+            throw new DomainException("The name is too long.", "partyName");
         }
 
         if (amount <= 0 || decimal.Round(amount, 2) != amount)
         {
-            throw new DomainException("The amount must be above zero, with at most two decimals.");
+            throw new DomainException("The amount must be above zero, with at most two decimals.", "amount");
         }
 
         if (dueOn is { } due && due < openedOn)
         {
-            throw new DomainException("It can't fall due before it opens.");
+            throw new DomainException("It can't fall due before it opens.", "dueOn");
         }
 
         Reason = Guard.Required(reason, "The reason");
@@ -162,7 +162,7 @@ public class Obligation : Entity
         LegacyRef = Guard.Optional(legacyRef);
         if (LegacyRef?.Length > MaxLegacyRefLength)
         {
-            throw new DomainException("The old reference is too long.");
+            throw new DomainException("The old reference is too long.", "legacyRef");
         }
 
         if (origin is not null)
@@ -187,7 +187,7 @@ public class Obligation : Entity
     {
         if (costCentreId is not null && (Direction != ObligationDirection.OwedByUs || Kind != ObligationKind.Debt))
         {
-            throw new DomainException("Only a debt the company owes is booked as spending.");
+            throw new DomainException("Only a debt the company owes is booked as spending.", "costCentreId");
         }
 
         (CostCentreId, SpendingClass, EnrollmentId) = SpendingBooking.Check(costCentreId, spendingClass, enrollmentId);

@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { useCreateGrant, useGrants } from '../../grants/api'
 import { enteredSources, grantStatuses, type GrantRow, type GrantSource, type GrantStatus, type GrantStockTotal } from '../../grants/types'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
 import { usePartners } from '../../partners/api'
 import { useUniversities } from '../../students/api'
-import { emptySale, saleBody, saleError, type SaleDraft } from '../../grants/sale'
+import { emptySale, saleBody, saleCheck, saleProblem, type SaleDraft } from '../../grants/sale'
 import { SaleFields } from './SaleFields'
 
 const statusPill: Record<GrantStatus, string> = {
@@ -179,22 +180,20 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
   const [sale, setSale] = useState<SaleDraft>(emptySale)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const purchase = source === 'Purchased'
   const canSell = can(state.user, 'grants.sell')
+
+  const check = () => ({
+    nominalValue: parseAmount(nominal) === null && t('form.amount'),
+    ...(purchase && { cashCost: parseAmount(cost) === null && t('form.amount'), ...saleCheck(sale, t) }),
+  })
 
   function submit() {
     const face = parseAmount(nominal)
     const cashCost = purchase ? parseAmount(cost) : 0
-    if (!universityId || face === null || cashCost === null || (purchase && !partnerId)) {
-      setError(t('grants.errors.incomplete'))
-      return
-    }
     const saleRequest = purchase ? saleBody(sale) : null
-    if (purchase && !saleRequest) {
-      setError(t('grants.errors.saleIncomplete'))
-      return
-    }
+    if (face === null || cashCost === null || (purchase && !saleRequest)) return
     const text = (s: string) => s.trim() || null
     create.mutate(
       {
@@ -216,7 +215,7 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
       },
       {
         onSuccess: (d) => navigate(`/grants/${d.grant.id}`),
-        onError: (e) => setError(saleError(e, t)),
+        onError: (e) => setProblem(saleProblem(e, t, sale.kind)),
       },
     )
   }
@@ -228,18 +227,15 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
       subtitle={t('grants.addNote')}
       submitLabel={t('common.save')}
       submitting={create.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <div className="toolbar">
         <label className="field">
           <span>{t('grants.fields.source')}</span>
-          <select value={source} onChange={(e) => setSource(e.target.value as GrantSource)}>
+          <select name="source" value={source} onChange={(e) => setSource(e.target.value as GrantSource)}>
             {enteredSources
               .filter((s) => s !== 'Purchased' || canSell)
               .map((s) => (
@@ -251,7 +247,7 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
         </label>
         <label className="field">
           <span>{t('grants.fields.university')}</span>
-          <select required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
+          <select name="universityId" required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
             <option value="">—</option>
             {(universities.data ?? []).map((u) => (
               <option key={u.id} value={u.id}>
@@ -262,7 +258,7 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
         </label>
         <label className="field">
           <span>{t('grants.fields.partner')}</span>
-          <select required={purchase} value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
+          <select name="partnerId" required={purchase} value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
             <option value="">—</option>
             {(partners.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
@@ -276,7 +272,7 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.location.currency')}</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -284,44 +280,44 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
         </label>
         <label className="field">
           <span>{t('grants.fields.nominal')}</span>
-          <input required inputMode="decimal" dir="ltr" value={nominal} onChange={(e) => setNominal(e.target.value)} />
+          <input name="nominalValue" required inputMode="decimal" dir="ltr" value={nominal} onChange={(e) => setNominal(e.target.value)} />
         </label>
         {purchase && (
           <label className="field">
             <span>{t('grants.fields.cashCost')}</span>
-            <input required inputMode="decimal" dir="ltr" value={cost} onChange={(e) => setCost(e.target.value)} />
+            <input name="cashCost" required inputMode="decimal" dir="ltr" value={cost} onChange={(e) => setCost(e.target.value)} />
           </label>
         )}
       </div>
       <div className="toolbar">
         <label className="field">
           <span>{t('grants.fields.receivedOn')}</span>
-          <input type="date" max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
+          <input name="receivedOn" type="date" required max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('grants.fields.validUntil')}</span>
-          <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+          <input name="validUntil" type="date" min={receivedOn} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('grants.fields.language')}</span>
-          <input maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
+          <input name="language" maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>{t('grants.fields.faculties')}</span>
-        <input maxLength={500} value={faculties} onChange={(e) => setFaculties(e.target.value)} />
+        <input name="faculties" maxLength={500} value={faculties} onChange={(e) => setFaculties(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.fields.exceptions')}</span>
-        <input maxLength={500} value={exceptions} onChange={(e) => setExceptions(e.target.value)} />
+        <input name="exceptions" maxLength={500} value={exceptions} onChange={(e) => setExceptions(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.fields.reference')}</span>
-        <input maxLength={500} value={reference} onChange={(e) => setReference(e.target.value)} />
+        <input name="sourceReference" maxLength={500} value={reference} onChange={(e) => setReference(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('grants.fields.note')}</span>
-        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {purchase && (
         <fieldset className="field">

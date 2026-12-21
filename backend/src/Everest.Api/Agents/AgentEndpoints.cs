@@ -247,7 +247,7 @@ internal static class AgentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("agent", ex.Message);
+            return Problems.Validation("agent", ex);
         }
     }
 
@@ -271,7 +271,7 @@ internal static class AgentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("agent", ex.Message);
+            return Problems.Validation("agent", ex);
         }
 
         // Moving an agent to another market or the founder's portfolio is for the CEO and deputy.

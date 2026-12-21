@@ -141,10 +141,11 @@ describe('Everest commissions', { timeout: 20000 }, () => {
     const dialog = screen.getByRole('dialog')
     await act(async () => fireEvent.change(within(dialog).getByLabelText('العمولة'), { target: { value: '2200' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اكتب السبب')
+    const why = within(dialog).getByRole('textbox', { name: 'سبب الاختلاف عن الاتفاقية' })
+    expect(why).toHaveAccessibleDescription(/اكتب السبب/)
     expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/c1'))).toBe(false)
 
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('سبب الاختلاف عن الاتفاقية'), { target: { value: 'اتفاق خاص' } }))
+    await act(async () => fireEvent.change(why, { target: { value: 'اتفاق خاص' } }))
     await act(async () => fireEvent.change(within(dialog).getByLabelText('الضريبة'), { target: { value: '200' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() =>
@@ -178,21 +179,23 @@ describe('Everest commissions', { timeout: 20000 }, () => {
     const target2 = await screen.findByRole('button', { name: 'سجّل تحصيل' }, slow)
     await act(async () => fireEvent.click(target2))
     const dialog = screen.getByRole('dialog')
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ'), { target: { value: '2500' } }))
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('أكبر من الباقي')
-
-    // Cash has to go somewhere, with its proof or why there's none.
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ'), { target: { value: '800' } }))
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار لوين دخلت المصاري.')
+    const amount = within(dialog).getByRole('textbox', { name: 'المبلغ' })
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'الخزنة الرئيسية' })).toBeInTheDocument())
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('لوين دخلت المصاري'), { target: { value: 'l:safe' } }))
+    const into = within(dialog).getByRole('combobox', { name: 'لوين دخلت المصاري' })
+    await act(async () => fireEvent.change(amount, { target: { value: '2500' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('ارفع الإثبات أو اكتب ليش ما في.')
+    // Everything wrong is said at once. Cash has to go somewhere, with its proof or why there's none.
+    expect(amount).toHaveAccessibleDescription(/أكبر من الباقي/)
+    expect(into).toHaveAccessibleDescription('اختار من الخيارات.')
+
+    await act(async () => fireEvent.change(amount, { target: { value: '800' } }))
+    await act(async () => fireEvent.change(into, { target: { value: 'l:safe' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    const noProof = within(dialog).getByRole('textbox', { name: 'ليش ما في إثبات' })
+    expect(noProof).toHaveAccessibleDescription('ارفع الإثبات أو اكتب ليش ما في.')
     expect(calls.some((c) => c.url.endsWith('/collections'))).toBe(false)
 
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('ليش ما في إثبات'), { target: { value: 'الإشعار لاحقاً' } }))
+    await act(async () => fireEvent.change(noProof, { target: { value: 'الإشعار لاحقاً' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() =>
       expect(calls.find((c) => c.url.endsWith('/collections'))?.body).toMatchObject({

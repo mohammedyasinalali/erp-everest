@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Everest.Api.Agents;
 using Everest.Domain.Students;
 
@@ -41,6 +42,26 @@ public class InputValidationTests(ApiFactory factory)
         var (agent, installment) = await AgentWithOpenInstallmentAsync();
         var response = await agent.PostAsync($"/api/portal/installments/{installment}/receipt", Receipt(currency));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>The forms show the reason under the input of that name.</summary>
+    [Theory]
+    [InlineData("/api/calendar/holidays", """{"name":"x","startsOn":"2026-12-10","endsOn":"2026-12-01"}""", "endsOn")]
+    [InlineData("/api/calendar/holidays", """{"name":"","startsOn":"2026-12-10","endsOn":"2026-12-10"}""", "name")]
+    [InlineData("/api/treasury/budgets/cost-centres", """{"code":"","name":"x","allocationBase":"NotAllocated"}""", "code")]
+    [InlineData("/api/treasury/budgets/cost-centres", """{"code":"X1","name":" ","allocationBase":"NotAllocated"}""", "name")]
+    [InlineData("/api/employees", """
+        {"fullName":"x","jobTitle":"x","department":"Agents","phone":"1","hiredOn":"2026-01-01","annualLeaveDays":90}
+        """, "annualLeaveDays")]
+    [InlineData("/api/users", """{"fullName":"x","email":"short@everest.local","position":"Employee","password":"1","preferredLanguage":"ar"}""", "password")]
+    public async Task A_refusal_names_the_wrong_field(string url, string body, string field)
+    {
+        var admin = await factory.AdminAsync();
+        var response = await admin.PostAsync(url, new StringContent(body, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var errors = problem.RootElement.GetProperty("errors").EnumerateObject().Select(e => e.Name);
+        Assert.Equal(field, Assert.Single(errors), ignoreCase: true);
     }
 
     [Fact]

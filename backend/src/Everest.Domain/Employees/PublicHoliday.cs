@@ -19,12 +19,12 @@ public class PublicHoliday : Entity
     {
         if (endsOn < startsOn)
         {
-            throw new DomainException("A holiday must end on or after its first day.");
+            throw new DomainException("A holiday must end on or after its first day.", "endsOn");
         }
 
         if (endsOn.DayNumber - startsOn.DayNumber >= 31)
         {
-            throw new DomainException("A holiday can't be longer than a month.");
+            throw new DomainException("A holiday can't be longer than a month.", "endsOn");
         }
 
         Name = Guard.Required(name, nameof(Name));

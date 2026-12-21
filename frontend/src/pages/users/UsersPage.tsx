@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can, managerPositions } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import { generatePassword, passwordProblems } from '../../lib/password'
+import { refused } from '../../lib/refusal'
 import { useResetPassword, useUserAction, useUsers, type UserRow } from '../../users/api'
 import TempPasswordDialog from './TempPasswordDialog'
 import UserFormDialog from './UserFormDialog'
@@ -42,6 +44,7 @@ export default function UsersPage() {
   const [editing, setEditing] = useState<UserRow | null>(null)
   const [resetting, setResetting] = useState<UserRow | null>(null)
   const [resetPassword, setResetPassword] = useState('')
+  const [resetProblem, setResetProblem] = useState<FormProblem | null>(null)
   const [deactivating, setDeactivating] = useState<UserRow | null>(null)
   const [resettingTwoFactor, setResettingTwoFactor] = useState<UserRow | null>(null)
   const [shown, setShown] = useState<{ email: string; password: string } | null>(null)
@@ -201,6 +204,7 @@ export default function UsersPage() {
                                   className="btn sm"
                                   onClick={() => {
                                     setResetPassword(generatePassword())
+                                    setResetProblem(null)
                                     setResetting(u)
                                   }}
                                 >
@@ -259,10 +263,13 @@ export default function UsersPage() {
         subtitle={t('users.resetBody')}
         submitLabel={t('users.resetPassword')}
         submitting={reset.isPending}
+        check={() => ({ newPassword: passwordProblems(resetPassword).length > 0 && t('password.rules') })}
+        problem={resetProblem}
         onClose={() => setResetting(null)}
         onSubmit={() => {
-          if (!resetting || passwordProblems(resetPassword).length > 0) return
+          if (!resetting) return
           const target = resetting
+          setResetProblem(null)
           reset.mutate(
             { id: target.id, newPassword: resetPassword },
             {
@@ -270,10 +277,12 @@ export default function UsersPage() {
                 setResetting(null)
                 setShown({ email: target.email, password: resetPassword })
               },
-              onError: () => {
-                setResetting(null)
-                setError(t('common.saveError'))
-              },
+              onError: (err) =>
+                setResetProblem(
+                  err instanceof ApiError && err.code === 'ceo_only'
+                    ? { text: t('users.errors.ceoOnly') }
+                    : refused(err, t, { newPassword: t('password.rules') }),
+                ),
             },
           )
         }}
@@ -282,10 +291,10 @@ export default function UsersPage() {
           <span id="reset-label">{t('users.form.tempPassword')}</span>
           <div style={{ display: 'flex', gap: 10 }}>
             <input
+              name="newPassword"
               aria-labelledby="reset-label"
               dir="ltr"
               required
-              minLength={10}
               autoComplete="off"
               value={resetPassword}
               onChange={(e) => setResetPassword(e.target.value)}
@@ -295,7 +304,6 @@ export default function UsersPage() {
               {t('users.form.generate')}
             </button>
           </div>
-          {passwordProblems(resetPassword).length > 0 && <span className="err">{t('password.rules')}</span>}
         </div>
       </Dialog>
 

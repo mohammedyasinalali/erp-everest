@@ -183,7 +183,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("service", ex.Message);
+            return Problems.Validation("service", ex);
         }
 
         await db.SaveChangesAsync();
@@ -225,7 +225,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("service", ex.Message);
+            return Problems.Validation("service", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await RowsAsync(db, clock, [service]))[0]);
@@ -246,7 +246,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("status", ex.Message);
+            return Problems.Validation("status", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await RowsAsync(db, clock, [service]))[0]);
@@ -282,7 +282,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("reason", ex.Message);
+            return Problems.Validation("reason", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await RowsAsync(db, clock, [service]))[0]);
@@ -355,7 +355,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("item", ex.Message);
+            return Problems.Validation("item", ex);
         }
 
         db.DocumentCustody.Add(document);
@@ -383,7 +383,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("returnDue", ex.Message);
+            return Problems.Validation("returnDue", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await DocumentRowsAsync(db, clock, [document]))[0]);
@@ -410,7 +410,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("on", ex.Message);
+            return Problems.Validation("on", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await DocumentRowsAsync(db, clock, [document]))[0]);

@@ -219,7 +219,7 @@ internal static class ApplicationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("application", ex.Message);
+            return Problems.Validation("application", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -320,9 +320,7 @@ internal static class ApplicationEndpoints
                 await storage.DeleteAsync(stored.StorageKey);
             }
 
-            return ex is DomainException
-                ? Problems.Validation(StudentApplication.RequiredFile(stage) is not null && ex.Message.StartsWith("Upload") ? "file" : "note", ex.Message)
-                : Changed();
+            return ex is DomainException broken ? Problems.Validation("stage", broken) : Changed();
         }
         catch
         {
@@ -427,7 +425,7 @@ internal static class ApplicationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("reason", ex.Message);
+            return Problems.Validation("reason", ex);
         }
         catch (DbUpdateConcurrencyException)
         {

@@ -179,7 +179,7 @@ public class Grant : Entity
         _ = new Money(nominalValue, currency);
         if (nominalValue <= 0)
         {
-            throw new DomainException("Enter the grant's face value.");
+            throw new DomainException("Enter the grant's face value.", "nominalValue");
         }
 
         NominalValue = nominalValue;
@@ -188,17 +188,17 @@ public class Grant : Entity
         {
             if (cashCost <= 0)
             {
-                throw new DomainException("Enter what the grant was bought for.");
+                throw new DomainException("Enter what the grant was bought for.", "cashCost");
             }
 
             if (partnerId is null)
             {
-                throw new DomainException("Choose who the grant is bought from.");
+                throw new DomainException("Choose who the grant is bought from.", "partnerId");
             }
         }
         else if (cashCost != 0)
         {
-            throw new DomainException("Only a bought grant has a cash cost.");
+            throw new DomainException("Only a bought grant has a cash cost.", "cashCost");
         }
 
         CashCost = cashCost;
@@ -212,7 +212,7 @@ public class Grant : Entity
 
         if (validUntil is { } until && until < receivedOn)
         {
-            throw new DomainException("It can't expire before it was received.");
+            throw new DomainException("It can't expire before it was received.", "validUntil");
         }
 
         PartnerId = partnerId;
@@ -280,7 +280,7 @@ public class Grant : Entity
         _ = new Money(valuation, Currency);
         if (valuation <= 0)
         {
-            throw new DomainException("Enter the grant's capital.");
+            throw new DomainException("Enter the grant's capital.", "valuation");
         }
 
         Valuation = valuation;
@@ -295,7 +295,7 @@ public class Grant : Entity
             _ = new Money(p, Currency);
             if (p <= 0)
             {
-                throw new DomainException("Enter the market price, or clear it.");
+                throw new DomainException("Enter the market price, or clear it.", "price");
             }
         }
 
@@ -313,7 +313,7 @@ public class Grant : Entity
 
         if (validUntil is { } until && until < ReceivedOn)
         {
-            throw new DomainException("It can't expire before it was received.");
+            throw new DomainException("It can't expire before it was received.", "validUntil");
         }
 
         Faculties = Text(faculties, "The faculties");
@@ -343,12 +343,12 @@ public class Grant : Entity
         _ = new Money(floor, Currency);
         if (floor <= 0)
         {
-            throw new DomainException("Enter the lowest price allowed.");
+            throw new DomainException("Enter the lowest price allowed.", "floor");
         }
 
         if (floor > capital)
         {
-            throw new DomainException("A price above the capital needs no approval.");
+            throw new DomainException("A price above the capital needs no approval.", "floor");
         }
 
         LossFloor = floor;
@@ -389,13 +389,13 @@ public class Grant : Entity
 
         if (IsExpired(on))
         {
-            throw new DomainException("The grant has expired.");
+            throw new DomainException("The grant has expired.", "soldOn");
         }
 
         _ = new Money(price, Currency);
         if (price <= 0)
         {
-            throw new DomainException("Enter the sale price.");
+            throw new DomainException("Enter the sale price.", "price");
         }
 
         if (price <= capital && (LossFloor is not { } floor || price < floor))
@@ -436,7 +436,7 @@ public class Grant : Entity
 
         if (on < ReceivedOn)
         {
-            throw new DomainException("It can't be swapped before it was received.");
+            throw new DomainException("It can't be swapped before it was received.", "on");
         }
 
         var replacement = new Grant(number, GrantSource.Free, universityId, Currency, nominalValue, on, byId, PartnerId, AgreementId,
@@ -474,7 +474,7 @@ public class Grant : Entity
 
         if (on < ReceivedOn)
         {
-            throw new DomainException("It can't leave before it was received.");
+            throw new DomainException("It can't leave before it was received.", "on");
         }
 
         WithdrawnFor = reason;

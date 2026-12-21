@@ -74,7 +74,7 @@ internal static class ProgramEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("program", ex.Message);
+            return Problems.Validation("program", ex);
         }
 
         db.Programs.Add(program);
@@ -107,7 +107,7 @@ internal static class ProgramEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("program", ex.Message);
+            return Problems.Validation("program", ex);
         }
 
         if (await SaveAsync(db) is { } conflict)

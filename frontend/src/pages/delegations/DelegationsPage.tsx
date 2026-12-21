@@ -1,21 +1,34 @@
 import { useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { useDelegationAction, useDelegationOptions, useDelegations, useRequestDelegation } from '../../delegations/api'
 import type { DelegationOptions, DelegationRow } from '../../delegations/types'
 import { ApiError } from '../../lib/api'
 import { companyDay, endOfCompanyDay, formatDate, todayIso } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useAssignees } from '../../tasks/api'
 
-function errorText(err: unknown, t: (key: string) => string): string {
+function errorText(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
     if (err.code && ['managers_only', 'own_delegation', 'already_decided', 'already_closed', 'not_yours'].includes(err.code))
       return t(`delegations.errors.${err.code}`)
-    if (err.status === 400) return t('delegations.errors.invalid')
     if (err.status === 403) return t('delegations.errors.forbidden')
   }
   return t('common.saveError')
+}
+
+/** Why a form was refused, by field. */
+function delegationProblem(err: unknown, t: TFunction): FormProblem {
+  if (!(err instanceof ApiError) || err.status !== 400) return { text: errorText(err, t) }
+  return refused(err, t, {
+    delegation: t('delegations.errors.over'),
+    delegateId: t('delegations.errors.delegateId'),
+    permissions: t('delegations.errors.permissions'),
+    endsAt: t('delegations.errors.endsAt'),
+  })
 }
 
 function pill(d: DelegationRow): string {
@@ -181,6 +194,9 @@ export default function DelegationsPage() {
   )
 }
 
+/** The last whole day within the longest a delegation runs, counted from now. */
+const lastDay = (maxDays: number) => companyDay(new Date(Date.now() + (maxDays - 1) * 24 * 60 * 60 * 1000).toISOString())
+
 function RequestDialog({ options, open, onClose }: { options: DelegationOptions; open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const people = useAssignees({ enabled: open })
@@ -189,7 +205,7 @@ function RequestDialog({ options, open, onClose }: { options: DelegationOptions;
   const [chosen, setChosen] = useState<string[]>([])
   const [until, setUntil] = useState('')
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
@@ -199,16 +215,15 @@ function RequestDialog({ options, open, onClose }: { options: DelegationOptions;
       setChosen([])
       setUntil('')
       setReason('')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
-    if (!delegateId || chosen.length === 0 || !until || !reason.trim()) return setError(t('delegations.required'))
     save.mutate(
       // Until the end of the chosen day.
       { delegateId, permissions: chosen, reason: reason.trim(), endsAt: endOfCompanyDay(until) },
-      { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) },
+      { onSuccess: onClose, onError: (err) => setProblem(delegationProblem(err, t)) },
     )
   }
 
@@ -219,17 +234,14 @@ function RequestDialog({ options, open, onClose }: { options: DelegationOptions;
       subtitle={t('delegations.requestHint', { count: options.maxDays })}
       submitLabel={t('delegations.send')}
       submitting={save.isPending}
+      check={() => ({ permissions: chosen.length === 0 && t('delegations.errors.permissions') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('delegations.employee')}</span>
-        <select value={delegateId} onChange={(e) => setDelegateId(e.target.value)}>
+        <select name="delegateId" required value={delegateId} onChange={(e) => setDelegateId(e.target.value)}>
           <option value="">{t('delegations.choose')}</option>
           {(people.data ?? []).map((p) => (
             <option key={p.id} value={p.id}>
@@ -245,6 +257,7 @@ function RequestDialog({ options, open, onClose }: { options: DelegationOptions;
             <label key={p}>
               <input
                 type="checkbox"
+                name="permissions"
                 checked={chosen.includes(p)}
                 onChange={(e) => setChosen(e.target.checked ? [...chosen, p] : chosen.filter((c) => c !== p))}
               />
@@ -255,11 +268,19 @@ function RequestDialog({ options, open, onClose }: { options: DelegationOptions;
       </fieldset>
       <label className="field">
         <span>{t('delegations.untilDay')}</span>
-        <input type="date" min={todayIso()} value={until} onChange={(e) => setUntil(e.target.value)} />
+        <input
+          name="endsAt"
+          required
+          type="date"
+          min={todayIso()}
+          max={lastDay(options.maxDays)}
+          value={until}
+          onChange={(e) => setUntil(e.target.value)}
+        />
       </label>
       <label className="field">
         <span>{t('delegations.reason')}</span>
-        <textarea dir="auto" maxLength={1000} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea name="reason" required dir="auto" maxLength={1000} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -269,14 +290,14 @@ function DecideDialog({ target, onClose }: { target: { row: DelegationRow; actio
   const { t } = useTranslation()
   const act = useDelegationAction()
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState(target)
 
   if (target !== shown) {
     setShown(target)
     if (target) {
       setNote('')
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -284,10 +305,9 @@ function DecideDialog({ target, onClose }: { target: { row: DelegationRow; actio
 
   function submit() {
     if (!target) return
-    if (rejecting && !note.trim()) return setError(t('delegations.rejectReasonRequired'))
     act.mutate(
       { id: target.row.id, action: target.action, note: note.trim() || null },
-      { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) },
+      { onSuccess: onClose, onError: (err) => setProblem(delegationProblem(err, t)) },
     )
   }
 
@@ -299,17 +319,13 @@ function DecideDialog({ target, onClose }: { target: { row: DelegationRow; actio
       submitLabel={t(rejecting ? 'delegations.reject' : 'delegations.approve')}
       submitting={act.isPending}
       danger={rejecting}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t(rejecting ? 'delegations.rejectReason' : 'delegations.note')}</span>
-        <textarea dir="auto" maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" required={rejecting} dir="auto" maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )

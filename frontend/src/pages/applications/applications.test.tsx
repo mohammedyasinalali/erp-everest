@@ -86,10 +86,11 @@ describe('Admissions queue', () => {
     await act(async () => fireEvent.click(button))
     const dialog = screen.getByRole('dialog', { name: 'في نقص أوراق' })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اكتب شو الناقص')
+    const missing = within(dialog).getByRole('textbox', { name: 'شو الناقص؟' })
+    expect(missing).toHaveAccessibleDescription('هالحقل لازم.')
     expect(calls).toHaveLength(0)
 
-    fireEvent.change(within(dialog).getByLabelText('شو الناقص؟'), { target: { value: 'كشف العلامات' } })
+    fireEvent.change(missing, { target: { value: 'كشف العلامات' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() =>
       expect(calls[0]).toEqual({ url: '/api/applications/p1/stage', method: 'POST', body: { stage: 'MissingPapers', note: 'كشف العلامات' } }),
@@ -105,9 +106,11 @@ describe('Admissions queue', () => {
     await act(async () => fireEvent.click(button))
     const dialog = screen.getByRole('dialog', { name: 'إلغاء EVER-000001' })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء الطلب' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('لازم تكتب سبب الإلغاء')
+    const reason = within(dialog).getByRole('textbox', { name: 'السبب' })
+    expect(reason).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(calls).toHaveLength(0)
 
-    fireEvent.change(within(dialog).getByLabelText('السبب'), { target: { value: 'غيّر رأيه' } })
+    fireEvent.change(reason, { target: { value: 'غيّر رأيه' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء الطلب' })))
     await waitFor(() =>
       expect(calls[0]).toEqual({ url: '/api/applications/p1/cancel', method: 'POST', body: { reason: 'غيّر رأيه', notes: null } }),

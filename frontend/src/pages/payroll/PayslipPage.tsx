@@ -5,10 +5,12 @@ import type { TFunction } from 'i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, formatMonth, parseAmount } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useAdjust, usePayslip } from '../../payroll/api'
 import type { PayLine, PayslipView } from '../../payroll/types'
 import NotFoundPage from '../NotFoundPage'
@@ -175,14 +177,14 @@ function AdjustDialog({ view, onClose }: { view: PayslipView; onClose: () => voi
   const [sign, setSign] = useState<'more' | 'less'>('more')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function submit() {
-    const value = parseAmount(amount)
-    if (value === null || !(value > 0) || !reason.trim()) return setError(t('payroll.adjustments.incomplete'))
+    const value = parseAmount(amount)!
+    setProblem(null)
     adjust.mutate(
       { payslipId: view.id, amount: sign === 'more' ? value : -value, reason: reason.trim() },
-      { onSuccess: onClose, onError: () => setError(t('common.saveError')) },
+      { onSuccess: onClose, onError: (e) => setProblem(refused(e, t)) },
     )
   }
 
@@ -193,28 +195,25 @@ function AdjustDialog({ view, onClose }: { view: PayslipView; onClose: () => voi
       subtitle={t('payroll.adjustments.hint')}
       submitLabel={t('common.save')}
       submitting={adjust.isPending}
+      check={() => ({ amount: parseAmount(amount) === null && t('form.amount') })}
+      problem={problem}
       onClose={onClose}
       onSubmit={submit}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('payroll.adjustments.direction')}</span>
-        <select value={sign} onChange={(e) => setSign(e.target.value as 'more' | 'less')}>
+        <select name="direction" value={sign} onChange={(e) => setSign(e.target.value as 'more' | 'less')}>
           <option value="more">{t('payroll.adjustments.more')}</option>
           <option value="less">{t('payroll.adjustments.less')}</option>
         </select>
       </label>
       <label className="field">
         <span>{t('payroll.items.amountIn', { currency: view.currency })}</span>
-        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <input name="amount" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('payroll.reason')}</span>
-        <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        <input name="reason" required value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Dialog>
   )

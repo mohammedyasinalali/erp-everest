@@ -274,18 +274,22 @@ describe('Installment funding', () => {
     const dialog = await screen.findByRole('dialog')
     // All the approved cashback is used on installment 1.
     expect(within(dialog).getByLabelText(/^الكاش باك/)).toBeDisabled()
-    fireEvent.change(within(dialog).getByLabelText('مساهمة الطالب'), { target: { value: '1000' } })
-    fireEvent.change(within(dialog).getByLabelText(/^سلفة إيفرست/), { target: { value: '600' } })
+    const share = within(dialog).getByLabelText('مساهمة الطالب')
+    const advance = within(dialog).getByLabelText(/^سلفة إيفرست/)
+    fireEvent.change(share, { target: { value: '1000' } })
+    fireEvent.change(advance, { target: { value: '600' } })
     expect(within(dialog).getByText(/الباقي للجامعة: ⁨-\$100⁩/)).toBeInTheDocument()
-    fireEvent.change(within(dialog).getByLabelText(/^سلفة إيفرست/), { target: { value: '300' } })
+    fireEvent.change(advance, { target: { value: '300' } })
     fireEvent.change(within(dialog).getByLabelText('موعد سداد السلفة'), { target: { value: '2027-02-01' } })
     expect(within(dialog).getByText(/الباقي للجامعة: ⁨\$200⁩/)).toBeInTheDocument()
     // The advance goes out of the treasury, so it says from where.
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار من وين اندفعت السلفة.')
+    const source = within(dialog).getByRole('combobox', { name: /^السلفة من وين اندفعت/ })
+    expect(source).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(calls).toHaveLength(0)
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'الخزنة الرئيسية' })).toBeInTheDocument())
     expect(within(dialog).getByRole('option', { name: /عمر الشامي · باقي \$300/ })).toBeInTheDocument()
-    fireEvent.change(within(dialog).getByLabelText('السلفة من وين اندفعت'), { target: { value: 'l:safe' } })
+    fireEvent.change(source, { target: { value: 'l:safe' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
 
     await waitFor(() => expect(calls).toHaveLength(1))
@@ -294,5 +298,22 @@ describe('Installment funding', () => {
       method: 'PUT',
       body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01', locationId: 'safe', movementId: null },
     })
+  })
+
+  it('marks the part of a split the API refuses', slow, async () => {
+    const refuse: Route = (_url, method) =>
+      method === 'PUT' ? json({ title: 'x', errors: { studentShare: ['The parts add up to more than the installment.'] } }, 400) : undefined
+    mockApi({ signedIn: admin, routes: [refuse, ...fundingRoutes([])] })
+    await renderApp('/students/s1')
+    const card = await screen.findByRole('region', { name: 'تمويل الأقساط' })
+    fireEvent.click(await within(card).findByRole('button', { name: 'توزيع' }))
+    const dialog = await screen.findByRole('dialog')
+    const share = within(dialog).getByLabelText('مساهمة الطالب')
+    fireEvent.change(share, { target: { value: '1000' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+
+    await waitFor(() => expect(share).toBeInvalid())
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: مساهمة الطالب.')
+    expect(dialog).not.toHaveTextContent('add up')
   })
 })

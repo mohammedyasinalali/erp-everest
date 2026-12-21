@@ -66,7 +66,7 @@ internal static class AgentOwnerEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("transfer", ex.Message);
+            return Problems.Validation("transfer", ex);
         }
 
         db.AgentTransfers.Add(transfer);
@@ -132,7 +132,7 @@ internal static class AgentOwnerEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("transfer", ex.Message);
+            return Problems.Validation("transfer", ex);
         }
         catch (DbUpdateConcurrencyException)
         {

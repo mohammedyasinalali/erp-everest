@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAgents } from '../../agents/api'
 import Dialog from '../../components/Dialog'
-import { ApiError } from '../../lib/api'
+import type { FormProblem } from '../../components/Form'
+import { refused } from '../../lib/refusal'
 import { useStudents } from '../../students/api'
 import { useAssignees, useSaveTask } from '../../tasks/api'
 import { departmentList, type Department, type TaskRow } from '../../tasks/types'
@@ -35,7 +36,7 @@ export default function TaskFormDialog({
   const [approval, setApproval] = useState(false)
   const [subject, setSubject] = useState<Subject>('none')
   const [subjectId, setSubjectId] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   const agents = useAgents('All', '', { enabled: open })
   const students = useStudents('All', '', { enabled: open })
@@ -52,13 +53,12 @@ export default function TaskFormDialog({
       setApproval(task?.requiresApproval ?? false)
       setSubject(task?.student ? 'student' : task?.agent ? 'agent' : (about?.kind ?? 'none'))
       setSubjectId(task?.student?.id ?? task?.agent?.id ?? about?.id ?? '')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
-    if (!title.trim()) return setError(t('tasks.form.titleRequired'))
-    if (subject !== 'none' && !subjectId) return setError(t('tasks.form.subjectRequired'))
+    setProblem(null)
     save.mutate(
       {
         title: title.trim(),
@@ -73,7 +73,16 @@ export default function TaskFormDialog({
       },
       {
         onSuccess: onClose,
-        onError: (err) => setError(err instanceof ApiError && err.status === 400 ? t('students.form.invalid') : t('common.saveError')),
+        onError: (err) =>
+          setProblem(
+            refused(err, t, {
+              assigneeId: t('tasks.form.badAssignee'),
+              studentId: t('tasks.form.badSubject'),
+              agentId: t('tasks.form.badSubject'),
+              // Finished meanwhile.
+              task: t('tasks.changed'),
+            }),
+          ),
       },
     )
   }
@@ -90,26 +99,22 @@ export default function TaskFormDialog({
       title={task ? t('tasks.form.editTitle') : t('tasks.form.addTitle')}
       submitLabel={t('common.save')}
       submitting={save.isPending}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('tasks.form.title')}</span>
-        <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input name="title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('tasks.form.description')}</span>
-        <textarea maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea name="description" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <div className="field-row">
         <label className="field">
           <span>{t('tasks.form.assignee')}</span>
-          <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+          <select name="assigneeId" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
             <option value="">{t('tasks.form.nobody')}</option>
             {(assignees.data ?? []).map((u) => (
               <option key={u.id} value={u.id}>
@@ -120,7 +125,7 @@ export default function TaskFormDialog({
         </label>
         <label className="field">
           <span>{t('tasks.form.department')}</span>
-          <select value={department} onChange={(e) => setDepartment(e.target.value as Department)}>
+          <select name="department" value={department} onChange={(e) => setDepartment(e.target.value as Department)}>
             {departmentList.map((d) => (
               <option key={d} value={d}>
                 {t(`departments.${d}`)}
@@ -132,23 +137,25 @@ export default function TaskFormDialog({
       <div className="field-row">
         <label className="field">
           <span>{t('tasks.form.dueOn')}</span>
-          <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+          <input name="dueOn" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
         </label>
         <div className="field checks">
           <label>
-            <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} /> {t('tasks.urgent')}
+            <input name="priority" type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} /> {t('tasks.urgent')}
           </label>
         </div>
       </div>
       <div className="field checks" style={{ paddingTop: 0 }}>
         <label>
-          <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} /> {t('tasks.form.approval')}
+          <input name="requiresApproval" type="checkbox" checked={approval} onChange={(e) => setApproval(e.target.checked)} />{' '}
+          {t('tasks.form.approval')}
         </label>
       </div>
       <div className="field-row">
         <label className="field">
           <span>{t('tasks.form.subject')}</span>
           <select
+            name="subject"
             value={subject}
             onChange={(e) => {
               setSubject(e.target.value as Subject)
@@ -163,7 +170,12 @@ export default function TaskFormDialog({
         {subject !== 'none' && (
           <label className="field">
             <span>{subject === 'agent' ? t('tasks.form.subjectAgent') : t('tasks.form.subjectStudent')}</span>
-            <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+            <select
+              name={subject === 'agent' ? 'agentId' : 'studentId'}
+              required
+              value={subjectId}
+              onChange={(e) => setSubjectId(e.target.value)}
+            >
               <option value="" disabled>
                 {t('programs.choose')}
               </option>

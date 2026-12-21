@@ -135,7 +135,7 @@ internal static class DepartureEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("name", ex.Message);
+            return Problems.Validation("name", ex);
         }
 
         db.EmployeeAssets.Add(asset);
@@ -163,7 +163,7 @@ internal static class DepartureEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("name", ex.Message);
+            return Problems.Validation("name", ex);
         }
 
         await db.SaveChangesAsync();
@@ -196,7 +196,7 @@ internal static class DepartureEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("returnedOn", ex.Message);
+            return Problems.Validation("returnedOn", ex);
         }
 
         await db.SaveChangesAsync();
@@ -259,7 +259,7 @@ internal static class DepartureEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("reason", ex.Message);
+            return Problems.Validation("reason", ex);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -339,7 +339,7 @@ internal static class DepartureEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(request.Decision == DepartureDecision.Handover ? "handoverUntil" : "note", ex.Message);
+            return Problems.Validation(request.Decision == DepartureDecision.Handover ? "handoverUntil" : "note", ex);
         }
 
         await db.SaveChangesAsync();
@@ -441,7 +441,7 @@ internal static class DepartureEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("note", ex);
         }
 
         if (user is not null)
@@ -491,7 +491,7 @@ internal static class DepartureEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("note", ex);
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();

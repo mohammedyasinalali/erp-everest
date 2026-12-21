@@ -35,28 +35,28 @@ public class Delegation : Entity
     {
         if (delegatorId == delegateId)
         {
-            throw new DomainException("You can't delegate to yourself.");
+            throw new DomainException("You can't delegate to yourself.", "delegateId");
         }
 
         Permissions = permissions.Distinct().Order().ToList();
         if (Permissions.Count == 0)
         {
-            throw new DomainException("Choose what to delegate.");
+            throw new DomainException("Choose what to delegate.", "permissions");
         }
 
         if (endsAt <= at || endsAt <= startsAt)
         {
-            throw new DomainException("The delegation must end in the future, after it starts.");
+            throw new DomainException("The delegation must end in the future, after it starts.", "endsAt");
         }
 
         if (endsAt > startsAt.AddDays(MaxDays))
         {
-            throw new DomainException($"A delegation runs for {MaxDays} days at most.");
+            throw new DomainException($"A delegation runs for {MaxDays} days at most.", "endsAt");
         }
 
         DelegatorId = delegatorId;
         DelegateId = delegateId;
-        Reason = Text(Guard.Required(reason, "The reason"), "The reason")!;
+        Reason = Text(Guard.Required(reason, "The reason"), "The reason", "reason")!;
         StartsAt = startsAt;
         EndsAt = endsAt;
         RequestedAt = at;
@@ -108,14 +108,14 @@ public class Delegation : Entity
             throw new DomainException("The delegation's time is already over.");
         }
 
-        DecisionNote = Text(Guard.Optional(note), "The note");
+        DecisionNote = Text(Guard.Optional(note), "The note", "note");
         Status = DelegationStatus.Approved;
     }
 
     public void Reject(Guid byId, DateTimeOffset at, string? reason)
     {
         Decide(byId, at);
-        DecisionNote = Text(Guard.Required(reason, "The reason for refusing"), "The reason");
+        DecisionNote = Text(Guard.Required(reason, "The reason for refusing", "note"), "The reason", "note");
         Status = DelegationStatus.Rejected;
     }
 
@@ -148,6 +148,6 @@ public class Delegation : Entity
         DecidedAt = at;
     }
 
-    private static string? Text(string? value, string name) =>
-        value is { Length: > MaxTextLength } ? throw new DomainException($"{name} is too long.") : value;
+    private static string? Text(string? value, string name, string field) =>
+        value is { Length: > MaxTextLength } ? throw new DomainException($"{name} is too long.", field) : value;
 }

@@ -166,10 +166,11 @@ describe('Agent portal', () => {
 
     // No file yet: blocked on the client.
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفع الديكونت' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار ملف الديكونت')
+    const file = dialog.querySelector('input[type=file]')!
+    expect(file).toHaveAccessibleDescription('ارفع الملف.')
     expect(uploads).toHaveLength(0)
 
-    fireEvent.change(dialog.querySelector('input[type=file]')!, { target: { files: [pdf()] } })
+    fireEvent.change(file, { target: { files: [pdf()] } })
     fireEvent.change(within(dialog).getByLabelText('تاريخ الدفع بالبنك'), { target: { value: '2026-11-10' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفع الديكونت' })))
 
@@ -237,23 +238,30 @@ describe('Agent portal', () => {
     const dialog = await screen.findByRole('dialog')
     const send = within(dialog).getByRole('button', { name: 'رفع الديكونت' })
 
-    fireEvent.change(dialog.querySelector('input[type=file]')!, {
+    const file = dialog.querySelector('input[type=file]')!
+    const paidOn = within(dialog).getByLabelText('تاريخ الدفع بالبنك')
+    const amount = within(dialog).getByLabelText('المبلغ المدفوع')
+    fireEvent.change(file, {
       target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] },
     })
     await act(async () => fireEvent.click(send))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('PDF أو صورة')
+    expect(file).toHaveAccessibleDescription(/PDF أو صورة/)
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument()
 
-    fireEvent.change(dialog.querySelector('input[type=file]')!, { target: { files: [pdf()] } })
+    fireEvent.change(file, { target: { files: [pdf()] } })
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
 
     // A future date is stopped (by the browser's own date limit, or our check behind it).
-    fireEvent.change(within(dialog).getByLabelText('تاريخ الدفع بالبنك'), { target: { value: '2999-01-01' } })
+    fireEvent.change(paidOn, { target: { value: '2999-01-01' } })
     await act(async () => fireEvent.click(send))
+    expect(paidOn).toBeInvalid()
     expect(uploads).toHaveLength(0)
 
-    fireEvent.change(within(dialog).getByLabelText('تاريخ الدفع بالبنك'), { target: { value: '2026-11-10' } })
-    fireEvent.change(within(dialog).getByLabelText('المبلغ المدفوع'), { target: { value: '0' } })
+    fireEvent.change(paidOn, { target: { value: '2026-11-10' } })
+    fireEvent.change(amount, { target: { value: '0' } })
     await act(async () => fireEvent.click(send))
+    expect(paidOn).toBeValid()
+    expect(amount).toBeInvalid()
     expect(uploads).toHaveLength(0)
   })
 

@@ -186,7 +186,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(ex.Field ?? "student", ex.Message);
+            return Problems.Validation("student", ex);
         }
 
         db.Students.Add(student);
@@ -250,7 +250,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(ex.Field ?? "student", ex.Message);
+            return Problems.Validation("student", ex);
         }
         catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
         {
@@ -335,7 +335,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("enrollment", ex.Message);
+            return Problems.Validation("enrollment", ex);
         }
 
         db.Enrollments.Add(enrollment);
@@ -437,7 +437,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -485,7 +485,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -512,7 +512,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
 
         await db.SaveChangesAsync();
@@ -532,7 +532,9 @@ internal static class StudentEndpoints
         if (await db.InstallmentFundings.AsNoTracking().SingleOrDefaultAsync(f => f.InstallmentId == id) is { } funding
             && (funding.Currency != request.Currency || funding.StudentShare + funding.Cashback + funding.Advance > request.Amount))
         {
-            return Problems.Validation("installment", "The installment's split needs its currency and at least the parts it already has.");
+            return Problems.Validation(
+                funding.Currency != request.Currency ? "currency" : "amount",
+                "The installment's split needs its currency and at least the parts it already has.");
         }
 
         try
@@ -542,7 +544,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("installment", ex.Message);
+            return Problems.Validation("installment", ex);
         }
 
         await db.SaveChangesAsync();
@@ -615,7 +617,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
 
         var stored = await FileUploads.SaveAsync(file, $"receipts/student-{installment.Enrollment.StudentId}", storage);
@@ -681,7 +683,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("protectionDays", ex.Message);
+            return Problems.Validation("protectionDays", ex);
         }
 
         db.Universities.Add(university);
@@ -710,7 +712,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("protectionDays", ex.Message);
+            return Problems.Validation("protectionDays", ex);
         }
 
         if (await SaveUniqueNameAsync(db) is { } conflict)

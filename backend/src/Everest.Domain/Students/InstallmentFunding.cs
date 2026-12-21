@@ -80,7 +80,7 @@ public class InstallmentFunding : Entity
     {
         if (AdvanceObligationId is not null && (advance != Advance || advanceDueOn != AdvanceDueOn))
         {
-            throw new DomainException("The student already owes this advance. Remove the split and enter it again to change it.");
+            throw new DomainException("The student already owes this advance. Remove the split and enter it again to change it.", "advance");
         }
 
         Set(installmentAmount, studentShare, cashback, advance, advanceDueOn, responsibleId, guarantors, note);
@@ -124,12 +124,12 @@ public class InstallmentFunding : Entity
         _ = new Money(advance, Currency);
         if (advance > 0 && advanceDueOn is null)
         {
-            throw new DomainException("An advance needs the day it's due back.");
+            throw new DomainException("An advance needs the day it's due back.", "advanceDueOn");
         }
 
         if (studentShare + cashback + advance > installmentAmount)
         {
-            throw new DomainException("The parts add up to more than the installment.");
+            throw new DomainException("The parts add up to more than the installment.", "studentShare");
         }
 
         var guarantorsText = Text(guarantors, "The guarantors");

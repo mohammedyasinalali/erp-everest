@@ -140,5 +140,10 @@ public class FundingTests(ApiFactory factory)
             var late = notes.RootElement.GetProperty("items").EnumerateArray().Where(n => n.GetProperty("type").GetString() == "AdvanceLate").ToList();
             Assert.Contains(late, n => n.GetProperty("data").GetProperty("amount").GetString() == "300");
         }
+
+        // The rest of the split can still be changed though the advance is late.
+        var noted = await ReadAsync<FundingRow>(await ceo.PutAsJsonAsync($"/api/installments/{installmentId}/funding",
+            new { studentShare = 100, cashback = 0, advance = 300, advanceDueOn = "2026-11-10", responsibleId = consultantId, note = "وعد يدفع" }));
+        Assert.Equal((100m, true), (noted.StudentShare, noted.AdvanceLate));
     }
 }

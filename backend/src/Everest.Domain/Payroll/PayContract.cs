@@ -51,18 +51,18 @@ public class PayContract : Entity
     {
         if (monthlyAmount <= 0 || decimal.Round(monthlyAmount, 2) != monthlyAmount)
         {
-            throw new DomainException("The monthly salary must be above zero, with at most two decimals.");
+            throw new DomainException("The monthly salary must be above zero, with at most two decimals.", "monthlyAmount");
         }
 
         if (payDelayDays is < 1 or > 15)
         {
-            throw new DomainException("It's paid between 1 and 15 days after the month.");
+            throw new DomainException("It's paid between 1 and 15 days after the month.", "payDelayDays");
         }
 
         Note = Guard.Optional(note);
         if (Note?.Length > MaxNoteLength)
         {
-            throw new DomainException("The note is too long.");
+            throw new DomainException("The note is too long.", "note");
         }
 
         EmployeeId = employeeId;
@@ -95,12 +95,12 @@ internal static class PayDecision
 
         if (!approve && string.IsNullOrWhiteSpace(note))
         {
-            throw new DomainException("Say why it's refused.");
+            throw new DomainException("Say why it's refused.", "note");
         }
 
         if (note?.Trim().Length > PayContract.MaxNoteLength)
         {
-            throw new DomainException("The note is too long.");
+            throw new DomainException("The note is too long.", "note");
         }
     }
 }

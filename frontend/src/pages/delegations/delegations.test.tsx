@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DelegationOptions, DelegationRow } from '../../delegations/types'
+import { companyDay } from '../../lib/format'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 const slow = { timeout: 5000 }
@@ -55,14 +56,26 @@ describe('Delegations (R11-03)', () => {
     expect(screen.getByRole('link', { name: 'التفويضات' })).toBeInTheDocument()
     await act(async () => fireEvent.click(await screen.findByRole('button', { name: '+ تفويض جديد' })))
     const dialog = screen.getByRole('dialog', { name: 'تفويض جديد' })
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أرسل للموافقة' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار الموظف والنطاق')
-
     await within(dialog).findByRole('option', { name: 'سامر' })
-    fireEvent.change(within(dialog).getByLabelText('الموظف'), { target: { value: 'e1' } })
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'عرض المنح' }))
-    fireEvent.change(within(dialog).getByLabelText('بينتهي آخر يوم'), { target: { value: '2026-12-31' } })
-    fireEvent.change(within(dialog).getByLabelText('السبب'), { target: { value: 'إجازة' } })
+    const employee = within(dialog).getByRole('combobox', { name: 'الموظف' })
+    const permission = within(dialog).getByRole('checkbox', { name: 'عرض المنح' })
+    const until = within(dialog).getByLabelText('بينتهي آخر يوم')
+    const reason = within(dialog).getByRole('textbox', { name: 'السبب' })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أرسل للموافقة' })))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: الموظف، النطاق، بينتهي آخر يوم، السبب.')
+    expect(permission).toHaveAccessibleDescription(/اختار صلاحية/)
+    expect(calls).toHaveLength(0)
+
+    const inDays = (days: number) => companyDay(new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString())
+    fireEvent.change(employee, { target: { value: 'e1' } })
+    fireEvent.click(permission)
+    fireEvent.change(until, { target: { value: inDays(120) } })
+    fireEvent.change(reason, { target: { value: 'إجازة' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أرسل للموافقة' })))
+    expect(until).toHaveAccessibleDescription(/أو قبله/)
+    expect(calls).toHaveLength(0)
+
+    fireEvent.change(until, { target: { value: inDays(10) } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أرسل للموافقة' })))
 
     await waitFor(() => expect(calls).toHaveLength(1))
@@ -71,7 +84,7 @@ describe('Delegations (R11-03)', () => {
       method: 'POST',
       body: { delegateId: 'e1', permissions: ['grants.view'], reason: 'إجازة' },
     })
-    expect(new Date((calls[0].body as { endsAt: string }).endsAt).getTime()).toBe(new Date('2026-12-31T20:59:59Z').getTime())
+    expect(new Date((calls[0].body as { endsAt: string }).endsAt).getTime()).toBe(new Date(`${inDays(10)}T20:59:59Z`).getTime())
   })
 
   it('the deputy refuses only with a reason, and approves with one click', async () => {
@@ -89,9 +102,10 @@ describe('Delegations (R11-03)', () => {
 
     await act(async () => fireEvent.click(within(line).getByRole('button', { name: 'رفض' })))
     let dialog = screen.getByRole('dialog', { name: 'رفض DLG-000007' })
+    const why = within(dialog).getByRole('textbox', { name: 'سبب الرفض' })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفض' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اكتب سبب الرفض.')
-    fireEvent.change(within(dialog).getByLabelText('سبب الرفض'), { target: { value: 'مو ضروري' } })
+    expect(why).toHaveAccessibleDescription('هالحقل لازم.')
+    fireEvent.change(why, { target: { value: 'مو ضروري' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفض' })))
 
     await act(async () => fireEvent.click(within(line).getByRole('button', { name: 'موافقة' })))

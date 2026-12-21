@@ -202,7 +202,7 @@ internal static class BudgetEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("costCentre", ex.Message);
+            return Problems.Validation("costCentre", ex);
         }
 
         db.CostCentres.Add(centre);
@@ -226,7 +226,7 @@ internal static class BudgetEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("costCentre", ex.Message);
+            return Problems.Validation("costCentre", ex);
         }
 
         await db.SaveChangesAsync();
@@ -261,7 +261,7 @@ internal static class BudgetEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("budget", ex.Message);
+            return Problems.Validation("budget", ex);
         }
 
         db.Budgets.Add(budget);
@@ -307,7 +307,7 @@ internal static class BudgetEndpoints
         }
         catch (DomainException ex) when (budget.Status == BudgetStatus.Proposed)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("note", ex);
         }
         catch (DomainException ex)
         {
@@ -347,7 +347,7 @@ internal static class BudgetEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("overrun", ex.Message);
+            return Problems.Validation("overrun", ex);
         }
 
         db.BudgetOverruns.Add(overrun);
@@ -384,7 +384,7 @@ internal static class BudgetEndpoints
         }
         catch (DomainException ex) when (overrun.Status == OverrunStatus.Pending)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("note", ex);
         }
         catch (DomainException ex)
         {

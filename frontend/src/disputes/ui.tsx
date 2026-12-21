@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../components/Dialog'
+import type { FormProblem } from '../components/Form'
 import { formatDate } from '../lib/format'
 import { useResolveDispute } from './api'
-import { disputeError } from './text'
+import { disputeProblem } from './text'
 import type { DisputeView } from './types'
 
 /** Each claim with its first-papers day; the rule's pick and the decision are marked. */
@@ -62,7 +63,7 @@ export function ResolveDialog({ dispute, onClose }: { dispute: DisputeView | nul
   const resolve = useResolveDispute()
   const [winner, setWinner] = useState('')
   const [decision, setDecision] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState<DisputeView | null>(null)
 
   if (dispute !== shown) {
@@ -70,16 +71,15 @@ export function ResolveDialog({ dispute, onClose }: { dispute: DisputeView | nul
     if (dispute) {
       setWinner(dispute.suggestedClaimId)
       setDecision('')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
     if (!dispute) return
-    if (!decision.trim()) return setError(t('disputes.decisionRequired'))
     resolve.mutate(
       { id: dispute.id, winnerClaimId: winner, decision: decision.trim() },
-      { onSuccess: onClose, onError: (err) => setError(disputeError(err, t)) },
+      { onSuccess: onClose, onError: (err) => setProblem(disputeProblem(err, t)) },
     )
   }
 
@@ -89,21 +89,17 @@ export function ResolveDialog({ dispute, onClose }: { dispute: DisputeView | nul
       title={t('disputes.resolveTitle')}
       submitLabel={t('disputes.resolve')}
       submitting={resolve.isPending}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       {dispute && (
         <fieldset className="field">
           <legend>{t('disputes.winnerLabel')}</legend>
           <div className="checks stack">
             {dispute.claims.map((c) => (
               <label key={c.id}>
-                <input type="radio" name="winner" value={c.id} checked={winner === c.id} onChange={() => setWinner(c.id)} />
+                <input type="radio" name="winnerClaimId" value={c.id} checked={winner === c.id} onChange={() => setWinner(c.id)} />
                 <span>
                   <bdi>{c.claimant.name}</bdi>
                   {c.id === dispute.suggestedClaimId && <span className="muted"> · {t('disputes.suggested')}</span>}
@@ -115,7 +111,7 @@ export function ResolveDialog({ dispute, onClose }: { dispute: DisputeView | nul
       )}
       <label className="field">
         <span>{t('disputes.decision')}</span>
-        <textarea required dir="auto" maxLength={1000} rows={3} value={decision} onChange={(e) => setDecision(e.target.value)} />
+        <textarea name="decision" required dir="auto" maxLength={1000} rows={3} value={decision} onChange={(e) => setDecision(e.target.value)} />
       </label>
       <p className="muted">{t('disputes.resolveHint')}</p>
     </Dialog>

@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import type { AgentProfile } from '../../agents/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { ApiError } from '../../lib/api'
@@ -37,7 +38,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [confirmSuspend, setConfirmSuspend] = useState(false)
-  const [statusError, setStatusError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const setStatus = useSetAgentStatus(agent.id)
   const tabIds = useId()
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
@@ -55,10 +56,10 @@ function Profile({ agent }: { agent: AgentProfile }) {
   ]
 
   function changeStatus(action: 'suspend' | 'activate') {
-    setStatusError(null)
+    setProblem(null)
     setStatus.mutate(action, {
       onSuccess: () => setConfirmSuspend(false),
-      onError: () => setStatusError(t('common.saveError')),
+      onError: () => setProblem({ text: t('common.saveError') }),
     })
   }
 
@@ -145,7 +146,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
               type="button"
               className="btn danger"
               onClick={() => {
-                setStatusError(null)
+                setProblem(null)
                 setConfirmSuspend(true)
               }}
             >
@@ -155,9 +156,9 @@ function Profile({ agent }: { agent: AgentProfile }) {
         </div>
       </div>
 
-      {statusError && !confirmSuspend && (
+      {problem && !confirmSuspend && (
         <p className="notice" role="alert">
-          {statusError}
+          {problem.text}
         </p>
       )}
 
@@ -242,19 +243,14 @@ function Profile({ agent }: { agent: AgentProfile }) {
         subtitle={t('agents.suspendBody')}
         submitLabel={t('agents.suspend')}
         submitting={setStatus.isPending}
+        problem={problem}
         danger
         onClose={() => {
-          setStatusError(null)
+          setProblem(null)
           setConfirmSuspend(false)
         }}
         onSubmit={() => changeStatus('suspend')}
-      >
-        {statusError && (
-          <p className="notice" role="alert">
-            {statusError}
-          </p>
-        )}
-      </Dialog>
+      />
     </>
   )
 }

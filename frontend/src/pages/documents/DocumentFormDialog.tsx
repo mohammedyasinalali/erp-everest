@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { documentTypes, type AgentDocumentType } from '../../agents/types'
 import { useAuth } from '../../auth/context'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import FileDrop from '../../components/FileDrop'
 import { isGoneError, useEditDocument, useParties, useUploadDocument, useUploadVersion } from '../../documents/api'
 import { categories, type DocumentCategory, type DocumentDetails } from '../../documents/types'
 import { ApiError } from '../../lib/api'
 import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import { formatDate } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import styles from './DocumentsPage.module.css'
 import GoneNotice from './GoneNotice'
 
@@ -69,7 +71,7 @@ export default function DocumentFormDialog({
   const edit = useEditDocument(details?.item.id ?? '')
   const [form, setForm] = useState(() => initialForm(mode, category, details))
   const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   // The document was archived by someone else meanwhile: nothing more can be done with it here.
   const [gone, setGone] = useState(false)
   const [wasOpen, setWasOpen] = useState(open)
@@ -79,7 +81,7 @@ export default function DocumentFormDialog({
     if (open) {
       setForm(initialForm(mode, category, details))
       setFile(null)
-      setError(null)
+      setProblem(null)
       setGone(false)
     }
   }
@@ -107,46 +109,39 @@ export default function DocumentFormDialog({
     .filter(Boolean)
     .join(' · ')
   const title = form.title.trim() || (creating ? autoTitle : '')
-  const set = (change: Partial<Form>) => {
-    setForm((f) => ({ ...f, ...change }))
-    setError(null)
-  }
+  const set = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }))
 
-  function problem(): string | null {
-    if (hasTitle && !title) return t('library.errors.title')
-    if (hasParty && !(linked ? form.partyId : form.partyName.trim())) return t('library.errors.party')
-    if (hasDates) {
-      if (!form.startsOn) return t('library.errors.startsOn')
-      if (!form.open && !form.endsOn) return t('library.errors.endsOn')
-      if (!form.open && form.endsOn < form.startsOn) return t('library.errors.order')
-    }
-    if (mode === 'edit') return null
-    if (byLink) return /^https:\/\/\S+$/.test(form.url.trim()) ? null : t('library.errors.url')
-    if (!file) return t('library.errors.file')
+  function fileProblem() {
+    if (!file) return t('form.needsFile')
     if (file.size > MAX_FILE_BYTES) return t('library.errors.tooBig')
-    return isAcceptedFile(file) ? null : t('library.errors.type')
+    return !isAcceptedFile(file) && t('library.errors.type')
   }
 
-  function errorText(err: unknown): string {
+  const check = () => ({
+    endsOn: hasDates && !form.open && !form.endsOn && t('library.errors.endsOn'),
+    url: byLink && !/^https:\/\/\S+$/.test(form.url.trim()) && t('library.errors.url'),
+    file: mode !== 'edit' && !byLink && fileProblem(),
+  })
+
+  function refusal(err: unknown): FormProblem {
     if (err instanceof ApiError && err.status === 409) {
-      if (err.code === 'version_exists') return t('library.errors.versionExists')
-      return err.code === 'document_archived' ? t('library.errors.archived') : t('library.errors.changed')
+      if (err.code === 'version_exists') return { text: t('library.errors.versionExists') }
+      return { text: err.code === 'document_archived' ? t('library.errors.archived') : t('library.errors.changed') }
     }
-    if (err instanceof ApiError && err.errors.file) return t('library.errors.content')
-    if (err instanceof ApiError && err.errors.url) return t('library.errors.url')
-    if (err instanceof ApiError && err.status === 400) return t('library.errors.invalid')
-    return t('common.saveError')
+    return refused(err, t, {
+      partyId: t('form.needsChoice'),
+      endsOn: t('library.errors.order'),
+      url: t('library.errors.url'),
+      file: t('library.errors.content'),
+    })
   }
 
   function submit() {
-    const message = problem()
-    setError(message)
-    if (message) return
-
+    setProblem(null)
     const callbacks = {
       onSuccess: onSaved,
       // Renewing or editing one that was archived meanwhile gets its own message and a way back.
-      onError: (err: unknown) => (!creating && isGoneError(err) ? setGone(true) : setError(errorText(err))),
+      onError: (err: unknown) => (!creating && isGoneError(err) ? setGone(true) : setProblem(refusal(err))),
     }
     const endsOn = form.open ? null : form.endsOn
     if (mode === 'edit') {
@@ -178,22 +173,17 @@ export default function DocumentFormDialog({
       title={t(`library.form.${mode}`)}
       submitLabel={mode === 'edit' ? t('common.save') : t('library.form.submit')}
       submitting={upload.isPending || addVersion.isPending || edit.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {gone ? (
-        <GoneNotice />
-      ) : (
-        error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )
-      )}
+      {gone && <GoneNotice />}
       {creating && (
         <label className="field">
           <span>{t('library.type')}</span>
           <select
+            name="category"
             value={form.category}
             onChange={(e) => set({ category: e.target.value as DocumentCategory, partyId: '', partyName: '' })}
           >
@@ -208,7 +198,11 @@ export default function DocumentFormDialog({
       {creating && isPaper && (
         <label className="field">
           <span>{t('library.form.paperType')}</span>
-          <select value={form.agentType} onChange={(e) => set({ agentType: e.target.value as AgentDocumentType })}>
+          <select
+            name="agentDocumentType"
+            value={form.agentType}
+            onChange={(e) => set({ agentType: e.target.value as AgentDocumentType })}
+          >
             {documentTypes.map((d) => (
               <option key={d} value={d}>
                 {t(`documents.types.${d}`)}
@@ -221,6 +215,9 @@ export default function DocumentFormDialog({
         <label className="field">
           <span>{t('library.form.title')}</span>
           <input
+            name="title"
+            // A new document names itself.
+            required={!creating}
             maxLength={200}
             value={form.title}
             placeholder={creating ? autoTitle : undefined}
@@ -232,7 +229,7 @@ export default function DocumentFormDialog({
         <label className="field">
           <span>{t('library.party')}</span>
           {linked ? (
-            <select value={form.partyId} onChange={(e) => set({ partyId: e.target.value })}>
+            <select name="partyId" required value={form.partyId} onChange={(e) => set({ partyId: e.target.value })}>
               <option value="">{t('library.form.choose')}</option>
               {(parties.data ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -241,7 +238,13 @@ export default function DocumentFormDialog({
               ))}
             </select>
           ) : (
-            <input maxLength={200} value={form.partyName} onChange={(e) => set({ partyName: e.target.value })} />
+            <input
+              name="partyName"
+              required
+              maxLength={200}
+              value={form.partyName}
+              onChange={(e) => set({ partyName: e.target.value })}
+            />
           )}
         </label>
       )}
@@ -250,12 +253,16 @@ export default function DocumentFormDialog({
           <div className="field-row">
             <label className="field">
               <span>{t('library.startsOn')}</span>
-              <input type="date" value={form.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
+              <input name="startsOn" type="date" required value={form.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
             </label>
             <label className="field">
               <span>{t('library.endsOn')}</span>
               <input
+                // Another input once it isn't needed, so what was wrong with it goes too.
+                key={String(form.open)}
+                name="endsOn"
                 type="date"
+                min={form.startsOn}
                 value={form.open ? '' : form.endsOn}
                 disabled={form.open}
                 onChange={(e) => set({ endsOn: e.target.value })}
@@ -263,14 +270,14 @@ export default function DocumentFormDialog({
             </label>
           </div>
           <label className={styles.check}>
-            <input type="checkbox" checked={form.open} onChange={(e) => set({ open: e.target.checked })} />
+            <input name="noEnd" type="checkbox" checked={form.open} onChange={(e) => set({ open: e.target.checked })} />
             {t('library.form.noEnd')}
           </label>
         </>
       )}
       {mode !== 'edit' && !isPaper && (
         <label className={styles.check}>
-          <input type="checkbox" checked={form.byLink} onChange={(e) => set({ byLink: e.target.checked })} />
+          <input name="byLink" type="checkbox" checked={form.byLink} onChange={(e) => set({ byLink: e.target.checked })} />
           {t('library.form.byLink')}
         </label>
       )}
@@ -278,6 +285,7 @@ export default function DocumentFormDialog({
         <label className="field">
           <span>{t('library.form.url')}</span>
           <input
+            name="url"
             inputMode="url"
             dir="ltr"
             maxLength={1000}
@@ -288,18 +296,11 @@ export default function DocumentFormDialog({
         </label>
       )}
       {mode !== 'edit' && !byLink && (
-        <FileDrop
-          camera
-          file={file}
-          onChange={(next) => {
-            setFile(next)
-            setError(null)
-          }}
-        />
+        <FileDrop camera file={file} onChange={setFile} />
       )}
       {creating && isCeo && !isPaper && (
         <label className={styles.check}>
-          <input type="checkbox" checked={form.secret} onChange={(e) => set({ secret: e.target.checked })} />
+          <input name="secret" type="checkbox" checked={form.secret} onChange={(e) => set({ secret: e.target.checked })} />
           {t('library.form.secret')}
         </label>
       )}

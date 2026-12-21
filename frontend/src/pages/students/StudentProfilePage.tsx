@@ -387,7 +387,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
         danger
         onClose={() => setRejecting(null)}
         onSubmit={() => {
-          if (!rejecting?.latestReceipt || !reason.trim()) return
+          if (!rejecting?.latestReceipt) return
           review.mutate(
             { receiptId: rejecting.latestReceipt.id, action: 'reject', reason: reason.trim() },
             {
@@ -403,6 +403,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
         <label className="field">
           <span>{t('receipts.reason')}</span>
           <textarea
+            name="reason"
             required
             maxLength={500}
             placeholder={t('receipts.reasonPlaceholder')}

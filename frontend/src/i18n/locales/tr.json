@@ -53,6 +53,27 @@
     "language": "Dil",
     "back": "Geri"
   },
+  "form": {
+    "correct": "Şu alanları düzeltin: {{fields}}.",
+    "correctMarked": "İşaretli alanları düzeltin.",
+    "refused": "Bu bilgiler kabul edilmedi. Kontrol edip tekrar deneyin.",
+    "notAccepted": "Bu değer kabul edilmiyor.",
+    "required": "Bu alan zorunlu.",
+    "needsChoice": "Bir seçenek seçin.",
+    "needsCheck": "Bunu işaretlemeniz gerekiyor.",
+    "needsFile": "Dosyayı yükleyin.",
+    "badEmail": "E-posta geçerli değil. Örnek: name@example.com",
+    "badUrl": "Bağlantı geçerli değil. Örnek: https://example.com",
+    "badDate": "Tarih eksik veya geçersiz.",
+    "badNumber": "Geçerli bir sayı yazın.",
+    "wholeNumber": "Tam sayı yazın.",
+    "tooEarly": "{{limit}} veya sonrası olmalı.",
+    "tooLate": "{{limit}} veya öncesi olmalı.",
+    "tooLow": "En düşük değer {{limit}}.",
+    "tooHigh": "En yüksek değer {{limit}}.",
+    "tooShort": "En az {{count}} karakter olmalı.",
+    "amount": "Sıfırdan büyük, en fazla iki ondalıklı ve virgülsüz bir tutar yazın. Örnek: 1500.50"
+  },
   "home": {
     "subtitle": "Bugün şirkete hızlı bir bakış",
     "morning": "Günaydın {{name}}",
@@ -273,8 +294,7 @@
       "contractStartsOn": "Sözleşme başlangıcı",
       "contractEndsOn": "Sözleşme bitişi",
       "notes": "Notlar",
-      "contractDatesError": "Sözleşme bitişi başlangıçtan sonra olmalı.",
-      "invalid": "Bazı bilgiler eksik veya hatalı. Alanları kontrol edin."
+      "contractDatesError": "Sözleşme bitişi başlangıçtan sonra olmalı."
     },
     "location": "{{city}}, {{country}}",
     "login": "Giriş hesabı",
@@ -302,9 +322,7 @@
       "send": "Talebi gönder",
       "newOwner": "Yeni sorumlu",
       "choose": "Seçin…",
-      "pickOwner": "Yeni sorumluyu seçin.",
       "reason": "Neden",
-      "reasonRequired": "Bir neden yazın.",
       "appliesFromLabel": "Dağılımın geçerli olduğu yıl",
       "appliesFromHint": "İlk ödemesi devirden önce gelen öğrenciler eski sorumluda kalır.",
       "appliesFrom": "{{year}} itibarıyla dağılım",
@@ -327,7 +345,9 @@
         "Pending": "bekliyor",
         "Approved": "onaylandı",
         "Rejected": "reddedildi"
-      }
+      },
+      "inactive": "Hesabı aktif bir çalışan seçin.",
+      "badOwner": "Hesabı aktif, mevcut sorumludan başka bir çalışan seçin."
     }
   },
   "receipts": {
@@ -434,20 +454,14 @@
       "reason": "Neden"
     },
     "errors": {
-      "title": "Belge adını yazın.",
-      "party": "Tarafı seçin.",
-      "startsOn": "Başlangıç tarihini girin.",
       "endsOn": "Bitiş tarihini girin veya “Bitiş tarihi yok”u işaretleyin.",
       "order": "Bitiş tarihi başlangıçtan sonra olmalı.",
-      "file": "Dosya seçin.",
       "tooBig": "Dosya 10 MB'tan büyük.",
       "type": "Dosya PDF veya görsel olmalı.",
       "content": "Dosyanın içeriği türüyle uyuşmuyor ya da dosya boş.",
-      "invalid": "Bilgilerde hata var. Alanları kontrol edip tekrar deneyin.",
       "versionExists": "Aynı anda başka biri sürüm yükledi. Tekrar yüklemeden önce kontrol edin.",
       "archived": "Belge arşivde, değiştirilemez.",
       "changed": "Belge az önce başkası tarafından değiştirildi. Yenileyip tekrar deneyin.",
-      "reason": "Arşivleme nedenini yazın.",
       "gone": "Siz açıkken bu belge başka biri tarafından arşivlendi veya kaldırıldı; artık değiştirilemez.",
       "url": "Bağlantı https:// ile başlamalı"
     },
@@ -468,7 +482,8 @@
       "submit_one": "{{count}} öğrenciyi bağla",
       "submit_other": "{{count}} öğrenciyi bağla",
       "required": "En az bir öğrenci kodu yazın.",
-      "unknown": "Hiçbiri bağlanmadı: şu kodların öğrencisi yok: {{codes}}"
+      "unknown": "Hiçbiri bağlanmadı: şu kodların öğrencisi yok: {{codes}}",
+      "count": "Tek seferde en fazla {{max}} kod."
     },
     "secret": {
       "title": "Gizli arşiv",
@@ -490,8 +505,8 @@
       "revoked": "İptal edildi",
       "revoke": "Sonlandır",
       "revokeNamed": "{{name}} erişimini sonlandır",
-      "required": "Kişiyi ve bitiş tarihini seçin.",
-      "invalid": "Tarihi kontrol edin: gelecekte ve 90 gün içinde."
+      "invalid": "Tarihi kontrol edin: gelecekte ve 90 gün içinde.",
+      "badPerson": "Kendiniz dışında, hesabı etkin bir çalışan seçin."
     },
     "linked": {
       "title": "Bağlı belgeler",
@@ -511,8 +526,6 @@
     "title": "Başlık",
     "file": "Dosya",
     "fileHint": "PDF veya resim, en fazla 10 MB",
-    "fileRequired": "Bir dosya seçin.",
-    "tooBig": "Dosya 10 MB’tan büyük.",
     "badFile": "Dosya PDF veya resim olmalı, en fazla 10 MB.",
     "types": {
       "AgencyContract": "Acentelik sözleşmesi",
@@ -557,7 +570,6 @@
     "payProof": "Ödeme hazineye kaydedilir; transfer belgesini oradan ekleyin.",
     "heldPayout": "{{count}} ödendi. {{held}} incelemede, ödenmedi.",
     "errors": {
-      "from": "{{currency}} ödemesinin kaynağını seçin.",
       "commissions_changed": "Komisyonlar bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
       "everest_commission_missing": "Bu kayıtta Everest komisyonu henüz belli değil. Önce başvurunun yolunu seçin: acente payı onu aşamaz.",
       "deputy_only": "Bu kayıtta karşılaştırılacak Everest komisyonu yok: vekil veya CEO onaylar."
@@ -592,8 +604,6 @@
     "sending": "Yükleniyor…",
     "errors": {
       "date": "Ödeme tarihi bugün veya daha önce olmalı.",
-      "amount": "Ödenen tutarı girin (sıfırdan büyük, en fazla iki ondalık).",
-      "noFile": "Dekont dosyasını seçin.",
       "tooBig": "Dosya 10 MB’tan büyük.",
       "type": "Dosya PDF veya resim olmalı.",
       "exists": "Bu taksitin bekleyen veya onaylanmış bir dekontu var. Liste yenilendi.",
@@ -670,10 +680,8 @@
       "tr": "Türkçe"
     },
     "errors": {
-      "emailTaken": "Bu e-posta başka bir hesapta kullanılıyor.",
+      "emailTaken": "Bu e-posta başka bir hesapta kullanılıyor veya kabul edilmeyen simgeler içeriyor.",
       "agent": "Bu acentenin zaten hesabı var veya acente mevcut değil.",
-      "pickAgent": "Acenteyi seçin.",
-      "invalid": "Bazı bilgiler eksik veya hatalı.",
       "lastAdmin": "Olmadı: en az bir aktif yönetici kalmalı.",
       "ceoOnly": "Müdür ve yönetim hesaplarını yalnızca Genel Müdür değiştirir."
     },
@@ -695,7 +703,7 @@
     "rules": "En az 10 karakter; küçük harf ve rakam içermeli.",
     "mismatch": "Yeni şifreler eşleşmiyor.",
     "same": "Yeni şifre mevcut şifreden farklı olmalı.",
-    "wrongCurrent": "Mevcut şifre yanlış veya yeni şifre kurallara uymuyor."
+    "wrongCurrent": "Mevcut şifre yanlış."
   },
   "departments": {
     "Management": "Yönetim",
@@ -778,10 +786,10 @@
       "managerHint": "İzin talepleri önce yöneticiye, sonra yardımcıya, sonra CEO'ya gider."
     },
     "errors": {
-      "allowance": "Yıllık izin 0 ile 60 gün arasında olmalı.",
-      "invalid": "Bazı bilgiler eksik veya hatalı.",
       "leftOn": "Ayrılış tarihi işe giriş tarihinden sonra olmalı.",
-      "salary": "Maaş sıfırdan büyük olmalı, en fazla iki ondalık."
+      "hiredOn": "Ayrılış tarihinden önce olmalı.",
+      "login": "Bu hesap başka bir çalışana bağlı veya şirket hesabı değil.",
+      "manager": "Çalışanın kendi hesabı dışında, etkin bir şirket hesabı seçin."
     },
     "salaryLine": "Maaş {{amount}} / ay",
     "managerIs": "Yönetici: {{name}}"
@@ -820,14 +828,12 @@
     "rejectReason": "Ret sebebi",
     "errors": {
       "overlap": "Bu günlerin bir kısmında başka bir izin var.",
-      "invalid": "Tarihler veya bilgiler geçersiz.",
-      "past": "Geçmiş tarihli izin talep edemezsiniz.",
-      "order": "Bitiş tarihi başlangıçtan sonra olmalı.",
       "weekend": "Bu tarihlerde iş günü yok (haftalık tatil veya resmi tatil).",
       "alreadyReviewed": "Bu talebi başka biri zaten inceledi. Liste yenilendi.",
-      "noStart": "Başlangıç tarihini seçin.",
-      "noEnd": "Bitiş tarihini seçin.",
-      "notYourStep": "Bu talep onay zincirinin başka bir adımında."
+      "notYourStep": "Bu talep onay zincirinin başka bir adımında.",
+      "startsOn": "Tarih geçmişte veya izinde iş günü yok.",
+      "endsOn": "İlk gün veya sonrası olmalı; izin en fazla bir yıl olabilir.",
+      "left": "Bu çalışan ayrılmış olarak kayıtlı, bu yüzden izin istenemez."
     },
     "waitingFor": {
       "Manager": "Yönetici bekleniyor",
@@ -921,8 +927,7 @@
       "delete": "Sil",
       "deleteNamed": "{{name}} sil",
       "none": "Kayıtlı resmi tatil yok.",
-      "nameRequired": "Tatilin adını girin.",
-      "invalid": "Tarihler geçersiz (tatil bir aydan kısa olmalı)."
+      "badEnd": "İlk gün veya sonrası olmalı; tatil bir aydan kısa olmalı."
     },
     "days": {
       "Monday": "Pazartesi",
@@ -947,8 +952,7 @@
       "none": "Henüz üniversite yok.",
       "duplicate": "Bu isimde bir üniversite zaten var.",
       "protection": "İlk kaynak koruması (gün)",
-      "protectionHint": "İlk evraktan bu kadar gün içinde başvuru onu gönderende kalır. Boş = sınırsız.",
-      "protectionInvalid": "Koruma 1 ile 3650 arasında tam gün sayısı olmalı."
+      "protectionHint": "İlk evraktan bu kadar gün içinde başvuru onu gönderende kalır. Boş = sınırsız."
     },
     "companyLogo": {
       "title": "Şirket logosu",
@@ -1008,7 +1012,6 @@
       "noAgent": "Acente yok: doğrudan geldi",
       "agentHint": "Öğrenciyi getiren acente. Komisyon ona ait olur.",
       "agentChangeHint": "Önceden kaydedilen komisyonlar eski acentede kalır.",
-      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin.",
       "degree": "Okumak istediği derece",
       "asInPassport": "Pasaporttaki gibi",
       "fatherName": "Baba adı",
@@ -1019,15 +1022,8 @@
         "Female": "Kadın"
       },
       "errors": {
-        "summary": "Şu alanları düzeltin: {{fields}}.",
-        "degree": "Dereceyi seçin.",
-        "fullName": "Ad soyad yazın.",
         "passportNumber": "Pasaport numarası çok kısa: en az 5 harf ve rakam olmalı.",
-        "passportTaken": "Bu pasaport zaten kayıtlı.",
-        "email": "E-posta geçerli değil. Örnek: name@example.com",
-        "birthDate": "Tarih eksik veya geçersiz.",
-        "agentId": "Listeden bir acente seçin.",
-        "other": "Bu değer kabul edilmiyor."
+        "passportTaken": "Bu pasaport zaten kayıtlı."
       }
     },
     "enrollment": {
@@ -1035,7 +1031,6 @@
       "editTitle": "Kaydı düzenle",
       "university": "Üniversite",
       "chooseUniversity": "Üniversite seçin",
-      "newUniversityRequired": "Üniversite adını ve ülkesini girin.",
       "program": "Bölüm (isteğe bağlı)",
       "enrolledOn": "Kayıt tarihi",
       "plan": "Taksit planı",
@@ -1044,10 +1039,7 @@
       "months": "{{count}} ay",
       "amountEach": "Her taksitin tutarı",
       "firstDue": "İlk vade tarihi",
-      "planTotal": "Toplam {{total}}. Taksitleri sonradan değiştirebilirsiniz.",
-      "countInvalid": "0 ile 60 arasında taksit girin.",
-      "invalid": "Bazı bilgiler geçersiz. Alanları kontrol edip tekrar deneyin.",
-      "firstDueRequired": "İlk taksit tarihini seçin."
+      "planTotal": "Toplam {{total}}. Taksitleri sonradan değiştirebilirsiniz."
     },
     "installment": {
       "add": "Taksit",
@@ -1057,10 +1049,11 @@
       "deleteNamed": "{{number}}. taksiti sil",
       "amount": "Tutar",
       "dueOn": "Vade tarihi",
-      "dueRequired": "Vade tarihini seçin.",
       "renumberHint": "Taksitler vade tarihine göre numaralanır.",
       "none": "Henüz taksit yok.",
-      "locked": "Bu taksitin bekleyen veya onaylanmış dekontu var, değiştirilemez."
+      "locked": "Bu taksitin bekleyen veya onaylanmış dekontu var, değiştirilemez.",
+      "belowSplit": "Bu taksit bölünmüş: parçalarının toplamından az olamaz.",
+      "splitCurrency": "Bu taksit bölünmüş: para birimi değişmez."
     },
     "payment": {
       "record": "Ödeme kaydet",
@@ -1079,7 +1072,6 @@
       "remove": "Komisyonu kaldır",
       "set": "Belirle",
       "none": "belirlenmedi",
-      "invalid": "Komisyonu girin (sıfırdan büyük, en fazla iki ondalık).",
       "locked": "Komisyon az önce ödendi veya değişti. Sayfayı yenileyin.",
       "paidOn": "{{date}} ödendi",
       "cap": "Acente payı bu kayıttaki Everest komisyonundan fazla.",
@@ -1165,7 +1157,7 @@
       "withThesis": "Tezli",
       "withoutThesis": "Tezsiz",
       "both": "Hepsi",
-      "priceInvalid": "\"En az\", \"En çok\"tan küçük olmalı ve negatif olmamalı."
+      "priceInvalid": "\"En az\" fiyatından düşük olamaz."
     },
     "editNamed": "{{name}} düzenle",
     "deleteNamed": "{{name}} sil",
@@ -1181,10 +1173,7 @@
       "duration": "Süre, yıl (isteğe bağlı)",
       "academicYear": "Akademik yıl (isteğe bağlı)",
       "notes": "İç notlar (acenteler görmez)",
-      "feeRequired": "Yıllık ücreti girin (sıfırdan büyük).",
-      "feeInvalid": "Bir ücret geçerli bir sayı değil (en fazla iki ondalık).",
       "advanceTooHigh": "Peşin ödeme fiyatı ücretten fazla olamaz.",
-      "durationInvalid": "Süre 0,5 ile 10 yıl arasında olmalı.",
       "duplicate": "Bu program bu üniversite, derece ve dilde zaten var."
     },
     "import": {
@@ -1210,7 +1199,8 @@
         "bad_file": "Dosya şablondaki gibi bir Excel dosyası değil. Şablonu indirip doldurun.",
         "too_big": "Dosya 5 MB'tan büyük.",
         "too_many_rows": "Dosyada 5000'den fazla satır var. İkiye bölün."
-      }
+      },
+      "nothing": "Bu dosyada eklenecek veya güncellenecek bir şey yok. Düzeltin veya başka bir dosya seçin."
     }
   },
   "logo": {
@@ -1289,8 +1279,8 @@
       "subjectNone": "Hiçbiri",
       "subjectStudent": "Öğrenci",
       "subjectAgent": "Acente",
-      "titleRequired": "Görevi yazın.",
-      "subjectRequired": "Öğrenciyi veya acenteyi seçin."
+      "badAssignee": "Hesabı artık etkin değil. Başka birini seçin.",
+      "badSubject": "Artık mevcut değil. Başka birini seçin."
     },
     "short": "Görev"
   },
@@ -1506,7 +1496,6 @@
         "MissingPapers": "Ne eksik?",
         "Rejected": "Neden reddedildi?"
       },
-      "noteRequired": "Neyin eksik olduğunu veya ret nedenini yazın.",
       "fileOnFile": "bir tane yüklü; daha yenisini yükleyebilirsiniz",
       "finalHint": "Kesin kabul kaydı oluşturur. Sonrasında yalnızca yardımcı veya CEO değiştirebilir/iptal edebilir."
     },
@@ -1520,8 +1509,7 @@
       "title": "{{code}} iptali",
       "hint": "Başvuru silinmez: nedeniyle birlikte saklanır.",
       "reason": "Neden",
-      "notes": "Notlar",
-      "reasonRequired": "Neden gerekli."
+      "notes": "Notlar"
     },
     "new": {
       "title": "Yeni başvuru",
@@ -1530,8 +1518,7 @@
       "pickProgram": "Bir program seçin.",
       "term": "Dönem",
       "year": "Yıl",
-      "fee": "Anlaşılan ücret (isteğe bağlı)",
-      "badFee": "Ücret sıfırdan büyük bir sayı olmalı."
+      "fee": "Anlaşılan ücret (isteğe bağlı)"
     },
     "errors": {
       "openExists": "Öğrencinin bu üniversitede açık bir başvurusu var. Kabul veya ret bekleyin.",
@@ -1539,7 +1526,8 @@
       "admissionsOnly": "Bu işlem kabul birimine aittir.",
       "changed": "Başvuru az önce değişti. Yenileyip tekrar deneyin.",
       "stageNotAllowed": "Buradan o aşamaya geçemez.",
-      "invalid": "Eksik veya hatalı bir şey var."
+      "invalid": "Eksik veya hatalı bir şey var.",
+      "papersMissing": "Bu programın derecesi için eksik belgeler var. Önce öğrencinin dosyasına yükleyin."
     },
     "birthDate": "Doğum tarihi",
     "passportCountry": "Pasaportu veren ülke",
@@ -1568,7 +1556,8 @@
       "reason": "İstisna nedeni",
       "note": "Not (isteğe bağlı)",
       "reasonRequired": "Öğrenci ödeme yaptı, yolun neden değiştiğini yazın.",
-      "notCovered": "Bu anlaşma bu üniversiteyi kapsamıyor veya artık yürürlükte değil."
+      "notCovered": "Bu anlaşma bu üniversiteyi kapsamıyor veya artık yürürlükte değil.",
+      "commissionFixed": "Bu başvurunun komisyonu onaylanmış veya açık bir talebi var; rotası değiştirilemez."
     },
     "papersList": {
       "missing": "Eksik",
@@ -1771,14 +1760,14 @@
     "deleteDraft": "Taslağı sil",
     "saved": "Taslak kaydedildi.",
     "errors": {
-      "chooseUniversity": "Üniversiteyi seçin.",
-      "name": "Şirketin adını girin.",
       "universityTaken": "Bu üniversite zaten kurum olarak ekli.",
       "draftExists": "Açık bir taslak var: önce tamamlayın veya silin.",
       "notDraft": "Yürürlükteki sürüm değiştirilemez: yeni sürüm oluşturun.",
       "stale": "Bu arada biri değiştirdi. Sayfayı yenileyip tekrar deneyin.",
-      "rate": "Komisyonu sayı olarak girin.",
-      "invalid": "Koşulları kontrol edin: komisyon girilmiş, yüzde 0-100 arası, şirketin üniversiteleri seçilmiş ve sürüm öncekilerden sonra başlıyor."
+      "rate": "Sıfırdan büyük bir komisyon girin; yüzde 100'ü aşamaz.",
+      "startsAfterEarlier": "Önceki sürümlerden sonra başlamalı.",
+      "endBeforeStart": "Başlangıç tarihinden önce olamaz.",
+      "universities": "Bu şirketin anlaşmasının kapsadığı üniversiteleri seçin."
     }
   },
   "partnerCommissions": {
@@ -1887,15 +1876,16 @@
       "forbidden": "Bu adım müdür yardımcısı veya CEO içindir.",
       "reason": "Tutar anlaşmadan farklı: nedenini yazın.",
       "note": "Onaylanan tutar girilenden farklı: nedenini yazın.",
-      "invalid": "Tutarları ve bilgileri kontrol edin.",
       "tooMuch": "Bu tutar kalandan fazla. Fazlasını avans veya inceleme farkı olarak kaydedin.",
-      "details": "Ne olduğunu yazın.",
       "loss": "Zarar sıfırdan büyük olmalı ve kalanı aşmamalı.",
-      "decision": "Kararı açıklayın.",
-      "cashPlace": "Nakdin nereye girdiğini seçin.",
+      "cashPlace": "Bu yer uygun değil: komisyonun para biriminde açık bir yer seçin.",
       "financeOnly": "Nakdi finans girer.",
       "receiptUsed": "O makbuzda bu kadar tutar kalmadı.",
-      "file": "Belge en fazla 10MB PDF veya görsel olmalı."
+      "file": "Belge en fazla 10MB PDF veya görsel olmalı.",
+      "moved": "Komisyon şu anda bu adımı kabul etmiyor: onaylanmış, kapanmış veya açık bir talebi olabilir. Sayfayı yenileyin.",
+      "taxTooMuch": "Vergi, eklerle birlikte komisyonu aşamaz.",
+      "belowCollected": "Tutar, tahsil edilen ile onaylı zararların toplamından az olamaz.",
+      "receiptGone": "Bu hareket artık uygun değil: ters kaydedilmiş veya başka para biriminde olabilir. Başka birini seçin."
     },
     "status": {
       "Expected": "Beklenen",
@@ -2022,15 +2012,15 @@
       }
     },
     "errors": {
-      "required": "Ad ve telefonu girin.",
       "stale": "Talep az önce değişti. Sayfayı yenileyin.",
       "forbidden": "Bu adımı atamazsınız.",
-      "consultant": "Talebi başka danışmana yalnızca satış müdürü verir.",
-      "price": "Fiyat sıfırdan büyük ve tabanı aşmamalı; nakit iade fiyattan az olmalı.",
-      "passport": "Pasaport numarasını ve ülkesini (2 harf) girin.",
-      "program": "Programı seçin.",
+      "consultant": "Aktif bir satış danışmanı seçin. Talebi başkasına yalnızca satış müdürü verir.",
+      "price": "Fiyat sıfırdan büyük olmalı ve taban fiyatı aşmamalı.",
+      "program": "Önceki teklifle aynı para biriminde mevcut bir program seçin.",
       "floor": "Alt sınır sıfırdan büyük olmalı ve ücreti aşmamalı.",
-      "invalid": "Bilgilerde bir sorun var."
+      "closed": "Şu anda yapılamaz: talep veya teklif zaten sonuçlanmış. Sayfayı yenileyin.",
+      "country": "Ülkenin iki harfli kodunu yazın, örneğin TR.",
+      "cashback": "Nakit iade fiyattan az olmalı."
     }
   },
   "reports": {
@@ -2145,9 +2135,10 @@
       "endsOn": "Son gün",
       "target": "Hedef",
       "targetOf": "hedef {{target}}",
-      "overlap": "Sezonlar çakışamaz.",
-      "nameTaken": "Bu adda başka bir sezon var.",
-      "invalid": "Adı ve tarihleri kontrol edin; hedef sıfırdan büyük olmalı."
+      "overlap": "Bu tarihler başka bir sezonla çakışıyor. Değiştirin.",
+      "nameTaken": "Bu adda başka bir sezon var. Farklı bir ad yazın.",
+      "endAfterStart": "Son gün ilk günden sonra olmalı.",
+      "targetNumber": "Sıfırdan büyük bir tam sayı yazın, ayırıcı kullanmayın."
     },
     "details": {
       "now": "Şu anki durum",
@@ -2187,7 +2178,6 @@
       "always": "Hassas değişiklikler her zaman uyarır: silinen kayıp, anlaşmadan farklı komisyon, yürürlüğe giren anlaşma, pozisyon değişikliği, pasaport değişikliği, kasa sayım farkı, iki taraflı mahsup.",
       "recent": "Son uyarılar",
       "none": "Henüz uyarı yok.",
-      "invalid": "Her tutar sıfırdan büyük olmalı.",
       "largeIn": "{{currency}} cinsinden büyük tutar",
       "save": "Sınırları kaydet",
       "saved": "Yeni sürüm olarak kaydedildi.",
@@ -2251,7 +2241,6 @@
       "title": "Onaylı aylık gider",
       "in": "Aylık {{currency}}",
       "save": "Gideri kaydet",
-      "invalid": "Her tutar sıfırdan büyük olmalı.",
       "version": "Sürüm {{version}} · belirleyen {{by}}"
     },
     "locations": {
@@ -2278,7 +2267,6 @@
       "legacyRef": "Eski referans",
       "legacyNote": "Bakiyenin eski kayıtlardaki referansı; iki kez girilemez.",
       "close": "Kapat (boş olmalı)",
-      "incomplete": "Adı ve sorumluyu girin; bakiye sıfır veya daha fazla.",
       "nameTaken": "Bu adda başka bir yer var.",
       "legacyTaken": "Bu eski bakiye zaten girildi.",
       "notEmpty": "Yalnızca boş ve yolda bir şeyi olmayan yer kapatılabilir.",
@@ -2286,7 +2274,8 @@
       "incoming": "Gelen",
       "sending": "Giden",
       "opened": "{{date}} tarihinde {{money}} ile açıldı",
-      "legacy": "eski referans {{ref}}"
+      "legacy": "eski referans {{ref}}",
+      "holderInactive": "Hesabı aktif olan bir çalışan seçin."
     },
     "record": {
       "title": "Hareket kaydet",
@@ -2307,7 +2296,6 @@
       "proof": "Belge",
       "exception": "Neden belge yok",
       "exceptionNote": "Belgesiz hareket, belge eklenene kadar takipte kalır.",
-      "incomplete": "Yerleri ve tutarı seçin.",
       "rateNeeded": "Bu işlem için {{currency}} dolar kurunu girin.",
       "proofNeeded": "Belgeyi ekleyin veya neden olmadığını yazın.",
       "insufficient": "Bu yerde yalnızca {{money}} var. Olmayan nakit kaydedilmez.",
@@ -2326,10 +2314,8 @@
       },
       "debt": "Borç",
       "noDebts": "Bu para biriminde açık borcumuz yok. Acente komisyonları acente sayfasından ödenir.",
-      "debtNeeded": "Ödenen borcu seçin.",
       "debtExceeds": "Borçtan yalnızca {{money}} kaldı.",
       "debtChanged": "Bu arada borcun bir kısmı kapandı. Sayfayı yenileyip tekrar deneyin.",
-      "partyNeeded": "Avansı kimin aldığını seçin.",
       "advanceDueOn": "Geri ödeme tarihi (isteğe bağlı)"
     },
     "errors": {
@@ -2340,7 +2326,8 @@
       "location_closed": "Bu yer kapalı.",
       "commission_held": "Bu komisyon incelemede: sonuçlanana kadar mahsup yapılamaz.",
       "commission_payout": "Acente komisyonu, CEO onayından sonra acente sayfasından ödenir.",
-      "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin."
+      "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin.",
+      "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin."
     },
     "movements": {
       "title": "Hareketler",
@@ -2433,7 +2420,6 @@
       "dueOn": "Vade",
       "due": "vade {{date}}",
       "reason": "Neden",
-      "incomplete": "Kiminle olduğunu seçin, tutarı ve nedeni yazın.",
       "everyone": "Hepsi",
       "everyKind": "Her tür",
       "showSettled": "Kapananları da göster",
@@ -2453,7 +2439,9 @@
       "cannotCancel": "Önce tahsislerini geri alın.",
       "apart": "Avans ve borçlar komisyonlardan ayrı tutulur ve likiditeye sayılmaz.",
       "commission": "Acente komisyonu: hibe ve avansla mahsup edilebilir, kalanı CEO onayıyla ödenir.",
-      "commissionLink": "Acente sayfasını aç"
+      "commissionLink": "Acente sayfasını aç",
+      "dueTooEarly": "Açılış günü veya sonrası olmalı.",
+      "originGone": "Bu hareket ters kaydedilmiş ya da harcama olarak yazılmış; ondan bir şey açılamaz. Sayfayı yenileyin."
     },
     "allocations": {
       "title": "Tahsisler",
@@ -2467,14 +2455,14 @@
       "amountIn": "{{currency}} tutar",
       "most": "En fazla {{money}}",
       "how": "Nasıl",
-      "incomplete": "Kaynağı ve tutarı seçin.",
       "exceeds": "Tahsis için yalnızca {{money}} kaldı.",
       "offsetNote": "Aynı tarafla mahsup: ikisi de azalır, kasa değişmez.",
       "settlementNote": "İki farklı taraf arasında mahsup: ikisi de aynı tutarda azalır ve kasa değişmez. İmzalı yetki belgesi gerekir.",
       "authorization": "Yetki belgesi",
       "authorizationNeeded": "İki taraf arasında mahsup imzalı yetki belgesi gerektirir.",
       "reversed": "Geri alındı: {{reason}}",
-      "reverseTitle": "Tahsisi geri al"
+      "reverseTitle": "Tahsisi geri al",
+      "sourceGone": "Buradan artık mahsup yapılamaz. Sayfayı yenileyip yeniden seçin."
     },
     "directions": {
       "OwedToUs": "Alacak",
@@ -2500,7 +2488,8 @@
       "Cash": "Nakit hareketinden",
       "Offset": "Mahsup",
       "Settlement": "İki taraflı mahsup"
-    }
+    },
+    "zeroOrMore": "Sıfır veya daha büyük bir tutar girin; en fazla iki ondalık, binlik ayırıcı olmadan. Örnek: 1500.50"
   },
   "payroll": {
     "title": "Bordro",
@@ -2553,13 +2542,13 @@
       "month_closed": "O ay kapalı: bordroda mahsupla düzeltin.",
       "duplicate": "Aynı gün başlayan başka onaylı sürüm var.",
       "no_contract": "O ay için onaylı sözleşme yok.",
-      "currencyDay": "Para birimi değişikliği ayın ilk günü başlar."
+      "currencyDay": "Para birimi değişikliği ayın ilk günü başlar.",
+      "changed": "Bu sırada durumu değişti. Sayfayı yenileyip kontrol edin."
     },
     "approve": "Onayla",
     "refuse": "Reddet",
     "refuseTitle": "Reddet",
     "reason": "Neden",
-    "reasonNeeded": "Ret nedenini yazın.",
     "disputed": "İtirazlı",
     "approvals": {
       "Pending": "Onay bekliyor",
@@ -2593,8 +2582,7 @@
       "dispute": "İtirazlı işaretle",
       "disputeHint": "İtirazlı kalem çözülene kadar bordroya aktarılmaz.",
       "contestedWhat": "İtiraz konusu",
-      "settle": "Çözüldü",
-      "incomplete": "Çalışanı seçin, tutarı ve ne için olduğunu yazın."
+      "settle": "Çözüldü"
     },
     "contracts": {
       "title": "{{name}} maaş sözleşmesi",
@@ -2614,8 +2602,7 @@
       "decidedBy": "karar: {{by}}",
       "note": "Not",
       "summary": "{{date}} itibarıyla {{money}} · {{count}} gün sonra ödenir",
-      "summary_one": "{{date}} itibarıyla {{money}} · 1 gün sonra ödenir",
-      "incomplete": "Günü ve maaşı girin; ödeme gecikmesi 1–15 gün olmalı."
+      "summary_one": "{{date}} itibarıyla {{money}} · 1 gün sonra ödenir"
     },
     "adjustments": {
       "title": "Mahsuplar",
@@ -2623,8 +2610,7 @@
       "add": "Mahsup",
       "direction": "Yön",
       "more": "Çalışana ek",
-      "less": "Çalışandan geri alınan",
-      "incomplete": "Tutarı ve nedeni yazın."
+      "less": "Çalışandan geri alınan"
     },
     "mine": {
       "title": "Bordrolarım",
@@ -2644,13 +2630,11 @@
     "setNote": "Bütçeniz hemen yürürlüğe girer.",
     "proposeNote": "Bütçe ancak CEO onaylayınca yürürlüğe girer.",
     "note": "Not",
-    "incomplete": "Gerekli alanları doldurun.",
     "pending": "Önerilen: {{money}} ({{by}})",
     "approve": "Onayla",
     "reject": "Reddet",
     "rejectTitle": "Önerilen bütçeyi reddet",
     "reason": "Gerekçe",
-    "reasonNeeded": "Ret gerekçesini yazın.",
     "unbudgeted": "Bütçesiz",
     "over": "Aşıldı",
     "overrunsAllowed": "{{money}} aşım izni",
@@ -2682,8 +2666,8 @@
       "class": "Harcama türü",
       "registration": "Başvuru kodu (öğrenci hizmeti)",
       "note": "Tek bir öğrenci içinse, yalnızca onun kaydına yazılması için başvuru kodunu girin.",
-      "classNeeded": "Türü seçin: sabit, değişken, sezonluk ya da istisnai.",
-      "centreNeeded": "Masraf merkezini seçin: her harcama bir merkeze yazılır."
+      "centreClosed": "Bu masraf merkezi kapalı. Başka birini seçin.",
+      "registrationUnknown": "Bu kodla bir kayıt yok. Kontrol edin, örn. EVER-000123"
     },
     "errors": {
       "overBudget": "Bu harcama bütçeyi {{money}} aşıyor; önce CEO izni gerekir.",
@@ -2716,7 +2700,8 @@
       "rule": "Dağıtım kuralı",
       "ruleNote": "Kural, merkezin harcamasının hangi kayıtlara dağıtılacağını belirler. Kod ve departman değişmez.",
       "closed": "Kapalı",
-      "active": "Aktif"
+      "active": "Aktif",
+      "codeTaken": "Bu kod başka bir masraf merkezinde kullanılıyor."
     },
     "allocation": {
       "title": "Kayıt başına harcama",
@@ -2892,8 +2877,6 @@
       "noOffsets": "Şirketin bu acenteye bu para biriminde borcu yok"
     },
     "errors": {
-      "incomplete": "Gerekli alanları doldurun.",
-      "saleIncomplete": "Satışı tamamlayın: alıcı, fiyat ve ödeme şekli.",
       "lossApproval": "Bu fiyat sermayede veya altında: önce CEO'nun ya da yardımcısının onayı gerekir.",
       "exceeds": "Satıştan düşülecek yalnızca {{available}} kaldı.",
       "stale": "Burs bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
@@ -2902,15 +2885,21 @@
       "forbidden": "Bunu yapamazsınız.",
       "invalid": "Burs bunu reddetti: satılmış, süresi dolmuş veya kapanmış olabilir.",
       "fields": {
-        "movementId": "Ödeyen tahsilatı seçin: ödemesiz rezervasyon yok.",
-        "offsetObligationId": "Şirketin bu acenteye borcunu seçin.",
+        "movementId": "Bu tahsilat uygun değil: kaydedilmiş, aynı para biriminde ve satış tarihinden sonra olmamalı.",
+        "offsetObligationId": "Bu bakiye uygun değil: aynı acentenin, aynı para biriminde ve satış tarihinden sonra olmamalı.",
         "buyerId": "Alıcıyı seçin.",
         "application": "Bursun üniversitesinde bu kodla başvuru yok.",
-        "sale": "Satış reddedildi: burs geçerliyken bir kez satılır; vadeli (belgeyle) veya mahsup yalnızca acenteye.",
+        "sale": "Burs satılamaz: stokta olmalı ve sermayesi belirlenmiş olmalı. Sayfayı yenileyin.",
         "source": "Bu kaynak elle girilemez.",
         "universityId": "Üniversiteyi seçin.",
-        "partnerId": "Nereden geldiğini seçin."
-      }
+        "partnerId": "Nereden geldiğini seçin.",
+        "soldOn": "Bursun süresi bu tarihte dolmuş. Bitişinden önce bir gün seçin.",
+        "validUntil": "Alındığı gün veya sonrası olmalı."
+      },
+      "aboveCapital": "Sermayenin üzerindeki fiyat onay gerektirmez. Sermayede veya altında bir fiyat yazın.",
+      "refund": "İade satış fiyatını aşamaz.",
+      "nameStudent": "Düzenlendi olarak işaretlemeden önce öğrencinin başvuru kodunu yazın.",
+      "saleCancelled": "Bu satış zaten iptal edilmiş. Sayfayı yenileyin."
     },
     "results": {
       "title": "Burs sonuçları",
@@ -3005,8 +2994,8 @@
         "heldById": "Aktif bir çalışan seçin.",
         "receivedOn": "Gelecekte alınmış olamaz.",
         "returnDue": "İade tarihi alındığı günden sonra olmalı.",
-        "on": "Bir kez, alındığı gün ile bugün arasında iade edilir.",
-        "reason": "İptal gerekçesini yazın.",
+        "on": "Alındığı gün ile bugün arasında olmalı.",
+        "reason": "Mevcut notla birlikte çok uzun. Kısaltın.",
         "responsibleId": "Aktif bir çalışan seçin.",
         "advanceDueOn": "Avans geçmiş bir tarihe vadelenemez.",
         "file": "Dosya PDF veya görsel olmalı, en çok 10 MB."
@@ -3057,11 +3046,11 @@
     "remaining": "Üniversiteye kalan: {{amount}}",
     "errors": {
       "parts": "Tutarları kontrol edin: parçalar taksiti aşamaz ve borçlanılan avans değişmez.",
-      "due": "Avansın geri ödeme tarihini girin.",
       "cashback": "Onaylanandan fazla nakit iade. Kullanılabilir: {{available}}.",
       "paid": "Öğrenci avansın bir kısmını geri ödedi. Önce hazinede ters kayıt yapın.",
-      "from": "Avansın nereden ödendiğini seçin.",
-      "paymentUsed": "O ödemede bu kadar tutar kalmadı."
+      "paymentUsed": "O ödemede bu kadar tutar kalmadı.",
+      "over": "Parçaların toplamı taksitten fazla ({{amount}}).",
+      "movement": "Bu ödeme artık kullanılamaz. Başka birini seçin."
     },
     "from": "Avans nereden ödendi",
     "advanceFinance": "Avansı finans öder."
@@ -3100,13 +3089,11 @@
     "resolveTitle": "Kaynak anlaşmazlığına karar ver",
     "winnerLabel": "Başvuru kimin?",
     "decision": "Karar gerekçesi",
-    "decisionRequired": "Karar gerekçesini yazın.",
     "resolveHint": "Kayıtlı olmayan bir kaynak kazanırsa başvuru ona geçer ve kaybeden acentenin ödenmemiş komisyonu kaldırılır.",
     "openTitle": "Başvurunun kaynağına itiraz",
     "openSubmit": "İddiayı kaydet",
     "openHint": "İddia kayıtlı olanın yanında saklanır ve acente komisyonu karar verilene kadar bekletilir.",
     "choose": "Seçin…",
-    "required": "Kaynağı ve ilk evrak tarihini seçin.",
     "errors": {
       "no_source": "Bu başvuruda itiraz edilecek kayıtlı acente veya danışman yok.",
       "commission_paid": "Kaybeden acentenin komisyonu ödendi veya talep edildi. Önce o ödemeyi çözün.",
@@ -3114,7 +3101,7 @@
       "not_your_dispute": "Bu anlaşmazlığa siz karar veremezsiniz.",
       "stale": "Bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
       "forbidden": "Bunun için yetkiniz yok.",
-      "invalid": "Kaynağı ve tarihleri (gelecekte olamaz) kontrol edin; bu kaynak daha önce iddiada bulunmamış olmalı."
+      "claimantId": "Bu kaynak zaten iddiada bulunmuş veya artık yok. Başka birini seçin."
     },
     "page": {
       "title": "Kaynak anlaşmazlıkları",
@@ -3155,21 +3142,22 @@
     "choose": "Seçin…",
     "untilDay": "Şu günün sonunda biter",
     "reason": "Gerekçe",
-    "required": "Çalışanı, kapsamı ve bitiş gününü seçin, gerekçeyi yazın.",
     "approveTitle": "{{code}} onayla",
     "rejectTitle": "{{code}} reddet",
     "decideHint": "{{manager}}, {{employee}} için yetki devrediyor.",
     "note": "Not (isteğe bağlı)",
     "rejectReason": "Ret gerekçesi",
-    "rejectReasonRequired": "Ret gerekçesini yazın.",
     "errors": {
       "managers_only": "Yalnızca yöneticiler işlerinin bir kısmını devreder.",
       "own_delegation": "Tarafı olduğunuz yetki devrine başkası karar verir.",
       "already_decided": "Bu yetki devrine zaten karar verildi.",
       "already_closed": "Bu yetki devri zaten kapalı.",
       "not_yours": "Yetki devrini yalnızca yönetici veya yönetim sonlandırır.",
-      "invalid": "Kapsamı (pozisyonunuz dahilinde), süreyi ve gerekçeyi kontrol edin.",
-      "forbidden": "Bunun için yetkiniz yok."
+      "forbidden": "Bunun için yetkiniz yok.",
+      "delegateId": "Kendiniz dışında aktif bir çalışan seçin.",
+      "permissions": "Pozisyonunuzun yetkileri içinden en az bir yetki seçin.",
+      "endsAt": "İzin verilen en uzun süre içinde ileri bir gün seçin.",
+      "over": "Bu yetki devrinin süresi doldu; artık onaylanamaz."
     },
     "outcome": {
       "Approved": "onaylandı",
@@ -3180,9 +3168,11 @@
     "users.manage": "Kullanıcı hesaplarını yönetme",
     "users.manage_managers": "Yönetici hesaplarını yönetme",
     "agents.create": "Acente oluşturma",
+    "agents.manage": "Acenteleri düzenleme ve askıya alma",
     "data.export": "Veri dışa aktarma",
     "audit.view": "Denetim kaydını görme",
     "admissions.process": "Kabul başvurularını işleme",
+    "enrollments.manage": "Kayıtları ve taksitleri yönetme",
     "applications.edit_registered": "Kayıtlı başvuruyu düzenleme",
     "students.change_passport": "Öğrenci pasaportunu değiştirme",
     "students.see_owner": "Öğrencinin sorumlusunu görme",
@@ -3246,15 +3236,12 @@
       "Handover": "Dar kapsamlı geçici devir"
     },
     "untilDay": "Devir şu günün sonunda biter",
-    "untilRequired": "Devrin ne zaman biteceğini belirtin.",
     "scope": "İzinli kalanlar",
     "scopeNone": "Pozisyonun özel yetkisi yok: yalnızca temel erişim kalır.",
     "successor": "Görevler kime geçecek",
-    "successorRequired": "Görevleri kimin alacağını seçin.",
     "choose": "Seçin…",
     "settlement": "Tasfiye notu",
     "cancelReason": "İptal gerekçesi",
-    "cancelReasonRequired": "İptal gerekçesini yazın.",
     "steps": {
       "decide": {
         "title": "Hesap için karar ver",
@@ -3308,7 +3295,6 @@
         "Key": "Anahtar",
         "Other": "Diğer"
       },
-      "nameRequired": "Zimmetin adını yazın.",
       "takeBack": "Teslim al",
       "returnNamed": "{{name}} teslim al",
       "returnTitle": "{{name}} teslim al",
@@ -3324,7 +3310,10 @@
       "not_decided": "Önce yönetim hesap için karar verir.",
       "not_settled": "Üzerinde hâlâ bir şey var: zimmet, açık görev veya kasa.",
       "already_returned": "Bu zimmet zaten iade edildi.",
-      "invalid": "Tarihleri ve kapsamı kontrol edin (devir en fazla 30 gün)."
+      "givenOn": "Gelecek bir tarih olamaz.",
+      "handoverUntil": "Gelecekte ve en fazla 30 gün içinde olmalı.",
+      "permissions": "Pozisyonunun yetkileri değişti. Sayfayı yenileyip tekrar seçin.",
+      "toUserId": "Hesabı etkin olan başka bir çalışan seçin."
     }
   },
   "backups": {

@@ -266,7 +266,7 @@ internal static class UserEndpoints
                 await LockAdminsAsync(db);
                 if (await IsLastActiveAdminAsync(userManager, user))
                 {
-                    return Problems.Validation("role", "There must always be at least one active admin.");
+                    return Problems.Validation("position", "There must always be at least one active admin.");
                 }
             }
         }
@@ -338,7 +338,7 @@ internal static class UserEndpoints
 
         if (errors.Count > 0)
         {
-            return TypedResults.ValidationProblem(IdentityResult.Failed([.. errors]).ToErrorDictionary());
+            return TypedResults.ValidationProblem(IdentityResult.Failed([.. errors]).ToErrorDictionary("newPassword"));
         }
 
         user.PasswordHash = userManager.PasswordHasher.HashPassword(user, request.NewPassword);

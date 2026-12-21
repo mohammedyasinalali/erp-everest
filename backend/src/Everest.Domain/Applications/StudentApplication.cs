@@ -195,12 +195,12 @@ public class StudentApplication : Entity
         note = Guard.Optional(note);
         if (NeedsNote(stage) && note is null)
         {
-            throw new DomainException("Say what is missing or why it was rejected.");
+            throw new DomainException("Say what is missing or why it was rejected.", "note");
         }
 
         if (RequiredFile(stage) is { } kind && !_files.Any(f => f.Kind == kind))
         {
-            throw new DomainException($"Upload the {kind} file first.");
+            throw new DomainException($"Upload the {kind} file first.", "file");
         }
 
         if (stage == ApplicationStage.FinalAcceptance && Enrollment is null)
@@ -234,7 +234,7 @@ public class StudentApplication : Entity
     {
         if (IsClosed)
         {
-            throw new DomainException("The application is already closed.");
+            throw new DomainException("The application is already closed.", "application");
         }
 
         CancelReason = Guard.Required(reason, "reason");
@@ -309,12 +309,12 @@ public class StudentApplication : Entity
     {
         if (intakeYear is < 2000 or > 2100)
         {
-            throw new DomainException("The intake year looks wrong.");
+            throw new DomainException("The intake year looks wrong.", "intakeYear");
         }
 
         if (fee.Amount <= 0)
         {
-            throw new DomainException("The fee must be greater than zero.");
+            throw new DomainException("The fee must be greater than zero.", "fee");
         }
 
         Program = program;

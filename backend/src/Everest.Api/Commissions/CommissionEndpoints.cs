@@ -125,20 +125,20 @@ internal static class CommissionEndpoints
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SaveAmountsAsync(
         Guid id, SaveAmountsRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, http, id, "gross", c => c.SetAmounts(
+        ChangeAsync(db, http, id, c => c.SetAmounts(
             request.Gross, request.Tax, request.Bonus, request.ExpectedOn, request.Reason, http.User.UserId(), clock.Now, clock.Today));
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SetConditionsAsync(
         Guid id, SetConditionsRequest request, HttpContext http, EverestDbContext db) =>
-        ChangeAsync(db, http, id, "met", c => c.SetConditions(request.Met ?? []));
+        ChangeAsync(db, http, id, c => c.SetConditions(request.Met ?? []));
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ConfirmAsync(
         Guid id, ConfirmRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, http, id, "amount", c => c.Confirm(request.Amount, request.Note, http.User.UserId(), clock.Now, clock.Today));
+        ChangeAsync(db, http, id, c => c.Confirm(request.Amount, request.Note, http.User.UserId(), clock.Now, clock.Today));
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> InvoiceAsync(
         Guid id, InvoiceRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, http, id, "number", c => c.Invoice(request.Number, request.InvoicedOn ?? clock.Today));
+        ChangeAsync(db, http, id, c => c.Invoice(request.Number, request.InvoicedOn ?? clock.Today));
 
     /// <summary>Where a cash collection can go: the open locations in its currency, and receipts already entered and not used.</summary>
     private static async Task<Ok<CollectionCash>> CashAsync(Currency currency, EverestDbContext db, TreasuryBooks books) =>
@@ -252,7 +252,7 @@ internal static class CommissionEndpoints
 
         // Paid in grants: the grant enters the stock at what was collected, so selling it later shows only its own result (R06).
         var grantNumber = request.Kind == CollectionType.Scholarships ? (await db.Grants.MaxAsync(g => (int?)g.Number) ?? 0) + 1 : 0;
-        var result = await ChangeAsync(db, http, id, "amount", c =>
+        var result = await ChangeAsync(db, http, id, c =>
         {
             var collection = c.Collect(request.Kind, request.Amount, on, request.Note, http.User.UserId(), clock.Now, receiptId);
             db.Add(collection);
@@ -273,7 +273,7 @@ internal static class CommissionEndpoints
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> OpenClaimAsync(
         Guid id, OpenClaimRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, http, id, "details", c =>
+        ChangeAsync(db, http, id, c =>
         {
             var claim = c.OpenReview(request.Reason, request.Details, http.User.UserId(), clock.Now);
             db.Add(claim);
@@ -288,13 +288,13 @@ internal static class CommissionEndpoints
             return TypedResults.NotFound();
         }
 
-        return await ChangeAsync(db, http, commissionId.Value, "note", c => c.Decide(
+        return await ChangeAsync(db, http, commissionId.Value, c => c.Decide(
             c.Claims.Single(claim => claim.Id == id), request.Decision, request.ApprovedLoss, request.RecoverFromAgent,
             request.Note, http.User.UserId(), clock.Now));
     }
 
     private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ChangeAsync(
-        EverestDbContext db, HttpContext http, Guid id, string field, Action<PartnerCommission> change)
+        EverestDbContext db, HttpContext http, Guid id, Action<PartnerCommission> change)
     {
         var commission = await LoadAsync(db, id);
         if (commission is null)
@@ -306,13 +306,9 @@ internal static class CommissionEndpoints
         {
             change(commission);
         }
-        catch (CommissionReasonRequired ex)
-        {
-            return Problems.Validation(field is "amount" ? "note" : "reason", ex.Message);
-        }
         catch (DomainException ex)
         {
-            return Problems.Validation(field, ex.Message);
+            return Problems.Validation("commission", ex);
         }
 
         try

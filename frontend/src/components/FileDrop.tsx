@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { ACCEPTED_FILE_TYPES, formatSize } from '../lib/files'
 import styles from './FileDrop.module.css'
 
-/** "Choose a file or drag it here" box, as in the upload dialog mockup. */
 /**
+ * "Choose a file or drag it here" box, as in the upload dialog mockup.
  * `camera` adds a second way in for phones: it opens the camera to photograph the paper (R10-01). Elsewhere the
  * browser shows the normal file picker.
  */
@@ -12,10 +12,13 @@ export default function FileDrop({
   file,
   onChange,
   camera = false,
+  name = 'file',
 }: {
   file: File | null
   onChange: (file: File | null) => void
   camera?: boolean
+  /** What the form's messages know it by. */
+  name?: string
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -41,6 +44,8 @@ export default function FileDrop({
     >
       <input
         id={id}
+        name={name}
+        data-value={file?.name ?? ''}
         className="sr-only"
         type="file"
         accept={ACCEPTED_FILE_TYPES}

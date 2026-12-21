@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { useReviewLeave } from '../../employees/api'
 import { LeaveDates, LeaveStatusPill, LeaveTrail } from '../../employees/LeaveBits'
 import type { PendingLeave } from '../../employees/types'
 import { ApiError } from '../../lib/api'
+import { refused } from '../../lib/refusal'
 
 /**
  * Leave requests going up the chain (R09-01), with approve / reject on the ones waiting for the signed-in
@@ -26,6 +28,7 @@ export default function PendingLeaveCard({
   const [rejecting, setRejecting] = useState<PendingLeave | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function onError(err: unknown) {
     setError(
@@ -109,6 +112,7 @@ export default function PendingLeaveCard({
                     onClick={() => {
                       setError(null)
                       setNote('')
+                      setProblem(null)
                       setRejecting(r)
                     }}
                   >
@@ -140,16 +144,21 @@ export default function PendingLeaveCard({
         submitLabel={t('leave.reject')}
         submitting={review.isPending}
         danger
+        problem={problem}
         onClose={() => setRejecting(null)}
         onSubmit={() => {
-          if (!rejecting || !note.trim()) return
+          if (!rejecting) return
+          setProblem(null)
           review.mutate(
             { id: rejecting.id, action: 'reject', note: note.trim() },
             {
               onSuccess: () => setRejecting(null),
               onError: (err) => {
-                setRejecting(null)
-                onError(err)
+                // Not theirs to decide any more: the page says why.
+                if (err instanceof ApiError && (err.status === 409 || err.status === 403)) {
+                  setRejecting(null)
+                  onError(err)
+                } else setProblem(refused(err, t))
               },
             },
           )
@@ -157,7 +166,7 @@ export default function PendingLeaveCard({
       >
         <label className="field">
           <span>{t('leave.rejectReason')}</span>
-          <textarea required maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea name="note" required maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       </Dialog>
     </section>

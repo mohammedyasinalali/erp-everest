@@ -257,7 +257,7 @@ describe('Student profile', () => {
     await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('العمولة اندفعت أو تغيّرت هلأ'))
   })
 
-  it('does not save an installment plan without a first due date', async () => {
+  it('says everything wrong with an enrollment at once', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
@@ -265,12 +265,17 @@ describe('Student profile', () => {
     await act(async () => fireEvent.click(enroll))
     const dialog = screen.getByRole('dialog', { name: 'تسجيل بجامعة' })
     await within(dialog).findByRole('option', { name: 'Bahçeşehir University' })
-    fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: 'u1' } })
-    fireEvent.change(within(dialog).getByLabelText('قيمة كل قسط'), { target: { value: '1500' } })
-    fireEvent.change(within(dialog).getByLabelText('تاريخ أول قسط'), { target: { value: '' } })
+    const university = within(dialog).getByLabelText('الجامعة')
+    const amount = within(dialog).getByLabelText('قيمة كل قسط')
+    const firstDue = within(dialog).getByLabelText('تاريخ أول قسط')
+    fireEvent.change(amount, { target: { value: '0' } })
+    fireEvent.change(firstDue, { target: { value: '' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار تاريخ أول قسط.')
+    expect(university).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(amount).toBeInvalid()
+    expect(firstDue).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: الجامعة، قيمة كل قسط، تاريخ أول قسط.')
     expect(calls).toHaveLength(0)
   })
 

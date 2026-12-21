@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { useGrant, useGrants, useLinkStudents, useRevokeGrant, useSetSecret, useUnlink } from '../../documents/api'
 import type { DocumentDetails } from '../../documents/types'
 import { ApiError } from '../../lib/api'
 import { endOfCompanyDay, todayIso } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useAssignees } from '../../tasks/api'
 
 /** The students a document belongs to: one receipt for forty students is one document with forty links (R10-01). */
@@ -76,18 +78,21 @@ export function LinksCard({ details }: { details: DocumentDetails }) {
   )
 }
 
+/** As many as the API takes at once. */
+const MAX_LINKS = 500
+
 function LinkDialog({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const link = useLinkStudents(id)
   const [text, setText] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setText('')
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -95,15 +100,15 @@ function LinkDialog({ id, open, onClose }: { id: string; open: boolean; onClose:
   const codes = [...new Set(text.split(/[\s,،;]+/).filter(Boolean))]
 
   function submit() {
-    if (codes.length === 0) return setError(t('library.links.required'))
+    setProblem(null)
     link.mutate(codes, {
       onSuccess: onClose,
       onError: (err) => {
         if (err instanceof ApiError && err.code === 'unknown_codes') {
           const unknown = Array.isArray(err.details.codes) ? (err.details.codes as string[]).join('، ') : ''
-          return setError(t('library.links.unknown', { codes: unknown }))
+          return setProblem({ fields: { codes: t('library.links.unknown', { codes: unknown }) } })
         }
-        setError(t('common.saveError'))
+        setProblem(refused(err, t, { codes: t('library.links.count', { max: MAX_LINKS }) }))
       },
     })
   }
@@ -115,17 +120,16 @@ function LinkDialog({ id, open, onClose }: { id: string; open: boolean; onClose:
       subtitle={t('library.links.hint')}
       submitLabel={t('library.links.submit', { count: codes.length })}
       submitting={link.isPending}
+      check={() => ({
+        codes: (codes.length === 0 && t('library.links.required')) || (codes.length > MAX_LINKS && t('library.links.count', { max: MAX_LINKS })),
+      })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('library.links.codes')}</span>
-        <textarea dir="ltr" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea name="codes" dir="ltr" rows={6} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -224,7 +228,7 @@ function GrantDialog({ id, open, onClose }: { id: string; open: boolean; onClose
   const [userId, setUserId] = useState('')
   const [until, setUntil] = useState('')
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
@@ -233,18 +237,19 @@ function GrantDialog({ id, open, onClose }: { id: string; open: boolean; onClose
       setUserId('')
       setUntil('')
       setReason('')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
-    if (!userId || !until) return setError(t('library.secret.required'))
+    setProblem(null)
     grant.mutate(
       // Until the end of the chosen day.
       { userId, endsAt: endOfCompanyDay(until), reason: reason.trim() || null },
       {
         onSuccess: onClose,
-        onError: (err) => setError(err instanceof ApiError && err.status === 400 ? t('library.secret.invalid') : t('common.saveError')),
+        onError: (err) =>
+          setProblem(refused(err, t, { userId: t('library.secret.badPerson'), endsAt: t('library.secret.invalid') })),
       },
     )
   }
@@ -256,17 +261,13 @@ function GrantDialog({ id, open, onClose }: { id: string; open: boolean; onClose
       subtitle={t('library.secret.grantHint')}
       submitLabel={t('library.secret.grantSubmit')}
       submitting={grant.isPending}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('library.secret.person')}</span>
-        <select value={userId} onChange={(e) => setUserId(e.target.value)}>
+        <select name="userId" required value={userId} onChange={(e) => setUserId(e.target.value)}>
           <option value="">{t('library.form.choose')}</option>
           {(people.data ?? []).map((p) => (
             <option key={p.id} value={p.id}>
@@ -277,11 +278,11 @@ function GrantDialog({ id, open, onClose }: { id: string; open: boolean; onClose
       </label>
       <label className="field">
         <span>{t('library.secret.untilDay')}</span>
-        <input type="date" min={todayIso()} value={until} onChange={(e) => setUntil(e.target.value)} />
+        <input name="endsAt" type="date" required min={todayIso()} value={until} onChange={(e) => setUntil(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('library.secret.reason')}</span>
-        <input dir="auto" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input name="reason" dir="auto" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Dialog>
   )

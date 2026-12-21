@@ -7,8 +7,11 @@ import { useCostCentres } from '../../treasury/api'
 import { overrunLink } from '../../treasury/booking'
 import { spendingClasses, type Booking, type SpendingClass } from '../../treasury/types'
 
-/** What spending is booked to (R08-02): the cost centre and its class, and the application code when it's a service for one student. */
-export default function BookingFields({ value, onChange }: { value: Booking; onChange: (b: Booking) => void }) {
+/**
+ * What spending is booked to (R08-02): the cost centre and its class, and the application code when it's a service for one
+ * student. Unless it's `required`, it may be left out; a centre always comes with its class.
+ */
+export default function BookingFields({ value, onChange, required = false }: { value: Booking; onChange: (b: Booking) => void; required?: boolean }) {
   const { t } = useTranslation()
   const centres = useCostCentres(true).data?.filter((c) => c.isActive) ?? []
   return (
@@ -17,7 +20,7 @@ export default function BookingFields({ value, onChange }: { value: Booking; onC
       <div className="toolbar">
         <label className="field">
           <span>{t('budgets.booking.centre')}</span>
-          <select value={value.costCentreId} onChange={(e) => onChange({ ...value, costCentreId: e.target.value })}>
+          <select name="costCentreId" required={required} value={value.costCentreId} onChange={(e) => onChange({ ...value, costCentreId: e.target.value })}>
             <option value="">—</option>
             {centres.map((c) => (
               <option key={c.id} value={c.id}>
@@ -29,8 +32,10 @@ export default function BookingFields({ value, onChange }: { value: Booking; onC
         <label className="field">
           <span>{t('budgets.booking.class')}</span>
           <select
+            name="spendingClass"
+            required
             value={value.spendingClass}
-            disabled={!value.costCentreId}
+            disabled={!required && !value.costCentreId}
             onChange={(e) => onChange({ ...value, spendingClass: e.target.value as SpendingClass | '' })}
           >
             <option value="">—</option>
@@ -44,6 +49,7 @@ export default function BookingFields({ value, onChange }: { value: Booking; onC
         <label className="field">
           <span>{t('budgets.booking.registration')}</span>
           <input
+            name="registration"
             dir="ltr"
             placeholder="EVER-000123"
             maxLength={20}

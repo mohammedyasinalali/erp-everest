@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
+import { refused } from '../../lib/refusal'
 import { useDecide } from '../../payroll/api'
 
 /** Approve, or refuse with a reason: only the CEO decides what has a financial effect on pay (R09-01, R09-03). */
@@ -10,8 +12,10 @@ export default function Decide({ what, id, label }: { what: 'contracts' | 'items
   const decide = useDecide()
   const [refusing, setRefusing] = useState(false)
   const [note, setNote] = useState('')
+  /** Why approving failed; refusing says it in its dialog. */
   const [error, setError] = useState<string | null>(null)
-  const fail = (e: Error) => setError(e instanceof ApiError && e.code === 'month_closed' ? t('payroll.errors.month_closed') : e instanceof ApiError && e.code === 'duplicate' ? t('payroll.errors.duplicate') : t('common.saveError'))
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  const byCode = (e: Error) => (e instanceof ApiError && (e.code === 'month_closed' || e.code === 'duplicate') ? t(`payroll.errors.${e.code}`) : null)
 
   return (
     <span className="toolbar">
@@ -20,14 +24,14 @@ export default function Decide({ what, id, label }: { what: 'contracts' | 'items
         className="btn small primary"
         aria-label={`${t('payroll.approve')} · ${label}`}
         disabled={decide.isPending}
-        onClick={() => { setError(null); decide.mutate({ what, id, decision: { approve: true } }, { onError: fail }) }}
+        onClick={() => { setError(null); decide.mutate({ what, id, decision: { approve: true } }, { onError: (e) => setError(byCode(e) ?? t('common.saveError')) }) }}
       >
         {t('payroll.approve')}
       </button>
-      <button type="button" className="btn small" aria-label={`${t('payroll.refuse')} · ${label}`} onClick={() => { setNote(''); setError(null); setRefusing(true) }}>
+      <button type="button" className="btn small" aria-label={`${t('payroll.refuse')} · ${label}`} onClick={() => { setNote(''); setError(null); setProblem(null); setRefusing(true) }}>
         {t('payroll.refuse')}
       </button>
-      {error && !refusing && (
+      {error && (
         <small className="notice" role="alert">
           {error}
         </small>
@@ -39,20 +43,26 @@ export default function Decide({ what, id, label }: { what: 'contracts' | 'items
         submitLabel={t('payroll.refuse')}
         danger
         submitting={decide.isPending}
+        problem={problem}
         onClose={() => setRefusing(false)}
         onSubmit={() => {
-          if (!note.trim()) return setError(t('payroll.reasonNeeded'))
-          decide.mutate({ what, id, decision: { approve: false, note: note.trim() } }, { onSuccess: () => setRefusing(false), onError: fail })
+          setProblem(null)
+          decide.mutate(
+            { what, id, decision: { approve: false, note: note.trim() } },
+            {
+              onSuccess: () => setRefusing(false),
+              onError: (e) => {
+                const text = byCode(e)
+                const changed = t('payroll.errors.changed')
+                setProblem(text ? { text } : refused(e, t, { item: changed, decision: changed }))
+              },
+            },
+          )
         }}
       >
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
         <label className="field">
           <span>{t('payroll.reason')}</span>
-          <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <input name="note" required value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         </label>
       </Dialog>
     </span>

@@ -37,7 +37,7 @@ export default function LogoField({
       </label>
       <div className="logo-row">
         {preview ? <img src={preview} alt={t('logo.label')} /> : <span className="logo-empty">{t('logo.none')}</span>}
-        <input id={id} type="file" accept={accepted.join(',')} onChange={(e) => pick(e.target.files?.[0])} />
+        <input id={id} name="logo" type="file" accept={accepted.join(',')} onChange={(e) => pick(e.target.files?.[0])} />
         {preview && (
           <button type="button" className="link-btn danger-text" onClick={() => onChange(currentUrl ? { kind: 'remove' } : { kind: 'keep' })}>
             {t('logo.remove')}

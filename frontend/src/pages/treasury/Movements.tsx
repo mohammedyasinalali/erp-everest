@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { formatDate, formatMoney } from '../../lib/format'
 import { useAttachEvidence, useMovementAction, type MovementAction } from '../../treasury/api'
+import { treasuryRefusal } from '../../treasury/refusal'
 import type { MovementRow } from '../../treasury/types'
 import ObligationDialog from './ObligationDialog'
 
@@ -29,9 +31,11 @@ export default function Movements({ rows, rights, empty, today }: { rows: Moveme
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const act = useMovementAction()
+  const refuse = useMovementAction()
   const attach = useAttachEvidence()
   const [asking, setAsking] = useState<{ row: MovementRow; action: MovementAction } | null>(null)
   const [reason, setReason] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [opening, setOpening] = useState<MovementRow | null>(null)
 
   if (rows.length === 0) return <p className="empty">{empty}</p>
@@ -137,7 +141,7 @@ export default function Movements({ rows, rights, empty, today }: { rows: Moveme
                         </button>
                       ) : (
                         <button key={a} type="button" className="btn small"
-                          onClick={() => { setReason(''); setAsking({ row: m, action: a }) }}>
+                          onClick={() => { setReason(''); setProblem(null); setAsking({ row: m, action: a }) }}>
                           {t(`treasury.actions.${a}`)}
                         </button>
                       ),
@@ -159,16 +163,21 @@ export default function Movements({ rows, rights, empty, today }: { rows: Moveme
         title={asking ? t(`treasury.actions.${asking.action}Title`) : ''}
         submitLabel={asking ? t(`treasury.actions.${asking.action}`) : ''}
         danger
-        submitting={act.isPending}
+        submitting={refuse.isPending}
+        problem={problem}
         onClose={() => setAsking(null)}
         onSubmit={() => {
-          if (!asking || !reason.trim()) return
-          act.mutate({ id: asking.row.id, action: asking.action, reason: reason.trim() }, { onSuccess: () => setAsking(null) })
+          if (!asking) return
+          setProblem(null)
+          refuse.mutate(
+            { id: asking.row.id, action: asking.action, reason: reason.trim() },
+            { onSuccess: () => setAsking(null), onError: (e) => setProblem(treasuryRefusal(e, t)) },
+          )
         }}
       >
         <label className="field">
           <span>{t('treasury.actions.reason')}</span>
-          <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          <input name="reason" required value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
         </label>
         {asking?.action === 'reverse' && <small className="muted">{t('treasury.actions.reverseNote')}</small>}
       </Dialog>

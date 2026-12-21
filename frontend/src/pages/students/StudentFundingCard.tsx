@@ -5,14 +5,15 @@ import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import CashSource from '../../components/CashSource'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { formatDate, formatMoney, isolated, todayIso, type Currency } from '../../lib/format'
 import { useAdvanceCash, useAttachAgreement, useRemoveFunding, useSaveFunding, useStudentFunding } from '../../studentServices/api'
-import { amountOrZero, serviceError } from '../../studentServices/text'
+import { amountOrZero, serviceError, serviceProblem } from '../../studentServices/text'
 import type { CashbackLine, FundingRow } from '../../studentServices/types'
 import type { EnrollmentView, StudentInstallment } from '../../students/types'
 import { useAssignees } from '../../tasks/api'
-import { cashSourceProblem, noCashSource } from '../../treasury/types'
+import { noCashSource } from '../../treasury/types'
 
 interface Target {
   enrollment: EnrollmentView
@@ -193,7 +194,7 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
   const [responsibleId, setResponsibleId] = useState(split?.responsible?.id ?? '')
   const [guarantors, setGuarantors] = useState(split?.guarantors ?? '')
   const [note, setNote] = useState(split?.note ?? '')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const owed = split?.advanceObligationId != null
   const { state } = useAuth()
   const pays = can(state.user, 'treasury.record')
@@ -204,22 +205,14 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
   const remaining = parts.every((p) => p !== null) ? installment.amount.amount - parts.reduce<number>((a, p) => a + (p ?? 0), 0) : null
   const available = cashback ? cashback.approved - cashback.used + (split?.cashback ?? 0) : 0
   const fmt = (amount: number) => isolated(formatMoney({ amount, currency }, i18n.language))
+  const partWrong = (part: number | null) =>
+    part === null
+      ? t('services.errors.amount')
+      : part > 0 && remaining !== null && remaining < 0 && t('funding.errors.over', { amount: fmt(installment.amount.amount) })
 
   function submit() {
     const [s, c, a] = parts
-    if (s === null || c === null || a === null || remaining === null || remaining < 0) {
-      setError(t('funding.errors.parts'))
-      return
-    }
-    if (a > 0 && !dueOn) {
-      setError(t('funding.errors.due'))
-      return
-    }
-    const missing = newAdvance ? cashSourceProblem(source, currency) : null
-    if (missing) {
-      setError(missing === 'rate' ? t('treasury.record.rateNeeded', { currency }) : t('funding.errors.from'))
-      return
-    }
+    if (s === null || c === null || a === null) return
     save.mutate(
       {
         installmentId: installment.id,
@@ -234,7 +227,7 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
         movementId: (newAdvance && source.movementId) || null,
         usdRate: newAdvance && source.locationId && currency !== 'USD' ? Number(source.rate) : null,
       },
-      { onSuccess: onClose, onError: (e) => setError(serviceError(e, t)) },
+      { onSuccess: onClose, onError: (e) => setProblem(serviceProblem(e, t)) },
     )
   }
 
@@ -245,26 +238,23 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
       subtitle={t('funding.dialogSubtitle', { amount: fmt(installment.amount.amount) })}
       submitLabel={t('common.save')}
       submitting={save.isPending}
+      check={() => ({ studentShare: partWrong(parts[0]), cashback: partWrong(parts[1]), advance: !owed && partWrong(parts[2]) })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('funding.student')}</span>
-        <input inputMode="decimal" placeholder="0" value={student} onChange={(e) => setStudent(e.target.value)} />
+        <input name="studentShare" inputMode="decimal" placeholder="0" value={student} onChange={(e) => setStudent(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('funding.cashback')}</span>
-        <input inputMode="decimal" placeholder="0" value={cash} disabled={available <= 0 && !split?.cashback} onChange={(e) => setCash(e.target.value)} />
+        <input name="cashback" inputMode="decimal" placeholder="0" value={cash} disabled={available <= 0 && !split?.cashback} onChange={(e) => setCash(e.target.value)} />
         <small className="muted">{available > 0 ? t('funding.cashbackAvailable', { amount: fmt(available) }) : t('funding.noCashback')}</small>
       </label>
       <label className="field">
         <span>{t('funding.advance')}</span>
-        <input inputMode="decimal" placeholder="0" value={advance} disabled={owed || !pays} onChange={(e) => setAdvance(e.target.value)} />
+        <input name="advance" inputMode="decimal" placeholder="0" value={advance} disabled={owed || !pays} onChange={(e) => setAdvance(e.target.value)} />
         <small className="muted">{owed ? t('funding.advanceFixed') : pays ? t('funding.advanceNote') : t('funding.advanceFinance')}</small>
       </label>
       {(amountOrZero(advance) ?? 0) > 0 && (
@@ -281,11 +271,11 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
           )}
           <label className="field">
             <span>{t('funding.dueOn')}</span>
-            <input type="date" required min={todayIso()} disabled={owed} value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+            <input name="advanceDueOn" type="date" required min={todayIso()} disabled={owed} value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
           </label>
           <label className="field">
             <span>{t('funding.responsible')}</span>
-            <select value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)}>
+            <select name="responsibleId" value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)}>
               <option value="">{t('funding.responsibleDefault')}</option>
               {(assignees.data ?? []).map((a) => (
                 <option key={a.id} value={a.id}>
@@ -296,13 +286,13 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
           </label>
           <label className="field">
             <span>{t('funding.guarantors')}</span>
-            <input maxLength={500} value={guarantors} onChange={(e) => setGuarantors(e.target.value)} />
+            <input name="guarantors" maxLength={500} value={guarantors} onChange={(e) => setGuarantors(e.target.value)} />
           </label>
         </>
       )}
       <label className="field">
         <span>{t('services.note')}</span>
-        <textarea maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <p className={remaining !== null && remaining < 0 ? 'notice' : 'muted'}>
         {remaining === null ? t('funding.errors.parts') : t('funding.remaining', { amount: fmt(remaining) })}

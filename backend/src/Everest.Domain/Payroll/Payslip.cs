@@ -207,13 +207,13 @@ public class PayAdjustment : Entity
     {
         if (amount == 0 || decimal.Round(amount, 2) != amount)
         {
-            throw new DomainException("The adjustment can't be zero, and has at most two decimals.");
+            throw new DomainException("The adjustment can't be zero, and has at most two decimals.", "amount");
         }
 
         Reason = Guard.Required(reason, "The reason");
         if (Reason.Length > PayContract.MaxNoteLength)
         {
-            throw new DomainException("The reason is too long.");
+            throw new DomainException("The reason is too long.", "reason");
         }
 
         PayslipId = payslip.Id;

@@ -79,7 +79,7 @@ internal static class ReportEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("season", ex.Message);
+            return Problems.Validation("season", ex);
         }
 
         db.Seasons.Add(season);
@@ -107,7 +107,7 @@ internal static class ReportEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("season", ex.Message);
+            return Problems.Validation("season", ex);
         }
 
         await db.SaveChangesAsync();
@@ -217,7 +217,7 @@ internal static class ReportEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("largeAmounts", ex.Message);
+            return Problems.Validation("largeAmounts", ex);
         }
 
         await db.SaveChangesAsync();

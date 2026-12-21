@@ -142,7 +142,7 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("lead", ex.Message);
+            return Problems.Validation("lead", ex);
         }
 
         db.Leads.Add(lead);
@@ -228,7 +228,7 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(ex.Field ?? "passportNumber", ex.Message);
+            return Problems.Validation("lead", ex);
         }
         catch (DbUpdateException ex) when (created && StudentRecords.IsPassportClash(ex))
         {
@@ -279,7 +279,7 @@ internal static class LeadEndpoints
             {
                 db.Add(offer);
             }
-        }, field: "price");
+        });
     }
 
     private static Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ApproveOfferAsync(
@@ -288,7 +288,7 @@ internal static class LeadEndpoints
 
     private static Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> RejectOfferAsync(
         Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(id, http, db, (lead, me) => OfferOf(lead).Reject(me, clock.Now, request.Note!), includeOffer: true, field: "note");
+        ChangeAsync(id, http, db, (lead, me) => OfferOf(lead).Reject(me, clock.Now, request.Note!), includeOffer: true);
 
     private static Offer OfferOf(Lead lead) => lead.Offer ?? throw new DomainException("There is no offer yet.");
 
@@ -311,7 +311,7 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("minimumPrice", ex.Message);
+            return Problems.Validation("minimumPrice", ex);
         }
 
         await db.SaveChangesAsync();
@@ -327,7 +327,7 @@ internal static class LeadEndpoints
     // ---- helpers ----
 
     private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ChangeAsync(
-        Guid id, HttpContext http, EverestDbContext db, Action<Lead, Guid> change, bool includeOffer = false, string field = "lead")
+        Guid id, HttpContext http, EverestDbContext db, Action<Lead, Guid> change, bool includeOffer = false)
     {
         var query = Visible(db, http.User);
         if (includeOffer)
@@ -341,11 +341,11 @@ internal static class LeadEndpoints
             return TypedResults.NotFound();
         }
 
-        return await SaveAsync(db, http.User, lead, () => change(lead, http.User.UserId()), field);
+        return await SaveAsync(db, http.User, lead, () => change(lead, http.User.UserId()));
     }
 
     private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SaveAsync(
-        EverestDbContext db, ClaimsPrincipal user, Lead lead, Action change, string field = "lead")
+        EverestDbContext db, ClaimsPrincipal user, Lead lead, Action change)
     {
         try
         {
@@ -354,7 +354,7 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(field, ex.Message);
+            return Problems.Validation("lead", ex);
         }
         catch (DbUpdateConcurrencyException)
         {

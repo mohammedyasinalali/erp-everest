@@ -260,8 +260,10 @@ describe('Agent profile', () => {
     const submit = within(dialog).getByRole('button', { name: 'رفض' })
     await act(async () => fireEvent.click(submit))
     expect(posts.some((p) => p.url.includes('/reject'))).toBe(false)
+    const reason = within(dialog).getByRole('textbox', { name: 'سبب الرفض' })
+    expect(reason).toHaveAccessibleDescription('هالحقل لازم.')
 
-    fireEvent.change(within(dialog).getByLabelText('سبب الرفض'), { target: { value: 'المبلغ ناقص' } })
+    fireEvent.change(reason, { target: { value: 'المبلغ ناقص' } })
     await act(async () => fireEvent.click(submit))
     expect(posts).toContainEqual({ url: '/api/receipts/r1/reject', body: { reason: 'المبلغ ناقص' } })
   })
@@ -347,11 +349,16 @@ describe('Agent profile', () => {
     // A safe that doesn't hold enough can't be chosen.
     expect(within(dialog).getByRole('option', { name: /عهدة/ })).toBeDisabled()
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار من وين بتندفع الـ USD.')
+    // Everything missing is marked at once, each under its own field.
+    for (const from of within(dialog).getAllByRole('combobox', { name: /^ادفع/ })) {
+      expect(from).toHaveAccessibleDescription('اختار من الخيارات.')
+    }
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/صلّح هالحقول: ادفع .*600 من، ادفع .*300.* من/)
+    expect(posts.some((p) => p.url.endsWith('/approve-payout'))).toBe(false)
 
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('ادفع $600 من'), { target: { value: 'safe' } }))
-    await act(async () => fireEvent.change(within(dialog).getByLabelText(/ادفع .*300.* من/), { target: { value: 'eur' } }))
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('كم EUR بالدولار'), { target: { value: '0.9' } }))
+    await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: 'ادفع $600 من' }), { target: { value: 'safe' } }))
+    await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: /ادفع .*300.* من/ }), { target: { value: 'eur' } }))
+    await act(async () => fireEvent.change(within(dialog).getByRole('textbox', { name: 'كم EUR بالدولار' }), { target: { value: '0.9' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
     await waitFor(() =>
       expect(posts.find((p) => p.url.endsWith('/approve-payout'))?.body).toEqual({

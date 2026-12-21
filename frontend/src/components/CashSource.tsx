@@ -4,7 +4,8 @@ import { noCashSource, type CashSourceValue, type FreeMovement } from '../treasu
 
 /**
  * The safe or account cash goes into or comes out of, or a movement already in the treasury, so the same money is
- * entered once. A location in another currency than the dollar asks for the rate.
+ * entered once. A location in another currency than the dollar asks for the rate. Both must be filled; the fields are
+ * `locationId` (`movementId` once a movement is picked) and `usdRate`.
  */
 export default function CashSource({
   label,
@@ -29,6 +30,8 @@ export default function CashSource({
       <label className="field">
         <span>{label}</span>
         <select
+          name={value.movementId ? 'movementId' : 'locationId'}
+          required
           value={picked}
           onChange={(e) => {
             const [kind, id] = [e.target.value.slice(0, 1), e.target.value.slice(2)]
@@ -66,7 +69,16 @@ export default function CashSource({
       {value.locationId && currency !== 'USD' && (
         <label className="field">
           <span>{t('treasury.record.rate', { currency })}</span>
-          <input inputMode="decimal" dir="ltr" value={value.rate} onChange={(e) => onChange({ ...value, rate: e.target.value })} />
+          <input
+            name="usdRate"
+            required
+            inputMode="decimal"
+            dir="ltr"
+            pattern="\s*(?=.*[1-9])\d*\.?\d+\s*"
+            title={t('treasury.record.rateNeeded', { currency })}
+            value={value.rate}
+            onChange={(e) => onChange({ ...value, rate: e.target.value })}
+          />
         </label>
       )}
     </>
