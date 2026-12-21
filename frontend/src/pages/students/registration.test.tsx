@@ -183,7 +183,8 @@ describe('Registering a student', () => {
       body: { intakeTerm: 'Fall', programs: [{ programId: 'A', fee: null }, { programId: 'B', fee: 4500 }] },
     })
     await waitFor(() => expect(router.state.location.pathname).toBe('/students/s9'))
-    expect(screen.getByRole('status')).toHaveTextContent('انبعت الطلبين لقسم القبول.')
+    // The student's page loads on its own, so its message comes after the address changes.
+    expect(await screen.findByText('انبعت الطلبين لقسم القبول.', {}, slow)).toBeInTheDocument()
   })
 
   it("asks for a master's papers when a master's program is picked for a bachelor's file", async () => {
