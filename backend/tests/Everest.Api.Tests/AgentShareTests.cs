@@ -113,7 +113,7 @@ public class AgentShareTests(ApiFactory factory)
         var before = (await agent.GetFromJsonAsync<Everest.Api.Portal.PortalCommissions>("/api/portal/commissions", Json))!;
 
         var student = await ReadAsync<StudentProfile>(await admin.PostAsJsonAsync("/api/students",
-            new { fullName = "طالب الحصة", agentId = scenario.AgentId }), HttpStatusCode.Created);
+            new { firstName = "طالب", lastName = "الحصة", agentId = scenario.AgentId }), HttpStatusCode.Created);
         var universityId = await ProgramsTests.UniversityAsync(admin);
         var enrollment = await ReadAsync<EnrollmentView>(await admin.PostAsJsonAsync($"/api/students/{student.Id}/enrollments",
             new { universityId, enrolledOn = "2026-10-01", program = "Medicine", installments = Array.Empty<object>() }), HttpStatusCode.Created);

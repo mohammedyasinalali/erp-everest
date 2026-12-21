@@ -1473,6 +1473,151 @@ dl.facts dd {
   outline-offset: 2px;
 }
 
+/* A student's file: photo, name and where the acceptance stands. */
+.student-head {
+  align-items: center;
+}
+
+.student-photo {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 112px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.student-photo img,
+.no-photo {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 128px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 40px;
+  font-weight: 700;
+  object-fit: cover;
+}
+
+/* Two to a line on phones: most of them are a word or two. */
+.student-facts {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.student-facts dd {
+  overflow-wrap: anywhere;
+}
+
+.student-facts .phone-line {
+  flex-wrap: wrap;
+}
+
+.student-facts .phone-line bdi {
+  white-space: nowrap;
+}
+
+@media (min-width: 861px) {
+  .student-facts {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+}
+
+.student-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.student-tags .pill {
+  white-space: normal;
+}
+
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.applied-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.applied-list > li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.applied-list > li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.applied-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.applied-head > :first-child {
+  flex: 1 1 260px;
+}
+
+.applied-head .sub {
+  display: block;
+}
+
+.applied-stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.applied-list .note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--orange-soft);
+}
+
+.applied-letters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.applied-letters:empty {
+  display: none;
+}
+
+.applied-letters > div {
+  display: flex;
+  gap: 8px;
+}
+
+.applied-letters dt {
+  color: var(--muted);
+}
+
+.applied-letters dd {
+  margin: 0;
+}
+
+.applied-letters a {
+  color: var(--blue);
+  font-weight: 600;
+}
+
 .papers,
 .picked {
   list-style: none;

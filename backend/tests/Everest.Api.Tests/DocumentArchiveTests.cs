@@ -47,7 +47,7 @@ public class DocumentArchiveTests(ApiFactory factory)
         await ReadAsync<StudentProfile>(
             await staff.PostAsJsonAsync("/api/students", new
             {
-                fullName = $"طالب {Guid.NewGuid():N}"[..14], nationality = "سوريا", passportNumber = (string?)null,
+                firstName = "طالب", lastName = $"{Guid.NewGuid():N}"[..9], nationality = "سوريا", passportNumber = (string?)null,
                 phone = "+90 500", email = (string?)null, agentId = (Guid?)null,
             }),
             HttpStatusCode.Created);

@@ -36,11 +36,12 @@ public class StudentsTests(ApiFactory factory)
             await staff.PostAsJsonAsync("/api/universities", new { name = Unique("Uni"), country = "Turkey", city = "Istanbul" }),
             HttpStatusCode.Created);
 
-    private static async Task<StudentProfile> StudentAsync(HttpClient staff, Guid? agentId = null, string? name = null) =>
+    private static async Task<StudentProfile> StudentAsync(HttpClient staff, Guid? agentId = null) =>
         await ReadAsync<StudentProfile>(
             await staff.PostAsJsonAsync("/api/students", new
             {
-                fullName = name ?? Unique("طالب"),
+                firstName = "طالب",
+                lastName = $"{Guid.NewGuid():N}"[..8],
                 nationality = "سوريا",
                 // Passports are unique per issuing country, so the shared helper leaves it empty.
                 passportNumber = (string?)null,
@@ -291,7 +292,8 @@ public class StudentsTests(ApiFactory factory)
 
         var updated = await ReadAsync<StudentProfile>(await staff.PutAsJsonAsync($"/api/students/{student.Id}", new
         {
-            fullName = "  ريم الحسن ",
+            firstName = "  ريم ",
+            lastName = " الحسن",
             nationality = "الأردن",
             passportNumber = (string?)null,
             phone = (string?)null,
@@ -304,7 +306,7 @@ public class StudentsTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.PutAsJsonAsync($"/api/students/{student.Id}", new
         {
-            fullName = "x", nationality = (string?)null, passportNumber = (string?)null, phone = (string?)null,
+            firstName = "x", lastName = "y", nationality = (string?)null, passportNumber = (string?)null, phone = (string?)null,
             email = (string?)null, agentId = Guid.NewGuid(),
         })).StatusCode);
 

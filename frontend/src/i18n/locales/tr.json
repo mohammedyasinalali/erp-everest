@@ -206,8 +206,7 @@
       "explainer": "Pasaporta göre öğrenci başına tek dosya. Evrakı yükledikten sonra her üniversiteye başvurun.",
       "none": "Henüz öğrenci eklemediniz.",
       "added": "Eklendi",
-      "noApplications": "Başvuru yok",
-      "applyHint": "Bu öğrenci için henüz başvuru yok."
+      "noApplications": "Başvuru yok"
     },
     "applications": {
       "steps": {
@@ -1003,7 +1002,6 @@
     "paidOf": "Ödenen",
     "form": {
       "editTitle": "Öğrenciyi düzenle",
-      "fullName": "Ad soyad",
       "nationality": "Uyruk",
       "passport": "Pasaport numarası",
       "phone": "Telefon",
@@ -1024,7 +1022,9 @@
       "errors": {
         "passportNumber": "Pasaport numarası çok kısa: en az 5 harf ve rakam olmalı.",
         "passportTaken": "Bu pasaport zaten kayıtlı."
-      }
+      },
+      "firstName": "Ad",
+      "lastName": "Soyad"
     },
     "enrollment": {
       "addTitle": "Üniversiteye kaydet",
@@ -1604,6 +1604,27 @@
       "extraPapers": "Seçilen programın derecesi için ek evrak",
       "applyMany": "{{count}} başvuru gönder",
       "applied": "{{count}} başvuru kabul birimine gönderildi."
+    },
+    "photo": {
+      "add": "Fotoğraf ekle",
+      "change": "Fotoğrafı değiştir",
+      "of": "{{name}} fotoğrafı",
+      "type": "Fotoğraf JPG, PNG veya WebP olmalı."
+    },
+    "acceptance": {
+      "final": "Kesin kabul çıktı: {{university}}",
+      "preliminary": "Ön kabul çıktı: {{university}}",
+      "none": "Henüz kabul çıkmadı",
+      "notYet": "Henüz çıkmadı",
+      "letter": "Kabulü aç"
+    },
+    "info": {
+      "title": "Öğrenci bilgileri",
+      "edit": "Bilgileri düzenle",
+      "email": "E-posta",
+      "applied": "Başvurular",
+      "open": "Başvuruyu aç",
+      "openNamed": "Başvuruyu aç {{code}}: {{university}}"
     }
   },
   "imports": {

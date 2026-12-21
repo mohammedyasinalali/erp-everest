@@ -13,6 +13,8 @@ const student: StudentProfile = {
   applicant: { degree: null, gender: null, fatherName: null, motherName: null },
   id: 's1',
   fullName: 'عمر الشامي',
+  firstName: 'عمر',
+  lastName: 'الشامي',
   nationality: null,
   passportNumber: null,
   phone: null,

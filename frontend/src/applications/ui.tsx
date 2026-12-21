@@ -55,15 +55,7 @@ export function CountrySelect({
   )
 }
 
-export function ApplicationsTable({
-  rows,
-  linkTo,
-  showStudent = true,
-}: {
-  rows: ApplicationRow[]
-  linkTo: (row: ApplicationRow) => string
-  showStudent?: boolean
-}) {
+export function ApplicationsTable({ rows, linkTo }: { rows: ApplicationRow[]; linkTo: (row: ApplicationRow) => string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   return (
@@ -72,7 +64,7 @@ export function ApplicationsTable({
         <thead>
           <tr>
             <th>{t('applications.cols.code')}</th>
-            {showStudent && <th>{t('applications.cols.student')}</th>}
+            <th>{t('applications.cols.student')}</th>
             <th>{t('applications.cols.program')}</th>
             <th className="hide-sm">{t('applications.cols.intake')}</th>
             <th>{t('applications.cols.stage')}</th>
@@ -87,14 +79,12 @@ export function ApplicationsTable({
                   <b>{a.code}</b>
                 </Link>
               </td>
-              {showStudent && (
-                <td>
-                  {a.student.name}
-                  <small className="muted code" dir="ltr">
-                    {a.studentCode}
-                  </small>
-                </td>
-              )}
+              <td>
+                {a.student.name}
+                <small className="muted code" dir="ltr">
+                  {a.studentCode}
+                </small>
+              </td>
               <td>
                 <b>{a.university.name}</b>
                 <small className="sub">

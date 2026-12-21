@@ -85,15 +85,25 @@ internal static class StudentRecords
     public static async Task<List<ApplicationRow>> ApplicationsAsync(EverestDbContext db, Guid studentId, Guid? agentId = null)
     {
         var applications = await db.Applications.AsNoTracking().WithParts()
+            .Include(a => a.Files.Where(f => ApplicationViews.AcceptanceLetters.Contains(f.Kind) && (agentId == null || f.AgentId == null)))
+            .ThenInclude(f => f.File)
+            .AsSplitQuery()
             .Where(a => a.StudentId == studentId && (agentId == null || a.AgentId == agentId))
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
-        return await ApplicationViews.RowsAsync(db, applications);
+        var letters = applications.ToDictionary(a => a.Id, a => a.Files.OrderBy(f => f.CreatedAt).Select(ApplicationViews.ToFileRow).ToList());
+        return (await ApplicationViews.RowsAsync(db, applications)).Select(r => r with { Letters = letters[r.Id] }).ToList();
     }
 
     public static async Task<(StudentFileRow? Row, string? Error)> AddFileAsync(
         EverestDbContext db, IFileStorage storage, Student student, StudentFileKind kind, IFormFile? file, Guid userId, Guid? agentId)
     {
+        // The photo is shown on the student's file, so it has to be a picture every browser opens.
+        if (kind == StudentFileKind.Photo && file is not null && file.ContentType is not ("image/jpeg" or "image/png" or "image/webp"))
+        {
+            return (null, "The photo must be a JPG, PNG or WebP image.");
+        }
+
         var stored = await FileUploads.SaveAsync(file, $"students/{student.Id}", storage);
         if (stored.Error is { } error)
         {

@@ -20,6 +20,10 @@ internal static class ApplicationViews
         ApplicationFileKind.PreliminaryAcceptance, ApplicationFileKind.FinalAcceptance, ApplicationFileKind.Visa,
     ];
 
+    /// <summary>What tells that an acceptance came out.</summary>
+    public static readonly ApplicationFileKind[] AcceptanceLetters =
+        [ApplicationFileKind.PreliminaryAcceptance, ApplicationFileKind.FinalAcceptance];
+
     public static IQueryable<StudentApplication> WithParts(this IQueryable<StudentApplication> query) =>
         query.Include(a => a.Student).Include(a => a.University).Include(a => a.Program);
 
@@ -55,6 +59,8 @@ internal static class ApplicationViews
             a.CreatedAt);
 
     public static FileDto ToDto(StoredFile f) => new(f.Id, f.FileName, f.ContentType, f.SizeBytes);
+
+    public static ApplicationFileRow ToFileRow(ApplicationFile f) => new(f.Id, f.Kind, ToDto(f.File), f.CreatedAt, f.AgentId != null);
 
     public static Task<StudentApplication?> LoadAsync(EverestDbContext db, Guid id) =>
         db.Applications.WithParts()
@@ -93,7 +99,7 @@ internal static class ApplicationViews
         var files = a.Files
             .Where(f => agentId is null || f.AgentId == agentId || (f.AgentId == null && SharedWithAgent.Contains(f.Kind)))
             .OrderBy(f => f.CreatedAt)
-            .Select(f => new ApplicationFileRow(f.Id, f.Kind, ToDto(f.File), f.CreatedAt, f.AgentId != null))
+            .Select(ToFileRow)
             .ToList();
 
         if (agentId is not null)

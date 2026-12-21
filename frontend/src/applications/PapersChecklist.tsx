@@ -2,11 +2,12 @@ import { useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fileUrl } from '../agents/api'
 import { ApiError } from '../lib/api'
-import { ACCEPTED_FILE_TYPES, formatSize, isAcceptedFile, MAX_FILE_BYTES } from '../lib/files'
+import { formatSize } from '../lib/files'
 import { formatDate } from '../lib/format'
-import { useRemoveStudentFile, useUploadStudentFile } from './api'
+import { useRemoveStudentFile } from './api'
 import { missingPapers, optionalPapers, requiredPapers } from './papers'
 import type { RegisteredStudent, StudentFile, StudentFileKind } from './types'
+import { usePaperUpload } from './usePaperUpload'
 
 /** The papers as a list to tick off: each one is uploaded on its own the moment it is picked. */
 export default function PapersChecklist({
@@ -53,25 +54,11 @@ function PaperRow({
   canRemove: boolean
 }) {
   const { t, i18n } = useTranslation()
-  const upload = useUploadStudentFile(base)
+  const { accept, send, error, setError, pending } = usePaperUpload(base, kind)
   const remove = useRemoveStudentFile(base)
-  const [error, setError] = useState<string | null>(null)
   const [over, setOver] = useState(false)
   const name = t(`applications.paperKinds.${kind}`)
   const done = files.length > 0 || onFile
-
-  function send(file: File | undefined) {
-    if (!file || upload.isPending) return
-    if (file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
-    if (!isAcceptedFile(file)) return setError(t('upload.errors.type'))
-    setError(null)
-    upload.mutate(
-      { kind, file },
-      {
-        onError: (err) => setError(err instanceof ApiError && err.status === 400 ? t('upload.errors.invalid') : t('upload.errors.network')),
-      },
-    )
-  }
 
   function onDrop(e: DragEvent) {
     e.preventDefault()
@@ -138,14 +125,14 @@ function PaperRow({
           </small>
         )}
       </div>
-      <label className={`btn sm paper-pick ${required && !done ? 'primary' : ''}`} aria-disabled={upload.isPending}>
-        {upload.isPending ? t('applications.papersList.uploading') : done ? t('applications.papersList.another') : t('documents.upload')}
+      <label className={`btn sm paper-pick ${required && !done ? 'primary' : ''}`} aria-disabled={pending}>
+        {pending ? t('applications.papersList.uploading') : done ? t('applications.papersList.another') : t('documents.upload')}
         <input
           type="file"
           className="sr-only"
-          accept={ACCEPTED_FILE_TYPES}
+          accept={accept}
           aria-label={t('applications.papersList.uploadNamed', { name })}
-          disabled={upload.isPending}
+          disabled={pending}
           onChange={(e) => {
             send(e.target.files?.[0])
             // The same file can be picked again after an error.

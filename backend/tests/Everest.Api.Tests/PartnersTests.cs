@@ -65,7 +65,8 @@ public class PartnersTests(ApiFactory factory)
         var created = await ProgramsTests.CreateAsync(staff, ProgramsTests.Body(universityId, name: program, annualFee: fee));
         var student = await ReadAsync<StudentProfile>(await staff.PostAsJsonAsync("/api/students", new
         {
-            fullName = "طالب اختبار",
+            firstName = "طالب",
+            lastName = "اختبار",
             nationality = "سوريا",
             passportNumber = "N" + Random.Shared.NextInt64(10_000_000, 99_999_999),
             passportCountry = "SY",

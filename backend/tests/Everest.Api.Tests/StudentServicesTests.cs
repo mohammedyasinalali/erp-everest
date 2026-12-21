@@ -14,7 +14,7 @@ public class StudentServicesTests(ApiFactory factory)
 {
     private static async Task<(StudentProfile Student, EnrollmentView Enrollment)> RegisteredAsync(HttpClient ceo, string on)
     {
-        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { fullName = "طالب خدمات" }), HttpStatusCode.Created);
+        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "خدمات" }), HttpStatusCode.Created);
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var enrollment = await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments",
             new { universityId, enrolledOn = on, program = "Medicine", installments = Array.Empty<object>() }), HttpStatusCode.Created);

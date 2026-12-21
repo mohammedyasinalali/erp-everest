@@ -18,7 +18,8 @@ public class RegistrationTests(ApiFactory factory)
 
     private static object Body(string degree = "Bachelor", Guid? agentId = null) => new
     {
-        fullName = "هادي منصور",
+        firstName = "هادي",
+        lastName = "منصور",
         passportNumber = "N" + Random.Shared.NextInt64(10_000_000, 99_999_999),
         passportCountry = "SY",
         degree,
@@ -223,12 +224,44 @@ public class RegistrationTests(ApiFactory factory)
         var agent = await factory.NewUserAsync("Agent", await AgentAsync(manager));
         foreach (var (client, url) in new[] { (staff, "/api/students"), (agent, "/api/portal/students") })
         {
-            var refused = await client.PostAsJsonAsync(url, new { fullName = "هادي منصور", passportNumber = passport, passportCountry = country, email });
+            var refused = await client.PostAsJsonAsync(url, new { firstName = "هادي", lastName = "منصور", passportNumber = passport, passportCountry = country, email });
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
             using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync());
             var errors = problem.RootElement.GetProperty("errors").EnumerateObject().Select(e => e.Name).ToList();
             Assert.Equal(field, Assert.Single(errors), ignoreCase: true);
         }
+    }
+
+    [Fact]
+    public async Task First_name_and_surname_are_kept_apart_and_both_are_needed()
+    {
+        var staff = await AdmissionsAsync();
+        var student = await StudentAsync(staff);
+        Assert.Equal(("هادي", "منصور", "هادي منصور"), (student.FirstName, student.LastName, student.FullName));
+
+        var changed = await ReadAsync<StudentProfile>(await staff.PutAsJsonAsync($"/api/students/{student.Id}", new
+        {
+            firstName = "هادي", lastName = "المنصور", passportNumber = student.PassportNumber, passportCountry = "SY",
+        }));
+        Assert.Equal("هادي المنصور", changed.FullName);
+
+        var refused = await staff.PostAsJsonAsync("/api/students", new { firstName = "هادي", lastName = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync());
+        Assert.Equal("lastName", Assert.Single(problem.RootElement.GetProperty("errors").EnumerateObject()).Name, ignoreCase: true);
+    }
+
+    [Fact]
+    public async Task The_photo_is_a_picture()
+    {
+        var staff = await AdmissionsAsync();
+        var student = $"/api/students/{(await StudentAsync(staff)).Id}";
+        Assert.Equal(HttpStatusCode.BadRequest, (await staff.PostAsync($"{student}/files", TestPapers.Scan("Photo"))).StatusCode);
+
+        var picture = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
+        picture.Headers.ContentType = new("image/png");
+        var form = new MultipartFormDataContent { { new StringContent("Photo"), "kind" }, { picture, "file", "me.png" } };
+        Assert.Equal(HttpStatusCode.Created, (await staff.PostAsync($"{student}/files", form)).StatusCode);
     }
 
     private static async Task<Guid> AgentAsync(HttpClient staff)

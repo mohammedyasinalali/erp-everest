@@ -179,8 +179,8 @@ internal static class StudentEndpoints
         Student student;
         try
         {
-            student = new Student(request.FullName, agent);
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student = new Student(request.FirstName, request.LastName, agent);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
             student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
         }
@@ -243,7 +243,8 @@ internal static class StudentEndpoints
 
         try
         {
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetName(request.FirstName, request.LastName);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
             student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
             await db.SaveChangesAsync();

@@ -52,9 +52,12 @@
   display: contents;
 }
 
+/* The logo, the name and the bell share one line of the 264px menu. */
 .logo {
-  padding: 18px 24px 14px;
-  font-size: 19px;
+  padding: 18px 0 14px;
+  padding-inline-start: 20px;
+  white-space: nowrap;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.6px;
 }

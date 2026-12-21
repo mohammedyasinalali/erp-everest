@@ -12,6 +12,8 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
     {
         builder.ToTable("students");
         builder.Property(s => s.FullName).HasMaxLength(200);
+        builder.Property(s => s.FirstName).HasMaxLength(200);
+        builder.Property(s => s.LastName).HasMaxLength(200);
         builder.Property(s => s.Nationality).HasMaxLength(100);
         builder.Property(s => s.PassportNumber).HasMaxLength(50);
         builder.Property(s => s.PassportCountry).HasMaxLength(2).IsFixedLength();

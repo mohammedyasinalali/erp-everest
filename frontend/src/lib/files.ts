@@ -2,8 +2,11 @@
 export const MAX_FILE_BYTES = 10 * 1024 * 1024
 export const ACCEPTED_FILE_TYPES = 'application/pdf,image/jpeg,image/png,image/webp,image/heic'
 
-export function isAcceptedFile(file: File): boolean {
-  return ACCEPTED_FILE_TYPES.split(',').includes(file.type)
+/** Pictures every browser shows. */
+export const PICTURE_TYPES = 'image/jpeg,image/png,image/webp'
+
+export function isAcceptedFile(file: File, types = ACCEPTED_FILE_TYPES): boolean {
+  return types.split(',').includes(file.type)
 }
 
 /** "PDF", "JPG", "PNG"… for the little badge next to a file. */

@@ -48,7 +48,9 @@ internal static class StudentViews
             await Applications.StudentRecords.ApplicationsAsync(db, s.Id),
             user.Can(Everest.Infrastructure.Identity.Permissions.ChangePassport),
             s.LegacyCode,
-            Applications.ApplicantDetails.Of(s));
+            Applications.ApplicantDetails.Of(s),
+            s.FirstName,
+            s.LastName);
     }
 
     /// <summary>Registrations made from an application, which only the application cancels (R01-04).</summary>

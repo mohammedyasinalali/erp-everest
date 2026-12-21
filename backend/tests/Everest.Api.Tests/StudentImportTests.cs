@@ -163,7 +163,7 @@ public class StudentImportTests(ApiFactory factory)
         var (id, passport) = Fresh();
         var onFile = await ReadAsync<StudentProfile>(await admissions.PostAsJsonAsync("/api/students", new
         {
-            fullName = "وعد الشامي", nationality = "سوريا", passportNumber = passport, passportCountry = "SY", phone = "+90 1",
+            firstName = "وعد", lastName = "الشامي", nationality = "سوريا", passportNumber = passport, passportCountry = "SY", phone = "+90 1",
         }), HttpStatusCode.Created);
 
         var (otherId, _) = Fresh();
@@ -188,7 +188,7 @@ public class StudentImportTests(ApiFactory factory)
 
         // Same passport, another name: a person decides.
         var (thirdId, thirdPassport) = Fresh();
-        await admissions.PostAsJsonAsync("/api/students", new { fullName = "سلمى", passportNumber = thirdPassport, passportCountry = "SY" });
+        await admissions.PostAsJsonAsync("/api/students", new { firstName = "سلمى", lastName = "الحسن", passportNumber = thirdPassport, passportCountry = "SY" });
         var differs = await ReadAsync<ImportPreview>(
             await ceo.PostAsync("/api/imports/students/preview", Form(Workbook(Row(thirdId, thirdPassport, "سلوى")))));
         Assert.Equal("name_differs", Assert.Single(differs.Rows).Reason);

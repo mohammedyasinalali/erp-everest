@@ -26,7 +26,9 @@ public record ApplicationRow(
     VisaStatus VisaStatus,
     DateOnly? OfferExpiresOn,
     NamedRef? Agent,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    /// <summary>The acceptance letters that came out, on a student's file only.</summary>
+    List<ApplicationFileRow>? Letters = null);
 
 /// <summary>One step of the application's history. <c>By</c> is null for the system, or for Everest staff when an agent reads it.</summary>
 public record ApplicationStepRow(ApplicationStage? From, ApplicationStage To, string? Note, string? By, DateTimeOffset At, long WaitedMinutes);
@@ -79,8 +81,8 @@ public record PortalStudentRow(
     string FullName,
     string? PassportNumber,
     string? PassportCountry,
-    int Applications,
-    ApplicationStage? LatestStage,
+    /// <summary>Where each of their applications stands, the latest change first.</summary>
+    List<ApplicationStage> Stages,
     DateTimeOffset CreatedAt,
     /// <summary>Papers still missing for the degree they want.</summary>
     int MissingPapers);
@@ -99,7 +101,9 @@ public record PortalStudentProfile(
     List<ApplicationRow> Applications,
     ApplicantDetails Applicant,
     /// <summary>The kinds Everest has on file, including papers another agent sent (which this one doesn't open).</summary>
-    List<StudentFileKind> PapersOnFile);
+    List<StudentFileKind> PapersOnFile,
+    string FirstName,
+    string? LastName);
 
 public record ApplicantDetails(Degree? Degree, Gender? Gender, string? FatherName, string? MotherName)
 {
@@ -107,7 +111,9 @@ public record ApplicantDetails(Degree? Degree, Gender? Gender, string? FatherNam
 }
 
 public record PortalSaveStudentRequest(
-    [Required, MaxLength(200)] string FullName,
+    // Together with the space between them they fit the full name (200).
+    [Required, MaxLength(100)] string FirstName,
+    [Required, MaxLength(99)] string LastName,
     [MaxLength(100)] string? Nationality,
     [MaxLength(50)] string? PassportNumber,
     [MaxLength(2)] string? PassportCountry,

@@ -34,9 +34,10 @@ public class ApplicationsTests(ApiFactory factory)
 
     private static string Passport() => "N" + Random.Shared.NextInt64(10_000_000, 99_999_999);
 
-    private static object StudentBody(string? passport = null, string? country = "SY", Guid? agentId = null, string name = "ريم الحسن") => new
+    private static object StudentBody(string? passport = null, string? country = "SY", Guid? agentId = null, string lastName = "الحسن") => new
     {
-        fullName = name,
+        firstName = "ريم",
+        lastName,
         nationality = "سوريا",
         passportNumber = passport,
         passportCountry = passport is null ? null : country,
@@ -157,7 +158,7 @@ public class ApplicationsTests(ApiFactory factory)
 
         // Other details still change without touching the passport.
         await ReadAsync<StudentProfile>(await employee.PutAsJsonAsync(
-            $"/api/students/{student.Id}", StudentBody(student.PassportNumber, name: "ريم الحسن الجديدة")));
+            $"/api/students/{student.Id}", StudentBody(student.PassportNumber, lastName: "الحسن الجديدة")));
 
         var changed = await ReadAsync<StudentProfile>(
             await admissions.PutAsJsonAsync($"/api/students/{student.Id}", StudentBody(newPassport)));
@@ -397,7 +398,12 @@ public class ApplicationsTests(ApiFactory factory)
 
         var mine = await ReadAsync<List<PortalStudentRow>>(await agent.GetAsync("/api/portal/students"));
         var row = mine.Single(s => s.Id == student.Id);
-        Assert.Equal(1, row.Applications);
-        Assert.Equal(ApplicationStage.Completed, row.LatestStage);
+        Assert.Equal([ApplicationStage.Completed], row.Stages);
+
+        // The student's file says which acceptances came out, each with its letter.
+        var profile = await ReadAsync<PortalStudentProfile>(await agent.GetAsync($"/api/portal/students/{student.Id}"));
+        var letters = profile.Applications.Single().Letters!;
+        Assert.Equal([ApplicationFileKind.PreliminaryAcceptance, ApplicationFileKind.FinalAcceptance], letters.Select(l => l.Kind));
+        Assert.Equal(HttpStatusCode.OK, (await agent.GetAsync($"/api/files/{letters[1].File.Id}")).StatusCode);
     }
 }

@@ -222,8 +222,7 @@
       "explainer": "One file per student, by passport. After uploading the papers, apply to each university.",
       "none": "You haven't added students yet.",
       "added": "Added",
-      "noApplications": "No applications",
-      "applyHint": "No applications for this student yet."
+      "noApplications": "No applications"
     },
     "applications": {
       "steps": {
@@ -1044,7 +1043,6 @@
     "paidOf": "Paid",
     "form": {
       "editTitle": "Edit student",
-      "fullName": "Full name",
       "nationality": "Nationality",
       "passport": "Passport number",
       "phone": "Phone",
@@ -1065,7 +1063,9 @@
       "errors": {
         "passportNumber": "The passport number is too short: at least 5 letters and digits.",
         "passportTaken": "This passport is already registered."
-      }
+      },
+      "firstName": "First name",
+      "lastName": "Surname"
     },
     "enrollment": {
       "addTitle": "Enroll at a university",
@@ -1650,6 +1650,27 @@
       "applyMany": "Send {{count}} applications",
       "applied": "{{count}} applications sent to admissions.",
       "applied_one": "The application was sent to admissions."
+    },
+    "photo": {
+      "add": "Add a photo",
+      "change": "Change photo",
+      "of": "Photo of {{name}}",
+      "type": "The photo must be a JPG, PNG or WebP image."
+    },
+    "acceptance": {
+      "final": "Final acceptance issued: {{university}}",
+      "preliminary": "Preliminary acceptance issued: {{university}}",
+      "none": "No acceptance yet",
+      "notYet": "Not yet",
+      "letter": "Open the letter"
+    },
+    "info": {
+      "title": "Student details",
+      "edit": "Edit details",
+      "email": "Email",
+      "applied": "Applications",
+      "open": "Open application",
+      "openNamed": "Open application {{code}}: {{university}}"
     }
   },
   "imports": {
