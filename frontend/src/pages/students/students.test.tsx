@@ -281,6 +281,32 @@ describe('Student profile', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('gives admissions every paper in one download, and no one else', async () => {
+    const withPapers: StudentProfile = {
+      ...omar,
+      files: [
+        {
+          id: 'f1',
+          kind: 'Passport',
+          file: { id: 'x1', fileName: 'scan.pdf', contentType: 'application/pdf', sizeBytes: 100 },
+          uploadedAt: '2026-11-02T10:00:00Z',
+          byAgent: true,
+        },
+      ],
+    }
+    mockApi({ signedIn: officer, routes: routes([], withPapers) })
+    const view = await renderApp('/students/s1')
+    const zip = await screen.findByRole('link', { name: 'نزّل كل الأوراق' })
+    expect(zip).toHaveAttribute('href', '/api/students/s1/papers.zip')
+    expect(zip).toHaveAttribute('title', expect.stringContaining('STU-000001'))
+    view.unmount()
+
+    mockApi({ signedIn: staff, routes: routes([], withPapers) })
+    await renderApp('/students/s1')
+    await screen.findByRole('heading', { name: 'أوراق الطالب' })
+    expect(screen.queryByRole('link', { name: 'نزّل كل الأوراق' })).not.toBeInTheDocument()
+  })
+
   it('deletes a student with no enrollments and goes back to the list', async () => {
     const calls: Call[] = []
     const empty = { ...omar, enrollments: [] }

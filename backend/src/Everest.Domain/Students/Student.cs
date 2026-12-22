@@ -17,7 +17,7 @@ public class Student : Entity
 
     public string? Nationality { get; private set; }
 
-    /// <summary>STU-000123: given by the database when the student is first saved (or kept from an import).</summary>
+    /// <summary>EVR-00123: given by the database when the student is first saved.</summary>
     public string Code { get; private set; } = null!;
 
     public string? PassportNumber { get; private set; }
@@ -31,7 +31,7 @@ public class Student : Entity
     public DateOnly? BirthDate { get; private set; }
 
     /// <summary>
-    /// The student's ID in the old Excel files (e.g. ST-1043). Links the old ST code to the new STU code, so a
+    /// The student's ID in the old Excel files (e.g. ST-1043). Links the old ST code to the new EVR code, so a
     /// file imported again doesn't make the student twice. Set once.
     /// </summary>
     public string? LegacyCode { get; private set; }

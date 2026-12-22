@@ -121,7 +121,7 @@ public class StudentImportTests(ApiFactory factory)
         Assert.Equal(id1, sami.LegacyCode);
         Assert.Equal("SY", sami.PassportCountry);
         Assert.Equal(new DateOnly(2004, 3, 14), sami.BirthDate);
-        Assert.StartsWith("STU-", sami.Code);
+        Assert.StartsWith("EVR-", sami.Code);
         var lian = (await ceo.GetFromJsonAsync<List<StudentListItem>>($"/api/students?search={id2}", Json))!;
         Assert.Equal(new DateOnly(2005, 3, 14), (await ReadAsync<StudentProfile>(await ceo.GetAsync($"/api/students/{Assert.Single(lian).Id}"))).BirthDate);
 
@@ -147,7 +147,7 @@ public class StudentImportTests(ApiFactory factory)
         var newer = Workbook(Row(id, passport, "مازن العلي"), Row(other, otherPassport, "هادي"), Row(other + "X", null, "x"));
         var next = await ReadAsync<ImportPreview>(await ceo.PostAsync("/api/imports/students/preview", Form(newer)));
         Assert.Equal(ImportOutcome.AlreadyImported, next.Rows[0].Outcome);
-        Assert.StartsWith("STU-", next.Rows[0].StudentCode);
+        Assert.StartsWith("EVR-", next.Rows[0].StudentCode);
 
         var renamed = Workbook(Row(id, passport, "مازن الحسن"));
         var changed = await ReadAsync<ImportPreview>(await ceo.PostAsync("/api/imports/students/preview", Form(renamed)));

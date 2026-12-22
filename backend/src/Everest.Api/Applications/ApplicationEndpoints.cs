@@ -1,5 +1,6 @@
 using Everest.Api.Agents;
 using Everest.Api.Audit;
+using Everest.Infrastructure.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -29,6 +30,7 @@ internal static class ApplicationEndpoints
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfStudent));
         students.MapPost("/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
         students.MapDelete("/{id:guid}/files/{fileId:guid}", RemoveStudentFileAsync);
+        students.MapGet("/{id:guid}/papers.zip", DownloadPapersAsync).AuditView("Student", AuditActions.Download);
         students.MapPost("/{id:guid}/applications", CreateAsync);
         students.MapPost("/{id:guid}/applications/batch", ApplyAsync);
 
@@ -120,6 +122,25 @@ internal static class ApplicationEndpoints
         }
 
         return await StudentRecords.RemoveFileAsync(db, storage, file) is { } problem ? problem : TypedResults.NoContent();
+    }
+
+    /// <summary>Every paper on the file in one zip, named by the student's code: for admissions to submit them.</summary>
+    private static async Task<Results<FileStreamHttpResult, NotFound, ProblemHttpResult>> DownloadPapersAsync(
+        Guid id, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        if (!http.User.Can(Permissions.ProcessAdmissions))
+        {
+            return Problems.Forbidden("admissions_only", "Only admissions downloads a student's papers together.");
+        }
+
+        var student = await db.Students.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null || await PaperArchive.BuildAsync(student, db, storage, http.RequestAborted) is not { } zip)
+        {
+            return TypedResults.NotFound();
+        }
+
+        http.Response.Headers.XContentTypeOptions = "nosniff";
+        return TypedResults.File(zip, "application/zip", $"{student.Code}.zip");
     }
 
     /// <summary>

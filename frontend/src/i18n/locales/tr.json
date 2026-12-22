@@ -1280,7 +1280,9 @@
       "subjectStudent": "Öğrenci",
       "subjectAgent": "Acente",
       "badAssignee": "Hesabı artık etkin değil. Başka birini seçin.",
-      "badSubject": "Artık mevcut değil. Başka birini seçin."
+      "badSubject": "Artık mevcut değil. Başka birini seçin.",
+      "forMe": "Ben",
+      "forMeHint": "Başkalarına görev yalnızca yöneticiler verir. Bu, kendiniz için bir hatırlatma."
     },
     "short": "Görev"
   },
@@ -1570,7 +1572,9 @@
       "removeNamed": "Sil: {{name}}, {{file}}",
       "removeNotYours": "Evrakı yalnızca kabul birimi veya yükleyen kişi silebilir.",
       "removeLate": "Başvurudan sonra evrak dosyada kalır. Yerine yeni bir kopya yükleyin.",
-      "withEverest": "Everest'te mevcut"
+      "withEverest": "Everest'te mevcut",
+      "zip": "Tüm evrakları indir",
+      "zipHint": "Her evrak {{code}} ve türüyle adlandırılmış tek bir zip, üniversite sistemine yüklemeye hazır"
     },
     "register": {
       "title": "Öğrenci kaydı",
@@ -2688,7 +2692,7 @@
       "registration": "Başvuru kodu (öğrenci hizmeti)",
       "note": "Tek bir öğrenci içinse, yalnızca onun kaydına yazılması için başvuru kodunu girin.",
       "centreClosed": "Bu masraf merkezi kapalı. Başka birini seçin.",
-      "registrationUnknown": "Bu kodla bir kayıt yok. Kontrol edin, örn. EVER-000123"
+      "registrationUnknown": "Bu kodla bir kayıt yok. Kontrol edin, örn. EVR-00123-1"
     },
     "errors": {
       "overBudget": "Bu harcama bütçeyi {{money}} aşıyor; önce CEO izni gerekir.",

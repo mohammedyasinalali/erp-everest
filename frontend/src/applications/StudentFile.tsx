@@ -21,12 +21,19 @@ function StudentPhoto({ student: s, base }: { student: RegisteredStudent; base: 
   const { t } = useTranslation()
   const { accept, send, error, pending } = usePaperUpload(base, 'Photo')
   const photo = s.files.filter((f) => f.kind === 'Photo' && PICTURE_TYPES.split(',').includes(f.file.contentType)).at(-1)
+  // A picture that doesn't open (gone from storage, say) shows the initial, not its description in large type.
+  const [broken, setBroken] = useState<string | null>(null)
+  const shown = photo && photo.file.id !== broken ? photo : undefined
 
   return (
     <div className="student-photo">
-      {photo ? (
-        <a href={fileUrl(photo.file.id)} target="_blank" rel="noreferrer">
-          <img src={fileUrl(photo.file.id)} alt={t('applications.photo.of', { name: s.fullName })} />
+      {shown ? (
+        <a href={fileUrl(shown.file.id)} target="_blank" rel="noreferrer">
+          <img
+            src={fileUrl(shown.file.id)}
+            alt={t('applications.photo.of', { name: s.fullName })}
+            onError={() => setBroken(shown.file.id)}
+          />
         </a>
       ) : (
         <span className="no-photo" aria-hidden="true">

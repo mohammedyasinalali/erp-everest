@@ -48,7 +48,7 @@ public class TasksTests(ApiFactory factory)
     [Fact]
     public async Task Boss_assigns_sara_finishes_and_the_boss_approves()
     {
-        var boss = await factory.NewUserAsync("Staff");
+        var boss = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
         var sara = await factory.NewUserAsync("Staff");
         var saraId = await MeAsync(sara);
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -85,7 +85,7 @@ public class TasksTests(ApiFactory factory)
     [Fact]
     public async Task Returned_task_comes_back_with_the_note()
     {
-        var boss = await factory.NewUserAsync("Staff");
+        var boss = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
         var sara = await factory.NewUserAsync("Staff");
         var task = await CreateAsync(boss, Body("Collect passport", await MeAsync(sara), approval: true));
         await sara.PostAsync($"/api/tasks/{task.Id}/complete", null);
@@ -119,7 +119,7 @@ public class TasksTests(ApiFactory factory)
     [Fact]
     public async Task Only_the_creator_or_an_admin_edits_and_deletes()
     {
-        var boss = await factory.NewUserAsync("Staff");
+        var boss = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
         var sara = await factory.NewUserAsync("Staff");
         var admin = await factory.AdminAsync();
         var task = await CreateAsync(boss, Body("Edit me", await MeAsync(sara)));
@@ -139,7 +139,7 @@ public class TasksTests(ApiFactory factory)
     [Fact]
     public async Task Bad_input_is_refused()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewUserAsync("Staff", position: "SalesManager");
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.PostAsJsonAsync("/api/tasks", Body(" "))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.PostAsJsonAsync("/api/tasks", Body("x", Guid.NewGuid()))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.PostAsJsonAsync("/api/tasks", Body("x", studentId: Guid.NewGuid()))).StatusCode);
@@ -154,7 +154,7 @@ public class TasksTests(ApiFactory factory)
     [Fact]
     public async Task Overdue_filter_links_and_summary()
     {
-        var boss = await factory.NewUserAsync("Staff");
+        var boss = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
         var bossId = await MeAsync(boss);
         var scenario = await AgentScenario.CreateAsync(factory);
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -182,6 +182,30 @@ public class TasksTests(ApiFactory factory)
         var lateApproval = await CreateAsync(boss, Body($"Late approval {tag}", bossId, dueOn: "2026-11-10", approval: true));
         await boss.PostAsync($"/api/tasks/{lateApproval.Id}/complete", null);
         Assert.DoesNotContain(await ListAsync(boss, $"view=All&filter=Overdue&search={tag}"), t => t.Id == lateApproval.Id);
+    }
+
+    [Theory]
+    [InlineData("Employee")]
+    [InlineData("Marketing")]
+    [InlineData("Hospitality")]
+    public async Task Only_managers_give_tasks_to_others(string position)
+    {
+        var employee = await factory.NewUserAsync("Staff", position: position);
+        var colleague = await factory.NewUserAsync("Staff", position: "Employee");
+        var me = await MeAsync(employee);
+        var other = await MeAsync(colleague);
+
+        // Not to a colleague, and not to a department for anyone in it to take.
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync("/api/tasks", Body("For you", other))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync("/api/tasks", Body("For anyone"))).StatusCode);
+
+        // A reminder to themselves is fine, but it can't be handed on afterwards.
+        var own = await CreateAsync(employee, Body("Call the student back", me));
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"/api/tasks/{own.Id}", Body("Now yours", other))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await employee.PutAsJsonAsync($"/api/tasks/{own.Id}", Body("Call them tomorrow", me))).StatusCode);
+
+        var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
+        Assert.Equal(other, (await CreateAsync(manager, Body("For you", other))).Assignee!.Id);
     }
 
     [Fact]

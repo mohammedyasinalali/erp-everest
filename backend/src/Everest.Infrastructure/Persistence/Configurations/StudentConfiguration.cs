@@ -18,8 +18,9 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.Property(s => s.PassportNumber).HasMaxLength(50);
         builder.Property(s => s.PassportCountry).HasMaxLength(2).IsFixedLength();
         builder.Property(s => s.PassportKey).HasMaxLength(50);
+        // EVR-00013, as in the company's own sheets: EVR for Everest, then the student's number.
         builder.Property(s => s.Code).HasMaxLength(20)
-            .HasDefaultValueSql("'STU-' || lpad(nextval('student_code_seq')::text, 6, '0')")
+            .HasDefaultValueSql("next_student_code()")
             .ValueGeneratedOnAdd();
         builder.HasIndex(s => s.Code).IsUnique();
 

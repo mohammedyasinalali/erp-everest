@@ -414,7 +414,7 @@ internal static class BudgetEndpoints
         return await db.Users.AsNoTracking().Where(u => list.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
     }
 
-    /// <summary>The application code (EVER-000123) of each registration.</summary>
+    /// <summary>The application code (EVR-00123-1) of each registration.</summary>
     private static async Task<Dictionary<Guid, string>> CodesAsync(EverestDbContext db, IEnumerable<Guid?> enrollmentIds)
     {
         var ids = enrollmentIds.OfType<Guid>().Distinct().ToList();

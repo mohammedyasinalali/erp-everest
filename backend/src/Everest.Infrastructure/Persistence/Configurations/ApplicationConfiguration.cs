@@ -16,8 +16,10 @@ internal sealed class StudentApplicationConfiguration : IEntityTypeConfiguration
             t.HasCheckConstraint("ck_applications_cancel_reason", "stage <> 'Cancelled' OR cancel_reason IS NOT NULL");
             t.HasCheckConstraint("ck_applications_registered", "stage NOT IN ('FinalAcceptance', 'Completed') OR enrollment_id IS NOT NULL");
         });
+        // The student's code and the application's number among theirs (EVR-00013-2), set by the applications_code
+        // trigger, which counts under a lock on the student so two made at once never share a number.
         builder.Property(a => a.Code).HasMaxLength(20)
-            .HasDefaultValueSql("'EVER-' || lpad(nextval('application_code_seq')::text, 6, '0')")
+            .HasDefaultValueSql("''")
             .ValueGeneratedOnAdd();
         builder.HasIndex(a => a.Code).IsUnique();
         builder.Property(a => a.Stage).HasEnumAsString();

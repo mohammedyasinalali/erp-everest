@@ -49,6 +49,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const { state } = useAuth()
   // What the server allows (R01-04): admissions remove an empty record; admissions, agent affairs and finance run
   // the installment plan; only the deputy and the CEO change or remove a registration.
+  // Admissions: removes a file, and downloads all its papers at once to submit them.
   const mayDeleteStudent = can(state.user, 'admissions.process')
   const mayManageEnrollments = can(state.user, 'enrollments.manage')
   const mayEditRegistered = can(state.user, 'applications.edit_registered')
@@ -143,7 +144,11 @@ function Profile({ student: s }: { student: StudentProfile }) {
 
       <StudentApplicationsCard student={registered} linkTo={(a) => `/applications/${a.id}`} />
 
-      <StudentPapersCard student={registered} base={`/students/${s.id}`} />
+      <StudentPapersCard
+        student={registered}
+        base={`/students/${s.id}`}
+        zip={mayDeleteStudent ? `/api/students/${s.id}/papers.zip` : undefined}
+      />
 
       <StudentServicesCard studentId={s.id} enrollments={s.enrollments} />
 

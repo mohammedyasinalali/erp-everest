@@ -15,7 +15,9 @@ public class StudentApplication : Entity
     private readonly List<ApplicationStageChange> _history = [];
     private readonly List<ApplicationFile> _files = [];
 
-    /// <summary>EVER-000123: given by the database when first saved (or kept from an import).</summary>
+    /// <summary>
+    /// The student's code and this application's number among theirs, EVR-00013-2: given by the database when first saved.
+    /// </summary>
     public string Code { get; private set; } = null!;
 
     public Guid StudentId { get; private set; }

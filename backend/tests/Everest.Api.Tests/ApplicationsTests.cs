@@ -107,7 +107,7 @@ public class ApplicationsTests(ApiFactory factory)
 
         var first = await ReadAsync<StudentProfile>(
             await manager.PostAsJsonAsync("/api/students", StudentBody(passport, agentId: agentId)), HttpStatusCode.Created);
-        Assert.StartsWith("STU-", first.Code);
+        Assert.StartsWith("EVR-", first.Code);
         Assert.Equal("SY", first.PassportCountry);
 
         // Lower case, spaces and dashes: still the same passport.
@@ -193,7 +193,7 @@ public class ApplicationsTests(ApiFactory factory)
         }
 
         var first = applications[0].Application;
-        Assert.StartsWith("EVER-", first.Code);
+        Assert.Equal($"{student.Code}-1", first.Code);
         Assert.Equal(student.Code, first.StudentCode);
         Assert.Equal(5000m, first.Fee.Amount);
         Assert.Equal(ApplicationStage.Submitted, first.Stage);
@@ -332,7 +332,7 @@ public class ApplicationsTests(ApiFactory factory)
 
         var student = await ReadAsync<PortalStudentProfile>(
             await agent.PostAsJsonAsync("/api/portal/students", StudentBody(Passport())), HttpStatusCode.Created);
-        Assert.StartsWith("STU-", student.Code);
+        Assert.StartsWith("EVR-", student.Code);
         var passportScan = await ReadAsync<StudentFileRow>(
             await agent.PostAsync($"/api/portal/students/{student.Id}/files", FileForm(("kind", "Passport"))), HttpStatusCode.Created);
         Assert.True(passportScan.ByAgent);

@@ -144,7 +144,8 @@ describe('Tasks page', () => {
 
   it('adds a task for a colleague about an agent', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    const manager = { ...staff, position: 'AdmissionsManager' as const, permissions: ['tasks.assign' as const] }
+    mockApi({ signedIn: manager, routes: routes(calls) })
     await renderApp('/tasks')
     await screen.findByText('اتصل بأحمد بخصوص الديكونت')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ أضف مهمة' })))
@@ -169,6 +170,22 @@ describe('Tasks page', () => {
         priority: 'High', requiresApproval: true, studentId: null, agentId: 'a1',
       },
     })
+  })
+
+  it('lets an employee write a task only for themselves', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls) })
+    await renderApp('/tasks')
+    await screen.findByText('اتصل بأحمد بخصوص الديكونت')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ أضف مهمة' })))
+    const dialog = screen.getByRole('dialog', { name: 'مهمة جديدة' })
+    expect(within(dialog).getByLabelText('لمين؟')).toHaveValue('إلي')
+    expect(within(dialog).getByText('المدير بس بيعطي مهام لغيره. هي تذكير إلك.')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('بدها موافقتي لما تخلص')).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('المهمة'), { target: { value: 'رد على الطالب' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    expect(calls[0]).toMatchObject({ url: '/api/tasks', method: 'POST', body: { assigneeId: '2', requiresApproval: false } })
   })
 })
 

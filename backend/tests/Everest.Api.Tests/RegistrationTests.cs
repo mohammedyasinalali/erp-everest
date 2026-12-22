@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -92,7 +93,7 @@ public class RegistrationTests(ApiFactory factory)
         await TestPapers.UploadAsync(admissions, url, "Transcript");
         var applied = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(admissions, url, programs), HttpStatusCode.Created);
         Assert.Equal(programs.Order(), applied.Select(a => a.Program.Id).Order());
-        Assert.All(applied, a => Assert.StartsWith("EVER-", a.Code));
+        Assert.All(applied, a => Assert.StartsWith(a.StudentCode + "-", a.Code));
         Assert.Empty((await admissions.GetFromJsonAsync<List<StudentListItem>>($"/api/students?filter=MissingPapers&search={student.Code}", Json))!);
     }
 
@@ -262,6 +263,60 @@ public class RegistrationTests(ApiFactory factory)
         picture.Headers.ContentType = new("image/png");
         var form = new MultipartFormDataContent { { new StringContent("Photo"), "kind" }, { picture, "file", "me.png" } };
         Assert.Equal(HttpStatusCode.Created, (await staff.PostAsync($"{student}/files", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Codes_come_from_everest_and_each_application_is_the_student_code_and_its_number()
+    {
+        var staff = await AdmissionsAsync();
+        var student = await StudentAsync(staff);
+        Assert.Matches(@"^EVR-\d{5}$", student.Code);
+
+        var other = await StudentAsync(staff);
+        Assert.NotEqual(student.Code, other.Code);
+
+        var url = $"/api/students/{student.Id}";
+        await TestPapers.UploadAsync(staff, url);
+        var applied = await ReadAsync<List<ApplicationRow>>(
+            await ApplyAsync(staff, url, (await ProgramAsync(staff)).Id, (await ProgramAsync(staff)).Id), HttpStatusCode.Created);
+        Assert.Equal(new[] { $"{student.Code}-1", $"{student.Code}-2" }, applied.Select(a => a.Code).Order(StringComparer.Ordinal).ToArray());
+
+        // A later one carries on, whoever else applied in between.
+        var otherUrl = $"/api/students/{other.Id}";
+        await TestPapers.UploadAsync(staff, otherUrl);
+        var theirs = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(staff, otherUrl, (await ProgramAsync(staff)).Id), HttpStatusCode.Created);
+        Assert.Equal($"{other.Code}-1", Assert.Single(theirs).Code);
+        var third = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(staff, url, (await ProgramAsync(staff)).Id), HttpStatusCode.Created);
+        Assert.Equal($"{student.Code}-3", Assert.Single(third).Code);
+    }
+
+    [Fact]
+    public async Task Admissions_downloads_every_paper_in_one_zip_named_by_the_student_code()
+    {
+        var staff = await AdmissionsAsync();
+        var profile = await StudentAsync(staff);
+        var student = $"/api/students/{profile.Id}";
+        await TestPapers.UploadAsync(staff, student, "Passport", "Passport", "Transcript");
+        var picture = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
+        picture.Headers.ContentType = new("image/png");
+        var form = new MultipartFormDataContent { { new StringContent("Photo"), "kind" }, { picture, "file", "IMG_2041 copy.PNG" } };
+        Assert.Equal(HttpStatusCode.Created, (await staff.PostAsync($"{student}/files", form)).StatusCode);
+
+        var response = await staff.GetAsync($"{student}/papers.zip");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal($"{profile.Code}.zip", response.Content.Headers.ContentDisposition?.FileNameStar ?? response.Content.Headers.ContentDisposition?.FileName);
+
+        using var zip = new ZipArchive(await response.Content.ReadAsStreamAsync());
+        Assert.Equal(
+            new[] { $"{profile.Code}_Fotograf.png", $"{profile.Code}_Pasaport.pdf", $"{profile.Code}_Pasaport_2.pdf", $"{profile.Code}_Transkript.pdf" },
+            zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray());
+        using var reader = new StreamReader(zip.GetEntry($"{profile.Code}_Transkript.pdf")!.Open());
+        Assert.Equal("%PDF-1.4 scan", await reader.ReadToEndAsync());
+
+        // Not for a position that doesn't submit applications.
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        Assert.Equal(HttpStatusCode.Forbidden, (await marketing.GetAsync($"{student}/papers.zip")).StatusCode);
     }
 
     private static async Task<Guid> AgentAsync(HttpClient staff)

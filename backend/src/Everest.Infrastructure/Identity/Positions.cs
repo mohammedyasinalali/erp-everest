@@ -213,6 +213,12 @@ public static class Permissions
     /// </summary>
     public const string ManageFunding = "funding.manage";
 
+    /// <summary>
+    /// Give a task to someone else, or to a department for anyone in it to take: the CEO, the deputy and the managers.
+    /// Everyone else only writes tasks for themselves.
+    /// </summary>
+    public const string AssignTasks = "tasks.assign";
+
     /// <summary>Decide a manager's request to delegate to an employee (R11-03): the deputy, or the CEO.</summary>
     public const string ApproveDelegations = "delegations.approve";
 
@@ -236,7 +242,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices, ManageFunding, ApproveDelegations,
+            ManageServices, ManageFunding, ApproveDelegations, AssignTasks,
         ],
         [Positions.Deputy] =
         [
@@ -247,17 +253,17 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices, ManageFunding, ApproveDelegations,
+            ManageServices, ManageFunding, ApproveDelegations, AssignTasks,
         ],
-        [Positions.ArabMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
-        [Positions.IranianMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
-        [Positions.AdmissionsManager] = [CreateAgents, ManageAgents, Export, ProcessAdmissions, ManageEnrollments, ChangePassport, SeeStudentOwner, ManageServices],
+        [Positions.ArabMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants, AssignTasks],
+        [Positions.IranianMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants, AssignTasks],
+        [Positions.AdmissionsManager] = [CreateAgents, ManageAgents, Export, ProcessAdmissions, ManageEnrollments, ChangePassport, SeeStudentOwner, ManageServices, AssignTasks],
         [Positions.FollowUpOfficer] = [ManageServices],
         [Positions.Hospitality] = [ManageServices],
         [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport, ManageEnrollments],
-        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants],
+        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants, AssignTasks],
         [Positions.SalesConsultant] = [ManageLeads],
-        [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
+        [Positions.UniversityRelationsManager] = [Export, ManageAgreements, AssignTasks],
         [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ManageEnrollments, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding],
     };
 

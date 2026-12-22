@@ -451,7 +451,7 @@ internal static class TreasuryEndpoints
 
     /// <summary>
     /// Checks what spending is booked to (R08-02): an active cost centre, and the registration of the student it's for,
-    /// found by the application's code (EVER-000123), when it's a service for one student.
+    /// found by the application's code (EVR-00123-1), when it's a service for one student.
     /// </summary>
     internal static async Task<(Guid? EnrollmentId, ValidationProblem? Problem)> BookingAsync(
         EverestDbContext db, bool canBook, Guid? costCentreId, SpendingClass? spendingClass, string? registration)
