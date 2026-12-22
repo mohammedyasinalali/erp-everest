@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
-import { can, managerPositions, positions, type Position } from '../../auth/types'
+import { marketName, useMarkets } from '../../agents/markets'
+import { can, managerPositions, positions, roleOf, type Position } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
@@ -29,7 +30,7 @@ export default function UserFormDialog({
   onClose: () => void
   onCreated?: (email: string, password: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { state } = useAuth()
   // Manager and management accounts are the CEO's to give and change (the API refuses anyone else).
   const mayManageManagers = can(state.user, 'users.manage_managers')
@@ -42,11 +43,20 @@ export default function UserFormDialog({
   const [agentId, setAgentId] = useState('')
   const [language, setLanguage] = useState<Language>('ar')
   const [password, setPassword] = useState('')
+  const [marketIds, setMarketIds] = useState<string[]>([])
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   const [nameFromAgent, setNameFromAgent] = useState(true)
   const role = kind === 'Agent' ? 'Agent' : null
   const agents = useAvailableAgents(open && creating && role === 'Agent')
+  // Management sees every market, and an agent only their own students: markets are for the rest of the staff.
+  const byMarket = kind !== 'Agent' && roleOf(kind) === 'Staff'
+  const markets = useMarkets({ enabled: open && byMarket })
+  const marketChoices = (markets.data ?? []).filter(
+    (m) => (m.isActive || marketIds.includes(m.id)) && !(m.isFounder && kind === 'MarketManager'),
+  )
+  // Sent once the list has loaded; before that nothing is known to be chosen, and what the account has stays.
+  const chosenMarkets = marketIds.filter((id) => marketChoices.some((m) => m.id === id))
 
   // Fresh form each time it opens.
   if (open !== wasOpen) {
@@ -58,6 +68,7 @@ export default function UserFormDialog({
       setAgentId(presetAgentId ?? '')
       setLanguage(user?.preferredLanguage ?? 'ar')
       setPassword(generatePassword())
+      setMarketIds(user?.markets?.map((m) => m.id) ?? [])
       setNameFromAgent(true)
       setProblem(null)
     }
@@ -78,6 +89,7 @@ export default function UserFormDialog({
             password: t('password.rules'),
             agentId: t('users.errors.agent'),
             position: t('users.errors.lastAdmin'),
+            marketIds: t('users.errors.markets'),
           }),
     )
   }
@@ -93,6 +105,7 @@ export default function UserFormDialog({
           ...(kind === 'Agent' ? { role: 'Agent' as const } : { position: kind }),
           agentId: role === 'Agent' ? agentId : null,
           preferredLanguage: language,
+          ...(byMarket && markets.data && { marketIds: chosenMarkets }),
         },
         { onSuccess: () => onCreated?.(email.trim(), password), onError },
       )
@@ -103,6 +116,7 @@ export default function UserFormDialog({
           email: email.trim(),
           ...(kind === 'Agent' ? { role: 'Agent' as const } : { position: kind }),
           preferredLanguage: language,
+          ...(byMarket && markets.data && { marketIds: chosenMarkets }),
         },
         { onSuccess: onClose, onError },
       )
@@ -122,7 +136,10 @@ export default function UserFormDialog({
       title={creating ? t('users.form.addTitle') : t('users.form.editTitle')}
       submitLabel={creating ? t('users.form.create') : t('common.save')}
       submitting={create.isPending || update.isPending}
-      check={() => ({ password: creating && passwordProblems(password).length > 0 && t('password.rules') })}
+      check={() => ({
+        password: creating && passwordProblems(password).length > 0 && t('password.rules'),
+        marketIds: kind === 'MarketManager' && markets.data !== undefined && chosenMarkets.length === 0 && t('users.errors.marketNeeded'),
+      })}
       problem={problem}
       onSubmit={submit}
       onClose={onClose}
@@ -144,6 +161,26 @@ export default function UserFormDialog({
             ))}
           </select>
         </label>
+      )}
+
+      {byMarket && marketChoices.length > 0 && (
+        <fieldset className="field">
+          <legend>{t('markets.title')}</legend>
+          <div className="checks stack">
+            {marketChoices.map((m) => (
+              <label key={m.id}>
+                <input
+                  name="marketIds"
+                  type="checkbox"
+                  checked={marketIds.includes(m.id)}
+                  onChange={(e) => setMarketIds(e.target.checked ? [...marketIds, m.id] : marketIds.filter((id) => id !== m.id))}
+                />
+                {marketName(m, i18n.language)}
+              </label>
+            ))}
+          </div>
+          <small className="muted">{t('users.form.marketsHint')}</small>
+        </fieldset>
       )}
 
       {creating && role === 'Agent' && (

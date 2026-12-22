@@ -89,7 +89,7 @@ internal static class FileEndpoints
             return true;
         }
 
-        // A market manager opens the files of their own market's students, applications, agents and receipts only.
+        // An employee opens the files of the students, applications, agents and receipts they see only.
         if (!await Agents.MarketScope.For(http.User).MayOpenFileAsync(db, fileId))
         {
             return false;

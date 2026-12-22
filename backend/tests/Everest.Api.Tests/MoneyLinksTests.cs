@@ -73,7 +73,7 @@ public class MoneyLinksTests(ApiFactory factory)
 
     private static async Task<Guid> AgentAsync(HttpClient ceo) =>
         (await ReadAsync<AgentProfile>(await ceo.PostAsJsonAsync("/api/agents",
-            new { fullName = $"وكيل {Guid.NewGuid():N}"[..14], country = "Turkey", city = "Istanbul", phone = "+90 1" }), HttpStatusCode.Created)).Id;
+            new { marketId = Everest.Domain.Agents.Market.ArabId, fullName = $"وكيل {Guid.NewGuid():N}"[..14], country = "Turkey", city = "Istanbul", phone = "+90 1" }), HttpStatusCode.Created)).Id;
 
     /// <summary>A share the agent is owed now, on a registration entered directly: the CEO enters it and the deputy approves.</summary>
     private async Task<Guid> OwedShareAsync(HttpClient ceo, Guid agentId, decimal amount)

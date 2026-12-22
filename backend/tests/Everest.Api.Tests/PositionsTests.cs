@@ -9,7 +9,7 @@ namespace Everest.Api.Tests;
 [Collection(ApiCollection.Name)]
 public class PositionsTests(ApiFactory factory)
 {
-    private static readonly object AgentBody = new { fullName = "وكيل", country = "Turkey", city = "Istanbul", phone = "+90 1" };
+    private static readonly object AgentBody = new { marketId = Everest.Domain.Agents.Market.ArabId, fullName = "وكيل", country = "Turkey", city = "Istanbul", phone = "+90 1" };
 
     private static async Task<string?> CodeAsync(HttpResponseMessage response)
     {
@@ -67,7 +67,7 @@ public class PositionsTests(ApiFactory factory)
         // Seeing agents is still allowed.
         Assert.Equal(HttpStatusCode.OK, (await consultant.GetAsync("/api/agents")).StatusCode);
 
-        foreach (var position in new[] { "ArabMarketManager", "IranianMarketManager", "AdmissionsManager" })
+        foreach (var position in new[] { "MarketManager", "AdmissionsManager" })
         {
             var manager = await factory.NewUserAsync("Staff", position: position);
             Assert.Equal(HttpStatusCode.Created, (await manager.PostAsJsonAsync("/api/agents", AgentBody)).StatusCode);

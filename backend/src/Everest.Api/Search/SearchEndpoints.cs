@@ -92,7 +92,7 @@ internal static class SearchEndpoints
         var myTasks = await db.Tasks.CountAsync(t =>
             (t.AssigneeId == me && t.Status == Domain.Tasks.WorkTaskStatus.Open)
             || (t.CreatedById == me && t.Status == Domain.Tasks.WorkTaskStatus.AwaitingApproval));
-        var installments = MarketScope.For(http.User).Installments(db.Installments);
+        var installments = MarketScope.For(http.User).Installments(db.Installments, db);
         return TypedResults.Ok(new NavCounts(
             await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending),
             await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),

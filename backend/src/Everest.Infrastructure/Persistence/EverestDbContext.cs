@@ -20,6 +20,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 {
     public DbSet<Agent> Agents => Set<Agent>();
 
+    public DbSet<Market> Markets => Set<Market>();
+
+    public DbSet<UserMarket> UserMarkets => Set<UserMarket>();
+
     public DbSet<AgentDocument> AgentDocuments => Set<AgentDocument>();
 
     public DbSet<AgentOwnerPeriod> AgentOwnerPeriods => Set<AgentOwnerPeriod>();

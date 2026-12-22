@@ -27,6 +27,7 @@ import EnrollmentFormDialog from './EnrollmentFormDialog'
 import { CommissionDialog, InstallmentDialog, RecordPaymentDialog } from './InstallmentDialogs'
 import StudentDocumentsCard from './StudentDocumentsCard'
 import StudentFundingCard from './StudentFundingCard'
+import StudentResponsibleCard from './StudentResponsibleCard'
 import StudentServicesCard from './StudentServicesCard'
 import { mayGiveTasks } from '../../tasks/types'
 import TaskFormDialog from '../tasks/TaskFormDialog'
@@ -108,7 +109,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
         about={
           s.agent && (
             <>
-              {t('students.viaAgent')} <Link to={`/agents/${s.agent.id}`}>{s.agent.name}</Link>
+              {t('students.viaAgent')} {s.canOpenAgent ? <Link to={`/agents/${s.agent.id}`}>{s.agent.name}</Link> : s.agent.name}
             </>
           )
         }
@@ -144,6 +145,8 @@ function Profile({ student: s }: { student: StudentProfile }) {
       )}
 
       <StudentInfoCard student={registered} />
+
+      <StudentResponsibleCard student={s} />
 
       <StudentApplicationsCard student={registered} linkTo={(a) => `/applications/${a.id}`} />
 

@@ -290,7 +290,7 @@ function SalesTable({ sales, currency }: { sales: GrantSaleRow[]; currency: Curr
             <tr key={s.id} className={s.status === 'Cancelled' ? 'muted' : undefined}>
               <td>{formatDate(s.soldOn, i18n.language, { withYear: true })}</td>
               <td>
-                {s.buyerName}
+                {s.buyerName || t(`grants.buyers.${s.buyer}`)}
                 {s.student && <small className="muted"> · {s.student}</small>}
                 <small className="muted"> · {t('grants.soldBy', { by: s.seller })}</small>
               </td>

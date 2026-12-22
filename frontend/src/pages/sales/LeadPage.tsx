@@ -101,12 +101,15 @@ function Lead({ lead }: { lead: LeadDetail }) {
         </div>
       </div>
 
-      {lead.student && (
+      {/* A student who was already registered with someone else shows by code only. */}
+      {lead.studentCode && (
         <p className="notice" role="status">
           {t('sales.convertedTo')}{' '}
-          <Link to={`/students/${lead.student.id}`} dir="auto">
-            {lead.student.name}
-          </Link>{' '}
+          {lead.student && (
+            <Link to={`/students/${lead.student.id}`} dir="auto">
+              {lead.student.name}
+            </Link>
+          )}{' '}
           <small className="muted" dir="ltr">
             {lead.studentCode}
           </small>

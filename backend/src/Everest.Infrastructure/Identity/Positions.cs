@@ -15,9 +15,8 @@ public static class Positions
     /// <summary>Assistant CEO and financial supervisor: accounting, HR and quality.</summary>
     public const string Deputy = "Deputy";
 
-    public const string ArabMarketManager = "ArabMarketManager";
-
-    public const string IranianMarketManager = "IranianMarketManager";
+    /// <summary>Runs one or more markets, chosen on the account.</summary>
+    public const string MarketManager = "MarketManager";
 
     public const string AdmissionsManager = "AdmissionsManager";
 
@@ -50,8 +49,7 @@ public static class Positions
     [
         new(Ceo, Roles.Admin, Department.Management, IsManager: true, RequiresTwoFactor: true),
         new(Deputy, Roles.Admin, Department.Management, IsManager: true, RequiresTwoFactor: true),
-        new(ArabMarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
-        new(IranianMarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
+        new(MarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
         new(AdmissionsManager, Roles.Staff, Department.Admissions, IsManager: true, RequiresTwoFactor: false),
         new(AdmissionsOfficer, Roles.Staff, Department.Admissions, IsManager: false, RequiresTwoFactor: false),
         new(SalesManager, Roles.Staff, Department.Sales, IsManager: true, RequiresTwoFactor: false),
@@ -117,10 +115,20 @@ public static class Permissions
     /// <summary>See who is responsible for a student found by passport (R01-01: only those allowed).</summary>
     public const string SeeStudentOwner = "students.see_owner";
 
+    /// <summary>
+    /// See the students who came directly, with no agent. They belong to sales: a consultant sees those they are
+    /// responsible for, the sales manager and the management all of them; admissions and finance too, for their
+    /// applications and payments.
+    /// </summary>
+    public const string SeeDirectStudents = "students.direct";
+
+    /// <summary>Choose the employee responsible for a student: the managers, for the students they see.</summary>
+    public const string AssignStudents = "students.assign";
+
     /// <summary>Ask to move an agent's account to another employee (R03-04: the department manager).</summary>
     public const string TransferAgents = "agents.transfer";
 
-    /// <summary>Review account transfers and move agents between portfolios (R03-04: the deputy, and the CEO).</summary>
+    /// <summary>Review account transfers and move agents between markets (R03-04: the deputy, and the CEO).</summary>
     public const string ApproveAgentTransfers = "agents.approve_transfer";
 
     /// <summary>Bring in the old Excel files (CEO and deputy): a one-off move of the company's records.</summary>
@@ -242,7 +250,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices, ManageFunding, ApproveDelegations, AssignTasks,
+            ManageServices, ManageFunding, ApproveDelegations, AssignTasks, SeeDirectStudents, AssignStudents,
         ],
         [Positions.Deputy] =
         [
@@ -253,18 +261,25 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices, ManageFunding, ApproveDelegations, AssignTasks,
+            ManageServices, ManageFunding, ApproveDelegations, AssignTasks, SeeDirectStudents, AssignStudents,
         ],
-        [Positions.ArabMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants, AssignTasks],
-        [Positions.IranianMarketManager] = [CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants, AssignTasks],
-        [Positions.AdmissionsManager] = [CreateAgents, ManageAgents, Export, ProcessAdmissions, ManageEnrollments, ChangePassport, SeeStudentOwner, ManageServices, AssignTasks],
+        [Positions.MarketManager] =
+        [
+            CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants, AssignTasks,
+            AssignStudents,
+        ],
+        [Positions.AdmissionsManager] =
+        [
+            CreateAgents, ManageAgents, Export, ProcessAdmissions, ManageEnrollments, ChangePassport, SeeStudentOwner, ManageServices, AssignTasks,
+            SeeDirectStudents, AssignStudents,
+        ],
         [Positions.FollowUpOfficer] = [ManageServices],
         [Positions.Hospitality] = [ManageServices],
-        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport, ManageEnrollments],
-        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants, AssignTasks],
+        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport, ManageEnrollments, SeeDirectStudents],
+        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants, AssignTasks, SeeDirectStudents, AssignStudents],
         [Positions.SalesConsultant] = [ManageLeads],
         [Positions.UniversityRelationsManager] = [Export, ManageAgreements, AssignTasks],
-        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ManageEnrollments, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding],
+        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ManageEnrollments, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding, SeeDirectStudents],
     };
 
     public static IReadOnlyList<string> For(string? position) =>

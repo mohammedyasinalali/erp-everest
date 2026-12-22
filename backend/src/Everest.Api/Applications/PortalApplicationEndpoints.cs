@@ -202,7 +202,7 @@ internal static class PortalApplicationEndpoints
         var created = (await ApplicationViews.LoadAsync(db, result.Application!.Id))!;
         await notifier.ToPositionsAsync(
             ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationSubmitted,
-            ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created));
+            ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created), studentId: created.StudentId);
         return TypedResults.Created(
             $"/api/portal/applications/{created.Id}", await ApplicationViews.DetailAsync(db, created, http.User, Agent(http)));
     }
@@ -234,7 +234,7 @@ internal static class PortalApplicationEndpoints
         {
             await notifier.ToPositionsAsync(
                 ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationSubmitted,
-                ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created));
+                ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created), studentId: created.StudentId);
         }
 
         return TypedResults.Created($"/api/portal/students/{id}", await ApplicationViews.RowsAsync(db, result.Applications));
@@ -336,7 +336,7 @@ internal static class PortalApplicationEndpoints
 
         await notifier.ToPositionsAsync(
             ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationStageChanged,
-            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application));
+            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application), studentId: application.StudentId);
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
     }
 
@@ -367,7 +367,7 @@ internal static class PortalApplicationEndpoints
 
         await notifier.ToPositionsAsync(
             ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationStageChanged,
-            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application));
+            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application), studentId: application.StudentId);
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
     }
 }

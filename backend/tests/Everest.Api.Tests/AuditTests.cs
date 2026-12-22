@@ -15,7 +15,7 @@ public class AuditTests(ApiFactory factory)
 
     private static async Task<Guid> NewAgentAsync(HttpClient client, string name)
     {
-        var created = await client.PostAsJsonAsync("/api/agents", new { fullName = name, country = "Turkey", city = "Istanbul", phone = "+90 1" });
+        var created = await client.PostAsJsonAsync("/api/agents", new { marketId = Everest.Domain.Agents.Market.ArabId, fullName = name, country = "Turkey", city = "Istanbul", phone = "+90 1" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("id").GetGuid();
@@ -24,7 +24,7 @@ public class AuditTests(ApiFactory factory)
     [Fact]
     public async Task Records_who_added_changed_and_opened_a_record()
     {
-        var (manager, _) = await factory.NewUserWithEmailAsync("Staff", position: "ArabMarketManager");
+        var (manager, _) = await factory.NewUserWithEmailAsync("Staff", position: "MarketManager");
         var managerId = (await manager.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!.Id;
         var id = await NewAgentAsync(manager, "قبل");
         var updated = await manager.PutAsJsonAsync($"/api/agents/{id}", new { fullName = "بعد", country = "Turkey", city = "Istanbul", phone = "+90 1" });
@@ -34,7 +34,7 @@ public class AuditTests(ApiFactory factory)
         var lines = await LogAsync(await factory.AdminAsync(), $"entityType=Agent&entityId={id}");
         Assert.Equal(["view", "update", "create"], lines.Select(l => l.Action));
         Assert.All(lines, l => Assert.Equal(managerId, l.UserId));
-        Assert.All(lines, l => Assert.Equal("ArabMarketManager", l.UserPosition));
+        Assert.All(lines, l => Assert.Equal("MarketManager", l.UserPosition));
         Assert.Equal("قبل", lines[2].Details!.Value.GetProperty("FullName").GetString());
         var change = lines[1].Details!.Value.GetProperty("FullName");
         Assert.Equal("قبل", change[0].GetString());

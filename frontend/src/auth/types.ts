@@ -4,8 +4,7 @@ export type Role = 'Admin' | 'Staff' | 'Agent'
 export const positions = [
   'Ceo',
   'Deputy',
-  'ArabMarketManager',
-  'IranianMarketManager',
+  'MarketManager',
   'AdmissionsManager',
   'AdmissionsOfficer',
   'SalesManager',
@@ -28,8 +27,7 @@ export function roleOf(position: Position): Role {
 export const managerPositions: Position[] = [
   'Ceo',
   'Deputy',
-  'ArabMarketManager',
-  'IranianMarketManager',
+  'MarketManager',
   'AdmissionsManager',
   'SalesManager',
   'UniversityRelationsManager',
@@ -60,6 +58,8 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'enrollments.manage'
   | 'students.change_passport'
   | 'students.see_owner'
+  | 'students.direct'
+  | 'students.assign'
   | 'delegations.approve'
   | 'tasks.assign'
 

@@ -115,7 +115,7 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
 
   const options =
     kind === 'Agent'
-      ? (agents.data ?? []).map((a) => ({ id: a.id, name: a.fullName }))
+      ? (agents.data ?? []).filter((a) => !a.limited).map((a) => ({ id: a.id, name: a.fullName }))
       : (people.data ?? []).map((p) => ({ id: p.id, name: p.name }))
 
   function submit() {

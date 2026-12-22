@@ -16,10 +16,11 @@ import { refused } from '../lib/refusal'
 import { useSaveUniversity, useUniversities } from '../students/api'
 import type { University } from '../students/types'
 import BackupsCard from './BackupsCard'
+import MarketsCard from './MarketsCard'
 
 /**
  * Company settings: the work calendar (weekly days off and public holidays), universities and, for management, the
- * company's logo and the backups; and the user's own sign-in.
+ * markets, the company's logo and the backups; and the user's own sign-in.
  */
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -44,6 +45,7 @@ export default function SettingsPage() {
         )}
       </QueryState>
       <UniversitiesCard />
+      {state.user?.role === 'Admin' && <MarketsCard />}
       {state.user?.role === 'Admin' && <CompanyLogoCard />}
       {state.user?.role === 'Admin' && <BackupsCard />}
     </>

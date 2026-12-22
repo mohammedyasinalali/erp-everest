@@ -34,6 +34,7 @@ internal static class StudentEndpoints
         students.MapPut("/{id:guid}", UpdateAsync);
         // Removing a student record that has nothing on it is a correction before registration: admissions (R01-04).
         students.MapDelete("/{id:guid}", DeleteAsync).RequireAuthorization(Policies.For(Permissions.ProcessAdmissions));
+        students.MapPut("/{id:guid}/responsible", SetResponsibleAsync).RequireAuthorization(Policies.For(Permissions.AssignStudents));
         students.MapPost("/{id:guid}/enrollments", AddEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
 
         var enrollments = api.MapGroup("/enrollments").WithTags("Students").RequireAuthorization(Policies.Staff)
@@ -137,7 +138,7 @@ internal static class StudentEndpoints
         var missing = AgentQueries.MissingReceipt(clock.Today);
         var scope = MarketScope.For(http.User);
         var students = scope.Students(db.Students);
-        var installments = scope.Installments(db.Installments);
+        var installments = scope.Installments(db.Installments, db);
         return TypedResults.Ok(new StudentsSummary(
             await students.CountAsync(),
             await students.CountAsync(s => s.AgentId == null),
@@ -170,8 +171,8 @@ internal static class StudentEndpoints
             return duplicate;
         }
 
-        // A market manager's students are those of their market's agents (R11-04).
-        if (scope.IsLimited && agent is null)
+        // A market manager's students are those of their market's agents (R11-04); direct ones belong to sales.
+        if (agent is null && http.User.Position() == Positions.MarketManager)
         {
             return Problems.Validation("agentId", "Pick one of your market's agents.");
         }
@@ -187,6 +188,12 @@ internal static class StudentEndpoints
         catch (DomainException ex)
         {
             return Problems.Validation("student", ex);
+        }
+
+        // Whoever registers a direct student they wouldn't see otherwise (a sales consultant) is responsible for them.
+        if (agent is null && !scope.SeesDirectStudents)
+        {
+            student.SetResponsible(http.User.UserId(), http.User.UserId(), clock.Now);
         }
 
         db.Students.Add(student);
@@ -232,7 +239,8 @@ internal static class StudentEndpoints
                 return Problems.Validation("agentId", "Agent not found.");
             }
 
-            if (scope.IsLimited && agent is null)
+            // Taking the agent off makes the student a direct one: not by someone who would stop seeing them.
+            if (agent is null && !scope.SeesDirectStudents && student.ResponsibleId != http.User.UserId())
             {
                 return Problems.Validation("agentId", "Pick one of your market's agents.");
             }
@@ -259,6 +267,40 @@ internal static class StudentEndpoints
         }
 
         return TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today, http.User));
+    }
+
+    /// <summary>Gives the student to an employee, or to nobody; everyone who had them stays on record.</summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> SetResponsibleAsync(
+        Guid id, SetResponsibleRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var student = await db.Students.Include(s => s.Responsibles).SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (request.UserId == student.ResponsibleId)
+        {
+            return TypedResults.NoContent();
+        }
+
+        if (request.UserId is { } userId && !await AgentEndpoints.IsOwnerCandidateAsync(db, userId))
+        {
+            return Problems.Validation("userId", "Pick an active company employee.");
+        }
+
+        student.SetResponsible(request.UserId, http.User.UserId(), clock.Now);
+        await db.SaveChangesAsync();
+        if (request.UserId is { } to && to != http.User.UserId())
+        {
+            await notifier.ToUsersAsync([to], NotificationType.StudentAssigned, new()
+            {
+                ["student"] = student.FullName,
+                ["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "",
+            }, $"/students/{id}");
+        }
+
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid id, EverestDbContext db)

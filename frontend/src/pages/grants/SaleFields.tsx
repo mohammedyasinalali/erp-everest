@@ -59,7 +59,7 @@ export function SaleFields({ draft, onChange, currency }: { draft: SaleDraft; on
             <span>{t('grants.buyers.Agent')}</span>
             <select name="buyerId" required value={draft.agentId} onChange={(e) => set({ agentId: e.target.value, offsetId: '' })}>
               <option value="">—</option>
-              {(agents.data ?? []).map((a) => (
+              {(agents.data ?? []).filter((a) => !a.limited).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.fullName}
                 </option>

@@ -14,20 +14,11 @@ public sealed class Notifier(EverestDbContext db, ILogger<Notifier> logger)
     /// <summary>Amounts in notification data: invariant, no trailing zeros ("2100", "1600.5").</summary>
     public static string Amount(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>Everyone at the company (Admin and Staff), or only admins.</summary>
-    public async Task ToCompanyAsync(
-        NotificationType type, Dictionary<string, string> data, string? link, bool adminsOnly = false, Guid? except = null)
+    /// <summary>Everyone at the company who sees this student.</summary>
+    public async Task ToStudentTeamAsync(Guid studentId, NotificationType type, Dictionary<string, string> data, string? link)
     {
-        var roles = adminsOnly ? new[] { Roles.Admin } : new[] { Roles.Admin, Roles.Staff };
-        var userIds = await (
-                from u in db.Users
-                join ur in db.UserRoles on u.Id equals ur.UserId
-                join r in db.Roles on ur.RoleId equals r.Id
-                where u.IsActive && roles.Contains(r.Name!) && u.Id != except
-                select u.Id)
-            .Distinct()
-            .ToListAsync();
-        await SendAsync(userIds, type, data, link);
+        var team = await Agents.MarketScope.WhoSeeAsync(db, db.Users.Where(u => u.IsActive && u.Position != null), studentId);
+        await SendAsync(await team.Select(u => u.Id).ToListAsync(), type, data, link);
     }
 
     /// <summary>The login of an agent, if they have one.</summary>
@@ -37,15 +28,20 @@ public sealed class Notifier(EverestDbContext db, ILogger<Notifier> logger)
         await SendAsync(userIds, type, data, link);
     }
 
-    /// <summary>Active company accounts holding one of these positions.</summary>
+    /// <summary>
+    /// Active company accounts holding one of these positions; about a student (<paramref name="studentId"/>), only
+    /// those who see them.
+    /// </summary>
     public async Task ToPositionsAsync(
-        string[] positions, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null)
+        string[] positions, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null, Guid? studentId = null)
     {
-        var userIds = await db.Users
-            .Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position) && u.Id != except)
-            .Select(u => u.Id)
-            .ToListAsync();
-        await SendAsync(userIds, type, data, link);
+        var users = db.Users.Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position) && u.Id != except);
+        if (studentId is { } student)
+        {
+            users = await Agents.MarketScope.WhoSeeAsync(db, users, student);
+        }
+
+        await SendAsync(await users.Select(u => u.Id).ToListAsync(), type, data, link);
     }
 
     /// <summary>Specific users (e.g. a task's assignee).</summary>

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAgents } from '../agents/api'
+import { useAuth } from '../auth/context'
 import Dialog from '../components/Dialog'
 import Form, { FormAlert, type FormProblem } from '../components/Form'
 import { degrees } from '../programs/types'
@@ -71,6 +72,12 @@ function StudentFields({
   const set = (key: keyof StudentForm) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
   // A passport already on file is changed by admissions after checking it (R01-01).
   const locked = !!student?.passportNumber && !student.canChangePassport
+  // Direct students belong to sales: a market manager's come through one of their agents.
+  const user = useAuth().state.user
+  const needsAgent = !portal && user?.position === 'MarketManager' && (!student || !!student.agent)
+  const pickable = (agents.data ?? []).filter((a) => !a.limited)
+  // The student's own agent may be one the viewer doesn't see.
+  const hiddenAgent = student?.agent && agents.data && !pickable.some((a) => a.id === student.agent!.id) ? student.agent : null
   const agentChanged = student && (student.agent?.id ?? '') !== form.agentId
 
   return (
@@ -180,23 +187,24 @@ function StudentFields({
         {!portal && (
           <label className="field">
             <span>{t('students.form.agent')}</span>
-            <select name="agentId" value={form.agentId} onChange={set('agentId')} aria-describedby={hintId}>
-              <option value="">{t('students.form.noAgent')}</option>
-              {(agents.data ?? [])
-                .filter((a) => !a.limited)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.fullName}
-                    {a.status === 'Suspended' ? ` (${t('agents.status.Suspended')})` : ''}
-                  </option>
-                ))}
+            <select name="agentId" required={needsAgent} value={form.agentId} onChange={set('agentId')} aria-describedby={hintId}>
+              <option value="" disabled={needsAgent}>
+                {needsAgent ? t('users.form.pickAgent') : t('students.form.noAgent')}
+              </option>
+              {hiddenAgent && <option value={hiddenAgent.id}>{hiddenAgent.name}</option>}
+              {pickable.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.fullName}
+                  {a.status === 'Suspended' ? ` (${t('agents.status.Suspended')})` : ''}
+                </option>
+              ))}
             </select>
           </label>
         )}
       </div>
       {!portal && (
         <small id={hintId} className="muted">
-          {agentChanged ? t('students.form.agentChangeHint') : t('students.form.agentHint')}
+          {agentChanged ? t('students.form.agentChangeHint') : needsAgent ? t('students.form.agentNeeded') : t('students.form.agentHint')}
         </small>
       )}
     </>

@@ -72,6 +72,7 @@ const omar: StudentProfile = {
   applications: [],
   canChangePassport: true,
   canSetCommission: true,
+  canOpenAgent: true,
   applicant: { degree: null, gender: null, fatherName: null, motherName: null },
   enrollments: [
     {
@@ -168,6 +169,44 @@ describe('Student profile', () => {
     const confirm = await screen.findByRole('button', { name: 'تأكيد' })
     await act(async () => fireEvent.click(confirm))
     expect(calls[0]).toMatchObject({ url: '/api/receipts/r1/confirm', method: 'POST' })
+  })
+
+  it('gives the student to another employee and shows who had them', async () => {
+    const calls: Call[] = []
+    const people: Route = (url) =>
+      url.endsWith('/agents/owners') ? json([{ id: 'u1', name: 'رنا', position: 'SalesConsultant' }, { id: 'u2', name: 'ليلى', position: 'Hospitality' }]) : undefined
+    const assigned: StudentProfile = {
+      ...omar,
+      responsible: { id: 'u1', name: 'رنا' },
+      responsibles: [
+        { employee: { id: 'u1', name: 'رنا' }, startedAt: '2026-12-02T10:00:00Z', endedAt: null, setBy: 'محمد' },
+        { employee: { id: 'u3', name: 'هبة' }, startedAt: '2026-11-01T10:00:00Z', endedAt: '2026-12-02T10:00:00Z', setBy: null },
+      ],
+      canAssign: true,
+      canOpenAgent: true,
+    }
+    mockApi({ signedIn: officer, routes: [people, ...routes(calls, assigned)] })
+    const view = await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'الموظف المسؤول' })).closest('section')!
+    expect(within(card).getByText('هبة')).toBeInTheDocument()
+    expect(within(card).getByText(/حدده محمد/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'أحمد العلي' })).toHaveAttribute('href', '/agents/a1')
+
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'تغيير' })))
+    const dialog = screen.getByRole('dialog')
+    await within(dialog).findByRole('option', { name: /ليلى/ })
+    expect(within(dialog).queryByRole('option', { name: /رنا/ })).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'u2' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(calls).toEqual([{ url: '/api/students/s1/responsible', method: 'PUT', body: { userId: 'u2' } }])
+    view.unmount()
+
+    // Someone who only has this student: no way to pass them on, and no link to an agent they can't open.
+    mockApi({ signedIn: staff, routes: routes([], { ...assigned, canAssign: false, canOpenAgent: false }) })
+    await renderApp('/students/s1')
+    const theirs = (await screen.findByRole('heading', { name: 'الموظف المسؤول' })).closest('section')!
+    expect(within(theirs).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'أحمد العلي' })).not.toBeInTheDocument()
   })
 
   it('records a payment with its receipt', async () => {

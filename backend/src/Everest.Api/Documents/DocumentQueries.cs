@@ -63,16 +63,19 @@ internal static class DocumentQueries
     }
 
     /// <summary>
-    /// A market manager sees their own market's agents' papers only, never the founder's or another market's (R03-02).
+    /// An employee sees the papers of the agents they see in full only, never the founder's or another market's (R03-02).
     /// The company's own documents aren't tied to a market.
     /// </summary>
     public static IQueryable<DocumentIndexRow> InMarketOf(this IQueryable<DocumentIndexRow> rows, EverestDbContext db, MarketScope scope)
     {
-        var market = scope.Market;
-        return market is null
-            ? rows
-            : rows.Where(r => r.Source != DocumentIndexRow.AgentSource
-                              || db.AgentDocuments.Any(d => d.Id == r.Id && d.Agent.Portfolio == market));
+        if (!scope.IsLimited)
+        {
+            return rows;
+        }
+
+        var agents = scope.Agents(db.Agents).Select(a => a.Id);
+        return rows.Where(r => r.Source != DocumentIndexRow.AgentSource
+                               || db.AgentDocuments.Any(d => d.Id == r.Id && agents.Contains(d.AgentId)));
     }
 
     /// <summary>Every word must appear, in any order. Spelling variants match (see <see cref="EverestDbContext.Normalize"/>).</summary>

@@ -38,7 +38,7 @@ public class AgentOwnersTests(ApiFactory factory)
     private static async Task<Guid> MeAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!.Id;
 
-    private static Task<HttpResponseMessage> AddAgentAsync(HttpClient client, string? portfolio = null, Guid? ownerId = null) =>
+    private static Task<HttpResponseMessage> AddAgentAsync(HttpClient client, Guid? marketId = null, Guid? ownerId = null) =>
         client.PostAsJsonAsync("/api/agents", new
         {
             fullName = Unique("وكيل"),
@@ -46,12 +46,12 @@ public class AgentOwnersTests(ApiFactory factory)
             city = "Istanbul",
             phone = "+90 500 000 00 00",
             email = (string?)null,
-            portfolio,
+            marketId,
             ownerId,
         });
 
-    private static async Task<AgentProfile> AgentAsync(HttpClient client, string? portfolio = null) =>
-        await ReadAsync<AgentProfile>(await AddAgentAsync(client, portfolio), HttpStatusCode.Created);
+    private static async Task<AgentProfile> AgentAsync(HttpClient client, Guid? marketId = null) =>
+        await ReadAsync<AgentProfile>(await AddAgentAsync(client, marketId), HttpStatusCode.Created);
 
     private static async Task<StudentProfile> StudentAsync(HttpClient client, Guid? agentId) =>
         await ReadAsync<StudentProfile>(
@@ -73,9 +73,9 @@ public class AgentOwnersTests(ApiFactory factory)
         };
     }
 
-    private Task<HttpClient> ArabManagerAsync() => factory.NewUserAsync("Staff", position: "ArabMarketManager");
+    private Task<HttpClient> ArabManagerAsync() => factory.NewUserAsync("Staff", position: "MarketManager");
 
-    private Task<HttpClient> IranianManagerAsync() => factory.NewUserAsync("Staff", position: "IranianMarketManager");
+    private Task<HttpClient> IranianManagerAsync() => factory.NewUserAsync("Staff", position: "MarketManager", markets: [Market.IranianId]);
 
     private Task<HttpClient> DeputyAsync() => factory.NewUserAsync("Admin", position: "Deputy");
 
@@ -86,18 +86,18 @@ public class AgentOwnersTests(ApiFactory factory)
         var me = await MeAsync(manager);
 
         var agent = await AgentAsync(manager);
-        Assert.Equal(AgentPortfolio.Arab, agent.Portfolio);
+        Assert.Equal(Market.ArabId, agent.Market!.Id);
         Assert.Equal(me, agent.Owner!.Id);
         var period = Assert.Single(agent.Owners!);
         Assert.Null(period.EndedAt);
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await AddAgentAsync(manager, "Iranian")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddAgentAsync(manager, Market.IranianId)).StatusCode);
 
         // The founder's portfolio is the CEO's and the deputy's to fill.
         var admissions = await factory.NewAgentsStaffAsync();
-        Assert.Equal(HttpStatusCode.BadRequest, (await AddAgentAsync(admissions, "Founder")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddAgentAsync(admissions, Market.FounderId)).StatusCode);
         var ceo = await factory.AdminAsync();
-        Assert.Equal(AgentPortfolio.Founder, (await AgentAsync(ceo, "Founder")).Portfolio);
+        Assert.Equal(Market.FounderId, (await AgentAsync(ceo, Market.FounderId)).Market!.Id);
 
         // Plain staff can't add agents at all (R03-01).
         var employee = await factory.NewUserAsync("Staff", position: "Employee");
@@ -196,7 +196,7 @@ public class AgentOwnersTests(ApiFactory factory)
 
         var arabAgent = await AgentAsync(arab);
         var iranianAgent = await AgentAsync(iranian);
-        var founderAgent = await AgentAsync(ceo, "Founder");
+        var founderAgent = await AgentAsync(ceo, Market.FounderId);
         var arabStudent = await StudentAsync(arab, arabAgent.Id);
         var iranianStudent = await StudentAsync(iranian, iranianAgent.Id);
 

@@ -59,7 +59,7 @@ const departure: DepartureView = {
   closedBy: null,
   closedAt: null,
   settlementNote: null,
-  checklist: { assetsHeld: [laptop], openTasks: [{ id: 't1', name: 'متابعة ملف طالب' }], cashLocations: [], delegations: 0, settled: false },
+  checklist: { assetsHeld: [laptop], openTasks: [{ id: 't1', name: 'متابعة ملف طالب' }], cashLocations: [], delegations: 0, students: 3, settled: false },
   positionPermissions: ['applications.route', 'data.export'],
 }
 
@@ -171,7 +171,7 @@ describe('Employee departure (R09-04)', () => {
       decision: 'Handover',
       handoverUntil: '2026-12-31T20:59:59Z',
       handoverPermissions: ['applications.route'],
-      checklist: { assetsHeld: [], openTasks: [], cashLocations: [], delegations: 2, settled: true },
+      checklist: { assetsHeld: [], openTasks: [], cashLocations: [], delegations: 2, students: 0, settled: true },
     }
     mockApi({ signedIn: admin, routes: routes(calls, settled, []) })
     await renderApp('/employees/sara')
@@ -186,6 +186,22 @@ describe('Employee departure (R09-04)', () => {
     fireEvent.change(within(dialog).getByLabelText('ملاحظة التصفية'), { target: { value: 'استلم مستحقاته' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أغلق المغادرة' })))
     expect(calls[0]).toEqual({ url: '/api/departures/dep1/complete', body: { note: 'استلم مستحقاته' } })
+  })
+
+  it('hands their students on to someone else', async () => {
+    const calls: Call[] = []
+    const people: Route = (url) => (url.includes('/tasks/assignees') ? json([{ id: 'u9', name: 'ليلى' }]) : undefined)
+    mockApi({ signedIn: admin, routes: [people, ...routes(calls, departure)] })
+    await renderApp('/employees/sara')
+
+    const card = (await screen.findByRole('heading', { name: 'المغادرة' }, slow)).closest('section')!
+    expect(within(card).getByText('3 طلاب باسمه')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'نقل الطلاب' })))
+    const dialog = screen.getByRole('dialog', { name: 'نقل الطلاب' })
+    await within(dialog).findByRole('option', { name: 'ليلى' })
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'u9' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'انقل الطلاب' })))
+    expect(calls[0]).toEqual({ url: '/api/departures/dep1/reassign-students', body: { toUserId: 'u9' } })
   })
 
   it("doesn't offer an admin to decide on their own account", async () => {

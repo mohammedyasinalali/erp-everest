@@ -59,7 +59,7 @@ function routes(calls: Call[]): Route[] {
       calls.push({ url, method, body: body(init) })
       if (url.includes('/api/treasury/obligations/adv')) return json(view)
       if (url.includes('/api/treasury/obligations/owed-a')) {
-        return json({ ...view, obligation: { ...sameAgent, isCommission: true }, allocations: [], counterparts: [advance] } satisfies ObligationView)
+        return json({ ...view, obligation: { ...sameAgent, isCommission: true }, allocations: [], counterparts: [advance], canOpenAgent: true } satisfies ObligationView)
       }
       if (url.includes('/api/treasury/obligations')) {
         return json({

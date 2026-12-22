@@ -42,7 +42,7 @@ internal static class AgentOwnerEndpoints
     private static async Task<Results<Ok<AgentProfile>, NotFound, ValidationProblem, ProblemHttpResult>> RequestAsync(
         Guid id, RequestTransferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
-        var agent = await db.Agents.Include(a => a.Owners).SingleOrDefaultAsync(a => a.Id == id);
+        var agent = await db.Agents.Include(a => a.Owners).Include(a => a.Market).SingleOrDefaultAsync(a => a.Id == id);
         if (agent is null)
         {
             return TypedResults.NotFound();
@@ -114,7 +114,8 @@ internal static class AgentOwnerEndpoints
     private static async Task<Results<Ok<AgentProfile>, NotFound, ValidationProblem, ProblemHttpResult>> ReviewAsync(
         Guid id, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier, Action<Agent, AgentTransfer, Guid> review)
     {
-        var transfer = await db.AgentTransfers.Include(t => t.Agent).ThenInclude(a => a.Owners).SingleOrDefaultAsync(t => t.Id == id);
+        var transfer = await db.AgentTransfers.Include(t => t.Agent).ThenInclude(a => a.Owners)
+            .Include(t => t.Agent).ThenInclude(a => a.Market).SingleOrDefaultAsync(t => t.Id == id);
         if (transfer is null)
         {
             return TypedResults.NotFound();

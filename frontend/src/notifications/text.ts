@@ -82,6 +82,7 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   TaskCompleted: { icon: 'check', tone: 'ok' },
   TaskApproved: { icon: 'check', tone: 'ok' },
   TaskReturned: { icon: 'alert', tone: 'warn' },
+  StudentAssigned: { icon: 'file', tone: 'info' },
   ApplicationSubmitted: { icon: 'file', tone: 'info' },
   ApplicationStageChanged: { icon: 'file', tone: 'info' },
   ApplicationChanged: { icon: 'alert', tone: 'warn' },

@@ -98,6 +98,7 @@ public static class DemoEmployeesSeeder
         if ((await users.CreateAsync(login, DemoStaffPassword)).Succeeded)
         {
             await users.AddToRoleAsync(login, Roles.Staff);
+            db.UserMarkets.AddRange(await db.Markets.Where(m => !m.IsFounder).Select(m => new UserMarket { UserId = login.Id, MarketId = m.Id }).ToListAsync());
             sara.LinkUser(login.Id);
             await db.SaveChangesAsync();
         }

@@ -72,7 +72,7 @@ internal static class AgentEndpoints
                 a.Country,
                 a.Phone,
                 a.Status,
-                a.Portfolio,
+                a.Market,
                 a.OwnerId,
                 Students = db.Students.Count(s => s.AgentId == a.Id),
                 Missing = db.Installments.Where(i => i.Enrollment.Student.AgentId == a.Id).Count(missing),
@@ -89,12 +89,14 @@ internal static class AgentEndpoints
         {
             var owner = r.OwnerId is { } o && owners.TryGetValue(o, out var name) ? new NamedRef(o, name) : null;
 
-            // The other market: name and owner only (R03-02).
-            return scope.SeesFully(r.Portfolio)
+            var market = r.Market is null ? null : MarketRef.Of(r.Market);
+
+            // Another market: name and owner only (R03-02).
+            return scope.SeesFully(r.Market?.Id, r.OwnerId)
                 ? new AgentListItem(
                     r.Id, r.FullName, r.City, r.Country, r.Phone, r.Status, r.Students, r.Missing, r.Pending,
-                    due.GetValueOrDefault(r.Id) ?? [], r.Portfolio, owner)
-                : new AgentListItem(r.Id, r.FullName, "", "", "", r.Status, 0, 0, 0, [], r.Portfolio, owner, Limited: true);
+                    due.GetValueOrDefault(r.Id) ?? [], market, owner)
+                : new AgentListItem(r.Id, r.FullName, "", "", "", r.Status, 0, 0, 0, [], market, owner, Limited: true);
         }).ToList());
     }
 
@@ -103,15 +105,15 @@ internal static class AgentEndpoints
         var today = clock.Today;
         var scope = MarketScope.For(http.User);
         var byStatus = await scope.Agents(db.Agents).GroupBy(a => a.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
-        var missing = await scope.Installments(db.Installments)
+        var missing = await scope.Installments(db.Installments, db)
             .Where(i => i.Enrollment.Student.AgentId != null)
             .Where(AgentQueries.MissingReceipt(today))
             .GroupBy(i => i.Enrollment.Student.AgentId)
             .Select(g => g.Count())
             .ToListAsync();
-        var pending = await scope.Receipts(db.PaymentReceipts).CountAsync(r =>
+        var pending = await scope.Receipts(db.PaymentReceipts, db).CountAsync(r =>
             r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null);
-        var due = await scope.Commissions(db.Commissions).Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
+        var due = await scope.Commissions(db.Commissions, db).Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
             .Select(c => new { c.Amount.Currency, Left = c.Amount.Amount - c.Settled }).ToListAsync();
 
         return TypedResults.Ok(new AgentsSummary(
@@ -126,7 +128,7 @@ internal static class AgentEndpoints
     private static async Task<Results<Ok<AgentProfile>, NotFound>> GetAsync(
         Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var agent = await db.Agents.AsNoTracking().Include(a => a.Owners).SingleOrDefaultAsync(a => a.Id == id);
+        var agent = await db.Agents.AsNoTracking().Include(a => a.Owners).Include(a => a.Market).SingleOrDefaultAsync(a => a.Id == id);
         if (agent is null)
         {
             return TypedResults.NotFound();
@@ -151,16 +153,16 @@ internal static class AgentEndpoints
         var scope = MarketScope.For(user);
         return profile with
         {
-            Portfolio = agent.Portfolio,
+            Market = agent.Market is null ? null : MarketRef.Of(agent.Market),
             Owner = Ref(agent.OwnerId),
             Owners = agent.Owners.OrderByDescending(o => o.StartedAt)
                 .Select(o => new AgentOwnerRow(
                     Ref(o.OwnerId)!, o.StartedAt, o.EndedAt, o.Reason, o.AppliesFromYear, Ref(o.ApprovedById)?.Name))
                 .ToList(),
             PendingTransfer = pending.Select(t => ToRow(t, agent.FullName, names)).FirstOrDefault(),
-            CanTransfer = user.Can(Permissions.TransferAgents) && scope.SeesFully(agent.Portfolio),
+            CanTransfer = user.Can(Permissions.TransferAgents) && scope.SeesFully(agent.MarketId, agent.OwnerId),
             CanApproveTransfer = user.Can(Permissions.ApproveAgentTransfers),
-            CanChangePortfolio = user.Can(Permissions.ApproveAgentTransfers),
+            CanChangeMarket = user.Can(Permissions.ApproveAgentTransfers),
         };
     }
 
@@ -216,17 +218,14 @@ internal static class AgentEndpoints
     private static async Task<Results<Created<AgentProfile>, ValidationProblem>> CreateAsync(
         SaveAgentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        // A market manager adds agents to their own market; only the CEO and deputy touch the founder's (R03-01, R03-02).
-        var scope = MarketScope.For(http.User);
-        var portfolio = scope.Market ?? request.Portfolio;
-        if (scope.IsLimited && request.Portfolio is not null && request.Portfolio != scope.Market)
+        // Agents are added to one's own markets; only the CEO and deputy touch the founder's (R03-01, R03-02).
+        var allowed = (await db.Markets.ToListAsync()).Where(m => MarketEndpoints.CanAddAgents(http, m)).ToList();
+        var market = request.MarketId is { } marketId
+            ? allowed.SingleOrDefault(m => m.Id == marketId)
+            : allowed is [var only] ? only : null;
+        if (market is null)
         {
-            return Problems.Validation("portfolio", "You add agents to your own market only.");
-        }
-
-        if (portfolio == AgentPortfolio.Founder && !http.User.Can(Permissions.ApproveAgentTransfers))
-        {
-            return Problems.Validation("portfolio", "Only the CEO and the deputy add agents to the founder's portfolio.");
+            return Problems.Validation("marketId", "Choose one of your markets.");
         }
 
         var ownerId = request.OwnerId ?? http.User.UserId();
@@ -239,7 +238,7 @@ internal static class AgentEndpoints
         {
             var agent = new Agent(request.FullName, request.Country, request.City, request.Phone, request.Email);
             Apply(agent, request);
-            agent.SetPortfolio(portfolio);
+            agent.MoveTo(market);
             agent.SetFirstOwner(ownerId, http.User.UserId(), clock.Now);
             db.Agents.Add(agent);
             await db.SaveChangesAsync();
@@ -258,7 +257,7 @@ internal static class AgentEndpoints
     private static async Task<Results<Ok<AgentProfile>, NotFound, ValidationProblem>> UpdateAsync(
         Guid id, SaveAgentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var agent = await db.Agents.Include(a => a.Owners).SingleOrDefaultAsync(a => a.Id == id);
+        var agent = await db.Agents.Include(a => a.Owners).Include(a => a.Market).SingleOrDefaultAsync(a => a.Id == id);
         if (agent is null)
         {
             return TypedResults.NotFound();
@@ -274,16 +273,20 @@ internal static class AgentEndpoints
             return Problems.Validation("agent", ex);
         }
 
-        // Moving an agent to another market or the founder's portfolio is for the CEO and deputy.
-        // Left out (null), the portfolio stays as it is.
-        if (request.Portfolio is { } portfolio && portfolio != agent.Portfolio)
+        // Moving an agent to another market is for the CEO and deputy. Left out (null), the market stays as it is.
+        if (request.MarketId is { } marketId && marketId != agent.MarketId)
         {
             if (!http.User.Can(Permissions.ApproveAgentTransfers))
             {
-                return Problems.Validation("portfolio", "Only the CEO and the deputy move an agent to another portfolio.");
+                return Problems.Validation("marketId", "Only the CEO and the deputy move an agent to another market.");
             }
 
-            agent.SetPortfolio(portfolio);
+            if (await db.Markets.SingleOrDefaultAsync(m => m.Id == marketId && m.IsActive) is not { } market)
+            {
+                return Problems.Validation("marketId", "Choose a market that is open.");
+            }
+
+            agent.MoveTo(market);
         }
 
         await db.SaveChangesAsync();

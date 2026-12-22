@@ -30,6 +30,7 @@ public class AuthTests(ApiFactory factory)
         return await factory.WithDbAsync(async db =>
         {
             var agent = new Agent("رامي حداد", "Turkey", "Gaziantep", "+90 555 000 00 00");
+            agent.MoveTo(await db.ArabMarketAsync());
             db.Agents.Add(agent);
             await db.SaveChangesAsync();
             return agent.Id;

@@ -87,8 +87,14 @@ internal static class DocumentEndpoints
     }
 
     /// <summary>The documents linked to one student, as that user may see them (R10-01).</summary>
-    private static async Task<Ok<List<DocumentItem>>> LinkedAsync(Guid studentId, HttpContext http, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<List<DocumentItem>>, NotFound>> LinkedAsync(
+        Guid studentId, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
+        if (!await MarketScope.OfStudent(db, MarketScope.For(http.User), studentId))
+        {
+            return TypedResults.NotFound();
+        }
+
         var today = clock.Today;
         var rows = await db.DocumentIndex
             .VisibleTo(db, await DocumentAccess.ForAsync(db, http.User, clock.Now))
@@ -117,7 +123,8 @@ internal static class DocumentEndpoints
             .SingleAsync(d => d.Id == id);
         var current = document.Current;
         var studentIds = document.Links.Where(l => l.Kind == DocumentLinkKind.Student).Select(l => l.TargetId).ToList();
-        var students = (await db.Students.AsNoTracking().Where(s => studentIds.Contains(s.Id))
+        // A company document can be about many students: each reader sees the ones they work with.
+        var students = (await MarketScope.For(http.User).Students(db.Students.AsNoTracking()).Where(s => studentIds.Contains(s.Id))
             .Select(s => new { s.Id, s.Code, s.FullName }).ToListAsync()).ToDictionary(s => s.Id);
         // Whoever reads a secret document through a grant only reads it.
         var owns = !document.IsSecret || access.IsCeo;
@@ -149,9 +156,9 @@ internal static class DocumentEndpoints
     private static async Task<Results<Ok<DocumentDetails>, NotFound>> GetAgentPaperAsync(
         Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        // Another market's agent, or the founder's, has no papers as far as a market manager can tell (R03-02).
-        var scope = MarketScope.For(http.User);
-        if (scope.IsLimited && !await db.AgentDocuments.AnyAsync(d => d.Id == id && d.Agent.Portfolio == scope.Market))
+        // Another market's agent, or the founder's, has no papers as far as the user can tell (R03-02).
+        var agents = MarketScope.For(http.User).Agents(db.Agents).Select(a => a.Id);
+        if (!await db.AgentDocuments.AnyAsync(d => d.Id == id && agents.Contains(d.AgentId)))
         {
             return TypedResults.NotFound();
         }

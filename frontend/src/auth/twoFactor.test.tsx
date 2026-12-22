@@ -115,7 +115,7 @@ describe('Two-step sign-in', () => {
                 at: '2026-12-13T10:00:00Z',
                 userId: 'u2',
                 userName: 'ملهم',
-                userPosition: 'ArabMarketManager',
+                userPosition: 'MarketManager',
                 action: 'update',
                 entityType: 'Agent',
                 entityId: 'ag1',
@@ -129,7 +129,7 @@ describe('Two-step sign-in', () => {
     mockApi({ signedIn: admin, routes: [log] })
     await renderApp('/audit')
     expect(await screen.findByText('ملهم')).toBeInTheDocument()
-    expect(screen.getByText('مدير السوق العربي')).toBeInTheDocument()
+    expect(screen.getByText('مدير سوق')).toBeInTheDocument()
     expect(screen.getByText('FullName: قبل → بعد')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'افتح' })).toHaveAttribute('href', '/agents/ag1')
   })

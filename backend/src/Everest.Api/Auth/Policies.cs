@@ -33,6 +33,7 @@ public static class Policies
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
         Permissions.ManageServices, Permissions.ManageFunding, Permissions.ApproveDelegations, Permissions.AssignTasks,
+        Permissions.SeeDirectStudents, Permissions.AssignStudents,
     ];
 }
 
@@ -45,6 +46,9 @@ public static class EverestClaims
 
     /// <summary>A permission lent to the user by a delegation in force right now (R11-03); added on each request.</summary>
     public const string Delegated = "everest:delegated";
+
+    /// <summary>The id of a market the employee works with; added on each request.</summary>
+    public const string Market = "everest:market";
 
     /// <summary>The account belongs to a leaving employee in their handover time (R09-04); added on each request.</summary>
     public const string Handover = "everest:handover";

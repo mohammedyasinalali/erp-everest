@@ -69,6 +69,7 @@ public class StudentsTests(ApiFactory factory)
     {
         var created = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = Unique("وكيل"),
             country = "Turkey",
             city = "Istanbul",

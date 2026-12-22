@@ -229,6 +229,8 @@ export interface ObligationView {
   counterparts: ObligationRow[]
   today: string
   closedThrough: string | null
+  /** The viewer sees the page of the agent it's with. */
+  canOpenAgent?: boolean
 }
 
 export interface ObligationTotal {

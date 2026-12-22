@@ -48,6 +48,7 @@ internal sealed record AgentScenario(
 
             var suffix = Guid.NewGuid().ToString("N")[..8];
             var agent = new Agent(name ?? $"وكيل {suffix}", "Turkey", "Istanbul", "+90 500 000 00 00");
+            agent.MoveTo(await db.ArabMarketAsync());
             var university = new University($"Test University {suffix}", "Turkey");
             Enrollment Enroll(string student, DateOnly on)
             {

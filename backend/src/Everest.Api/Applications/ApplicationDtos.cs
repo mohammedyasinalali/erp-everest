@@ -53,7 +53,9 @@ public record ApplicationDetail(
     /// <summary>The CEO chooses the route (R04-01).</summary>
     bool CanChooseRoute = false,
     /// <summary>Everest's commission on it, for those who manage commissions.</summary>
-    Everest.Api.Commissions.ApplicationCommission? Commission = null);
+    Everest.Api.Commissions.ApplicationCommission? Commission = null,
+    /// <summary>The viewer sees the agent's page too; one who is only responsible for the student doesn't.</summary>
+    bool CanOpenAgent = false);
 
 public record ApplicationsPage(List<ApplicationRow> Items, bool HasMore, Dictionary<ApplicationStage, int> Counts);
 

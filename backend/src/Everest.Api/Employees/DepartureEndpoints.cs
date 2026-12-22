@@ -44,6 +44,8 @@ public record DepartureChecklist(
     List<NamedRef> CashLocations,
     /// <summary>Delegations they gave or hold: ended when the departure closes.</summary>
     int Delegations,
+    /// <summary>Students they are responsible for: handed to someone else from here.</summary>
+    int Students,
     bool Settled);
 
 public record DepartureView(
@@ -96,6 +98,7 @@ internal static class DepartureEndpoints
         departures.MapGet("/", OpenListAsync);
         departures.MapPost("/{id:guid}/decide", DecideAsync);
         departures.MapPost("/{id:guid}/reassign-tasks", ReassignTasksAsync);
+        departures.MapPost("/{id:guid}/reassign-students", ReassignStudentsAsync);
         departures.MapPost("/{id:guid}/complete", CompleteAsync);
         departures.MapPost("/{id:guid}/cancel", CancelAsync);
     }
@@ -390,6 +393,40 @@ internal static class DepartureEndpoints
         return TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
     }
 
+    /// <summary>Every student in their name goes to one other employee.</summary>
+    private static async Task<Results<Ok<DepartureView>, NotFound, ValidationProblem, ProblemHttpResult>> ReassignStudentsAsync(
+        Guid id, ReassignTasksRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var departure = await db.Departures.SingleOrDefaultAsync(d => d.Id == id);
+        if (departure is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!departure.IsOpen)
+        {
+            return Problems.Conflict("departure_closed", "This departure is already closed.");
+        }
+
+        var userId = await db.Employees.Where(e => e.Id == departure.EmployeeId).Select(e => e.UserId).SingleAsync();
+        if (request.ToUserId == userId || !await TaskEndpoints.CompanyUsers(db).AnyAsync(u => u.Id == request.ToUserId))
+        {
+            return Problems.Validation("toUserId", "Choose another active employee.");
+        }
+
+        if (userId is { } uid)
+        {
+            foreach (var student in await db.Students.Include(s => s.Responsibles).Where(s => s.ResponsibleId == uid).ToListAsync())
+            {
+                student.SetResponsible(request.ToUserId, http.User.UserId(), clock.Now);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
+    }
+
     /// <summary>
     /// Closes it once nothing is left with the employee: they are marked as left on their last day, the account stops
     /// and their delegations end. Their record and everything they did stay.
@@ -520,7 +557,7 @@ internal static class DepartureEndpoints
         var assets = await RowsAsync(db, held);
         if (userId is not { } uid)
         {
-            return new DepartureChecklist(assets, [], [], 0, assets.Count == 0);
+            return new DepartureChecklist(assets, [], [], 0, 0, assets.Count == 0);
         }
 
         var tasks = await db.Tasks.Where(t => t.AssigneeId == uid && t.Status == WorkTaskStatus.Open)
@@ -530,7 +567,8 @@ internal static class DepartureEndpoints
         var delegations = await db.Delegations.CountAsync(d =>
             (d.DelegatorId == uid || d.DelegateId == uid)
             && (d.Status == DelegationStatus.Pending || (d.Status == DelegationStatus.Approved && d.EndsAt > now)));
-        return new DepartureChecklist(assets, tasks, cash, delegations, assets.Count == 0 && tasks.Count == 0 && cash.Count == 0);
+        var students = await db.Students.CountAsync(s => s.ResponsibleId == uid);
+        return new DepartureChecklist(assets, tasks, cash, delegations, students, assets.Count == 0 && tasks.Count == 0 && cash.Count == 0);
     }
 
     private static async Task<DepartureView> ViewAsync(EverestDbContext db, Departure d, DateTimeOffset now)

@@ -137,6 +137,8 @@ export interface ApplicationDetail {
   canEdit: boolean
   canCancel: boolean
   canProcess: boolean
+  /** The viewer sees the agent's page too. */
+  canOpenAgent?: boolean
   /** The agreement version it goes through (staff only). */
   route?: ApplicationRoute | null
   /** The CEO chooses the route. */

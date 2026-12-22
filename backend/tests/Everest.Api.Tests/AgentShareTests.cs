@@ -29,9 +29,10 @@ public class AgentShareTests(ApiFactory factory)
         var ceo = await factory.AdminAsync();
         var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
-        var owner = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
         var agent = await ReadAsync<AgentProfile>(await owner.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12],
             country = "Turkey",
             city = "Istanbul",

@@ -252,3 +252,66 @@ describe('Settings: company logo', () => {
     expect(screen.queryByRole('heading', { name: 'لوغو الشركة' })).not.toBeInTheDocument()
   })
 })
+
+describe('Settings: markets', { timeout: 20000 }, () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const arab = { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı', isActive: true, isFounder: false, canAddAgents: true, agents: 12, employees: 5 }
+  const founder = { ...arab, id: 'f', nameAr: 'محفظة المؤسس', nameEn: 'Founder', nameTr: 'Kurucu', isFounder: true, agents: 2, employees: 1 }
+  const markets: Route = (url, method) => (method === 'GET' && url.endsWith('/api/markets') ? json([arab, founder]) : undefined)
+
+  it('management adds a market in three languages, and hears when the name is taken', async () => {
+    const calls: Call[] = []
+    let taken = true
+    const save: Route = (url, method, init) => {
+      if (method !== 'POST' || !url.endsWith('/api/markets')) return undefined
+      if (taken) return json({ code: 'duplicate_name', field: 'nameEn' }, 409)
+      calls.push({ url, method, body: JSON.parse(String(init!.body)) })
+      return json(arab, 201)
+    }
+    mockApi({ signedIn: admin, routes: [save, markets, ...routes(calls, true)] })
+    await renderApp('/settings')
+    const card = (await screen.findByRole('heading', { name: 'الأسواق' }, { timeout: 5000 })).closest('section')!
+    const row = (await within(card).findByText('السوق العربي')).closest('tr')!
+    expect(within(row).getByText('12')).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: '+ أضف سوق' })))
+    const dialog = screen.getByRole('dialog')
+    const field = (name: string) => dialog.querySelector(`[name="${name}"]`)!
+    const submit = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    fireEvent.change(field('nameAr'), { target: { value: 'السوق الأفغاني' } })
+    fireEvent.change(field('nameEn'), { target: { value: 'Afghan market' } })
+    await submit()
+    expect(field('nameTr')).toHaveAccessibleDescription('هالحقل لازم.')
+    fireEvent.change(field('nameTr'), { target: { value: 'Afgan pazarı' } })
+    await submit()
+    expect(field('nameEn')).toHaveAccessibleDescription('في سوق تاني بهالاسم.')
+    taken = false
+    await submit()
+    expect(calls).toEqual([
+      { url: '/api/markets', method: 'POST', body: { nameAr: 'السوق الأفغاني', nameEn: 'Afghan market', nameTr: 'Afgan pazarı', isActive: true } },
+    ])
+  })
+
+  it("closes a market, but never the founder's; the staff don't see the card", async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: [markets, ...routes(calls, true)] })
+    const view = await renderApp('/settings')
+    const edit = await screen.findByRole('button', { name: 'تعديل محفظة المؤسس' }, { timeout: 5000 })
+    await act(async () => fireEvent.click(edit))
+    expect(within(screen.getByRole('dialog')).queryByRole('checkbox')).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'إلغاء' })))
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'تعديل السوق العربي' })))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'مفتوح' }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(calls[0]).toMatchObject({ url: '/api/markets/arab', method: 'PUT', body: { isActive: false } })
+    view.unmount()
+
+    mockApi({ signedIn: staff, routes: [markets, ...routes([], false)] })
+    await renderApp('/settings')
+    await screen.findByRole('heading', { name: 'العطل الرسمية' })
+    expect(screen.queryByRole('heading', { name: 'الأسواق' })).not.toBeInTheDocument()
+  })
+})

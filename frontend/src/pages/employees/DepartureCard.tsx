@@ -252,7 +252,7 @@ function ReturnAssetDialog({ employeeId, asset, onClose }: { employeeId: string;
   )
 }
 
-type Step = 'decide' | 'reassign' | 'complete' | 'cancel'
+type Step = 'decide' | 'reassign' | 'students' | 'complete' | 'cancel'
 
 function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
   const { t, i18n } = useTranslation()
@@ -324,6 +324,11 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
                           {t('departure.reassign')}
                         </button>
                       )}
+                      {d.checklist.students > 0 && (
+                        <button type="button" className="btn" onClick={() => setStep('students')}>
+                          {t('departure.reassignStudents')}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn primary"
@@ -381,6 +386,7 @@ function Checklist({ departure: d }: { departure: DepartureView }) {
           t('departure.checklist.cash', { count: c.cashLocations.length }),
           c.cashLocations.map((x) => x.name),
         )}
+        {line(c.students === 0, t('departure.checklist.students', { count: c.students }))}
       </ul>
       {c.delegations > 0 && <p className="muted">{t('departure.checklist.delegations', { count: c.delegations })}</p>}
     </>
@@ -442,7 +448,7 @@ function StepDialogs({
 }) {
   const { t } = useTranslation()
   const act = useDepartureAction(employeeId, d.id)
-  const people = useAssignees({ enabled: step === 'reassign' })
+  const people = useAssignees({ enabled: step === 'reassign' || step === 'students' })
   const [decision, setDecision] = useState<'Stop' | 'Handover'>('Stop')
   const [until, setUntil] = useState('')
   const [scope, setScope] = useState<string[]>([])
@@ -475,6 +481,7 @@ function StepDialogs({
       return send({ action: 'decide', decision, note: text, handoverUntil: endOfCompanyDay(until), permissions: scope })
     }
     if (step === 'reassign') return send({ action: 'reassign-tasks', toUserId })
+    if (step === 'students') return send({ action: 'reassign-students', toUserId })
     if (step === 'complete' || step === 'cancel') send({ action: step, note: text })
   }
 
@@ -538,7 +545,7 @@ function StepDialogs({
           )}
         </>
       )}
-      {step === 'reassign' && (
+      {(step === 'reassign' || step === 'students') && (
         <label className="field">
           <span>{t('departure.successor')}</span>
           <select name="toUserId" required value={toUserId} onChange={(e) => setToUserId(e.target.value)}>
@@ -553,7 +560,7 @@ function StepDialogs({
           </select>
         </label>
       )}
-      {step !== 'reassign' && (
+      {step !== 'reassign' && step !== 'students' && (
         <label className="field">
           <span>{t(step === 'cancel' ? 'departure.cancelReason' : step === 'complete' ? 'departure.settlement' : 'departure.note')}</span>
           <textarea

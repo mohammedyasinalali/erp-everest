@@ -24,10 +24,10 @@ public record AgentListItem(
     int MissingReceipts,
     int PendingReview,
     List<MoneyDto> CommissionsDue,
-    AgentPortfolio? Portfolio = null,
+    MarketRef? Market = null,
     NamedRef? Owner = null,
     /// <summary>
-    /// True for the other market's agents shown to a market manager: name and owner only (R03-02).
+    /// True for an agent of a market the user doesn't work with: name and owner only (R03-02).
     /// Every other field is blank and the profile can't be opened.
     /// </summary>
     bool Limited = false);
@@ -62,13 +62,13 @@ public record AgentProfile(
     int DocumentCount,
     int CommissionCount,
     bool HasLogo = false,
-    AgentPortfolio? Portfolio = null,
+    MarketRef? Market = null,
     NamedRef? Owner = null,
     List<AgentOwnerRow>? Owners = null,
     AgentTransferRow? PendingTransfer = null,
     bool CanTransfer = false,
     bool CanApproveTransfer = false,
-    bool CanChangePortfolio = false);
+    bool CanChangeMarket = false);
 
 /// <summary>One owner's period on an agent's account.</summary>
 public record AgentOwnerRow(
@@ -104,6 +104,7 @@ public record SaveAgentRequest(
     DateOnly? ContractStartsOn,
     DateOnly? ContractEndsOn,
     [MaxLength(4000)] string? Notes,
-    AgentPortfolio? Portfolio = null,
+    /// <summary>Required when adding, unless the user works in one market only. On edit, null leaves it as it is.</summary>
+    Guid? MarketId = null,
     /// <summary>The first owner when adding an agent (the person adding it when empty). Ignored on edit: use a transfer.</summary>
     Guid? OwnerId = null);

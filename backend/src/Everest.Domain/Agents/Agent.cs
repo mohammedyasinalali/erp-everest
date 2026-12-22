@@ -31,8 +31,10 @@ public class Agent : Entity
 
     public void SetLogo(StoredFile? file) => LogoFileId = file?.Id;
 
-    /// <summary>Whose book the agent is in; null until someone sets it (only the CEO and deputy see those).</summary>
-    public AgentPortfolio? Portfolio { get; private set; }
+    /// <summary>The market the agent is in; null only for old agents nobody placed yet (the management and the owner see those).</summary>
+    public Guid? MarketId { get; private set; }
+
+    public Market? Market { get; private set; }
 
     /// <summary>The employee responsible for the account now (مسؤول الحساب); null if none yet.</summary>
     public Guid? OwnerId { get; private set; }
@@ -40,7 +42,11 @@ public class Agent : Entity
     /// <summary>Every owner the account has had, oldest first.</summary>
     public IReadOnlyCollection<AgentOwnerPeriod> Owners => _owners;
 
-    public void SetPortfolio(AgentPortfolio? portfolio) => Portfolio = portfolio;
+    public void MoveTo(Market market)
+    {
+        Market = market;
+        MarketId = market.Id;
+    }
 
     /// <summary>The first owner, set when the agent is added. Later changes go through <see cref="RequestTransfer"/>.</summary>
     public void SetFirstOwner(Guid ownerId, Guid setById, DateTimeOffset at)

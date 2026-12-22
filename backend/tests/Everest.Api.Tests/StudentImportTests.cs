@@ -218,7 +218,7 @@ public class StudentImportTests(ApiFactory factory)
     {
         var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
         Assert.Equal(HttpStatusCode.OK, (await deputy.GetAsync("/api/imports")).StatusCode);
-        var manager = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var manager = await factory.NewUserAsync("Staff", position: "MarketManager");
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/imports")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await manager.PostAsync("/api/imports/students/preview", Form(Workbook()))).StatusCode);

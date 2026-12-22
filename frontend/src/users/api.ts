@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { MarketRef } from '../agents/markets'
 import type { AgentStatus } from '../agents/types'
 import type { Position, Role } from '../auth/types'
 import { api } from '../lib/api'
@@ -20,6 +21,8 @@ export interface UserRow {
   lastSignInAt: string | null
   position: Position | null
   twoFactorEnabled: boolean
+  /** Whose agents and students they work with; null for the management and for agents, who aren't limited by market. */
+  markets: MarketRef[] | null
 }
 
 export interface AvailableAgent {
@@ -38,6 +41,7 @@ export interface CreateUser {
   position?: Position
   agentId: string | null
   preferredLanguage: Language
+  marketIds?: string[]
 }
 
 export interface UpdateUser {
@@ -46,6 +50,8 @@ export interface UpdateUser {
   role?: Role
   position?: Position
   preferredLanguage: Language
+  /** Left out, they stay as they are. */
+  marketIds?: string[]
 }
 
 const keys = { all: ['users'] as const, list: ['users', 'list'] as const, agents: ['users', 'available-agents'] as const }
@@ -66,8 +72,9 @@ function useRefresh() {
   const client = useQueryClient()
   return () => {
     void client.invalidateQueries({ queryKey: keys.all })
-    // An agent's profile shows its login email.
+    // An agent's profile shows its login email, and the settings how many employees each market has.
     void client.invalidateQueries({ queryKey: ['agents'] })
+    void client.invalidateQueries({ queryKey: ['markets'] })
   }
 }
 

@@ -27,6 +27,15 @@ internal static class StudentViews
             .ToListAsync();
         var credited = await Agents.AgentEndpoints.OwnerNamesAsync(db, enrollments.Select(e => e.CreditedOwnerId));
         var fromApplications = await FromApplicationsAsync(db, enrollments.Select(e => e.Id));
+        var responsibles = await db.Set<StudentResponsible>().AsNoTracking().Where(r => r.StudentId == s.Id)
+            .OrderByDescending(r => r.StartedAt).ThenBy(r => r.EndedAt != null).ToListAsync();
+        var people = await Agents.AgentEndpoints.OwnerNamesAsync(
+            db, responsibles.SelectMany(r => new[] { (Guid?)r.UserId, r.SetById }));
+        var history = responsibles
+            .Select(r => new ResponsibleRow(
+                new NamedRef(r.UserId, people.GetValueOrDefault(r.UserId, "")), r.StartedAt, r.EndedAt,
+                r.SetById is { } by ? people.GetValueOrDefault(by) : null))
+            .ToList();
 
         return new StudentProfile(
             s.Id,
@@ -52,7 +61,11 @@ internal static class StudentViews
             Applications.ApplicantDetails.Of(s),
             s.FirstName,
             s.LastName,
-            s.Agent is { } owner && Commissions.AgentShares.CanEnter(user, owner));
+            s.Agent is { } owner && Commissions.AgentShares.CanEnter(user, owner),
+            history.FirstOrDefault(r => r.EndedAt is null)?.Employee,
+            history,
+            user.Can(Everest.Infrastructure.Identity.Permissions.AssignStudents),
+            s.Agent is { } a && MarketScope.For(user).SeesFully(a.MarketId, a.OwnerId));
     }
 
     /// <summary>Registrations made from an application, which only the application cancels (R01-04).</summary>
