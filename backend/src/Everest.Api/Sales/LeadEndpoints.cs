@@ -228,7 +228,7 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("passportNumber", ex.Message);
+            return Problems.Validation(ex.Field ?? "passportNumber", ex.Message);
         }
         catch (DbUpdateException ex) when (created && StudentRecords.IsPassportClash(ex))
         {

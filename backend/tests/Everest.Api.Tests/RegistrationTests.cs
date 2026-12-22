@@ -210,6 +210,27 @@ public class RegistrationTests(ApiFactory factory)
             && n.GetProperty("data").GetProperty("code").GetString() == applied[0].Code);
     }
 
+    /// <summary>The form marks the wrong field, so the refusal has to name it.</summary>
+    [Theory]
+    [InlineData("k", "LI", null, "passportNumber")]
+    [InlineData("N1234567", null, null, "passportCountry")]
+    [InlineData("N1234567", "S1", null, "passportCountry")]
+    [InlineData(null, null, "not-an-email", "email")]
+    public async Task A_refused_student_names_the_wrong_field(string? passport, string? country, string? email, string field)
+    {
+        var staff = await AdmissionsAsync();
+        var manager = await factory.NewMarketManagerAsync();
+        var agent = await factory.NewUserAsync("Agent", await AgentAsync(manager));
+        foreach (var (client, url) in new[] { (staff, "/api/students"), (agent, "/api/portal/students") })
+        {
+            var refused = await client.PostAsJsonAsync(url, new { fullName = "هادي منصور", passportNumber = passport, passportCountry = country, email });
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync());
+            var errors = problem.RootElement.GetProperty("errors").EnumerateObject().Select(e => e.Name).ToList();
+            Assert.Equal(field, Assert.Single(errors), ignoreCase: true);
+        }
+    }
+
     private static async Task<Guid> AgentAsync(HttpClient staff)
     {
         var created = await staff.PostAsJsonAsync("/api/agents", new

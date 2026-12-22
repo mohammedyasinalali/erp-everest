@@ -548,6 +548,22 @@ dialog.modal footer {
   box-shadow: 0 0 0 3px rgba(8, 89, 188, 0.12);
 }
 
+.field [aria-invalid='true'],
+.choices input[aria-invalid='true'] + span {
+  border-color: #b5400c;
+}
+
+.field-error {
+  display: block;
+  color: #b5400c;
+  font-size: 13px;
+  margin: -8px 0 14px;
+}
+
+.choices + .field-error {
+  margin-top: 6px;
+}
+
 .field .err {
   display: block;
   color: #b5400c;

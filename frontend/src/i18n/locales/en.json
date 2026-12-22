@@ -1058,6 +1058,17 @@
       "genders": {
         "Male": "Male",
         "Female": "Female"
+      },
+      "errors": {
+        "summary": "Correct these fields: {{fields}}.",
+        "degree": "Choose the degree.",
+        "fullName": "Enter the full name.",
+        "passportNumber": "The passport number is too short: at least 5 letters and digits.",
+        "passportTaken": "This passport is already registered.",
+        "email": "The email is not valid. Example: name@example.com",
+        "birthDate": "The date is incomplete or not valid.",
+        "agentId": "Choose an agent from the list.",
+        "other": "This value is not accepted."
       }
     },
     "enrollment": {

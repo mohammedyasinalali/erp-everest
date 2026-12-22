@@ -10,6 +10,8 @@ interface DialogProps {
   danger?: boolean
   /** For dialogs that only inform (one "OK" button). */
   hideCancel?: boolean
+  /** The form checks its fields itself and says what is wrong under each. */
+  noValidate?: boolean
   onSubmit: () => void
   onClose: () => void
   children?: ReactNode
@@ -24,6 +26,7 @@ export default function Dialog({
   submitting,
   danger,
   hideCancel,
+  noValidate,
   onSubmit,
   onClose,
   children,
@@ -54,7 +57,7 @@ export default function Dialog({
   return (
     <dialog ref={ref} className="modal" onClose={onClose} aria-labelledby={titleId}>
       {open && (
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate={noValidate}>
           <h2 id={titleId}>{title}</h2>
           {subtitle && <p className="dialog-sub">{subtitle}</p>}
           {children}
