@@ -27,8 +27,6 @@ public record CurrentUser(
     bool TwoFactorEnabled = false,
     bool MustSetUpTwoFactor = false,
     bool HoldsCash = false,
-    /// <summary>The part of <see cref="Permissions"/> lent by a delegation in force (R11-03).</summary>
-    IReadOnlyList<string>? DelegatedPermissions = null,
     /// <summary>Set while a leaving employee's account is kept, narrowed, for the handover (R09-04).</summary>
     DateTimeOffset? HandoverUntil = null);
 
@@ -210,17 +208,16 @@ internal static class AuthEndpoints
         UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor, ApplicationUser user, DateTimeOffset now)
     {
         var me = await ToCurrentUserAsync(userManager, user);
-        // What a delegation in force lends them right now (R11-03), next to their position's own.
-        // and the narrow scope of a leaving employee's handover (R09-04).
+        // What managers gave them on top of their position's own (R11-03),
+        // or the narrow scope of a leaving employee's handover (R09-04).
         var access = me.Role == Roles.Agent
-            ? new Delegations.AccessNow(false, null, [], [])
-            : await Delegations.AccessNow.ReadAsync(db, user.Id, now);
+            ? new ExtraPermissions.AccessNow(false, null, [], [])
+            : await ExtraPermissions.AccessNow.ReadAsync(db, user.Id, now);
         return me with
         {
             IsHr = await IsHrAsync(db, user, me.Role),
             Position = user.Position,
             Permissions = access.Effective(user.Position),
-            DelegatedPermissions = access.Lent,
             HandoverUntil = access.HandoverUntil,
             TwoFactorEnabled = user.TwoFactorEnabled,
             MustSetUpTwoFactor = twoFactor.MustSetUp(user),

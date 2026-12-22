@@ -260,7 +260,7 @@ internal static class GrantEndpoints
         if (result.Result is Ok<GrantDetail> ok)
         {
             var grant = ok.Value!.Grant;
-            await notifier.ToPositionsAsync(Permissions.PositionsWith(Permissions.SellGrants), NotificationType.GrantLossApproved,
+            await notifier.ToHoldersAsync(Permissions.SellGrants, NotificationType.GrantLossApproved,
                 Data(grant.Number, request.Floor, grant.Currency, http), Link(grant.Id), except: http.User.UserId());
         }
 
@@ -290,7 +290,7 @@ internal static class GrantEndpoints
         var data = Data(grant.Number, request.Price, grant.Currency, http);
         data["capital"] = Notifier.Amount(capital);
         data["note"] = request.Note?.Trim() ?? "";
-        await notifier.ToPositionsAsync(Permissions.PositionsWith(Permissions.ApproveGrantLoss), NotificationType.GrantLossRequested, data,
+        await notifier.ToHoldersAsync(Permissions.ApproveGrantLoss, NotificationType.GrantLossRequested, data,
             Link(grant.Id), except: http.User.UserId());
         return TypedResults.NoContent();
     }

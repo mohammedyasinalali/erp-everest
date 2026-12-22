@@ -278,6 +278,12 @@ internal static class UserEndpoints
             return TypedResults.ValidationProblem(marketErrors);
         }
 
+        // Someone given account management widens nobody's view on their own account.
+        if (IsSelf(http, user) && !markets.ToHashSet().SetEquals(had))
+        {
+            return Problems.Validation("marketIds", "You cannot change your own markets.");
+        }
+
         var roleChanges = newRole != currentRole;
         var positionChanges = newPosition != user.Position;
         await using var tx = await db.Database.BeginTransactionAsync();

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAgents } from '../agents/api'
 import { useAuth } from '../auth/context'
+import { can } from '../auth/types'
 import Dialog from '../components/Dialog'
 import Form, { FormAlert, type FormProblem } from '../components/Form'
 import { degrees } from '../programs/types'
@@ -74,7 +75,7 @@ function StudentFields({
   const locked = !!student?.passportNumber && !student.canChangePassport
   // Direct students belong to sales: a market manager's come through one of their agents.
   const user = useAuth().state.user
-  const needsAgent = !portal && user?.position === 'MarketManager' && (!student || !!student.agent)
+  const needsAgent = !portal && user?.position === 'MarketManager' && !can(user, 'students.direct') && (!student || !!student.agent)
   const pickable = (agents.data ?? []).filter((a) => !a.limited)
   // The student's own agent may be one the viewer doesn't see.
   const hiddenAgent = student?.agent && agents.data && !pickable.some((a) => a.id === student.agent!.id) ? student.agent : null

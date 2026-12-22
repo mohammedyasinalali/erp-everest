@@ -40,7 +40,7 @@
     "grants": "المنح",
     "services": "متابعة الخدمات",
     "disputes": "نزاعات المصدر",
-    "delegations": "التفويضات"
+    "extraPermissions": "الصلاحيات الإضافية"
   },
   "common": {
     "notFound": "الصفحة مو موجودة",
@@ -970,13 +970,12 @@
       "AdvanceLate": "سلفة {{student}} ({{money}}) تأخرت عن موعدها {{date}}",
       "SourceDisputeOpened": "{{by}} فتح نزاع مصدر على الطلب {{code}} ({{student}})",
       "SourceDisputeResolved": "انحسم نزاع مصدر الطلب {{code}} ({{student}}) لصالح {{winner}}",
-      "DelegationRequested": "{{manager}} طلب تفويض {{employee}} ({{code}})",
-      "DelegationDecided": "التفويض {{code}} من {{manager}} إلى {{employee}}: {{outcome}}",
-      "DelegationRevoked": "انتهى التفويض {{code}} من {{manager}} إلى {{employee}} قبل موعده",
       "DepartureOpened": "{{employee}} رح يترك الشغل بتاريخ {{date}}: حسابه بانتظار قرار الإدارة",
       "DocumentArchived": "{{by}} أرشف المستند «{{title}}»: {{reason}}",
       "DocumentShared": "المدير التنفيذي فتحلك المستند السري «{{title}}» لحد {{until}}",
-      "StudentAssigned": "{{by}} حدّدك مسؤول عن الطالب {{student}}"
+      "StudentAssigned": "{{by}} حدّدك مسؤول عن الطالب {{student}}",
+      "PermissionsGranted": "{{by}} أعطاك صلاحيات إضافية: {{permissions}}",
+      "PermissionsRevoked": "{{by}} ألغى صلاحيات كانت معك: {{permissions}}"
     }
   },
   "settings": {
@@ -1497,7 +1496,8 @@
       "WorkWeek": "أيام العطلة",
       "Market": "سوق",
       "UserMarket": "سوق حساب",
-      "StudentResponsible": "مسؤول طالب"
+      "StudentResponsible": "مسؤول طالب",
+      "ExtraPermission": "صلاحية إضافية"
     }
   },
   "applications": {
@@ -3250,65 +3250,6 @@
       "none": "ما في نزاعات مفتوحة إلك."
     }
   },
-  "delegations": {
-    "title": "التفويضات",
-    "subtitle": "المدير بيفوّض جزء من صلاحياته لموظف لمدة محددة بموافقة النائب أو المدير التنفيذي. اعتماد الصرف ما بيتفوّض.",
-    "request": "تفويض جديد",
-    "none": "ما في تفويضات.",
-    "code": "الرقم",
-    "manager": "المدير",
-    "employee": "الموظف",
-    "scope": "النطاق",
-    "until": "لحد",
-    "state": "الحالة",
-    "states": {
-      "Pending": "بانتظار الموافقة",
-      "InForce": "ساري",
-      "NotStarted": "موافَق عليه، لسا ما بلّش",
-      "Expired": "انتهى",
-      "Rejected": "مرفوض",
-      "Revoked": "ملغى"
-    },
-    "approve": "موافقة",
-    "reject": "رفض",
-    "revoke": "إنهاء",
-    "withdraw": "سحب الطلب",
-    "revokeNamed": "إنهاء {{code}}",
-    "revokeTitle": "إنهاء التفويض {{code}}",
-    "revokeHint": "بيوقف مباشرة، وبيضل مسجّل مع قراره.",
-    "requestTitle": "تفويض جديد",
-    "requestHint_zero": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} يوم.",
-    "requestHint_one": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة يوم واحد.",
-    "requestHint_two": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة يومين.",
-    "requestHint_few": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} أيام.",
-    "requestHint_many": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} يوم.",
-    "requestHint_other": "بيروح للنائب أو المدير التنفيذي للموافقة. أقصى مدة {{count}} يوم.",
-    "send": "أرسل للموافقة",
-    "choose": "اختار…",
-    "untilDay": "بينتهي آخر يوم",
-    "reason": "السبب",
-    "approveTitle": "الموافقة على {{code}}",
-    "rejectTitle": "رفض {{code}}",
-    "decideHint": "{{manager}} بيفوّض {{employee}}.",
-    "note": "ملاحظة (اختياري)",
-    "rejectReason": "سبب الرفض",
-    "errors": {
-      "managers_only": "بس المدراء بيفوّضوا جزء من شغلهم.",
-      "own_delegation": "تفويض إنت طرف فيه بيقرره حدا غيرك.",
-      "already_decided": "هالتفويض تقرر من قبل.",
-      "already_closed": "هالتفويض مسكّر من قبل.",
-      "not_yours": "بس المدير أو الإدارة بينهوا التفويض.",
-      "forbidden": "ما عندك صلاحية لهالخطوة.",
-      "delegateId": "اختار موظف فعّال غير صاحب التفويض.",
-      "permissions": "اختار صلاحية وحدة على الأقل، ضمن صلاحيات منصبك.",
-      "endsAt": "اختار يوم جاي ضمن أقصى مدة للتفويض.",
-      "over": "وقت هالتفويض انتهى، ما بقى تنفع الموافقة عليه."
-    },
-    "outcome": {
-      "Approved": "تمت الموافقة",
-      "Rejected": "انرفض"
-    }
-  },
   "permissions": {
     "users.manage": "إدارة حسابات المستخدمين",
     "users.manage_managers": "إدارة حسابات المدراء",
@@ -3337,19 +3278,19 @@
     "treasury.view": "عرض الخزينة",
     "treasury.record": "تسجيل حركات الخزينة",
     "treasury.supervise": "الإشراف على الخزينة",
-    "treasury.govern": "حوكمة الخزينة والموازنات",
+    "treasury.govern": "فتح الدفاتر المسكّرة واعتماد الموازنات",
     "payroll.manage": "إدارة الرواتب",
     "payroll.approve": "اعتماد الرواتب",
     "grants.view": "عرض المنح",
     "grants.manage": "إدارة مخزون المنح",
     "grants.sell": "بيع المنح",
-    "grants.approve-loss": "اعتماد خسارة المنح",
-    "grants.value": "رؤية قيمة المنح",
+    "grants.approve-loss": "الموافقة على بيع منحة بخسارة",
+    "grants.value": "تحديد رأسمال المنح",
     "services.manage": "إدارة خدمات الطلاب",
     "funding.manage": "إدارة تمويل الأقساط",
-    "delegations.approve": "اعتماد التفويضات",
     "students.direct": "رؤية الطلاب المباشرين",
-    "students.assign": "تحديد الموظف المسؤول عن الطالب"
+    "students.assign": "تحديد الموظف المسؤول عن الطالب",
+    "tasks.assign": "إعطاء مهام لغيره"
   },
   "departure": {
     "title": "المغادرة",
@@ -3402,7 +3343,7 @@
       },
       "complete": {
         "title": "إغلاق المغادرة",
-        "hint": "الموظف بيتسجّل مغادر بآخر يوم، حسابه بيوقف، وتفويضاته بتنتهي. سجله بيضل محفوظ.",
+        "hint": "الموظف بيتسجّل مغادر بآخر يوم، حسابه بيوقف، وصلاحياته الإضافية بتنلغى. سجله بيضل محفوظ.",
         "submit": "أغلق المغادرة"
       },
       "cancel": {
@@ -3438,18 +3379,18 @@
       "cash_few": "{{count}} عهد مالية باسمه",
       "cash_many": "{{count}} عهدة مالية باسمه",
       "cash_other": "{{count}} عهدة مالية باسمه",
-      "delegations_zero": "",
-      "delegations_one": "تفويض واحد إله أو منه بينتهي عند الإغلاق.",
-      "delegations_two": "تفويضين إله أو منه بينتهوا عند الإغلاق.",
-      "delegations_few": "{{count}} تفويضات إله أو منه بتنتهي عند الإغلاق.",
-      "delegations_many": "{{count}} تفويض إله أو منه بينتهوا عند الإغلاق.",
-      "delegations_other": "{{count}} تفويض إله أو منه بينتهوا عند الإغلاق.",
       "students_zero": "ما في طلاب باسمه",
       "students_one": "طالب واحد باسمه",
       "students_two": "طالبين باسمه",
       "students_few": "{{count}} طلاب باسمه",
       "students_many": "{{count}} طالب باسمه",
-      "students_other": "{{count}} طالب باسمه"
+      "students_other": "{{count}} طالب باسمه",
+      "extraPermissions_zero": "",
+      "extraPermissions_one": "معه صلاحية إضافية واحدة بتنلغى عند الإغلاق.",
+      "extraPermissions_two": "معه صلاحيتين إضافيتين بينلغوا عند الإغلاق.",
+      "extraPermissions_few": "معه {{count}} صلاحيات إضافية بتنلغى عند الإغلاق.",
+      "extraPermissions_many": "معه {{count}} صلاحية إضافية بتنلغى عند الإغلاق.",
+      "extraPermissions_other": "معه {{count}} صلاحية إضافية بتنلغى عند الإغلاق."
     },
     "assets": {
       "title": "العهدة: أجهزة وحسابات ومفاتيح",
@@ -3534,5 +3475,38 @@
     "open": "مفتوح",
     "closeHint": "السوق المسكّر ما بينضاف عليه وكلاء جداد. وكلاؤه وطلابه بيضلوا ظاهرين لموظفيه.",
     "duplicate": "في سوق تاني بهالاسم."
+  },
+  "extraPermissions": {
+    "title": "الصلاحيات الإضافية",
+    "subtitle": "المدير بيعطي أي موظف صلاحيات من صلاحيات منصبه. بتشتغل فوراً وبتضل لحد ما يلغيها هو أو النائب أو المدير التنفيذي.",
+    "give": "إعطاء صلاحيات",
+    "none": "ما في صلاحيات إضافية.",
+    "employee": "الموظف",
+    "permission": "الصلاحية",
+    "givenBy": "مين أعطاها",
+    "since": "من تاريخ",
+    "revoke": "إلغاء الصلاحية",
+    "revokeNamed": "إلغاء {{permission}} لـ {{name}}",
+    "revokeTitle": "إلغاء صلاحية",
+    "revokeHint": "«{{permission}}» بتوقف فوراً عند {{name}}، ومعها أي صلاحية إضافية ما بتشتغل بلاها.",
+    "giveTitle": "إعطاء صلاحيات إضافية",
+    "giveHint": "بتظهر بس الصلاحيات يلي بمنصبك وما عند الموظف.",
+    "giveSubmit": "أعطِ الصلاحيات",
+    "choose": "اختار…",
+    "nothingLeft": "{{name}} عنده كل الصلاحيات يلي بتقدر تعطيها.",
+    "areas": {
+      "students": "الطلاب والطلبات",
+      "agents": "الوكلاء",
+      "partners": "الشركاء والعمولات",
+      "sales": "المبيعات والمنح",
+      "money": "الخزينة والرواتب",
+      "management": "الإدارة"
+    },
+    "errors": {
+      "userId": "اختار موظف فعّال غيرك.",
+      "permissions": "اختار صلاحية وحدة على الأقل من صلاحيات منصبك.",
+      "already_held": "الموظف صار عنده هالصلاحيات. حدّث الصفحة.",
+      "gone": "هالصلاحية ملغية من قبل."
+    }
   }
 }

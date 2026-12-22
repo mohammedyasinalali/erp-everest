@@ -23,7 +23,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Everest.Domain.Access.Delegation", b =>
+            modelBuilder.Entity("Everest.Domain.Access.ExtraPermission", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -33,52 +33,19 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<DateTimeOffset?>("DecidedAt")
+                    b.Property<DateTimeOffset>("GrantedAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("decided_at");
+                        .HasColumnName("granted_at");
 
-                    b.Property<Guid?>("DecidedById")
+                    b.Property<Guid>("GrantedById")
                         .HasColumnType("uuid")
-                        .HasColumnName("decided_by_id");
+                        .HasColumnName("granted_by_id");
 
-                    b.Property<string>("DecisionNote")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("decision_note");
-
-                    b.Property<Guid>("DelegateId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("delegate_id");
-
-                    b.Property<Guid>("DelegatorId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("delegator_id");
-
-                    b.Property<DateTimeOffset>("EndsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ends_at");
-
-                    b.Property<int>("Number")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("number");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Number"));
-
-                    b.PrimitiveCollection<List<string>>("Permissions")
+                    b.Property<string>("Permission")
                         .IsRequired()
-                        .HasColumnType("text[]")
-                        .HasColumnName("permissions");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("reason");
-
-                    b.Property<DateTimeOffset>("RequestedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("requested_at");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("permission");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
@@ -94,43 +61,29 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
-                    b.Property<DateTimeOffset>("StartsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("starts_at");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("status");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
-                        .HasName("pk_delegations");
+                        .HasName("pk_extra_permissions");
 
-                    b.HasIndex("DecidedById")
-                        .HasDatabaseName("ix_delegations_decided_by_id");
-
-                    b.HasIndex("DelegatorId")
-                        .HasDatabaseName("ix_delegations_delegator_id");
-
-                    b.HasIndex("Number")
-                        .IsUnique()
-                        .HasDatabaseName("ix_delegations_number");
+                    b.HasIndex("GrantedById")
+                        .HasDatabaseName("ix_extra_permissions_granted_by_id");
 
                     b.HasIndex("RevokedById")
-                        .HasDatabaseName("ix_delegations_revoked_by_id");
+                        .HasDatabaseName("ix_extra_permissions_revoked_by_id");
 
-                    b.HasIndex("DelegateId", "Status", "EndsAt")
-                        .HasDatabaseName("ix_delegations_delegate_id_status_ends_at");
+                    b.HasIndex("UserId", "Permission")
+                        .IsUnique()
+                        .HasDatabaseName("ix_extra_permissions_user_id_permission")
+                        .HasFilter("revoked_at IS NULL");
 
-                    b.ToTable("delegations", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_delegations_period", "ends_at > starts_at");
-                        });
+                    b.ToTable("extra_permissions", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.Agent", b =>
@@ -6505,33 +6458,27 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
-            modelBuilder.Entity("Everest.Domain.Access.Delegation", b =>
+            modelBuilder.Entity("Everest.Domain.Access.ExtraPermission", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
-                        .HasForeignKey("DecidedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_delegations_users_decided_by_id");
-
-                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("DelegateId")
+                        .HasForeignKey("GrantedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_delegations_users_delegate_id");
-
-                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("DelegatorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_delegations_users_delegator_id");
+                        .HasConstraintName("fk_extra_permissions_users_granted_by_id");
 
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("RevokedById")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_delegations_users_revoked_by_id");
+                        .HasConstraintName("fk_extra_permissions_users_revoked_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_extra_permissions_users_user_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.Agent", b =>

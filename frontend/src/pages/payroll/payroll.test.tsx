@@ -21,6 +21,7 @@ const item = (over: Partial<ItemRow>): ItemRow => ({
   createdBy: 'النائب',
   decisionNote: null,
   payslipId: null,
+  canDecide: (over.approval ?? 'Pending') === 'Pending',
   ...over,
 })
 
@@ -124,8 +125,8 @@ describe('Payroll', { timeout: 20000 }, () => {
   })
 
   it('opens contracts from payroll alone, and the HR file only for an admin', async () => {
-    const lent = { ...staff, permissions: ['payroll.manage' as const], delegatedPermissions: ['payroll.manage' as const] }
-    mockApi({ signedIn: lent, routes: routes([]) })
+    const given = { ...staff, permissions: ['payroll.manage' as const] }
+    mockApi({ signedIn: given, routes: routes([]) })
     await renderApp('/payroll/employees/e1')
     expect(await screen.findByRole('heading', { name: /موظف تجريبي/ }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'ملف الموظف' })).not.toBeInTheDocument()

@@ -59,7 +59,7 @@ const departure: DepartureView = {
   closedBy: null,
   closedAt: null,
   settlementNote: null,
-  checklist: { assetsHeld: [laptop], openTasks: [{ id: 't1', name: 'متابعة ملف طالب' }], cashLocations: [], delegations: 0, students: 3, settled: false },
+  checklist: { assetsHeld: [laptop], openTasks: [{ id: 't1', name: 'متابعة ملف طالب' }], cashLocations: [], extraPermissions: 0, students: 3, settled: false },
   positionPermissions: ['applications.route', 'data.export'],
 }
 
@@ -171,14 +171,14 @@ describe('Employee departure (R09-04)', () => {
       decision: 'Handover',
       handoverUntil: '2026-12-31T20:59:59Z',
       handoverPermissions: ['applications.route'],
-      checklist: { assetsHeld: [], openTasks: [], cashLocations: [], delegations: 2, students: 0, settled: true },
+      checklist: { assetsHeld: [], openTasks: [], cashLocations: [], extraPermissions: 2, students: 0, settled: true },
     }
     mockApi({ signedIn: admin, routes: routes(calls, settled, []) })
     await renderApp('/employees/sara')
 
     const card = (await screen.findByRole('heading', { name: 'المغادرة' }, slow)).closest('section')!
     expect(within(card).getByText(/تسليم بنطاق ضيق لحد/)).toBeInTheDocument()
-    expect(within(card).getByText('تفويضين إله أو منه بينتهوا عند الإغلاق.')).toBeInTheDocument()
+    expect(within(card).getByText('معه صلاحيتين إضافيتين بينلغوا عند الإغلاق.')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'نقل المهام المفتوحة' })).not.toBeInTheDocument()
 
     await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'إغلاق المغادرة' })))

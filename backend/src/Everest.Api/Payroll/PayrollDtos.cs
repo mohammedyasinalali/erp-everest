@@ -9,15 +9,15 @@ public record PayrollEmployee(Guid Id, string FullName, string JobTitle, Departm
 
 public record ContractRow(
     Guid Id, DateOnly EffectiveFrom, decimal MonthlyAmount, Currency Currency, int PayDelayDays, string? Note, PayApproval Approval,
-    string? CreatedBy, string? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionNote);
+    string? CreatedBy, string? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionNote, bool CanDecide);
 
 public record ItemRow(
     Guid Id, Guid EmployeeId, string Employee, DateOnly Month, PayItemKind Kind, decimal Amount, Currency Currency, string Note,
-    PayApproval Approval, bool Disputed, string? DisputeNote, string? CreatedBy, string? DecisionNote, Guid? PayslipId);
+    PayApproval Approval, bool Disputed, string? DisputeNote, string? CreatedBy, string? DecisionNote, Guid? PayslipId, bool CanDecide);
 
 public record AdjustmentRow(
     Guid Id, Guid PayslipId, string Employee, DateOnly Month, decimal Amount, Currency Currency, string Reason, PayApproval Approval,
-    string? CreatedBy, string? DecisionNote, Guid? ObligationId, decimal? Settled);
+    string? CreatedBy, string? DecisionNote, Guid? ObligationId, decimal? Settled, bool CanDecide);
 
 /// <summary>One employee's month: worked out while it's open, as closed once it is.</summary>
 public record PayRow(

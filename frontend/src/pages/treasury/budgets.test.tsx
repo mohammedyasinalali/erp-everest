@@ -42,7 +42,7 @@ const month: BudgetMonthView = {
     row({}),
     row({ costCentreId: 'gen', code: 'GEN', name: 'General', department: null, budgetId: null, budget: null, limit: null, remaining: null,
       consumption: null, spent: 300, committed: 0, unbudgeted: true, byClass: { Fixed: 300 },
-      pending: { id: 'p1', amount: 2500, note: null, by: 'نائب المدير', at: '2026-11-15T08:00:00Z' } }),
+      pending: { id: 'p1', amount: 2500, note: null, by: 'نائب المدير', at: '2026-11-15T08:00:00Z', canDecide: true } }),
   ],
   overruns: [],
   costCentres: centres,

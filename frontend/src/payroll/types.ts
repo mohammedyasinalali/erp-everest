@@ -28,6 +28,8 @@ export interface ContractRow {
   decidedBy: string | null
   decidedAt: string | null
   decisionNote: string | null
+  /** It waits, and the reader may decide: not on what they entered or on their own pay. */
+  canDecide: boolean
 }
 
 export interface ItemRow {
@@ -45,6 +47,7 @@ export interface ItemRow {
   createdBy: string | null
   decisionNote: string | null
   payslipId: string | null
+  canDecide: boolean
 }
 
 export interface AdjustmentRow {
@@ -60,6 +63,7 @@ export interface AdjustmentRow {
   decisionNote: string | null
   obligationId: string | null
   settled: number | null
+  canDecide: boolean
 }
 
 export interface PayRow {

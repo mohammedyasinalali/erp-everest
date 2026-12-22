@@ -184,10 +184,11 @@ internal sealed class MarketScope
             })
             .SingleAsync();
         var management = Positions.All.Where(p => p.Role == Roles.Admin).Select(p => p.Name).ToArray();
-        var direct = student.AgentId is null ? Permissions.PositionsWith(Permissions.SeeDirectStudents) : [];
+        var isDirect = student.AgentId is null;
+        var direct = db.HoldersOf(Permissions.SeeDirectStudents);
         return users.Where(u => management.Contains(u.Position)
             || u.Id == student.ResponsibleId || u.Id == student.Owner
-            || direct.Contains(u.Position)
+            || (isDirect && direct.Any(d => d.Id == u.Id))
             || db.UserMarkets.Any(m => m.UserId == u.Id && m.MarketId == student.Market));
     }
 }

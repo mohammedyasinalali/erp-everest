@@ -39,7 +39,7 @@
     "grants": "Grants",
     "services": "Services follow-up",
     "disputes": "Source disputes",
-    "delegations": "Delegations"
+    "extraPermissions": "Extra permissions"
   },
   "common": {
     "notFound": "Page not found",
@@ -929,13 +929,12 @@
       "AdvanceLate": "{{student}}'s advance ({{money}}) is past its due day, {{date}}",
       "SourceDisputeOpened": "{{by}} opened a source dispute on application {{code}} ({{student}})",
       "SourceDisputeResolved": "The source dispute on {{code}} ({{student}}) was settled for {{winner}}",
-      "DelegationRequested": "{{manager}} asks to delegate to {{employee}} ({{code}})",
-      "DelegationDecided": "Delegation {{code}} from {{manager}} to {{employee}}: {{outcome}}",
-      "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early",
       "DepartureOpened": "{{employee}} is leaving on {{date}}: their account waits for the management's decision",
       "DocumentArchived": "{{by}} archived the document “{{title}}”: {{reason}}",
       "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}",
-      "StudentAssigned": "{{by}} made you responsible for {{student}}"
+      "StudentAssigned": "{{by}} made you responsible for {{student}}",
+      "PermissionsGranted": "{{by}} gave you extra permissions: {{permissions}}",
+      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}"
     }
   },
   "settings": {
@@ -1447,7 +1446,8 @@
       "WorkWeek": "Days off",
       "Market": "Market",
       "UserMarket": "Account's market",
-      "StudentResponsible": "Responsible employee"
+      "StudentResponsible": "Responsible employee",
+      "ExtraPermission": "Extra permission"
     }
   },
   "applications": {
@@ -3182,61 +3182,6 @@
       "none": "No open disputes for you."
     }
   },
-  "delegations": {
-    "title": "Delegations",
-    "subtitle": "A manager lends part of their permissions to an employee for a set time, once the deputy or the CEO approves. Approving payouts is never delegated.",
-    "request": "New delegation",
-    "none": "No delegations.",
-    "code": "No.",
-    "manager": "Manager",
-    "employee": "Employee",
-    "scope": "Scope",
-    "until": "Until",
-    "state": "State",
-    "states": {
-      "Pending": "Waiting for approval",
-      "InForce": "In force",
-      "NotStarted": "Approved, not started",
-      "Expired": "Ended",
-      "Rejected": "Refused",
-      "Revoked": "Cancelled"
-    },
-    "approve": "Approve",
-    "reject": "Refuse",
-    "revoke": "End it",
-    "withdraw": "Withdraw",
-    "revokeNamed": "End {{code}}",
-    "revokeTitle": "End delegation {{code}}",
-    "revokeHint": "It stops at once and stays on record with its decision.",
-    "requestTitle": "New delegation",
-    "requestHint_one": "It goes to the deputy or the CEO for approval. {{count}} day at most.",
-    "requestHint_other": "It goes to the deputy or the CEO for approval. {{count}} days at most.",
-    "send": "Send for approval",
-    "choose": "Choose…",
-    "untilDay": "Ends at the end of",
-    "reason": "Reason",
-    "approveTitle": "Approve {{code}}",
-    "rejectTitle": "Refuse {{code}}",
-    "decideHint": "{{manager}} delegates to {{employee}}.",
-    "note": "Note (optional)",
-    "rejectReason": "Reason for refusing",
-    "errors": {
-      "managers_only": "Only managers delegate part of their work.",
-      "own_delegation": "Someone else decides a delegation you are part of.",
-      "already_decided": "This delegation was already decided.",
-      "already_closed": "This delegation is already closed.",
-      "not_yours": "Only the manager or the management ends a delegation.",
-      "forbidden": "You don't have permission for this.",
-      "delegateId": "Choose an active employee other than yourself.",
-      "permissions": "Choose at least one permission, within your position.",
-      "endsAt": "Choose a coming day within the longest period allowed.",
-      "over": "This delegation's time is over; it can't be approved any more."
-    },
-    "outcome": {
-      "Approved": "approved",
-      "Rejected": "refused"
-    }
-  },
   "permissions": {
     "users.manage": "Manage user accounts",
     "users.manage_managers": "Manage managers' accounts",
@@ -3265,19 +3210,19 @@
     "treasury.view": "View the treasury",
     "treasury.record": "Record treasury movements",
     "treasury.supervise": "Supervise the treasury",
-    "treasury.govern": "Govern the treasury and budgets",
+    "treasury.govern": "Reopen closed books and approve budgets",
     "payroll.manage": "Manage payroll",
     "payroll.approve": "Approve payroll",
     "grants.view": "View grants",
     "grants.manage": "Manage the grant stock",
     "grants.sell": "Sell grants",
-    "grants.approve-loss": "Approve grant losses",
-    "grants.value": "See grant values",
+    "grants.approve-loss": "Approve selling a grant at a loss",
+    "grants.value": "Set grants' capital",
     "services.manage": "Manage student services",
     "funding.manage": "Manage installment funding",
-    "delegations.approve": "Approve delegations",
     "students.direct": "See direct students",
-    "students.assign": "Set who is responsible for a student"
+    "students.assign": "Set who is responsible for a student",
+    "tasks.assign": "Give tasks to others"
   },
   "departure": {
     "title": "Leaving",
@@ -3330,7 +3275,7 @@
       },
       "complete": {
         "title": "Close the departure",
-        "hint": "The employee is marked as left on their last day, the account stops and their delegations end. Their record stays.",
+        "hint": "The employee is marked as left on their last day, the account stops and their extra permissions are taken back. Their record stays.",
         "submit": "Close the departure"
       },
       "cancel": {
@@ -3354,10 +3299,10 @@
       "tasks_other": "{{count}} open tasks",
       "cash_one": "{{count}} custody in their name",
       "cash_other": "{{count}} custodies in their name",
-      "delegations_one": "{{count}} delegation they gave or hold ends when it closes.",
-      "delegations_other": "{{count}} delegations they gave or hold end when it closes.",
       "students_one": "{{count}} student in their name",
-      "students_other": "{{count}} students in their name"
+      "students_other": "{{count}} students in their name",
+      "extraPermissions_one": "They hold one extra permission, taken back when this closes.",
+      "extraPermissions_other": "They hold {{count}} extra permissions, taken back when this closes."
     },
     "assets": {
       "title": "Held: devices, accounts and keys",
@@ -3442,5 +3387,38 @@
     "open": "Open",
     "closeHint": "A closed market takes no new agents. Its agents and students still show to its employees.",
     "duplicate": "Another market has this name."
+  },
+  "extraPermissions": {
+    "title": "Extra permissions",
+    "subtitle": "A manager gives any employee permissions their own position holds. They work at once and stay until that manager, the deputy or the CEO takes them back.",
+    "give": "Give permissions",
+    "none": "No extra permissions.",
+    "employee": "Employee",
+    "permission": "Permission",
+    "givenBy": "Given by",
+    "since": "Since",
+    "revoke": "Take back",
+    "revokeNamed": "Take back {{permission}} from {{name}}",
+    "revokeTitle": "Take back a permission",
+    "revokeHint": "“{{permission}}” stops at once for {{name}}, with any extra permission that doesn’t work without it.",
+    "giveTitle": "Give extra permissions",
+    "giveHint": "Only what your position holds and the employee doesn't have is listed.",
+    "giveSubmit": "Give",
+    "choose": "Choose…",
+    "nothingLeft": "{{name}} already has everything you can give.",
+    "areas": {
+      "students": "Students and applications",
+      "agents": "Agents",
+      "partners": "Partners and commissions",
+      "sales": "Sales and grants",
+      "money": "Treasury and payroll",
+      "management": "Management"
+    },
+    "errors": {
+      "userId": "Choose an active employee other than yourself.",
+      "permissions": "Choose at least one permission your position holds.",
+      "already_held": "They already have these permissions. Reload the page.",
+      "gone": "This permission was already taken back."
+    }
   }
 }

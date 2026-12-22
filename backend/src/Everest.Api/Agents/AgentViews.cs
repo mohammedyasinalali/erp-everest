@@ -198,7 +198,9 @@ internal static class AgentViews
             result,
             Commissions.AgentShares.CanEnter(user, agent),
             manages,
-            user.Can(Permissions.ApprovePayouts));
+            user.Can(Permissions.ApprovePayouts)
+                && rows.Where(r => r.Commission.Status == CommissionStatus.PayoutRequested)
+                    .All(r => user.MayDecide(Permissions.ApprovePayouts, r.Commission.PayoutRequestedById)));
     }
 
     public static async Task<AgentReport> ReportAsync(EverestDbContext db, Guid agentId, DateOnly today)

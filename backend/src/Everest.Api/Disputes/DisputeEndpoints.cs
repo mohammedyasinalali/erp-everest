@@ -150,15 +150,17 @@ internal static class DisputeEndpoints
         var view = (await ViewsAsync(db, http.User, [dispute]))[0];
         if (opened)
         {
-            var positions = dispute.Authority == DisputeAuthority.Management
-                ? [Positions.Ceo, Positions.Deputy]
-                : new[] { Positions.SalesManager };
-            await notifier.ToPositionsAsync(positions, NotificationType.SourceDisputeOpened, new Dictionary<string, string>
+            var data = new Dictionary<string, string>
             {
                 ["code"] = view.ApplicationCode,
                 ["student"] = view.Student.Name,
                 ["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "",
-            }, $"/applications/{id}", http.User.UserId(), application.StudentId);
+            };
+            await (dispute.Authority == DisputeAuthority.Management
+                ? notifier.ToHoldersAsync(Permissions.ApproveAgentTransfers, NotificationType.SourceDisputeOpened, data,
+                    $"/applications/{id}", http.User.UserId(), application.StudentId)
+                : notifier.ToPositionsAsync([Positions.SalesManager], NotificationType.SourceDisputeOpened, data,
+                    $"/applications/{id}", http.User.UserId(), application.StudentId));
         }
 
         return TypedResults.Created($"/api/applications/{id}/disputes", view);

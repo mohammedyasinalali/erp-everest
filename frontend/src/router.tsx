@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
-import RequirePermission from './auth/RequirePermission'
+import RequirePermission, { RequireManager } from './auth/RequirePermission'
 import RequireRole from './auth/RequireRole'
 import AppLayout from './layouts/AppLayout'
 import PortalLayout from './layouts/PortalLayout'
@@ -66,7 +66,12 @@ export const routes: RouteObject[] = [
             ],
           },
           { path: 'disputes', lazy: page(() => import('./pages/disputes/DisputesPage')) },
-          { path: 'delegations', lazy: page(() => import('./pages/delegations/DelegationsPage')) },
+          {
+            element: <RequireManager />,
+            children: [
+              { path: 'permissions', lazy: page(() => import('./pages/permissions/ExtraPermissionsPage')) },
+            ],
+          },
           {
             element: <RequirePermission permission="leads.manage" />,
             children: [
@@ -120,12 +125,17 @@ export const routes: RouteObject[] = [
           {
             element: <RequireRole roles={['Admin']} />,
             children: [
-              { path: 'users', lazy: page(() => import('./pages/users/UsersPage')) },
               { path: 'employees', lazy: page(() => import('./pages/employees/EmployeesPage')) },
               { path: 'employees/:id', lazy: page(() => import('./pages/employees/EmployeeProfilePage')) },
             ],
           },
-          // Lent by a delegation too (R11-03), so the permission decides, not the role.
+          // Given to an employee too, so the permission decides, not the role.
+          {
+            element: <RequirePermission permission="users.manage" />,
+            children: [
+              { path: 'users', lazy: page(() => import('./pages/users/UsersPage')) },
+            ],
+          },
           {
             element: <RequirePermission permission="audit.view" />,
             children: [

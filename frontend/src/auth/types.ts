@@ -60,7 +60,6 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'students.see_owner'
   | 'students.direct'
   | 'students.assign'
-  | 'delegations.approve'
   | 'tasks.assign'
 
 export interface CurrentUser {
@@ -76,8 +75,6 @@ export interface CurrentUser {
   isHr?: boolean
   position?: Position | null
   permissions?: Permission[]
-  /** The part of `permissions` lent by a delegation in force right now (R11-03). */
-  delegatedPermissions?: Permission[]
   /** Set while a leaving employee's account is kept, narrowed, for the handover (R09-04). */
   handoverUntil?: string | null
   twoFactorEnabled?: boolean
@@ -85,6 +82,11 @@ export interface CurrentUser {
   mustSetUpTwoFactor?: boolean
   /** Holds company money (a custody, a safe…): sees "my custody" to confirm what's sent and count it. */
   holdsCash?: boolean
+}
+
+/** Runs a department or the company, and isn't leaving: whoever gives permissions to employees. */
+export function isManager(user: CurrentUser | null | undefined): boolean {
+  return !!user?.position && managerPositions.includes(user.position) && !user.handoverUntil
 }
 
 export function can(user: CurrentUser | null | undefined, permission: Permission): boolean {

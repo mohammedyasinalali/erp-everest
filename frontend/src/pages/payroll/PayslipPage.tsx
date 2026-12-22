@@ -32,7 +32,6 @@ function Payslip({ view }: { view: PayslipView }) {
   const lang = i18n.language
   const { state } = useAuth()
   const manage = can(state.user, 'payroll.manage')
-  const approve = can(state.user, 'payroll.approve')
   const money = (amount: number) => formatMoney({ amount: Math.abs(amount), currency: view.currency }, lang)
   const [y, m] = view.month.split('-').map(Number)
   const month = formatMonth(y, m, lang)
@@ -145,7 +144,7 @@ function Payslip({ view }: { view: PayslipView }) {
                         </div>
                       )}
                     </td>
-                    <td className="no-print">{approve && a.approval === 'Pending' && <Decide what="adjustments" id={a.id} label={a.reason} />}</td>
+                    <td className="no-print">{a.canDecide && <Decide what="adjustments" id={a.id} label={a.reason} />}</td>
                   </tr>
                 ))}
               </tbody>

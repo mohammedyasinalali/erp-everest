@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router'
 import { useAuth } from './context'
-import { can, type Permission } from './types'
+import { can, isManager, type Permission } from './types'
 
 /**
  * Child routes only for someone holding the permission their page needs: anyone else typing the address lands on the
@@ -10,4 +10,11 @@ export default function RequirePermission({ permission }: { permission: Permissi
   const { state } = useAuth()
   if (state.status !== 'authenticated') return null
   return can(state.user, permission) ? <Outlet /> : <Navigate to="/" replace />
+}
+
+/** The same for the pages of managers and the management. */
+export function RequireManager() {
+  const { state } = useAuth()
+  if (state.status !== 'authenticated') return null
+  return isManager(state.user) ? <Outlet /> : <Navigate to="/" replace />
 }

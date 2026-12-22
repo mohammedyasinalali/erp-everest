@@ -8,11 +8,12 @@ public record CostCentreRow(Guid Id, string Code, string Name, Department? Depar
 
 public record SaveCostCentreRequest(string? Code, string? Name, Department? Department, AllocationBase AllocationBase, bool IsActive = true);
 
-public record PendingBudget(Guid Id, decimal Amount, string? Note, string? By, DateTimeOffset At);
+public record PendingBudget(Guid Id, decimal Amount, string? Note, string? By, DateTimeOffset At, bool CanDecide);
 
 public record OverrunRow(
     Guid Id, Guid CostCentreId, string CostCentre, DateOnly Month, Currency Currency, decimal Amount, string Reason, OverrunStatus Status,
-    string? RequestedBy, DateTimeOffset RequestedAt, string? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionNote);
+    string? RequestedBy, DateTimeOffset RequestedAt, string? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionNote,
+    bool CanDecide);
 
 /// <summary>
 /// A cost centre's month in one currency (R08-02, BUD): its budget in force, approved overruns, spent, committed, what's

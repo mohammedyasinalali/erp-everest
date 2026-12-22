@@ -51,6 +51,8 @@ export default function BudgetsPage() {
   const [asking, setAsking] = useState<{ centreId?: string; currency?: Currency; amount?: string } | null>(() => overrunAsked(params))
   const [editing, setEditing] = useState<CostCentreRow | 'new' | null>(null)
   const governs = can(user, 'treasury.govern')
+  // Only the CEO's own budget is in force at once; anyone else's waits for a second person.
+  const setsAlone = user?.position === 'Ceo'
 
   return (
     <>
@@ -75,7 +77,7 @@ export default function BudgetsPage() {
           )}
           {can(user, 'treasury.supervise') && (
             <button type="button" className="btn primary" onClick={() => setProposing({})}>
-              {governs ? t('budgets.set') : t('budgets.propose')}
+              {setsAlone ? t('budgets.set') : t('budgets.propose')}
             </button>
           )}
         </div>
@@ -94,11 +96,11 @@ export default function BudgetsPage() {
               {v.rows.length === 0 ? (
                 <p className="empty">{t('budgets.none')}</p>
               ) : (
-                <BudgetTable rows={v.rows} governs={governs} onAsk={can(user, 'treasury.record') ? (r) => setAsking({ centreId: r.costCentreId, currency: r.currency }) : undefined} />
+                <BudgetTable rows={v.rows} onAsk={can(user, 'treasury.record') ? (r) => setAsking({ centreId: r.costCentreId, currency: r.currency }) : undefined} />
               )}
               <p className="muted">{t('budgets.howCounted')}</p>
             </section>
-            <Overruns rows={v.overruns} governs={governs} />
+            <Overruns rows={v.overruns} />
             <section className="card" aria-labelledby="b-cc">
               <h2 id="b-cc">{t('budgets.costCentres.title')}</h2>
               <CentreTable centres={v.costCentres} onEdit={governs ? setEditing : undefined} />
@@ -109,7 +111,7 @@ export default function BudgetsPage() {
               )}
             </section>
             {proposing && (
-              <ProposeDialog centres={v.costCentres} month={month} preset={proposing} governs={governs} onClose={() => setProposing(null)} />
+              <ProposeDialog centres={v.costCentres} month={month} preset={proposing} setsAlone={setsAlone} onClose={() => setProposing(null)} />
             )}
             {asking && (
               <OverrunDialog
@@ -130,7 +132,7 @@ export default function BudgetsPage() {
   )
 }
 
-function BudgetTable({ rows, governs, onAsk }: { rows: BudgetRow[]; governs: boolean; onAsk?: (r: BudgetRow) => void }) {
+function BudgetTable({ rows, onAsk }: { rows: BudgetRow[]; onAsk?: (r: BudgetRow) => void }) {
   const { t, i18n } = useTranslation()
   const decide = useDecideBudget()
   const [rejecting, setRejecting] = useState<string | null>(null)
@@ -168,7 +170,7 @@ function BudgetTable({ rows, governs, onAsk }: { rows: BudgetRow[]; governs: boo
                       <small className="pill info">
                         {t('budgets.pending', { money: isolated(money(r.pending.amount, r.currency)), by: r.pending.by ?? '—' })}
                       </small>
-                      {governs && (
+                      {r.pending.canDecide && (
                         <span className="inline-actions">
                           <button type="button" className="btn sm" disabled={decide.isPending}
                             onClick={() => decide.mutate({ id: r.pending!.id, approve: true })}>
@@ -222,7 +224,7 @@ function BudgetTable({ rows, governs, onAsk }: { rows: BudgetRow[]; governs: boo
   )
 }
 
-function Overruns({ rows, governs }: { rows: OverrunRow[]; governs: boolean }) {
+function Overruns({ rows }: { rows: OverrunRow[] }) {
   const { t, i18n } = useTranslation()
   const decide = useDecideOverrun()
   const [rejecting, setRejecting] = useState<string | null>(null)
@@ -256,7 +258,7 @@ function Overruns({ rows, governs }: { rows: OverrunRow[]; governs: boolean }) {
                 </td>
                 <td>
                   <span className={pill[o.status]}>{t(`budgets.overruns.statuses.${o.status}`)}</span>
-                  {governs && o.status === 'Pending' && (
+                  {o.canDecide && (
                     <span className="inline-actions">
                       <button type="button" className="btn sm" disabled={decide.isPending}
                         onClick={() => decide.mutate({ id: o.id, approve: true })}>
@@ -327,13 +329,13 @@ function ProposeDialog({
   centres,
   month,
   preset,
-  governs,
+  setsAlone,
   onClose,
 }: {
   centres: CostCentreRow[]
   month: string
   preset: { centreId?: string; currency?: Currency }
-  governs: boolean
+  setsAlone: boolean
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -360,8 +362,8 @@ function ProposeDialog({
   return (
     <Dialog
       open
-      title={governs ? t('budgets.set') : t('budgets.propose')}
-      subtitle={governs ? t('budgets.setNote') : t('budgets.proposeNote')}
+      title={setsAlone ? t('budgets.set') : t('budgets.propose')}
+      subtitle={setsAlone ? t('budgets.setNote') : t('budgets.proposeNote')}
       submitLabel={t('common.save')}
       submitting={propose.isPending}
       // Zero is a budget too: nothing may be spent without an approved overrun.

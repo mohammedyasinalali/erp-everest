@@ -336,6 +336,8 @@ export interface PendingBudget {
   note: string | null
   by: string | null
   at: string
+  /** The reader may decide on it: not on what they asked for themselves. */
+  canDecide: boolean
 }
 
 export interface BudgetRow {
@@ -373,6 +375,7 @@ export interface OverrunRow {
   decidedBy: string | null
   decidedAt: string | null
   decisionNote: string | null
+  canDecide: boolean
 }
 
 export interface BudgetMonthView {

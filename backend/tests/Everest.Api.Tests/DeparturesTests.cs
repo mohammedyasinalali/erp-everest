@@ -1,10 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Everest.Api.Auth;
-using Everest.Api.Delegations;
 using Everest.Api.Employees;
+using Everest.Api.ExtraPermissions;
 using Everest.Api.Users;
-using Everest.Domain.Access;
 using Everest.Domain.Employees;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -54,7 +53,7 @@ public class DeparturesTests(ApiFactory factory)
         var successorId = (await MeAsync(successor)).Id;
         var employee = await EmployeeAsync(ceo, leavingId);
 
-        // What they hold: a laptop, a key, an open task, and a delegation they gave.
+        // What they hold: a laptop, a key, an open task, and a permission they were given.
         var assets = $"/api/employees/{employee.Id}/assets";
         var laptop = await ReadAsync<AssetRow>(await ceo.PostAsJsonAsync(assets,
             new { kind = "Device", name = "Laptop", identifier = "SN-123", givenOn = "2025-01-02" }), HttpStatusCode.Created);
@@ -66,14 +65,12 @@ public class DeparturesTests(ApiFactory factory)
             title = "متابعة ملف", department = "Admissions", assigneeId = leavingId, dueOn = "2026-11-20", priority = "Normal",
             requiresApproval = false,
         }), HttpStatusCode.Created);
-        var lent = await ReadAsync<DelegationRow>(await leaving.PostAsJsonAsync("/api/delegations",
-            new { delegateId = successorId, permissions = new[] { "students.see_owner" }, reason = "تغطية", endsAt = Now.AddDays(20) }),
-            HttpStatusCode.Created);
-        await ReadAsync<DelegationRow>(await ceo.PostAsJsonAsync($"/api/delegations/{lent.Id}/approve", new { }));
+        var extra = (await ReadAsync<List<ExtraPermissionRow>>(await ceo.PostAsJsonAsync("/api/extra-permissions",
+            new { userId = leavingId, permissions = new[] { "treasury.view" } }))).Single();
 
         var opened = await OpenAsync(ceo, employee.Id);
         Assert.Equal((DepartureStatus.Open, DepartureDecision.Pending), (opened.Status, opened.Decision));
-        Assert.Equal((2, 1, 1, false), (opened.Checklist.AssetsHeld.Count, opened.Checklist.OpenTasks.Count, opened.Checklist.Delegations, opened.Checklist.Settled));
+        Assert.Equal((2, 1, 1, false), (opened.Checklist.AssetsHeld.Count, opened.Checklist.OpenTasks.Count, opened.Checklist.ExtraPermissions, opened.Checklist.Settled));
         Assert.Equal("departure_open", await CodeAsync(await ceo.PostAsJsonAsync($"/api/employees/{employee.Id}/departure", new { lastDay = "2026-11-30" })));
         var url = $"/api/departures/{opened.Id}";
 
@@ -126,11 +123,10 @@ public class DeparturesTests(ApiFactory factory)
         Assert.Equal((DepartureStatus.Completed, false, "تصفية نهائية"), (closed.Status, closed.AccountActive, closed.SettlementNote));
         Assert.Equal("departure_closed", await CodeAsync(await ceo.PostAsJsonAsync($"{url}/decide", new { decision = "Stop" })));
 
-        // The employee is marked as left, their delegation ended, the task moved; their record stays for what they did.
+        // The employee is marked as left, what they were given ended, the task moved; their record stays for what they did.
         var profile = await ReadAsync<EmployeeProfile>(await ceo.GetAsync($"/api/employees/{employee.Id}"));
         Assert.Equal((EmployeeStatus.Left, new DateOnly(2026, 11, 30)), (profile.Status, profile.LeftOn));
-        Assert.Equal(DelegationStatus.Revoked,
-            (await ceo.GetFromJsonAsync<List<DelegationRow>>("/api/delegations", Json))!.Single(d => d.Id == lent.Id).Status);
+        Assert.DoesNotContain((await ceo.GetFromJsonAsync<List<ExtraPermissionRow>>("/api/extra-permissions", Json))!, p => p.Id == extra.Id);
         Assert.Contains((await successor.GetFromJsonAsync<List<Everest.Api.Tasks.TaskRow>>("/api/tasks", Json))!, t => t.Id == task.Id);
         Assert.Equal(2, (await ReadAsync<List<AssetRow>>(await ceo.GetAsync(assets))).Count(a => a.ReturnedOn != null));
         Assert.Equal("already_left", await CodeAsync(await ceo.PostAsJsonAsync($"/api/employees/{employee.Id}/departure", new { lastDay = "2026-12-01" })));

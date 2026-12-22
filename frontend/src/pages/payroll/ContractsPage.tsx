@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
-import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
@@ -42,7 +41,7 @@ export default function ContractsPage() {
               </p>
             </div>
             <div className="actions">
-              {/* The HR file is the admins'; payroll lent by a delegation doesn't open it. */}
+              {/* The HR file is the admins'; payroll given to an employee doesn't open it. */}
               {state.user?.role === 'Admin' && (
                 <Link className="btn" to={`/employees/${e.id}`}>
                   {t('payroll.contracts.profile')}
@@ -57,7 +56,7 @@ export default function ContractsPage() {
             <h2 id="pc-list">{t('payroll.contracts.versions')}</h2>
             <p className="muted">{t('payroll.contracts.hint')}</p>
             <QueryState query={contracts}>
-              {(rows) => (rows.length === 0 ? <p className="empty">{t('payroll.contracts.none')}</p> : <Versions rows={rows} approve={can(state.user, 'payroll.approve')} />)}
+              {(rows) => (rows.length === 0 ? <p className="empty">{t('payroll.contracts.none')}</p> : <Versions rows={rows} />)}
             </QueryState>
           </section>
           {adding && <ContractDialog employeeId={e.id} onClose={() => setAdding(false)} />}
@@ -67,7 +66,7 @@ export default function ContractsPage() {
   )
 }
 
-function Versions({ rows, approve }: { rows: ContractRow[]; approve: boolean }) {
+function Versions({ rows }: { rows: ContractRow[] }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   return (
@@ -98,7 +97,7 @@ function Versions({ rows, approve }: { rows: ContractRow[]; approve: boolean }) 
                   </small>
                 </div>
               </td>
-              <td>{approve && c.approval === 'Pending' && <Decide what="contracts" id={c.id} label={formatDate(c.effectiveFrom, lang, { withYear: true })} />}</td>
+              <td>{c.canDecide && <Decide what="contracts" id={c.id} label={formatDate(c.effectiveFrom, lang, { withYear: true })} />}</td>
             </tr>
           ))}
         </tbody>

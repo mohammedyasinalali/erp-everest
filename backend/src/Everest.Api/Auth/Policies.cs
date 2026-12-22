@@ -32,7 +32,7 @@ public static class Policies
         Permissions.ViewTreasury, Permissions.RecordCash, Permissions.SuperviseTreasury, Permissions.GovernTreasury,
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
-        Permissions.ManageServices, Permissions.ManageFunding, Permissions.ApproveDelegations, Permissions.AssignTasks,
+        Permissions.ManageServices, Permissions.ManageFunding, Permissions.AssignTasks,
         Permissions.SeeDirectStudents, Permissions.AssignStudents,
     ];
 }
@@ -44,8 +44,8 @@ public static class EverestClaims
     public const string MustChangePassword = "everest:must_change_password";
     public const string Position = "everest:position";
 
-    /// <summary>A permission lent to the user by a delegation in force right now (R11-03); added on each request.</summary>
-    public const string Delegated = "everest:delegated";
+    /// <summary>A permission a manager gave the user on top of their position's; added on each request.</summary>
+    public const string ExtraPermission = "everest:extra_permission";
 
     /// <summary>The id of a market the employee works with; added on each request.</summary>
     public const string Market = "everest:market";
@@ -77,6 +77,16 @@ internal static class ClaimsPrincipalExtensions
     public static bool Can(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
         user.HasClaim(c => c.Type == EverestClaims.Handover)
             ? user.HasClaim(EverestClaims.HandoverPermission, permission)
-            : Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.Delegated, permission);
+            : Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.ExtraPermission, permission);
 
+    /// <summary>
+    /// Whether the user approves without a second person. Someone who only holds an approval because it was given to
+    /// them never decides on what they entered themselves, or on their own pay.
+    /// </summary>
+    public static bool ApprovesOwn(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
+        user.Can(permission) && Permissions.Has(user.Position(), permission);
+
+    /// <summary>Whether the user may decide on something these people entered or gain from.</summary>
+    public static bool MayDecide(this System.Security.Claims.ClaimsPrincipal user, string permission, params Guid?[] parties) =>
+        user.Can(permission) && (user.ApprovesOwn(permission) || !parties.Contains(user.UserId()));
 }
