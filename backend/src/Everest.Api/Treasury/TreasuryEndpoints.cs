@@ -137,7 +137,7 @@ internal static class TreasuryEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("location", ex.Message);
+            return Problems.Validation("location", ex);
         }
 
         db.CashLocations.Add(location);
@@ -199,7 +199,7 @@ internal static class TreasuryEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("location", ex.Message);
+            return Problems.Validation("location", ex);
         }
 
         await db.SaveChangesAsync();
@@ -350,7 +350,7 @@ internal static class TreasuryEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("movement", ex.Message);
+            return Problems.Validation("movement", ex);
         }
 
         db.CashMovements.Add(movement);
@@ -420,7 +420,7 @@ internal static class TreasuryEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("settlesId", ex.Message);
+            return Problems.Validation("settlesId", ex);
         }
     }
 
@@ -433,7 +433,7 @@ internal static class TreasuryEndpoints
             : partyId is { } pid ? await ObligationEndpoints.PartyNameAsync(db, partyKind, pid) : null;
         if (string.IsNullOrWhiteSpace(name))
         {
-            return Problems.Validation("advancePartyId", "Choose who the advance is to.");
+            return Problems.Validation(partyKind == PartyKind.Other ? "advancePartyName" : "advancePartyId", "Choose who the advance is to.");
         }
 
         try
@@ -763,7 +763,7 @@ internal static class TreasuryEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("counted", ex.Message);
+            return Problems.Validation("counted", ex);
         }
 
         db.CashCounts.Add(count);
@@ -847,7 +847,7 @@ internal static class TreasuryEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("note", ex);
         }
 
         db.TreasuryCloses.Add(close);
@@ -866,7 +866,7 @@ internal static class TreasuryEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("monthly", ex.Message);
+            return Problems.Validation("monthly", ex);
         }
 
         db.SpendingPolicies.Add(policy);

@@ -144,6 +144,35 @@ describe('Users page', () => {
     expect(screen.getByTestId('temp-password')).toHaveTextContent(password)
   })
 
+  it('says under each field what is wrong with a new account', async () => {
+    const posts: Post[] = []
+    const taken: Route = (url, method) => (url.endsWith('/api/users') && method === 'POST' ? json({ errors: { email: ['Taken'] } }, 400) : undefined)
+    mockApi({ signedIn: admin, routes: [taken, ...routes(posts)] })
+    await renderApp('/users')
+    const add = await screen.findByRole('button', { name: '+ أضف مستخدم' })
+    await act(async () => fireEvent.click(add))
+    const dialog = await screen.findByRole('dialog')
+    const field = (name: string) => dialog.querySelector(`[name="${name}"]`)!
+    const create = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إنشاء الحساب' })))
+
+    fireEvent.change(field('position'), { target: { value: 'Agent' } })
+    fireEvent.change(field('email'), { target: { value: 'layla' } })
+    fireEvent.change(field('password'), { target: { value: 'onlyletters' } })
+    await create()
+    expect(field('agentId')).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(field('fullName')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(field('email')).toHaveAccessibleDescription(/الإيميل مو صحيح/)
+    expect(field('password')).toHaveAccessibleDescription('10 أحرف على الأقل، فيها حرف إنجليزي صغير ورقم.')
+
+    fireEvent.change(field('position'), { target: { value: 'Employee' } })
+    fireEvent.change(field('fullName'), { target: { value: 'ليلى' } })
+    fireEvent.change(field('email'), { target: { value: 'layla@everest.local' } })
+    fireEvent.change(field('password'), { target: { value: 'letters-and-1' } })
+    await create()
+    expect(field('email')).toHaveAccessibleDescription(/مستخدم بحساب تاني/)
+    expect(field('fullName')).toBeValid()
+  })
+
   it('creates an agent account from the agent picker, taking the agent name', async () => {
     const posts: Post[] = []
     mockApi({ signedIn: admin, routes: routes(posts) })

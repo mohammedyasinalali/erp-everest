@@ -3,13 +3,15 @@ import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
+import Form, { type FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
 import { useCount, useLocation, useTreasury } from '../../treasury/api'
-import type { LocationView } from '../../treasury/types'
+import { treasuryRefusal } from '../../treasury/refusal'
+import { zeroOrMore, type LocationView } from '../../treasury/types'
 import LocationDialog from './LocationDialog'
 import MovementDialog from './MovementDialog'
 import Movements from './Movements'
@@ -123,33 +125,31 @@ function CountForm({ view }: { view: LocationView }) {
   const { t, i18n } = useTranslation()
   const count = useCount()
   const [counted, setCounted] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const l = view.location
   const last = count.data
   return (
     <section className="card" aria-labelledby="loc-count">
       <h2 id="loc-count">{t('treasury.counts.now')}</h2>
       <p className="muted">{l.countedToday ? t('treasury.counts.doneToday') : t('treasury.counts.daily')}</p>
-      <form
-        className="toolbar"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const value = Number(counted)
-          if (counted.trim() && value >= 0) count.mutate({ id: l.id, counted: value }, { onSuccess: () => setCounted('') })
+      <Form
+        check={() => ({ counted: !zeroOrMore(counted) && t('treasury.zeroOrMore') })}
+        problem={problem}
+        onSubmit={() => {
+          setProblem(null)
+          count.mutate({ id: l.id, counted: Number(counted) }, { onSuccess: () => setCounted(''), onError: (e) => setProblem(treasuryRefusal(e, t)) })
         }}
       >
-        <label className="field">
-          <span>{t('treasury.counts.counted', { currency: l.currency })}</span>
-          <input inputMode="decimal" dir="ltr" value={counted} onChange={(e) => setCounted(e.target.value)} />
-        </label>
-        <button type="submit" className="btn" disabled={count.isPending}>
-          {t('treasury.counts.save')}
-        </button>
-      </form>
-      {count.isError && (
-        <p className="notice" role="alert">
-          {t('common.saveError')}
-        </p>
-      )}
+        <div className="toolbar">
+          <label className="field">
+            <span>{t('treasury.counts.counted', { currency: l.currency })}</span>
+            <input name="counted" required inputMode="decimal" dir="ltr" value={counted} onChange={(e) => setCounted(e.target.value)} />
+          </label>
+          <button type="submit" className="btn" disabled={count.isPending}>
+            {t('treasury.counts.save')}
+          </button>
+        </div>
+      </Form>
       {last && (
         <p role="status" className={last.difference === 0 ? 'muted' : 'notice'}>
           {last.difference === 0

@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, parseAmount } from '../../lib/format'
+import { fileProblem } from '../../lib/uploads'
 import { useAllocate, useCancelObligation, useObligation, useReverseAllocation } from '../../treasury/api'
+import { treasuryRefusal } from '../../treasury/refusal'
 import { sameParty, type AllocationRow, type ObligationView } from '../../treasury/types'
 import NotFoundPage from '../NotFoundPage'
 
@@ -36,12 +38,17 @@ function Obligation({ view }: { view: ObligationView }) {
   const [reason, setReason] = useState('')
   const cancel = useCancelObligation()
   const reverse = useReverseAllocation()
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const canAllocate = record && o.status === 'Open' && (view.cashSources.length > 0 || view.counterparts.length > 0)
 
   function decide() {
-    if (!asking || !reason.trim()) return
-    const done = { onSuccess: () => setAsking(null), onError: (e: Error) => setError(errorText(t, e, o.currency, lang)) }
+    if (!asking) return
+    setProblem(null)
+    const done = {
+      onSuccess: () => setAsking(null),
+      onError: (e: Error) =>
+        setProblem(e instanceof ApiError && e.code === 'cannot_cancel' ? { text: t('treasury.obligations.cannotCancel') } : treasuryRefusal(e, t)),
+    }
     if (asking.action === 'cancel') cancel.mutate({ id: o.id, reason: reason.trim() }, done)
     else reverse.mutate({ id: asking.row.id, reason: reason.trim() }, done)
   }
@@ -65,7 +72,7 @@ function Obligation({ view }: { view: ObligationView }) {
         </div>
         <div className="actions">
           {supervise && o.status !== 'Cancelled' && o.settled === 0 && !o.isCommission && (
-            <button type="button" className="btn" onClick={() => { setReason(''); setError(null); setAsking({ action: 'cancel' }) }}>
+            <button type="button" className="btn" onClick={() => { setReason(''); setProblem(null); setAsking({ action: 'cancel' }) }}>
               {t('treasury.obligations.cancel')}
             </button>
           )}
@@ -110,11 +117,6 @@ function Obligation({ view }: { view: ObligationView }) {
 
       <section className="card" aria-labelledby="ob-allocations">
         <h2 id="ob-allocations">{t('treasury.allocations.title')}</h2>
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
         {view.allocations.length === 0 ? (
           <p className="empty">{t('treasury.allocations.none')}</p>
         ) : (
@@ -157,7 +159,7 @@ function Obligation({ view }: { view: ObligationView }) {
                     <td dir="ltr">{money(a.amount)}</td>
                     <td>
                       {supervise && !a.reversedAt && (
-                        <button type="button" className="btn small" onClick={() => { setReason(''); setError(null); setAsking({ action: 'reverse', row: a }) }}>
+                        <button type="button" className="btn small" onClick={() => { setReason(''); setProblem(null); setAsking({ action: 'reverse', row: a }) }}>
                           {t('treasury.actions.reverse')}
                         </button>
                       )}
@@ -177,32 +179,17 @@ function Obligation({ view }: { view: ObligationView }) {
         submitLabel={asking?.action === 'cancel' ? t('treasury.obligations.cancel') : t('treasury.actions.reverse')}
         danger
         submitting={cancel.isPending || reverse.isPending}
+        problem={problem}
         onClose={() => setAsking(null)}
         onSubmit={decide}
       >
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
         <label className="field">
           <span>{t('treasury.actions.reason')}</span>
-          <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          <input name="reason" required value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
         </label>
       </Dialog>
     </>
   )
-}
-
-function errorText(t: TFunction, e: unknown, currency: ObligationView['obligation']['currency'], lang: string) {
-  if (!(e instanceof ApiError)) return t('common.saveError')
-  const available = Number(e.details?.available)
-  if (e.code === 'exceeds' && Number.isFinite(available)) return t('treasury.allocations.exceeds', { money: formatMoney({ amount: available, currency }, lang) })
-  if (e.code && ['period_closed', 'backdate_not_allowed', 'future_date'].includes(e.code)) return t(`treasury.errors.${e.code}`)
-  if (e.code && ['commission_held', 'commission_payout', 'commission_debt'].includes(e.code)) return t(`treasury.errors.${e.code}`)
-  if (e.code === 'cannot_cancel') return t('treasury.obligations.cannotCancel')
-  if (Object.keys(e.errors)[0] === 'file') return t('treasury.allocations.authorizationNeeded')
-  return t('common.saveError')
 }
 
 /**
@@ -223,36 +210,42 @@ function AllocateDialog({ view, onClose, canBackdate }: { view: ObligationView; 
   const [on, setOn] = useState(view.today)
   const [note, setNote] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   const counterpart = source.startsWith('o:') ? view.counterparts.find((c) => c.id === source.slice(2)) : undefined
   const cash = source.startsWith('m:') ? view.cashSources.find((c) => c.id === source.slice(2)) : undefined
   const settlement = counterpart !== undefined && !sameParty(counterpart, o)
   const most = Math.min(o.balance, counterpart?.balance ?? cash?.left ?? o.balance)
+  // Not before either side existed.
+  const from = [o.openedOn, counterpart?.openedOn ?? cash?.operationOn ?? ''].sort()[1]
+
+  function check() {
+    const value = parseAmount(amount)
+    return {
+      amount: value === null ? t('form.amount') : value > most && t('treasury.allocations.exceeds', { money: money(most) }),
+      file: settlement && (file ? fileProblem(file, t) : t('treasury.allocations.authorizationNeeded')),
+    }
+  }
 
   function submit() {
-    const value = parseAmount(amount)
-    if (!source || value === null || !(value > 0)) {
-      setError(t('treasury.allocations.incomplete'))
-      return
-    }
-    if (value > most) {
-      setError(t('treasury.allocations.exceeds', { money: money(most) }))
-      return
-    }
-    if (settlement && !file) {
-      setError(t('treasury.allocations.authorizationNeeded'))
-      return
-    }
-    setError(null)
+    setProblem(null)
     const form = new FormData()
     form.append('targetId', o.id)
     form.append(cash ? 'movementId' : 'sourceId', source.slice(2))
-    form.append('amount', String(value))
+    form.append('amount', String(parseAmount(amount)))
     form.append('on', on)
     if (note.trim()) form.append('note', note.trim())
     if (settlement && file) form.append('file', file)
-    allocate.mutate(form, { onSuccess: onClose, onError: (e) => setError(errorText(t, e, o.currency, lang)) })
+    allocate.mutate(form, {
+      onSuccess: onClose,
+      onError: (e) => {
+        const available = e instanceof ApiError && e.code === 'exceeds' ? Number(e.details?.available) : NaN
+        if (Number.isFinite(available)) return setProblem({ fields: { amount: t('treasury.allocations.exceeds', { money: money(available) }) } })
+        const gone = t('treasury.allocations.sourceGone')
+        if (e instanceof ApiError && e.code === 'reversed') return setProblem({ fields: { movementId: gone } })
+        setProblem(treasuryRefusal(e, t, { movementId: gone, sourceId: gone, file: t('documents.badFile') }, canBackdate && 'on'))
+      },
+    })
   }
 
   return (
@@ -262,17 +255,14 @@ function AllocateDialog({ view, onClose, canBackdate }: { view: ObligationView; 
       subtitle={t('treasury.allocations.addNote', { money: money(o.balance) })}
       submitLabel={t('treasury.allocations.save')}
       submitting={allocate.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('treasury.allocations.from')}</span>
-        <select value={source} onChange={(e) => setSource(e.target.value)}>
+        <select name={cash ? 'movementId' : 'sourceId'} required value={source} onChange={(e) => setSource(e.target.value)}>
           {view.cashSources.length > 0 && (
             <optgroup label={t('treasury.allocationKinds.Cash')}>
               {view.cashSources.map((c) => (
@@ -299,17 +289,17 @@ function AllocateDialog({ view, onClose, canBackdate }: { view: ObligationView; 
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.allocations.amountIn', { currency: o.currency })}</span>
-          <input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input name="amount" required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('treasury.record.on')}</span>
-          <input type="date" value={on} max={view.today} disabled={!canBackdate} onChange={(e) => setOn(e.target.value)} />
+          <input name="on" type="date" required value={on} min={from} max={view.today} disabled={!canBackdate} onChange={(e) => setOn(e.target.value)} />
         </label>
       </div>
       <small className="muted">{t('treasury.allocations.most', { money: money(most) })}</small>
       <label className="field">
         <span>{t('treasury.record.description')}</span>
-        <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
       {settlement && (
         <div className="field">

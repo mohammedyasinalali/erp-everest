@@ -86,6 +86,27 @@ public class GrantsTests(ApiFactory factory)
         (await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{id}"))).Obligation;
 
     [Fact]
+    public async Task A_sale_on_credit_cannot_fall_due_before_it()
+    {
+        var ceo = await factory.AdminAsync();
+        var grant = (await GrantAsync(ceo, await ProgramsTests.UniversityAsync(ceo))).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+        var refused = await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+        {
+            kind = "Deferred",
+            buyer = "Agent",
+            buyerId = await AgentAsync(ceo),
+            price = 1900,
+            directCosts = 0,
+            documentRef = "contract",
+            dueOn = "2020-01-01",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync());
+        Assert.Equal("dueOn", Assert.Single(problem.RootElement.GetProperty("errors").EnumerateObject()).Name);
+    }
+
+    [Fact]
     public async Task Only_the_ceo_sets_the_capital_and_a_sale_under_it_needs_prior_approval()
     {
         var ceo = await factory.AdminAsync();

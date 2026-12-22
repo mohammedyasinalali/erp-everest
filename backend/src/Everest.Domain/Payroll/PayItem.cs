@@ -66,13 +66,13 @@ public class PayItem : Entity
 
         if (amount <= 0 || decimal.Round(amount, 2) != amount)
         {
-            throw new DomainException("The amount must be above zero, with at most two decimals.");
+            throw new DomainException("The amount must be above zero, with at most two decimals.", "amount");
         }
 
         Note = Guard.Required(note, "What it's for");
         if (Note.Length > PayContract.MaxNoteLength)
         {
-            throw new DomainException("The note is too long.");
+            throw new DomainException("The note is too long.", "note");
         }
 
         EmployeeId = employeeId;
@@ -104,7 +104,7 @@ public class PayItem : Entity
         DisputeNote = Guard.Required(note, "What's contested");
         if (DisputeNote.Length > PayContract.MaxNoteLength)
         {
-            throw new DomainException("The note is too long.");
+            throw new DomainException("The note is too long.", "note");
         }
 
         Disputed = true;

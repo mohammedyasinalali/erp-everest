@@ -137,14 +137,15 @@ internal static class FundingEndpoints
             return Problems.Validation("responsibleId", "Choose an active employee.");
         }
 
-        if (request.Advance > 0 && request.AdvanceDueOn is { } due && due < clock.Today)
+        // Only cashback the manager approved on the registration's offers, and no more of it than was approved.
+        var currency = installment.Amount.Currency;
+        var funding = await db.InstallmentFundings.SingleOrDefaultAsync(f => f.InstallmentId == id);
+        // An advance the student already owes keeps its day, also once it's late.
+        if (funding?.AdvanceObligationId is null && request.Advance > 0 && request.AdvanceDueOn is { } due && due < clock.Today)
         {
             return Problems.Validation("advanceDueOn", "An advance can't fall due in the past.");
         }
 
-        // Only cashback the manager approved on the registration's offers, and no more of it than was approved.
-        var currency = installment.Amount.Currency;
-        var funding = await db.InstallmentFundings.SingleOrDefaultAsync(f => f.InstallmentId == id);
         if (request.Cashback > 0)
         {
             var approved = (await ApprovedCashbackAsync(db, [installment.EnrollmentId]))
@@ -224,7 +225,7 @@ internal static class FundingEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("funding", ex.Message);
+            return Problems.Validation("funding", ex);
         }
 
         try

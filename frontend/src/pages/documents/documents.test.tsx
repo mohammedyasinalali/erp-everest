@@ -93,6 +93,8 @@ function chooseFile(name = 'contract.pdf', type = 'application/pdf', size = 100)
   fireEvent.change(input, { target: { files: [picked] } })
 }
 
+/** An input of the open dialog, by name: once it has a message its label no longer reads the same. */
+const field = (name: string) => document.querySelector<HTMLInputElement>(`dialog[open] [name="${name}"]`)!
 const submit = (name: string) => fireEvent.click(within(document.querySelector<HTMLElement>('dialog[open]')!).getByRole('button', { name }))
 
 afterEach(() => vi.unstubAllGlobals())
@@ -209,29 +211,36 @@ describe('Uploading a document', () => {
 
   const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
-  it('asks for each missing field in turn', async () => {
+  it('says under every field what is missing or wrong, all at once', async () => {
     const sent: Sent[] = []
     await openForm(sent)
     fill('النوع', 'Company')
+    submit('رفع')
 
-    const expectError = async (text: string) => {
-      submit('رفع')
-      expect(await screen.findByRole('alert')).toHaveTextContent(text)
-    }
+    expect(field('partyName')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(field('startsOn')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(field('endsOn')).toHaveAccessibleDescription(/حدد تاريخ النهاية/)
+    expect(field('file')).toHaveAccessibleDescription('ارفع الملف.')
     // The name writes itself from the type, the party and the date, so it is never asked for.
-    await expectError('حدد الطرف')
-    fill('الطرف', 'شركة')
-    await expectError('حدد تاريخ البداية')
-    fill('تاريخ البداية', '2026-11-20')
-    await expectError('حدد تاريخ النهاية')
-    fill('تاريخ النهاية', '2026-11-19')
-    await expectError('تاريخ النهاية لازم يكون بعد البداية')
-    fill('تاريخ النهاية', '2027-11-19')
-    await expectError('اختار الملف')
+    expect(field('title')).toBeValid()
+    expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: الطرف، تاريخ البداية، تاريخ النهاية')
+
+    fireEvent.change(field('partyName'), { target: { value: 'شركة' } })
+    fireEvent.change(field('startsOn'), { target: { value: '2026-11-20' } })
+    fireEvent.change(field('endsOn'), { target: { value: '2026-11-19' } })
     chooseFile('a.exe', 'application/x-msdownload')
-    await expectError('PDF أو صورة')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    submit('رفع')
+    expect(field('endsOn')).toHaveAccessibleDescription('لازم يكون 20 تشرين الثاني 2026 أو بعده.')
+    expect(field('file')).toHaveAccessibleDescription(/PDF أو صورة/)
+    expect(field('partyName')).toBeValid()
+
+    // Without an end date there is nothing left to say about it.
+    fireEvent.click(screen.getByLabelText('ما إله تاريخ نهاية'))
+    expect(field('endsOn')).toBeValid()
     chooseFile('big.pdf', 'application/pdf', 10 * 1024 * 1024 + 1)
-    await expectError('أكبر من 10MB')
+    submit('رفع')
+    expect(field('file')).toHaveAccessibleDescription(/أكبر من 10MB/)
     expect(sent).toHaveLength(0)
   })
 
@@ -282,7 +291,7 @@ describe('Uploading a document', () => {
     chooseFile()
     submit('رفع')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('محتوى الملف')
+    await waitFor(() => expect(field('file')).toHaveAccessibleDescription(/محتوى الملف/))
   })
 })
 
@@ -362,8 +371,8 @@ describe('Document page', () => {
     await renderApp('/documents/rent')
     fireEvent.click(await screen.findByRole('button', { name: 'أرشفة' }))
     submit('أرشفة')
-    expect(await screen.findByRole('alert')).toHaveTextContent('اكتب سبب الأرشفة')
-    fireEvent.change(screen.getByLabelText('السبب'), { target: { value: 'رُفع بالغلط' } })
+    expect(field('reason')).toHaveAccessibleDescription('هالحقل لازم.')
+    fireEvent.change(field('reason'), { target: { value: 'رُفع بالغلط' } })
     submit('أرشفة')
 
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -506,8 +515,8 @@ describe('Links, cloud versions and the secret archive (R10-01, R10-02)', () => 
     expect(document.querySelector('dialog[open] input[type=file]')).toBeNull()
     fill('الرابط', 'drive.example.com/x')
     submit('رفع')
-    expect(await screen.findByRole('alert')).toHaveTextContent('الرابط لازم يبلش بـ https://')
-    fill('الرابط', 'https://drive.example.com/x')
+    expect(field('url')).toHaveAccessibleDescription('الرابط لازم يبلش بـ https://')
+    fireEvent.change(field('url'), { target: { value: 'https://drive.example.com/x' } })
     fireEvent.click(screen.getByLabelText(/بالأرشيف السري/))
     submit('رفع')
 
@@ -541,14 +550,14 @@ describe('Links, cloud versions and the secret archive (R10-01, R10-02)', () => 
 
     fireEvent.click(within(card).getByRole('button', { name: '+ ربط طلاب' }))
     submit('ربط')
-    expect(await screen.findByRole('alert')).toHaveTextContent('اكتب كود طالب واحد عالأقل.')
-    fill('أكواد الطلاب', 'STU-0002\nSTU-0003, NOPE-1  STU-0002')
+    expect(field('codes')).toHaveAccessibleDescription('اكتب كود طالب واحد عالأقل.')
+    fireEvent.change(field('codes'), { target: { value: 'STU-0002\nSTU-0003, NOPE-1  STU-0002' } })
     submit('ربط 3 طلاب')
-    expect(await screen.findByRole('alert')).toHaveTextContent('ما انربط شي: هالأكواد ما إلها طلاب: NOPE-1')
+    await waitFor(() => expect(field('codes')).toHaveAccessibleDescription('ما انربط شي: هالأكواد ما إلها طلاب: NOPE-1'))
     expect(sent[0]).toMatchObject({ url: '/api/documents/rent/links', body: { codes: ['STU-0002', 'STU-0003', 'NOPE-1'] } })
 
     reply = () => json(receipt)
-    fill('أكواد الطلاب', 'STU-0002')
+    fireEvent.change(field('codes'), { target: { value: 'STU-0002' } })
     submit('ربط طالب واحد')
     await waitFor(() => expect(sent).toHaveLength(2))
 
@@ -585,10 +594,11 @@ describe('Links, cloud versions and the secret archive (R10-01, R10-02)', () => 
 
     fireEvent.click(within(card).getByRole('button', { name: '+ فتحه لشخص' }))
     submit('افتحه')
-    expect(await screen.findByRole('alert')).toHaveTextContent('اختار الشخص وتاريخ الانتهاء.')
+    expect(field('userId')).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(field('endsAt')).toHaveAccessibleDescription('هالحقل لازم.')
     await screen.findByRole('option', { name: 'النائب' })
-    fill('الشخص', 'u-dep')
-    fill('الوصول بينتهي آخر يوم', '2026-12-25')
+    fireEvent.change(field('userId'), { target: { value: 'u-dep' } })
+    fireEvent.change(field('endsAt'), { target: { value: '2026-12-25' } })
     submit('افتحه')
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toMatchObject({

@@ -131,7 +131,41 @@ describe('Grants', { timeout: 20000 }, () => {
         movementId: null,
       }),
     )
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('بدو موافقة المدير التنفيذي أو النائب أول')
+    await waitFor(() =>
+      expect(within(dialog).getByRole('textbox', { name: 'سعر البيع' })).toHaveAccessibleDescription(/بدو موافقة المدير التنفيذي أو النائب أول/),
+    )
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: سعر البيع.')
+  })
+
+  it('says under each field of a sale what is wrong, before sending and when the API refuses', async () => {
+    const calls: Call[] = []
+    const refuse = () => json({ status: 400, errors: { application: ['No application'], sale: ['Not in stock'] } }, 400)
+    mockApi({ signedIn: seller, routes: routes(calls, refuse) })
+    await renderApp('/grants/g1')
+    await screen.findByText('$1,600', {}, slow)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'بيع' })))
+    const dialog = screen.getByRole('dialog')
+    const box = (name: string) => within(dialog).getByRole('textbox', { name })
+    const costs = box('تكاليف مباشرة')
+    await act(async () => fireEvent.change(costs, { target: { value: '1,5' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'بيع' })))
+    expect(within(dialog).getByRole('combobox', { name: 'وكيل' })).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(box('سعر البيع')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(costs).toHaveAccessibleDescription(/أكبر من صفر/)
+    expect(within(dialog).getByRole('combobox', { name: 'المقبوض اللي دفعها' })).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(calls.some((c) => c.url.endsWith('/sell'))).toBe(false)
+
+    await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: 'المشتري' }), { target: { value: 'Agent' } }))
+    await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: 'الدفع' }), { target: { value: 'Deferred' } }))
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'وكيل الشمال' })).toBeInTheDocument())
+    await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: 'وكيل' }), { target: { value: 'a1' } }))
+    await act(async () => fireEvent.change(box('سعر البيع'), { target: { value: '1900' } }))
+    await act(async () => fireEvent.change(costs, { target: { value: '' } }))
+    await act(async () => fireEvent.change(box('المستند'), { target: { value: 'تعهد 14' } }))
+    await act(async () => fireEvent.change(box('رمز طلب الطالب (إذا معروف)'), { target: { value: 'EVER-9' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'بيع' })))
+    await waitFor(() => expect(box('رمز طلب الطالب (إذا معروف)')).toHaveAccessibleDescription('ما في طلب بهالرمز بجامعة المنحة.'))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('المنحة ما بتنباع')
   })
 
   it('the CEO approves a sale under capital in writing', async () => {

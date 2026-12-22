@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { useDeleteProgram } from '../../programs/api'
 import ProgramsCatalog from '../../programs/ProgramsCatalog'
 import type { ProgramRow } from '../../programs/types'
@@ -15,11 +16,11 @@ export default function ProgramsPage() {
   const [deleting, setDeleting] = useState<ProgramRow | null>(null)
   const [importing, setImporting] = useState(false)
   const [done, setDone] = useState<ImportResult | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deleteProblem, setDeleteProblem] = useState<FormProblem | null>(null)
   const remove = useDeleteProgram()
 
   function openDelete(row: ProgramRow | null) {
-    setDeleteError(null)
+    setDeleteProblem(null)
     setDeleting(row)
   }
 
@@ -74,21 +75,16 @@ export default function ProgramsPage() {
         subtitle={t('students.confirm.cannotUndo')}
         submitLabel={t('common.delete')}
         submitting={remove.isPending}
+        problem={deleteProblem}
         danger
         onClose={() => openDelete(null)}
         onSubmit={() => {
           if (!deleting) return
-          setDeleteError(null)
+          setDeleteProblem(null)
           // Keep the dialog open on failure so the error is seen and the delete can be retried.
-          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: () => setDeleteError(t('common.saveError')) })
+          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: () => setDeleteProblem({ text: t('common.saveError') }) })
         }}
-      >
-        {deleteError && (
-          <p className="notice" role="alert">
-            {deleteError}
-          </p>
-        )}
-      </Dialog>
+      />
     </>
   )
 }

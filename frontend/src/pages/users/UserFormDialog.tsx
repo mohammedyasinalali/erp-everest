@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can, managerPositions, positions, type Position } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
 import { generatePassword, passwordProblems } from '../../lib/password'
+import { refused } from '../../lib/refusal'
 import { useAvailableAgents, useCreateUser, useUpdateUser, type Language, type UserRow } from '../../users/api'
 
 /** A company position, or an agent account. */
@@ -40,7 +42,7 @@ export default function UserFormDialog({
   const [agentId, setAgentId] = useState('')
   const [language, setLanguage] = useState<Language>('ar')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   const [nameFromAgent, setNameFromAgent] = useState(true)
   const role = kind === 'Agent' ? 'Agent' : null
@@ -57,7 +59,7 @@ export default function UserFormDialog({
       setLanguage(user?.preferredLanguage ?? 'ar')
       setPassword(generatePassword())
       setNameFromAgent(true)
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -68,24 +70,21 @@ export default function UserFormDialog({
   }
 
   function onError(err: unknown) {
-    if (err instanceof ApiError && err.status === 400) {
-      const fields = Object.keys(err.errors).join(' ').toLowerCase()
-      if (fields.includes('email') || fields.includes('username')) setError(t('users.errors.emailTaken'))
-      else if (fields.includes('password')) setError(t('password.rules'))
-      else if (fields.includes('agent')) setError(t('users.errors.agent'))
-      else setError(t('users.errors.invalid'))
-    } else if (err instanceof ApiError && err.code === 'ceo_only') {
-      setError(t('users.errors.ceoOnly'))
-    } else {
-      setError(t('common.saveError'))
-    }
+    setProblem(
+      err instanceof ApiError && err.code === 'ceo_only'
+        ? { text: t('users.errors.ceoOnly') }
+        : refused(err, t, {
+            email: t('users.errors.emailTaken'),
+            password: t('password.rules'),
+            agentId: t('users.errors.agent'),
+            position: t('users.errors.lastAdmin'),
+          }),
+    )
   }
 
   function submit() {
-    setError(null)
+    setProblem(null)
     if (creating) {
-      if (role === 'Agent' && !agentId) return setError(t('users.errors.pickAgent'))
-      if (passwordProblems(password).length > 0) return setError(t('password.rules'))
       create.mutate(
         {
           fullName: fullName.trim(),
@@ -123,18 +122,14 @@ export default function UserFormDialog({
       title={creating ? t('users.form.addTitle') : t('users.form.editTitle')}
       submitLabel={creating ? t('users.form.create') : t('common.save')}
       submitting={create.isPending || update.isPending}
+      check={() => ({ password: creating && passwordProblems(password).length > 0 && t('password.rules') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
-
       <label className="field">
         <span>{t('users.form.position')}</span>
-        <select value={kind} disabled={roleLocked} onChange={(e) => setKind(e.target.value as Kind)}>
+        <select name="position" value={kind} disabled={roleLocked} onChange={(e) => setKind(e.target.value as Kind)}>
           {choices.map((k) => (
             <option key={k} value={k}>
               {k === 'Agent' ? t('users.form.agentAccount') : t(`positions.${k}`)}
@@ -151,7 +146,7 @@ export default function UserFormDialog({
       {creating && role === 'Agent' && (
         <label className="field">
           <span>{t('users.form.agent')}</span>
-          <select required value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+          <select name="agentId" required value={agentId} onChange={(e) => setAgentId(e.target.value)}>
             <option value="" disabled>
               {agents.isLoading ? t('common.loading') : t('users.form.pickAgent')}
             </option>
@@ -169,6 +164,7 @@ export default function UserFormDialog({
       <label className="field">
         <span>{t('agents.form.fullName')}</span>
         <input
+          name="fullName"
           required
           maxLength={200}
           value={fullName}
@@ -181,6 +177,7 @@ export default function UserFormDialog({
       <label className="field">
         <span>{t('auth.email')}</span>
         <input
+          name="email"
           required
           type="email"
           dir="ltr"
@@ -192,7 +189,7 @@ export default function UserFormDialog({
       </label>
       <label className="field">
         <span>{t('users.form.language')}</span>
-        <select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+        <select name="preferredLanguage" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
           {languages.map((l) => (
             <option key={l} value={l}>
               {t(`users.languages.${l}`)}
@@ -206,10 +203,10 @@ export default function UserFormDialog({
           <span id="temp-label">{t('users.form.tempPassword')}</span>
           <div style={{ display: 'flex', gap: 10 }}>
             <input
+              name="password"
               aria-labelledby="temp-label"
               dir="ltr"
               required
-              minLength={10}
               autoComplete="off"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

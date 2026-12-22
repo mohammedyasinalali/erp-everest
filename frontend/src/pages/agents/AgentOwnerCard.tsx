@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useOwnerOptions, useRequestTransfer, useReviewTransfer } from '../../agents/api'
 import type { AgentProfile } from '../../agents/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
 import { formatDate } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 
 /**
  * Who is responsible for the agent's account, every earlier owner with their period, and moving it to
@@ -95,7 +97,7 @@ function TransferDialog({ agent, open, onClose }: { agent: AgentProfile; open: b
   const [to, setTo] = useState('')
   const [reason, setReason] = useState('')
   const [appliesFrom, setAppliesFrom] = useState(year)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
@@ -103,24 +105,20 @@ function TransferDialog({ agent, open, onClose }: { agent: AgentProfile; open: b
       setTo('')
       setReason('')
       setAppliesFrom(year)
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
-    if (!to) return setError(t('agents.owner.pickOwner'))
-    if (!reason.trim()) return setError(t('agents.owner.reasonRequired'))
     request.mutate(
       { toOwnerId: to, reason: reason.trim(), appliesFromYear: appliesFrom },
       {
         onSuccess: onClose,
         onError: (err) =>
-          setError(
+          setProblem(
             err instanceof ApiError && err.code === 'transfer_pending'
-              ? t('agents.owner.alreadyPending')
-              : err instanceof ApiError && err.status === 400
-                ? t('agents.form.invalid')
-                : t('common.saveError'),
+              ? { text: t('agents.owner.alreadyPending') }
+              : refused(err, t, { toOwnerId: t('agents.owner.badOwner') }),
           ),
       },
     )
@@ -133,17 +131,13 @@ function TransferDialog({ agent, open, onClose }: { agent: AgentProfile; open: b
       subtitle={agent.canApproveTransfer ? t('agents.owner.transferNow') : t('agents.owner.transferHint')}
       submitLabel={agent.canApproveTransfer ? t('agents.owner.transfer') : t('agents.owner.send')}
       submitting={request.isPending}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('agents.owner.newOwner')}</span>
-        <select value={to} onChange={(e) => setTo(e.target.value)}>
+        <select name="toOwnerId" required value={to} onChange={(e) => setTo(e.target.value)}>
           <option value="">{t('agents.owner.choose')}</option>
           {(owners.data ?? [])
             .filter((o) => o.id !== agent.owner?.id)
@@ -156,11 +150,11 @@ function TransferDialog({ agent, open, onClose }: { agent: AgentProfile; open: b
       </label>
       <label className="field">
         <span>{t('agents.owner.reason')}</span>
-        <textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea name="reason" required rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('agents.owner.appliesFromLabel')}</span>
-        <select value={appliesFrom} onChange={(e) => setAppliesFrom(Number(e.target.value))}>
+        <select name="appliesFromYear" value={appliesFrom} onChange={(e) => setAppliesFrom(Number(e.target.value))}>
           {[year - 1, year, year + 1].map((y) => (
             <option key={y} value={y}>
               {y}
@@ -177,12 +171,12 @@ function ReviewDialog({ agent, action, onClose }: { agent: AgentProfile; action:
   const { t } = useTranslation()
   const review = useReviewTransfer(agent.id)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState(action)
   if (action !== shown) {
     setShown(action)
     setNote('')
-    setError(null)
+    setProblem(null)
   }
   const pending = agent.pendingTransfer
 
@@ -194,6 +188,7 @@ function ReviewDialog({ agent, action, onClose }: { agent: AgentProfile; action:
       submitLabel={action === 'approve' ? t('agents.owner.approve') : t('agents.owner.reject')}
       danger={action === 'reject'}
       submitting={review.isPending}
+      problem={problem}
       onSubmit={() =>
         pending &&
         review.mutate(
@@ -201,26 +196,19 @@ function ReviewDialog({ agent, action, onClose }: { agent: AgentProfile; action:
           {
             onSuccess: onClose,
             onError: (err) =>
-              setError(
+              setProblem(
                 err instanceof ApiError && err.status === 409
-                  ? t('agents.owner.alreadyReviewed')
-                  : err instanceof ApiError && err.status === 400
-                    ? t('agents.owner.stale')
-                    : t('common.saveError'),
+                  ? { text: t('agents.owner.alreadyReviewed') }
+                  : refused(err, t, { transfer: t('agents.owner.stale') }),
               ),
           },
         )
       }
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('agents.owner.note')}</span>
-        <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )

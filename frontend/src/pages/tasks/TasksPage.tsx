@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate, todayIso } from '../../lib/format'
@@ -30,7 +31,7 @@ export default function TasksPage() {
   const [deleting, setDeleting] = useState<TaskRow | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deleteProblem, setDeleteProblem] = useState<FormProblem | null>(null)
   const tasks = useTasks(view, filter, query)
   const step = useTaskStep()
   const remove = useDeleteTask()
@@ -141,13 +142,13 @@ export default function TasksPage() {
         submitting={step.isPending}
         onClose={() => setReturning(null)}
         onSubmit={() => {
-          if (!returning || !note.trim()) return
+          if (!returning) return
           run({ id: returning.id, step: 'return', note: note.trim() }, () => setReturning(null))
         }}
       >
         <label className="field">
           <span>{t('tasks.returnNote')}</span>
-          <textarea required maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea name="note" required maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       </Dialog>
       <Dialog
@@ -157,23 +158,18 @@ export default function TasksPage() {
         submitLabel={t('common.delete')}
         submitting={remove.isPending}
         danger
+        problem={deleteProblem}
         onClose={() => {
-          setDeleteError(null)
+          setDeleteProblem(null)
           setDeleting(null)
         }}
         onSubmit={() => {
           if (!deleting) return
-          setDeleteError(null)
+          setDeleteProblem(null)
           // Keep the dialog open on failure so the error is seen and the delete can be retried.
-          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: () => setDeleteError(t('common.saveError')) })
+          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: () => setDeleteProblem({ text: t('common.saveError') }) })
         }}
-      >
-        {deleteError && (
-          <p className="notice" role="alert">
-            {deleteError}
-          </p>
-        )}
-      </Dialog>
+      />
     </>
   )
 }

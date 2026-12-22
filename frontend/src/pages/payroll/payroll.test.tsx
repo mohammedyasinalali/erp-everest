@@ -96,6 +96,30 @@ describe('Payroll', { timeout: 20000 }, () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/payroll/months/2026-10/close'))).toBe(true))
   })
 
+  it('says under each field of a new item what is wrong', async () => {
+    const calls: Call[] = []
+    const refuse: Route = (url, method) =>
+      method === 'POST' && url.endsWith('/api/payroll/items') ? json({ status: 409, code: 'no_contract' }, 409) : undefined
+    mockApi({ signedIn: admin, routes: [refuse, ...routes(calls)] })
+    await renderApp('/payroll?month=2026-10')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'زيد بند' }, { timeout: 5000 }))
+    const dialog = await screen.findByRole('dialog')
+    const employee = within(dialog).getByLabelText('الموظف')
+    const amount = within(dialog).getByLabelText('المبلغ USD')
+    const note = within(dialog).getByLabelText('شو هو')
+    fireEvent.change(amount, { target: { value: '1,000' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    expect(amount).toHaveAccessibleDescription(/^اكتب مبلغ أكبر من صفر/)
+    expect(note).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(employee).toBeValid()
+
+    fireEvent.change(amount, { target: { value: '1000' } })
+    fireEvent.change(note, { target: { value: 'ساعات' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(employee).toHaveAccessibleDescription('ما في عقد معتمد لهالشهر.'))
+  })
+
   it('shows an employee their own payslip: paid 900 of 1500 leaves 600', async () => {
     mockApi({ signedIn: staff, routes: routes([]) })
     await renderApp('/payroll/payslips/p1')
@@ -116,7 +140,7 @@ describe('Payroll', { timeout: 20000 }, () => {
     fireEvent.click(await screen.findByRole('button', { name: 'ارفض · موظف تجريبي · إضافي' }, { timeout: 5000 }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'ارفض' }))
-    expect(await within(dialog).findByText('اكتب سبب الرفض.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('textbox', { name: 'السبب' })).toHaveAccessibleDescription('هالحقل لازم.')
     expect(calls.some((c) => c.url.includes('/decide'))).toBe(false)
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' }))

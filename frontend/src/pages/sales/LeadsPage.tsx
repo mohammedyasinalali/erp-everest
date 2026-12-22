@@ -153,12 +153,8 @@ export default function LeadsPage() {
         open={adding}
         canReassign={seesAll}
         saving={create.isPending}
-        error={create.isError ? t('common.saveError') : null}
-        onClose={() => {
-          create.reset()
-          setAdding(false)
-        }}
-        onSave={(body) => create.mutate(body, { onSuccess: (lead) => navigate(`/sales/${lead.id}`) })}
+        onClose={() => setAdding(false)}
+        onSave={(body, onError) => create.mutate(body, { onSuccess: (lead) => navigate(`/sales/${lead.id}`), onError })}
       />
     </>
   )

@@ -191,6 +191,15 @@
   flex-wrap: wrap;
 }
 
+/* Fields side by side in a form: a message under one must not move the others. The button is level with the inputs. */
+form .toolbar {
+  align-items: flex-start;
+}
+
+form .toolbar > .field + .btn {
+  margin-top: 28px;
+}
+
 .search {
   flex: 1;
   min-width: 240px;
@@ -553,19 +562,11 @@ dialog.modal footer {
   border-color: #b5400c;
 }
 
-.field-error {
-  display: block;
-  color: #b5400c;
-  font-size: 13px;
-  margin: -8px 0 14px;
-}
-
-.choices + .field-error {
-  margin-top: 6px;
-}
-
+/* As wide as its field, never making it wider. */
 .field .err {
   display: block;
+  width: 0;
+  min-width: 100%;
   color: #b5400c;
   font-size: 13px;
   margin-top: 4px;
@@ -635,16 +636,25 @@ dialog.modal footer {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr auto;
   gap: 12px;
-  align-items: end;
+  align-items: start;
 }
 
 .holiday-form .field {
   margin-bottom: 0;
 }
 
+/* Level with the inputs, below their labels: a message under one field must not move the others. */
+.holiday-form .btn {
+  margin-top: 28px;
+}
+
 @media (max-width: 860px) {
   .holiday-form {
     grid-template-columns: 1fr;
+  }
+
+  .holiday-form .btn {
+    margin-top: 0;
   }
 }
 
@@ -1399,7 +1409,8 @@ dl.facts dd {
   font-size: 14px;
 }
 
-.register-foot > span {
+.register-foot > span,
+.register-foot > p {
   flex: 1;
 }
 
@@ -1566,10 +1577,12 @@ dl.facts dd {
 
 .picked-fee {
   width: 150px;
-  height: 36px;
+  margin: 0;
+}
+
+.picked-fee input {
+  min-height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
 }
 
 @media (max-width: 720px) {

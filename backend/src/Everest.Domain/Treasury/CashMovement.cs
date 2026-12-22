@@ -154,34 +154,35 @@ public class CashMovement : Entity
         };
         if ((fromId is not null) != needsFrom || (toId is not null) != needsTo)
         {
-            throw new DomainException($"A {kind} needs {(needsFrom ? "a sender" : "no sender")} and {(needsTo ? "a receiver" : "no receiver")}.");
+            throw new DomainException($"A {kind} needs {(needsFrom ? "a sender" : "no sender")} and {(needsTo ? "a receiver" : "no receiver")}.",
+                (fromId is not null) != needsFrom ? "fromId" : "toId");
         }
 
         if (fromId is not null && fromId == toId)
         {
-            throw new DomainException("Money can't move to where it already is.");
+            throw new DomainException("Money can't move to where it already is.", "toId");
         }
 
-        CheckAmount(amount);
+        CheckAmount(amount, "amount");
         if (kind == CashMovementKind.Transfer && toCurrency != currency)
         {
-            throw new DomainException("A transfer stays in one currency: use an exchange to change it.");
+            throw new DomainException("A transfer stays in one currency: use an exchange to change it.", "toId");
         }
 
         if (kind == CashMovementKind.Exchange)
         {
             if (toCurrency is null || toCurrency == currency)
             {
-                throw new DomainException("An exchange is between two different currencies.");
+                throw new DomainException("An exchange is between two different currencies.", "toId");
             }
 
-            CheckAmount(toAmount ?? 0);
+            CheckAmount(toAmount ?? 0, "toAmount");
             ToAmount = toAmount;
             ToCurrency = toCurrency;
         }
         else if (toAmount is not null)
         {
-            throw new DomainException("Only an exchange has a received amount of its own.");
+            throw new DomainException("Only an exchange has a received amount of its own.", "toAmount");
         }
 
         Kind = kind;
@@ -205,7 +206,7 @@ public class CashMovement : Entity
         ExceptionReason = Text(exceptionReason, MaxNoteLength);
         if (EvidenceFileId is null && ExceptionReason is null)
         {
-            throw new DomainException("Attach the proof, or say why there's none.");
+            throw new DomainException("Attach the proof, or say why there's none.", "exceptionReason");
         }
 
         Status = kind switch
@@ -340,17 +341,17 @@ public class CashMovement : Entity
 
         if (given is not > 0)
         {
-            throw new DomainException($"Give the {currency} rate to the dollar for this operation.");
+            throw new DomainException($"Give the {currency} rate to the dollar for this operation.", "usdRate");
         }
 
         return given.Value;
     }
 
-    private static void CheckAmount(decimal amount)
+    private static void CheckAmount(decimal amount, string field)
     {
         if (amount <= 0 || decimal.Round(amount, 2) != amount)
         {
-            throw new DomainException("The amount must be above zero, with at most two decimals.");
+            throw new DomainException("The amount must be above zero, with at most two decimals.", field);
         }
     }
 

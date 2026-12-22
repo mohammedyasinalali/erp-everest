@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import Form from '../components/Form'
 import { ApiError } from '../lib/api'
 import { formatMoney, parseAmount, todayIso } from '../lib/format'
 import ProgramsCatalog from '../programs/ProgramsCatalog'
@@ -36,6 +37,7 @@ export default function ProgramsStep({
   const [intake, setIntake] = useState(() => nextFall(intakes))
   const [picked, setPicked] = useState<{ program: ProgramRow; fee: string }[]>([])
   const [error, setError] = useState<string | null>(null)
+  const formId = useId()
 
   const own = student.applicant.degree ?? 'Bachelor'
   const pickedDegrees = picked.map((p) => p.program.degree)
@@ -51,15 +53,17 @@ export default function ProgramsStep({
     )
   }
 
+  /** An empty fee is the catalog's. */
+  const checkFees = () =>
+    Object.fromEntries(picked.map(({ fee }, i) => [`programs[${i}].fee`, fee.trim() && parseAmount(fee) === null && t('form.amount')]))
+
   function submit() {
-    const fees = picked.map((p) => (p.fee.trim() ? parseAmount(p.fee) : null))
-    if (picked.some((p, i) => p.fee.trim() && !((fees[i] ?? 0) > 0))) return setError(t('applications.new.badFee'))
     setError(null)
     apply.mutate(
       {
         intakeYear: intake.year,
         intakeTerm: intake.term,
-        programs: picked.map((p, i) => ({ programId: p.program.id, fee: fees[i] })),
+        programs: picked.map((p) => ({ programId: p.program.id, fee: parseAmount(p.fee) })),
       },
       { onSuccess: (rows) => onApplied(rows.length), onError: (err) => setError(message(err)) },
     )
@@ -118,41 +122,46 @@ export default function ProgramsStep({
         {picked.length === 0 ? (
           <p className="muted picked-none">{t('applications.register.pickHint')}</p>
         ) : (
-          <ul className="picked">
-            {picked.map(({ program: p, fee }) => (
-              <li key={p.id}>
-                <div>
-                  <b>{p.university}</b>
-                  <small className="muted">
-                    {[p.name, t(`programs.degrees.${p.degree}`), t(`programs.languages.${p.language}`)].join(' · ')}
-                  </small>
-                </div>
-                <span dir="ltr">{formatMoney({ amount: p.advancePayment ?? p.annualFee, currency: p.currency }, lang)}</span>
-                {allowFee && (
-                  <input
-                    className="picked-fee"
-                    inputMode="decimal"
-                    dir="ltr"
-                    aria-label={`${t('applications.new.fee')}: ${p.university}`}
-                    value={fee}
-                    placeholder={t('applications.register.otherFee')}
-                    onChange={(e) => {
-                      const typed = e.target.value
-                      setPicked((list) => list.map((x) => (x.program.id === p.id ? { ...x, fee: typed } : x)))
-                    }}
-                  />
-                )}
-                <button
-                  type="button"
-                  className="link-btn"
-                  aria-label={`${t('applications.register.unpick')}: ${p.university} · ${p.name}`}
-                  onClick={() => toggle(p)}
-                >
-                  {t('applications.register.unpick')}
-                </button>
-              </li>
-            ))}
-          </ul>
+          // Only the fees are a form: the catalog below has forms of its own. The button at the foot sends it.
+          <Form id={formId} onSubmit={submit} check={checkFees}>
+            <ul className="picked">
+              {picked.map(({ program: p, fee }, i) => (
+                <li key={p.id}>
+                  <div>
+                    <b>{p.university}</b>
+                    <small className="muted">
+                      {[p.name, t(`programs.degrees.${p.degree}`), t(`programs.languages.${p.language}`)].join(' · ')}
+                    </small>
+                  </div>
+                  <span dir="ltr">{formatMoney({ amount: p.advancePayment ?? p.annualFee, currency: p.currency }, lang)}</span>
+                  {allowFee && (
+                    <span className="field picked-fee">
+                      <input
+                        name={`programs[${i}].fee`}
+                        inputMode="decimal"
+                        dir="ltr"
+                        aria-label={`${t('applications.new.fee')}: ${p.university}`}
+                        value={fee}
+                        placeholder={t('applications.register.otherFee')}
+                        onChange={(e) => {
+                          const typed = e.target.value
+                          setPicked((list) => list.map((x) => (x.program.id === p.id ? { ...x, fee: typed } : x)))
+                        }}
+                      />
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    aria-label={`${t('applications.register.unpick')}: ${p.university} · ${p.name}`}
+                    onClick={() => toggle(p)}
+                  >
+                    {t('applications.register.unpick')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Form>
         )}
         {extra.length > 0 && (
           <>
@@ -183,10 +192,10 @@ export default function ProgramsStep({
           </span>
         )}
         <button
-          type="button"
+          type="submit"
+          form={formId}
           className="btn primary"
           disabled={picked.length === 0 || missing.length > 0 || apply.isPending}
-          onClick={submit}
         >
           {picked.length > 1 ? t('applications.register.applyMany', { count: picked.length }) : t('applications.new.submit')}
         </button>

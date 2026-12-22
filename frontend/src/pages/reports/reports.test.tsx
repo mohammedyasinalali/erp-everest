@@ -160,6 +160,39 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     expect(screen.getAllByRole('link', { name: 'عمر الشامي' })[0]).toHaveAttribute('href', '/commissions/c1')
   })
 
+  it('says under each field of a season what is wrong with it', async () => {
+    const calls: Call[] = []
+    const refuse: Route = (url, method, init) => {
+      if (!url.endsWith('/api/reports/seasons')) return undefined
+      calls.push({ url, method, body: body(init) })
+      return json({ errors: { startsOn: ["Seasons can't overlap."] } }, 400)
+    }
+    mockApi({ signedIn: admin, routes: [refuse, ...routes([])] })
+    await renderApp('/management')
+    const open = await screen.findByRole('button', { name: 'المواسم' }, slow)
+    await act(async () => fireEvent.click(open))
+    const dialog = screen.getByRole('dialog', { name: 'المواسم' })
+    const name = within(dialog).getByRole('textbox', { name: 'الاسم' })
+    const target = within(dialog).getByRole('textbox', { name: 'الهدف' })
+    const first = within(dialog).getByLabelText('أول يوم')
+    const last = within(dialog).getByLabelText('آخر يوم')
+    await act(async () => fireEvent.change(target, { target: { value: '4,000' } }))
+    await act(async () => fireEvent.change(first, { target: { value: '2027-09-01' } }))
+    await act(async () => fireEvent.change(last, { target: { value: '2027-08-01' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'ضيف موسم' })))
+    expect(name).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(last).toHaveAccessibleDescription(/بعد أول يوم/)
+    expect(target).toHaveAccessibleDescription(/عدد صحيح/)
+    expect(calls).toHaveLength(0)
+
+    await act(async () => fireEvent.change(name, { target: { value: '2027-2028' } }))
+    await act(async () => fireEvent.change(last, { target: { value: '2028-08-31' } }))
+    await act(async () => fireEvent.change(target, { target: { value: '4000' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'ضيف موسم' })))
+    await waitFor(() => expect(first).toHaveAccessibleDescription(/بتتداخل/))
+    expect(calls).toHaveLength(1)
+  })
+
   it('keeps a failed delivery visible and retries it', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: admin, routes: routes(calls) })
@@ -178,7 +211,11 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     mockApi({ signedIn: admin, routes: routes(calls) })
     await renderApp('/reports/alerts')
     expect(await screen.findByRole('link', { name: 'تحصيل كبير: $1,200 (نقدي) · عمر الشامي' }, slow)).toHaveAttribute('href', '/commissions/c1')
-    const eur = screen.getByLabelText('مبلغ كبير بالـ EUR')
+    const eur = screen.getByRole('textbox', { name: 'مبلغ كبير بالـ EUR' })
+    await act(async () => fireEvent.change(eur, { target: { value: '9,00' } }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'حفظ الحدود' })))
+    expect(eur).toHaveAccessibleDescription(/أكبر من صفر/)
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
     await act(async () => fireEvent.change(eur, { target: { value: '900' } }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'حفظ الحدود' })))
     await waitFor(() =>

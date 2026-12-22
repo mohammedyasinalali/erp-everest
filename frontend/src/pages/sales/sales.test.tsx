@@ -172,8 +172,17 @@ describe('Sales inquiries', { timeout: 20000 }, () => {
 
     await act(async () => fireEvent.click(convert))
     const dialog = screen.getByRole('dialog')
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('رقم الجواز'), { target: { value: 'N1234567' } }))
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('بلد الجواز (حرفين)'), { target: { value: 'tr' } }))
+    const passport = within(dialog).getByRole('textbox', { name: 'رقم الجواز' })
+    const country = within(dialog).getByRole('textbox', { name: 'بلد الجواز (حرفين)' })
+    await act(async () => fireEvent.change(passport, { target: { value: 'N12' } }))
+    await act(async () => fireEvent.change(country, { target: { value: 'T' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تحويل' })))
+    expect(passport).toHaveAccessibleDescription(/رقم الجواز قصير/)
+    expect(country).toHaveAccessibleDescription(/بحرفين/)
+    expect(calls.some((c) => c.url.endsWith('/convert'))).toBe(false)
+
+    await act(async () => fireEvent.change(passport, { target: { value: 'N1234567' } }))
+    await act(async () => fireEvent.change(country, { target: { value: 'tr' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تحويل' })))
     await waitFor(() =>
       expect(calls.find((c) => c.url.endsWith('/convert'))?.body).toEqual({

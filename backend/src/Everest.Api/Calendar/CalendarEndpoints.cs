@@ -61,7 +61,7 @@ internal static class CalendarEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("weekendDays", ex.Message);
+            return Problems.Validation("weekendDays", ex);
         }
 
         await db.SaveChangesAsync();
@@ -77,7 +77,7 @@ internal static class CalendarEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("holiday", ex.Message);
+            return Problems.Validation("holiday", ex);
         }
 
         db.PublicHolidays.Add(holiday);

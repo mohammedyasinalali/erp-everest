@@ -151,14 +151,16 @@ internal static class AgentTabEndpoints
         var agentName = await db.Agents.Where(a => a.Id == id).Select(a => a.FullName).SingleAsync();
         foreach (var group in asked.GroupBy(c => c.Amount.Currency).OrderBy(g => g.Key))
         {
-            var sources = (request.From ?? []).Where(f => f.Currency == group.Key).ToList();
+            var chosen = request.From ?? [];
+            var sources = chosen.Where(f => f.Currency == group.Key).ToList();
             if (sources.Count != 1)
             {
                 return Problems.Validation("from", $"Choose the one safe or account the {group.Key} is paid from.");
             }
 
-            var (payment, problem) = await CashDesk.PostAsync(db, books, http, clock, CashMovementKind.Payment, sources[0].LocationId, "from",
-                group.Key, group.Sum(c => c.Remaining), sources[0].UsdRate, paidOn, agentName, $"Commissions ({group.Count()})", null,
+            var (payment, problem) = await CashDesk.PostAsync(db, books, http, clock, CashMovementKind.Payment, sources[0].LocationId,
+                $"from[{chosen.IndexOf(sources[0])}].locationId", group.Key, group.Sum(c => c.Remaining), sources[0].UsdRate, paidOn,
+                agentName, $"Commissions ({group.Count()})", null,
                 string.IsNullOrWhiteSpace(request.Note) ? "Payout approved: attach the transfer's proof" : request.Note);
             if (problem is not null)
             {
@@ -177,7 +179,7 @@ internal static class AgentTabEndpoints
                 }
                 catch (DomainException ex)
                 {
-                    return Problems.Validation("paidOn", ex.Message);
+                    return Problems.Validation("paidOn", ex);
                 }
 
                 used += left;

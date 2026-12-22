@@ -4,10 +4,11 @@ import { useAgents } from '../../agents/api'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { useApplicationDisputes, useOpenDispute } from '../../disputes/api'
 import type { ClaimantKind, DisputeView } from '../../disputes/types'
-import { disputeError } from '../../disputes/text'
+import { disputeProblem } from '../../disputes/text'
 import { ClaimsTable, ProtectionNote, ResolveDialog } from '../../disputes/ui'
 import { formatDate, todayIso } from '../../lib/format'
 import { useAssignees } from '../../tasks/api'
@@ -96,7 +97,7 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
   const [incumbentOn, setIncumbentOn] = useState('')
   const [evidence, setEvidence] = useState('')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
@@ -108,7 +109,7 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
       setIncumbentOn('')
       setEvidence('')
       setNote('')
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -118,7 +119,6 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
       : (people.data ?? []).map((p) => ({ id: p.id, name: p.name }))
 
   function submit() {
-    if (!claimantId || !submittedOn) return setError(t('disputes.required'))
     save.mutate(
       {
         claimantKind: kind,
@@ -128,7 +128,7 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
         incumbentSubmittedOn: incumbentOn || null,
         note: note.trim() || null,
       },
-      { onSuccess: onClose, onError: (err) => setError(disputeError(err, t)) },
+      { onSuccess: onClose, onError: (err) => setProblem(disputeProblem(err, t)) },
     )
   }
 
@@ -138,18 +138,15 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
       title={t('disputes.openTitle')}
       submitLabel={t('disputes.openSubmit')}
       submitting={save.isPending}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
       <p className="muted">{t('disputes.openHint')}</p>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('disputes.kind')}</span>
         <select
+          name="claimantKind"
           value={kind}
           onChange={(e) => {
             setKind(e.target.value as ClaimantKind)
@@ -162,7 +159,7 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
       </label>
       <label className="field">
         <span>{t('disputes.claimant')}</span>
-        <select required value={claimantId} onChange={(e) => setClaimantId(e.target.value)}>
+        <select name="claimantId" required value={claimantId} onChange={(e) => setClaimantId(e.target.value)}>
           <option value="">{t('disputes.choose')}</option>
           {options.map((o) => (
             <option key={o.id} value={o.id}>
@@ -174,20 +171,20 @@ function OpenDialog({ applicationId, open, onClose }: { applicationId: string; o
       <div className="field-row">
         <label className="field">
           <span>{t('disputes.submittedOn')}</span>
-          <input type="date" required max={todayIso()} value={submittedOn} onChange={(e) => setSubmittedOn(e.target.value)} />
+          <input name="submittedOn" type="date" required max={todayIso()} value={submittedOn} onChange={(e) => setSubmittedOn(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('disputes.incumbentSubmittedOn')}</span>
-          <input type="date" max={todayIso()} value={incumbentOn} onChange={(e) => setIncumbentOn(e.target.value)} />
+          <input name="incumbentSubmittedOn" type="date" max={todayIso()} value={incumbentOn} onChange={(e) => setIncumbentOn(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>{t('disputes.evidence')}</span>
-        <input dir="auto" maxLength={1000} value={evidence} onChange={(e) => setEvidence(e.target.value)} />
+        <input name="evidence" dir="auto" maxLength={1000} value={evidence} onChange={(e) => setEvidence(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('disputes.note')}</span>
-        <textarea dir="auto" maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" dir="auto" maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )

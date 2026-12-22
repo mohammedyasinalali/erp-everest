@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import CashSource from '../../components/CashSource'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import FileDrop from '../../components/FileDrop'
 import QueryState from '../../components/QueryState'
 import {
@@ -21,8 +23,9 @@ import {
 import { beforeConfirmation, commissionPill, type ClaimDecision, type ClaimReason, type ClaimRow, type CommissionDetail } from '../../commissions/types'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, parseAmount, todayIso } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { collectionTypes, type CollectionType, type EligibilityCondition } from '../../partners/types'
-import { cashSourceProblem, noCashSource } from '../../treasury/types'
+import { noCashSource } from '../../treasury/types'
 import NotFoundPage from '../NotFoundPage'
 
 /** Tax and additions are often nothing: empty or 0 is fine. */
@@ -34,27 +37,16 @@ function formatDateTime(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
 }
 
-function errorText(err: unknown, t: (key: string) => string): string {
+/** Why a change was refused, by field: `known` gives the reasons of the form's own fields. */
+function commissionProblem(err: unknown, t: TFunction, known: Record<string, string> = {}): FormProblem {
   if (err instanceof ApiError) {
-    if (err.code === 'stale') return t('partnerCommissions.errors.stale')
-    if (err.code === 'finance_only') return t('partnerCommissions.errors.financeOnly')
-    if (err.code === 'exceeds') return t('partnerCommissions.errors.receiptUsed')
-    if (err.code && ['period_closed', 'backdate_not_allowed'].includes(err.code)) return t(`treasury.errors.${err.code}`)
-    if (err.status === 403) return t('partnerCommissions.errors.forbidden')
-    if (err.errors.file) return t('partnerCommissions.errors.file')
-    if (err.errors.reason) return t('partnerCommissions.errors.reason')
-    if (err.errors.note) return t('partnerCommissions.errors.note')
-    if (err.status === 400) return t('partnerCommissions.errors.invalid')
+    if (err.code === 'stale') return { text: t('partnerCommissions.errors.stale') }
+    if (err.code === 'finance_only') return { fields: { kind: t('partnerCommissions.errors.financeOnly') } }
+    if (err.code === 'exceeds') return { fields: { movementId: t('partnerCommissions.errors.receiptUsed') } }
+    if (err.code && ['period_closed', 'backdate_not_allowed'].includes(err.code)) return { fields: { receivedOn: t(`treasury.errors.${err.code}`) } }
+    if (err.status === 403) return { text: t('partnerCommissions.errors.forbidden') }
   }
-  return t('common.saveError')
-}
-
-function Problem({ text }: { text: string | null }) {
-  return text ? (
-    <p className="notice" role="alert">
-      {text}
-    </p>
-  ) : null
+  return refused(err, t, { commission: t('partnerCommissions.errors.moved'), ...known })
 }
 
 export default function CommissionPage() {
@@ -291,11 +283,16 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function Conditions({ c, editable }: { c: CommissionDetail; editable: boolean }) {
   const { t } = useTranslation()
   const save = useSetConditions(c.id)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReactNode>(null)
   const toggle = (condition: EligibilityCondition, on: boolean) => {
     setError(null)
     const met = on ? [...c.met, condition] : c.met.filter((m) => m !== condition)
-    save.mutate(met, { onError: (e) => setError(errorText(e, t)) })
+    save.mutate(met, {
+      onError: (e) => {
+        const { text, fields } = commissionProblem(e, t)
+        setError(text ?? Object.values(fields ?? {}).join(' '))
+      },
+    })
   }
   return (
     <section className="card" aria-label={t('partnerCommissions.conditions.title')}>
@@ -315,7 +312,11 @@ function Conditions({ c, editable }: { c: CommissionDetail; editable: boolean })
           </div>
         </fieldset>
       )}
-      <Problem text={error} />
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   )
 }
@@ -359,11 +360,23 @@ function Claim({ c, claim: x }: { c: CommissionDetail; claim: ClaimRow }) {
   )
 }
 
-function AmountField({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+function AmountField({
+  name,
+  label,
+  value,
+  onChange,
+  required,
+}: {
+  name: string
+  label: string
+  value: string
+  onChange: (v: string) => void
+  required?: boolean
+}) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input inputMode="decimal" dir="ltr" required={required} value={value} onChange={(e) => onChange(e.target.value)} />
+      <input name={name} inputMode="decimal" dir="ltr" required={required} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   )
 }
@@ -376,42 +389,66 @@ function AmountsDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
   const [bonus, setBonus] = useState(String(c.bonus))
   const [expectedOn, setExpectedOn] = useState(c.expectedOn ?? '')
   const [reason, setReason] = useState(c.exceptionReason ?? '')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const g = parseAmount(gross)
+  const taxValue = amountOrZero(tax)
+  const bonusValue = amountOrZero(bonus)
   const differs = c.calculated !== null && g !== null && g !== c.calculated
 
+  const check = () => ({
+    gross: g === null && t('form.amount'),
+    tax:
+      taxValue === null
+        ? t('form.amount')
+        : g !== null && bonusValue !== null && taxValue > g + bonusValue && t('partnerCommissions.errors.taxTooMuch'),
+    bonus: bonusValue === null && t('form.amount'),
+    reason: differs && !reason.trim() && t('partnerCommissions.errors.reason'),
+  })
+
   const submit = () => {
-    const values = [g, amountOrZero(tax), amountOrZero(bonus)]
-    if (values.some((v) => v === null)) return setError(t('partnerCommissions.errors.invalid'))
-    if (differs && !reason.trim()) return setError(t('partnerCommissions.errors.reason'))
-    const [grossValue, taxValue, bonusValue] = values as number[]
+    if (g === null || taxValue === null || bonusValue === null) return
     save.mutate(
-      { gross: grossValue, tax: taxValue, bonus: bonusValue, expectedOn: expectedOn || null, reason: differs ? reason.trim() : null },
-      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
+      { gross: g, tax: taxValue, bonus: bonusValue, expectedOn: expectedOn || null, reason: differs ? reason.trim() : null },
+      {
+        onSuccess: onClose,
+        onError: (e) =>
+          setProblem(
+            commissionProblem(e, t, { tax: t('partnerCommissions.errors.taxTooMuch'), reason: t('partnerCommissions.errors.reason') }),
+          ),
+      },
     )
   }
 
   return (
-    <Dialog open title={t('partnerCommissions.amount.edit')} submitLabel={t('common.save')} subtitle={t('partnerCommissions.amount.hint')} submitting={save.isPending} onSubmit={submit} onClose={onClose}>
+    <Dialog
+      open
+      title={t('partnerCommissions.amount.edit')}
+      submitLabel={t('common.save')}
+      subtitle={t('partnerCommissions.amount.hint')}
+      submitting={save.isPending}
+      check={check}
+      problem={problem}
+      onSubmit={submit}
+      onClose={onClose}
+    >
       {c.calculated !== null && (
         <p className="muted">
           {t('partnerCommissions.amount.agreementGives')} <bdi>{formatMoney({ amount: c.calculated, currency: c.currency }, i18n.language)}</bdi>
         </p>
       )}
-      <AmountField label={t('partnerCommissions.amount.gross')} value={gross} onChange={setGross} required />
-      <AmountField label={t('partnerCommissions.amount.tax')} value={tax} onChange={setTax} />
-      <AmountField label={t('partnerCommissions.amount.bonus')} value={bonus} onChange={setBonus} />
+      <AmountField name="gross" label={t('partnerCommissions.amount.gross')} value={gross} onChange={setGross} required />
+      <AmountField name="tax" label={t('partnerCommissions.amount.tax')} value={tax} onChange={setTax} />
+      <AmountField name="bonus" label={t('partnerCommissions.amount.bonus')} value={bonus} onChange={setBonus} />
       <label className="field">
         <span>{t('partnerCommissions.amount.expectedOn')}</span>
-        <input type="date" value={expectedOn} onChange={(e) => setExpectedOn(e.target.value)} />
+        <input name="expectedOn" type="date" value={expectedOn} onChange={(e) => setExpectedOn(e.target.value)} />
       </label>
       {differs && (
         <label className="field">
           <span>{t('partnerCommissions.amount.reason')}</span>
-          <textarea rows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea name="reason" rows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
       )}
-      <Problem text={error} />
     </Dialog>
   )
 }
@@ -423,16 +460,26 @@ function ConfirmDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
   const total = c.needsReconfirmation && c.calculated !== null ? c.calculated - c.tax + c.bonus : c.total
   const [amount, setAmount] = useState(String(total))
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const value = parseAmount(amount)
   const differs = value !== null && value !== total
 
+  const check = () => ({
+    amount:
+      value === null ? t('form.amount') : value < c.collectedTotal + c.losses && t('partnerCommissions.errors.belowCollected'),
+    note: differs && !note.trim() && t('partnerCommissions.errors.note'),
+  })
+
   const submit = () => {
-    if (value === null || value <= 0) return setError(t('partnerCommissions.errors.invalid'))
-    if (differs && !note.trim()) return setError(t('partnerCommissions.errors.note'))
     confirm.mutate(
       { amount: value, note: note.trim() || null },
-      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
+      {
+        onSuccess: onClose,
+        onError: (e) =>
+          setProblem(
+            commissionProblem(e, t, { amount: t('partnerCommissions.errors.belowCollected'), note: t('partnerCommissions.errors.note') }),
+          ),
+      },
     )
   }
 
@@ -443,15 +490,16 @@ function ConfirmDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
       subtitle={t('partnerCommissions.review.hint')}
       submitLabel={t('partnerCommissions.review.confirm')}
       submitting={confirm.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      <AmountField label={t('partnerCommissions.review.amount')} value={amount} onChange={setAmount} required />
+      <AmountField name="amount" label={t('partnerCommissions.review.amount')} value={amount} onChange={setAmount} required />
       <label className="field">
         <span>{differs ? t('partnerCommissions.review.noteRequired') : t('partnerCommissions.review.note')}</span>
-        <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <Problem text={error} />
     </Dialog>
   )
 }
@@ -461,25 +509,25 @@ function InvoiceDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
   const invoice = useInvoice(c.id)
   const [number, setNumber] = useState('')
   const [on, setOn] = useState(todayIso())
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
     <Dialog
       open
       title={t('partnerCommissions.collect.invoiceAction')}
       submitLabel={t('common.save')}
       submitting={invoice.isPending}
-      onSubmit={() => invoice.mutate({ number: number.trim(), invoicedOn: on }, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })}
+      problem={problem}
+      onSubmit={() => invoice.mutate({ number: number.trim(), invoicedOn: on }, { onSuccess: onClose, onError: (e) => setProblem(commissionProblem(e, t)) })}
       onClose={onClose}
     >
       <label className="field">
         <span>{t('partnerCommissions.collect.invoice')}</span>
-        <input dir="ltr" required maxLength={64} value={number} onChange={(e) => setNumber(e.target.value)} />
+        <input name="number" dir="ltr" required maxLength={64} value={number} onChange={(e) => setNumber(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('partnerCommissions.collect.date')}</span>
-        <input type="date" required value={on} onChange={(e) => setOn(e.target.value)} />
+        <input name="invoicedOn" type="date" required value={on} onChange={(e) => setOn(e.target.value)} />
       </label>
-      <Problem text={error} />
     </Dialog>
   )
 }
@@ -501,20 +549,19 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
   const [note, setNote] = useState('')
   const [nominal, setNominal] = useState('')
   const [validUntil, setValidUntil] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const inGrants = kind === 'Scholarships'
 
+  const value = parseAmount(amount)
+  const face = parseAmount(nominal)
+
+  const check = () => ({
+    amount: value === null ? t('form.amount') : value > c.outstanding && t('partnerCommissions.errors.tooMuch'),
+    grantNominalValue: inGrants && !!nominal.trim() && face === null && t('form.amount'),
+    exceptionReason: inCash && !!source.locationId && !file && !exception.trim() && t('treasury.record.proofNeeded'),
+  })
+
   const submit = () => {
-    const value = parseAmount(amount)
-    if (value === null || value <= 0) return setError(t('partnerCommissions.errors.invalid'))
-    if (value > c.outstanding) return setError(t('partnerCommissions.errors.tooMuch'))
-    const face = nominal.trim() ? parseAmount(nominal) : null
-    if (inGrants && nominal.trim() && face === null) return setError(t('partnerCommissions.errors.invalid'))
-    if (inCash) {
-      const missing = cashSourceProblem(source, c.currency)
-      if (missing) return setError(missing === 'rate' ? t('treasury.record.rateNeeded', { currency: c.currency }) : t('partnerCommissions.errors.cashPlace'))
-      if (source.locationId && !file && !exception.trim()) return setError(t('treasury.record.proofNeeded'))
-    }
     const form = new FormData()
     const add = (name: string, text: string) => text && form.append(name, text)
     add('kind', kind)
@@ -534,17 +581,39 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
         if (file) form.append('file', file)
       }
     }
-    collect.mutate(form, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })
+    collect.mutate(form, {
+      onSuccess: onClose,
+      onError: (e) =>
+        setProblem(
+          commissionProblem(e, t, {
+            amount: t('partnerCommissions.errors.tooMuch'),
+            locationId: t('partnerCommissions.errors.cashPlace'),
+            movementId: t('partnerCommissions.errors.receiptGone'),
+            file: t('partnerCommissions.errors.file'),
+            exceptionReason: t('treasury.record.proofNeeded'),
+          }),
+        ),
+    })
   }
 
   return (
-    <Dialog open title={t('partnerCommissions.collect.add')} submitLabel={t('common.save')} subtitle={t('partnerCommissions.collect.hint')} submitting={collect.isPending} onSubmit={submit} onClose={onClose}>
+    <Dialog
+      open
+      title={t('partnerCommissions.collect.add')}
+      submitLabel={t('common.save')}
+      subtitle={t('partnerCommissions.collect.hint')}
+      submitting={collect.isPending}
+      check={check}
+      problem={problem}
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <p className="muted">
         {t('partnerCommissions.collect.outstanding')}: <bdi>{formatMoney({ amount: c.outstanding, currency: c.currency }, i18n.language)}</bdi>
       </p>
       <label className="field">
         <span>{t('partnerCommissions.collect.kind')}</span>
-        <select value={kind} onChange={(e) => setKind(e.target.value as CollectionType)}>
+        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as CollectionType)}>
           {kinds.map((k) => (
             <option key={k} value={k}>
               {t(`partners.collections.${k}`)}
@@ -552,7 +621,7 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
           ))}
         </select>
       </label>
-      <AmountField label={t('partnerCommissions.collect.amount')} value={amount} onChange={setAmount} required />
+      <AmountField name="amount" label={t('partnerCommissions.collect.amount')} value={amount} onChange={setAmount} required />
       {inCash && (
         <>
           <CashSource
@@ -572,7 +641,7 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
               {!file && (
                 <label className="field">
                   <span>{t('treasury.record.exception')}</span>
-                  <input value={exception} maxLength={500} onChange={(e) => setException(e.target.value)} />
+                  <input name="exceptionReason" value={exception} maxLength={500} onChange={(e) => setException(e.target.value)} />
                 </label>
               )}
             </>
@@ -582,10 +651,10 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
       {inGrants && (
         <>
           <p className="muted">{t('grants.fromCommission')}</p>
-          <AmountField label={t('grants.fields.nominal')} value={nominal} onChange={setNominal} />
+          <AmountField name="grantNominalValue" label={t('grants.fields.nominal')} value={nominal} onChange={setNominal} />
           <label className="field">
             <span>{t('grants.fields.validUntil')}</span>
-            <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+            <input name="grantValidUntil" type="date" min={on} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
           </label>
         </>
       )}
@@ -593,14 +662,13 @@ function CollectDialog({ c, onClose }: { c: CommissionDetail; onClose: () => voi
       {!(inCash && source.movementId) && (
         <label className="field">
           <span>{t('partnerCommissions.collect.date')}</span>
-          <input type="date" required max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
+          <input name="receivedOn" type="date" required max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
         </label>
       )}
       <label className="field">
         <span>{t('partnerCommissions.collect.note')}</span>
-        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <Problem text={error} />
     </Dialog>
   )
 }
@@ -612,7 +680,7 @@ function ClaimDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void 
   const open = useOpenClaim(c.id)
   const [reason, setReason] = useState<ClaimReason>('PartnerRejected')
   const [details, setDetails] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
     <Dialog
       open
@@ -620,10 +688,9 @@ function ClaimDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void 
       submitLabel={t('common.save')}
       subtitle={t('partnerCommissions.claims.hint')}
       submitting={open.isPending}
+      problem={problem}
       onSubmit={() =>
-        details.trim()
-          ? open.mutate({ reason, details: details.trim() }, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })
-          : setError(t('partnerCommissions.errors.details'))
+        open.mutate({ reason, details: details.trim() }, { onSuccess: onClose, onError: (e) => setProblem(commissionProblem(e, t)) })
       }
       onClose={onClose}
     >
@@ -640,9 +707,8 @@ function ClaimDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void 
       </fieldset>
       <label className="field">
         <span>{t('partnerCommissions.claims.details')}</span>
-        <textarea rows={3} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
+        <textarea name="details" required rows={3} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
       </label>
-      <Problem text={error} />
     </Dialog>
   )
 }
@@ -656,20 +722,34 @@ function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: Claim
   const [loss, setLoss] = useState(String(c.outstanding))
   const [recover, setRecover] = useState(false)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+
+  const value = decision === 'LossApproved' ? parseAmount(loss) : null
 
   const submit = () => {
-    const value = decision === 'LossApproved' ? parseAmount(loss) : null
-    if (decision === 'LossApproved' && (value === null || value <= 0 || value > c.outstanding)) return setError(t('partnerCommissions.errors.loss'))
-    if (!note.trim()) return setError(t('partnerCommissions.errors.decision'))
     decide.mutate(
       { claimId: claim.id, decision, approvedLoss: value, recoverFromAgent: decision === 'LossApproved' && recover, note: note.trim() },
-      { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) },
+      {
+        onSuccess: onClose,
+        onError: (e) => setProblem(commissionProblem(e, t, { approvedLoss: t('partnerCommissions.errors.loss') })),
+      },
     )
   }
 
   return (
-    <Dialog open title={t('partnerCommissions.claims.decide')} submitLabel={t('common.save')} subtitle={claim.details} submitting={decide.isPending} onSubmit={submit} onClose={onClose}>
+    <Dialog
+      open
+      title={t('partnerCommissions.claims.decide')}
+      submitLabel={t('common.save')}
+      subtitle={claim.details}
+      submitting={decide.isPending}
+      check={() => ({
+        approvedLoss: decision === 'LossApproved' && (value === null || value > c.outstanding) && t('partnerCommissions.errors.loss'),
+      })}
+      problem={problem}
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <fieldset className="field">
         <legend>{t('partnerCommissions.claims.decision')}</legend>
         <div className="checks">
@@ -683,13 +763,13 @@ function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: Claim
       </fieldset>
       {decision === 'LossApproved' && (
         <>
-          <AmountField label={t('partnerCommissions.claims.loss')} value={loss} onChange={setLoss} required />
+          <AmountField name="approvedLoss" label={t('partnerCommissions.claims.loss')} value={loss} onChange={setLoss} required />
           <p className="muted">
             {t('partnerCommissions.collect.outstanding')}: <bdi>{formatMoney({ amount: c.outstanding, currency: c.currency }, i18n.language)}</bdi>
           </p>
           <div className="field checks">
             <label>
-              <input type="checkbox" checked={recover} onChange={(e) => setRecover(e.target.checked)} />
+              <input type="checkbox" name="recoverFromAgent" checked={recover} onChange={(e) => setRecover(e.target.checked)} />
               {t('partnerCommissions.claims.recover')}
             </label>
           </div>
@@ -697,9 +777,8 @@ function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: Claim
       )}
       <label className="field">
         <span>{t('partnerCommissions.claims.decisionNote')}</span>
-        <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" required rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <Problem text={error} />
     </Dialog>
   )
 }

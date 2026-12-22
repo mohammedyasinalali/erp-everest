@@ -208,7 +208,7 @@ internal static class StudentRecords
         }
         catch (DomainException ex)
         {
-            return new(null, Problems.Validation("application", ex.Message), null);
+            return new(null, Problems.Validation("application", ex), null);
         }
 
         db.Applications.AddRange(applications);

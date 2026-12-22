@@ -185,6 +185,40 @@ describe('partners and agreements', () => {
     expect(await screen.findByText('منتهي', {}, slow)).toBeInTheDocument()
   })
 
+  it('saves a draft with gaps but marks what is missing before putting it in force', async () => {
+    const calls: Call[] = []
+    const company: PartnerDetail = {
+      ...partner,
+      kind: 'Company',
+      university: null,
+      versions: [{ ...draft, effectiveFrom: '2026-12-01', discounts: [{ label: 'خصم', kind: 'Percent', value: 10 }] }, active],
+    }
+    mockApi({ signedIn: admin, routes: partnerRoutes(calls, { detail: company }) })
+    await renderApp('/partners/pa1')
+    const v2 = await screen.findByRole('region', { name: 'الإصدار 2' }, slow)
+    const click = (name: string) => act(async () => fireEvent.click(within(v2).getByRole('button', { name })))
+    const covered = await within(v2).findByRole('checkbox', { name: 'Bahçeşehir University' })
+    const rate = within(v2).getByRole('textbox', { name: 'النسبة %' })
+    const discount = within(v2).getByRole('textbox', { name: 'القيمة' })
+    await act(async () => fireEvent.change(rate, { target: { value: '180' } }))
+    await act(async () => fireEvent.change(discount, { target: { value: 'عشرة' } }))
+
+    await click('اعتمد واجعلها سارية')
+    expect(rate).toHaveAccessibleDescription('أكبر رقم مسموح 100.')
+    expect(discount).toHaveAccessibleDescription(/أكبر من صفر/)
+    expect(within(v2).getByLabelText('يبدأ من', { exact: false })).toHaveAccessibleDescription('لازم يبدأ بعد الإصدارات اللي قبله.')
+    expect(covered).toHaveAccessibleDescription('اختار الجامعات اللي بتشملها اتفاقية الشركة.')
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+
+    // A draft can wait for the rest.
+    await act(async () => fireEvent.change(rate, { target: { value: '18' } }))
+    await act(async () => fireEvent.change(discount, { target: { value: '12.5' } }))
+    await click('احفظ المسودة')
+    expect(await within(v2).findByRole('status')).toHaveTextContent('انحفظت المسودة.')
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ rate: 18, discounts: [{ label: 'خصم', kind: 'Percent', value: 12.5 }] })
+    expect(calls.some((c) => c.url.endsWith('/activate'))).toBe(false)
+  })
+
   it('the CEO moves a paid application to another route only with a reason', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: admin, routes: applicationRoutes(calls) })
@@ -198,10 +232,12 @@ describe('partners and agreements', () => {
     expect(within(dialog).getByText(/الطالب دفع: تغيير المسار/)).toBeInTheDocument()
 
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('لازم تكتب سبب')
+    const reason = within(dialog).getByRole('textbox', { name: 'سبب الاستثناء' })
+    expect(reason).toBeInvalid()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('سبب الاستثناء')
     expect(calls.some((c) => c.method === 'PUT')).toBe(false)
 
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('سبب الاستثناء'), { target: { value: 'طلب الجامعة' } }))
+    await act(async () => fireEvent.change(reason, { target: { value: 'طلب الجامعة' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ agreementId: 'v1', note: 'طلب الجامعة' }))
   })

@@ -7,9 +7,11 @@ import { commissionStatusPill, type StaffCommissionRow } from '../../../agents/t
 import { useAuth } from '../../../auth/context'
 import { can } from '../../../auth/types'
 import Dialog from '../../../components/Dialog'
+import type { FormProblem } from '../../../components/Form'
 import QueryState from '../../../components/QueryState'
 import { ApiError } from '../../../lib/api'
 import { formatDate, formatMoney, formatMoneyList, sumByCurrency, type Currency } from '../../../lib/format'
+import { refused } from '../../../lib/refusal'
 import { useTreasury } from '../../../treasury/api'
 
 type Confirming = 'request' | 'approve' | null
@@ -33,7 +35,7 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [from, setFrom] = useState<Partial<Record<Currency, { locationId: string; rate: string }>>>({})
   const [note, setNote] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const locations = useTreasury(confirming === 'approve').data?.locations.filter((l) => !l.closedOn) ?? []
   const data = commissions.data
   const due = data?.rows.filter((c) => c.status === 'Due') ?? []
@@ -59,14 +61,9 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
           setNotice(result.held > 0 ? t('commissions.heldNotice', { count: result.count, held: result.held }) : null)
           setConfirming(null)
         },
+        onError: (e) => setProblem(payoutProblem(e, t, totals.length)),
       })
     } else {
-      for (const { currency } of totals) {
-        const source = from[currency]
-        if (!source?.locationId) return setProblem(t('commissions.errors.from', { currency }))
-        if (currency !== 'USD' && !(Number(source.rate) > 0)) return setProblem(t('treasury.record.rateNeeded', { currency }))
-      }
-      setProblem(null)
       approvePayout.mutate(
         {
           from: totals.map(({ currency }) => ({
@@ -81,6 +78,7 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
             setNotice(result.held > 0 ? t('commissions.heldPayout', { count: result.count, held: result.held }) : null)
             close()
           },
+          onError: (e) => setProblem(payoutProblem(e, t, totals.length)),
         },
       )
     }
@@ -157,21 +155,27 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
         })}
         submitLabel={confirming === 'request' ? t('commissions.requestConfirm') : t('commissions.payConfirm')}
         submitting={pending.isPending}
+        check={() =>
+          Object.fromEntries(
+            totals.map(({ currency }, i) => [
+              `from[${i}].usdRate`,
+              currency !== 'USD' && !(Number(from[currency]?.rate) > 0) && t('treasury.record.rateNeeded', { currency }),
+            ]),
+          )
+        }
+        problem={problem}
         onClose={close}
         onSubmit={submit}
       >
-        {(problem || pending.isError) && (
-          <p className="notice" role="alert">
-            {problem ?? payoutError(pending.error, t)}
-          </p>
-        )}
         {confirming === 'approve' && (
           <>
-            {totals.map(({ amount, currency }) => (
+            {totals.map(({ amount, currency }, i) => (
               <div className="toolbar" key={currency}>
                 <label className="field">
                   <span>{t('commissions.payFrom', { money: formatMoney({ amount, currency }, lang) })}</span>
                   <select
+                    name={`from[${i}].locationId`}
+                    required
                     value={from[currency]?.locationId ?? ''}
                     onChange={(e) => setFrom({ ...from, [currency]: { rate: from[currency]?.rate ?? '', locationId: e.target.value } })}
                   >
@@ -189,6 +193,8 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
                   <label className="field">
                     <span>{t('treasury.record.rate', { currency })}</span>
                     <input
+                      name={`from[${i}].usdRate`}
+                      required
                       inputMode="decimal"
                       dir="ltr"
                       value={from[currency]?.rate ?? ''}
@@ -200,7 +206,7 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
             ))}
             <label className="field">
               <span>{t('commissions.payNote')}</span>
-              <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+              <input name="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
             </label>
             <small className="muted">{t('commissions.payProof')}</small>
           </>
@@ -215,10 +221,15 @@ function approveError(e: unknown, t: TFunction) {
   return code === 'everest_commission_missing' || code === 'deputy_only' ? t(`commissions.errors.${code}`) : t('commissions.approveError')
 }
 
-function payoutError(e: unknown, t: TFunction) {
+function payoutProblem(e: unknown, t: TFunction, sources: number): FormProblem {
   const code = e instanceof ApiError ? e.code : undefined
-  if (code === 'commissions_changed') return t('commissions.errors.commissions_changed')
-  return code && ['insufficient', 'period_closed'].includes(code) ? t(`treasury.errors.${code}`) : t('common.saveError')
+  if (code === 'commissions_changed') return { text: t('commissions.errors.commissions_changed') }
+  if (code && ['insufficient', 'period_closed'].includes(code)) return { text: t(`treasury.errors.${code}`) }
+  return refused(e, t, {
+    // A payout in another currency was asked for since the page was opened.
+    from: t('commissions.errors.commissions_changed'),
+    ...Object.fromEntries(Array.from({ length: sources }, (_, i) => [`from[${i}].locationId`, t('treasury.errors.location_closed')])),
+  })
 }
 
 function Row({

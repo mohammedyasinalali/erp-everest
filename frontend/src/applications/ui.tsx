@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { countryName } from './text'
 import { fileUrl } from '../agents/api'
-import Field from '../components/Field'
 import { formatDate } from '../lib/format'
 import { countryCodes } from './countries'
 import type { ApplicationFile, ApplicationRow, ApplicationStage, ApplicationStep } from './types'
@@ -29,31 +28,30 @@ export function CountrySelect({
   onChange,
   label,
   required,
-  error,
+  name = 'passportCountry',
 }: {
   value: string
   onChange: (code: string) => void
   label: string
   required?: boolean
-  error?: string
+  name?: string
 }) {
   const { t, i18n } = useTranslation()
   const options = countryCodes
     .map((code) => ({ code, name: countryName(code, i18n.language) }))
     .sort((a, b) => a.name.localeCompare(b.name, i18n.language))
   return (
-    <Field label={label} error={error}>
-      {(a11y) => (
-        <select {...a11y} value={value} required={required} onChange={(e) => onChange(e.target.value)}>
-          <option value="">{t('applications.pickCountry')}</option>
-          {options.map((o) => (
-            <option key={o.code} value={o.code}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
+    <label className="field">
+      <span>{label}</span>
+      <select name={name} value={value} required={required} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t('applications.pickCountry')}</option>
+        {options.map((o) => (
+          <option key={o.code} value={o.code}>
+            {o.name}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

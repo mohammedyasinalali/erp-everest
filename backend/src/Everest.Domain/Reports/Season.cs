@@ -42,17 +42,17 @@ public class Season : Entity
         name = Guard.Required(name, nameof(Name));
         if (name.Length > MaxNameLength)
         {
-            throw new DomainException("The season's name is too long.");
+            throw new DomainException("The season's name is too long.", "name");
         }
 
         if (endsOn <= startsOn)
         {
-            throw new DomainException("A season ends after it starts.");
+            throw new DomainException("A season ends after it starts.", "endsOn");
         }
 
         if (target <= 0)
         {
-            throw new DomainException("The target must be above zero.");
+            throw new DomainException("The target must be above zero.", "target");
         }
 
         Name = name;

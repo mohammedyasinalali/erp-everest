@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useProgramSearch } from '../../applications/api'
+import { passportTooShort } from '../../applications/studentForm'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import Form, { type FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, parseAmount, type Currency } from '../../lib/format'
@@ -20,24 +22,13 @@ import {
   useSetFloor,
   useUpdateLead,
 } from '../../sales/api'
+import { leadProblem, leadRefusal } from '../../sales/text'
 import { leadPill, offerPill, type LeadDetail } from '../../sales/types'
 import { useStudent } from '../../students/api'
 import NotFoundPage from '../NotFoundPage'
 import LeadFormDialog from './LeadFormDialog'
 
 type DialogName = 'edit' | 'convert' | 'lost' | 'offer' | 'reject' | null
-
-function errorText(err: unknown, t: (key: string) => string): string {
-  if (err instanceof ApiError) {
-    if (err.code === 'stale') return t('sales.errors.stale')
-    if (err.status === 403) return t('sales.errors.forbidden')
-    if (err.errors.consultantId) return t('sales.errors.consultant')
-    if (err.errors.price) return t('sales.errors.price')
-    if (err.errors.passportNumber) return t('sales.errors.passport')
-    if (err.status === 400) return t('sales.errors.invalid')
-  }
-  return t('common.saveError')
-}
 
 function formatDateTime(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
@@ -50,14 +41,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dd>{children}</dd>
     </div>
   )
-}
-
-function Problem({ text }: { text: string | null }) {
-  return text ? (
-    <p className="notice" role="alert">
-      {text}
-    </p>
-  ) : null
 }
 
 export default function LeadPage() {
@@ -209,7 +192,11 @@ function Lead({ lead }: { lead: LeadDetail }) {
             )}
           </>
         )}
-        <Problem text={decide.isError ? errorText(decide.error, t) : null} />
+        {decide.isError && (
+          <p className="notice" role="alert">
+            {leadRefusal(decide.error, t)}
+          </p>
+        )}
         <div className="actions">
           {lead.status !== 'Lost' && (
             <button type="button" className="btn" onClick={() => setDialog('offer')}>
@@ -236,12 +223,8 @@ function Lead({ lead }: { lead: LeadDetail }) {
         lead={lead}
         canReassign={lead.canReassign}
         saving={update.isPending}
-        error={update.isError ? errorText(update.error, t) : null}
-        onClose={() => {
-          update.reset()
-          close()
-        }}
-        onSave={(body) => update.mutate(body, { onSuccess: close })}
+        onClose={close}
+        onSave={(body, onError) => update.mutate(body, { onSuccess: close, onError })}
       />
       <ConvertDialog lead={lead} open={dialog === 'convert'} onClose={close} />
       <LostDialog lead={lead} open={dialog === 'lost'} onClose={close} />
@@ -256,16 +239,16 @@ function Notes({ lead }: { lead: LeadDetail }) {
   const add = useAddNote(lead.id)
   const [text, setText] = useState('')
   const [next, setNext] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const open = lead.status !== 'Converted' && lead.status !== 'Lost'
 
   return (
     <section className="card" aria-label={t('sales.notes.title')}>
       <h2>{t('sales.notes.title')}</h2>
       {open && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!text.trim()) return
+        <Form
+          problem={problem}
+          onSubmit={() =>
             add.mutate(
               { text: text.trim(), nextFollowUpOn: next || null },
               {
@@ -273,25 +256,25 @@ function Notes({ lead }: { lead: LeadDetail }) {
                   setText('')
                   setNext('')
                 },
+                onError: (e) => setProblem(leadProblem(e, t)),
               },
             )
-          }}
+          }
         >
-          <Problem text={add.isError ? errorText(add.error, t) : null} />
           <label className="field">
             <span>{t('sales.notes.text')}</span>
-            <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
+            <textarea name="text" required rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
           </label>
           <label className="field">
             <span>{t('sales.notes.next')}</span>
-            <input type="date" value={next} onChange={(e) => setNext(e.target.value)} />
+            <input name="nextFollowUpOn" type="date" value={next} onChange={(e) => setNext(e.target.value)} />
           </label>
           <div className="actions">
-            <button type="submit" className="btn sm primary" disabled={add.isPending || !text.trim()}>
+            <button type="submit" className="btn sm primary" disabled={add.isPending}>
               {t('sales.notes.add')}
             </button>
           </div>
-        </form>
+        </Form>
       )}
       {lead.notes.length === 0 ? (
         <p className="empty">{t('sales.notes.none')}</p>
@@ -318,7 +301,7 @@ function ConvertDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolea
   const [country, setCountry] = useState('SY')
   const [nationality, setNationality] = useState('')
   const [birthDate, setBirthDate] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   if (open !== wasOpen) {
     setWasOpen(open)
@@ -328,7 +311,6 @@ function ConvertDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolea
       setNationality('')
       setBirthDate('')
       setProblem(null)
-      convert.reset()
     }
   }
 
@@ -339,31 +321,34 @@ function ConvertDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolea
       subtitle={t('sales.convert.subtitle', { name: lead.fullName })}
       submitLabel={t('sales.convert.submit')}
       submitting={convert.isPending}
+      check={() => ({
+        passportNumber: passportTooShort(passport) && t('students.form.errors.passportNumber'),
+        passportCountry: !/^[a-z]{2}$/i.test(country.trim()) && t('sales.errors.country'),
+      })}
+      problem={problem}
       onClose={onClose}
-      onSubmit={() => {
-        if (!passport.trim() || country.trim().length !== 2) return setProblem(t('sales.errors.passport'))
+      onSubmit={() =>
         convert.mutate(
           { passportNumber: passport.trim(), passportCountry: country.trim().toUpperCase(), nationality: nationality.trim() || null, birthDate: birthDate || null },
-          { onSuccess: onClose },
+          { onSuccess: onClose, onError: (e) => setProblem(leadProblem(e, t)) },
         )
-      }}
+      }
     >
-      <Problem text={problem ?? (convert.isError ? errorText(convert.error, t) : null)} />
       <label className="field">
         <span>{t('sales.convert.passport')}</span>
-        <input dir="ltr" value={passport} onChange={(e) => setPassport(e.target.value)} maxLength={50} />
+        <input name="passportNumber" required dir="ltr" value={passport} onChange={(e) => setPassport(e.target.value)} maxLength={50} />
       </label>
       <label className="field">
         <span>{t('sales.convert.country')}</span>
-        <input dir="ltr" value={country} onChange={(e) => setCountry(e.target.value)} maxLength={2} style={{ width: 80 }} />
+        <input name="passportCountry" required dir="ltr" value={country} onChange={(e) => setCountry(e.target.value)} maxLength={2} style={{ width: 80 }} />
       </label>
       <label className="field">
         <span>{t('sales.convert.nationality')}</span>
-        <input value={nationality} onChange={(e) => setNationality(e.target.value)} maxLength={100} />
+        <input name="nationality" value={nationality} onChange={(e) => setNationality(e.target.value)} maxLength={100} />
       </label>
       <label className="field">
         <span>{t('sales.convert.birthDate')}</span>
-        <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+        <input name="birthDate" type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
       </label>
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         {t('sales.convert.hint')}
@@ -376,12 +361,13 @@ function LostDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean; 
   const { t } = useTranslation()
   const lost = useMarkLost(lead.id)
   const [reason, setReason] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setReason('')
-      lost.reset()
+      setProblem(null)
     }
   }
   return (
@@ -391,13 +377,13 @@ function LostDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean; 
       submitLabel={t('sales.lost.submit')}
       submitting={lost.isPending}
       danger
+      problem={problem}
       onClose={onClose}
-      onSubmit={() => reason.trim() && lost.mutate(reason.trim(), { onSuccess: onClose })}
+      onSubmit={() => lost.mutate(reason.trim(), { onSuccess: onClose, onError: (e) => setProblem(leadProblem(e, t)) })}
     >
-      <Problem text={lost.isError ? errorText(lost.error, t) : null} />
       <label className="field">
         <span>{t('sales.fields.lostReason')}</span>
-        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <input name="reason" required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </label>
     </Dialog>
   )
@@ -407,12 +393,13 @@ function RejectDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean
   const { t } = useTranslation()
   const decide = useDecideOffer(lead.id)
   const [note, setNote] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setNote('')
-      decide.reset()
+      setProblem(null)
     }
   }
   return (
@@ -422,13 +409,13 @@ function RejectDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean
       submitLabel={t('sales.offer.reject')}
       submitting={decide.isPending}
       danger
+      problem={problem}
       onClose={onClose}
-      onSubmit={() => note.trim() && decide.mutate({ approve: false, note: note.trim() }, { onSuccess: onClose })}
+      onSubmit={() => decide.mutate({ approve: false, note: note.trim() }, { onSuccess: onClose, onError: (e) => setProblem(leadProblem(e, t)) })}
     >
-      <Problem text={decide.isError ? errorText(decide.error, t) : null} />
       <label className="field">
         <span>{t('sales.offer.rejectNote')}</span>
-        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+        <input name="note" required value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
       </label>
     </Dialog>
   )
@@ -447,7 +434,7 @@ function OfferDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean;
   const [validUntil, setValidUntil] = useState('')
   const [exception, setException] = useState('')
   const [applicationId, setApplicationId] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   const programs = useProgramSearch(search, open && search.trim().length > 1)
   const priceInfo = useProgramPrice(open ? programId : null)
@@ -466,12 +453,12 @@ function OfferDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean;
       setException(o?.exception ?? '')
       setApplicationId(o?.applicationId ?? '')
       setProblem(null)
-      save.reset()
     }
   }
 
   const amount = parseAmount(price)
   const back = cashback.trim() ? parseAmount(cashback) : 0
+  const otherCurrency = !!p && !!lead.offer && p.currency !== lead.offer.currency
   const needsApproval = !!p && amount !== null && (amount < p.minimumPrice || (back ?? 0) > 0 || !!exception.trim())
 
   return (
@@ -480,22 +467,32 @@ function OfferDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean;
       title={lead.offer ? t('sales.offer.revise') : t('sales.offer.make')}
       submitLabel={t('common.save')}
       submitting={save.isPending}
+      check={() => ({
+        programId: otherCurrency && t('sales.errors.program'),
+        price: amount === null ? t('form.amount') : !!p && amount > p.basePrice && t('sales.errors.price'),
+        cashback: back === null ? t('form.amount') : amount !== null && back >= amount && t('sales.errors.cashback'),
+      })}
+      problem={problem}
       onClose={onClose}
       onSubmit={() => {
-        if (!programId) return setProblem(t('sales.errors.program'))
-        if (amount === null || back === null) return setProblem(t('sales.errors.price'))
+        if (!programId || amount === null || back === null) return
         save.mutate(
           { programId, price: amount, cashback: back, validUntil: validUntil || null, exception: exception.trim() || null, applicationId: applicationId || null },
-          { onSuccess: onClose },
+          { onSuccess: onClose, onError: (e) => setProblem(leadProblem(e, t)) },
         )
       }}
     >
-      <Problem text={problem ?? (save.isError ? errorText(save.error, t) : null)} />
       <div className="field">
         <span>{t('sales.offer.program')}</span>
         <input type="search" placeholder={t('applications.new.searchHint')} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={programId ?? ''} onChange={(e) => setProgramId(e.target.value || null)} aria-label={t('sales.offer.program')}>
-          <option value="">{lead.offer?.programName ? `${lead.offer.universityName} · ${lead.offer.programName}` : '—'}</option>
+        <select
+          name="programId"
+          required
+          value={programId ?? ''}
+          onChange={(e) => setProgramId(e.target.value || null)}
+          aria-label={t('sales.offer.program')}
+        >
+          <option value={lead.offer?.programId ?? ''}>{lead.offer?.programName ? `${lead.offer.universityName} · ${lead.offer.programName}` : '—'}</option>
           {(programs.data?.items ?? [])
             .filter((x) => x.id !== lead.offer?.programId)
             .slice(0, 20)
@@ -519,24 +516,24 @@ function OfferDialog({ lead, open, onClose }: { lead: LeadDetail; open: boolean;
         <span>
           {t('sales.offer.final')} {p && <small className="muted">({p.currency})</small>}
         </span>
-        <input inputMode="decimal" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} />
+        <input name="price" required inputMode="decimal" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('sales.offer.cashback')}</span>
-        <input inputMode="decimal" dir="ltr" value={cashback} onChange={(e) => setCashback(e.target.value)} placeholder="0" />
+        <input name="cashback" inputMode="decimal" dir="ltr" value={cashback} onChange={(e) => setCashback(e.target.value)} placeholder="0" />
       </label>
       <label className="field">
         <span>{t('sales.offer.validUntil')}</span>
-        <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+        <input name="validUntil" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('sales.offer.exception')}</span>
-        <input value={exception} onChange={(e) => setException(e.target.value)} maxLength={1000} />
+        <input name="exception" value={exception} onChange={(e) => setException(e.target.value)} maxLength={1000} />
       </label>
       {lead.student && (student.data?.applications.length ?? 0) > 0 && (
         <label className="field">
           <span>{t('sales.offer.application')}</span>
-          <select value={applicationId} onChange={(e) => setApplicationId(e.target.value)}>
+          <select name="applicationId" value={applicationId} onChange={(e) => setApplicationId(e.target.value)}>
             <option value="">—</option>
             {student.data!.applications.map((a) => (
               <option key={a.id} value={a.id}>
@@ -560,23 +557,32 @@ function FloorField({ programId, current, currency }: { programId: string; curre
   const { t } = useTranslation()
   const set = useSetFloor(programId)
   const [value, setValue] = useState(current === null ? '' : String(current))
+  const [wrong, setWrong] = useState(false)
+
+  function save() {
+    const floor = parseAmount(value)
+    const invalid = !!value.trim() && floor === null
+    setWrong(invalid)
+    if (!invalid) set.mutate(floor)
+  }
+
   return (
     <div className="field">
       <span>
         {t('sales.offer.floor')} <small className="muted">({currency})</small>
       </span>
       <div style={{ display: 'flex', gap: 8 }}>
-        <input inputMode="decimal" dir="ltr" value={value} onChange={(e) => setValue(e.target.value)} aria-label={t('sales.offer.floor')} />
+        <input inputMode="decimal" dir="ltr" value={value} onChange={(e) => setValue(e.target.value)} aria-label={t('sales.offer.floor')} name="minimumPrice" />
         <button
           type="button"
           className="btn sm"
           disabled={set.isPending}
-          onClick={() => set.mutate(value.trim() ? parseAmount(value) : null)}
+          onClick={save}
         >
           {t('sales.offer.setFloor')}
         </button>
       </div>
-      {set.isError && <small className="danger-text">{t('sales.errors.floor')}</small>}
+      {(wrong || set.isError) && <small className="danger-text">{t('sales.errors.floor')}</small>}
     </div>
   )
 }

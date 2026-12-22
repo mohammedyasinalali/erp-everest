@@ -38,7 +38,7 @@ public class DocumentGrant : Entity
 
         if (userId == grantedById)
         {
-            throw new DomainException("A grant is for someone else.");
+            throw new DomainException("A grant is for someone else.", "userId");
         }
 
         if (endsAt <= now || endsAt > now.AddDays(MaxDays))

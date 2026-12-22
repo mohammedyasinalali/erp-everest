@@ -63,7 +63,7 @@ internal static class CashDesk
         }
         catch (DomainException ex)
         {
-            return (null, Problems.Validation("movement", ex.Message));
+            return (null, Problems.Validation("movement", ex));
         }
     }
 

@@ -119,7 +119,7 @@ internal static class DelegationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(Field(ex), ex.Message);
+            return Problems.Validation("delegation", ex);
         }
 
         db.Delegations.Add(delegation);
@@ -167,7 +167,7 @@ internal static class DelegationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("delegation", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -228,12 +228,6 @@ internal static class DelegationEndpoints
     private static bool CanRevoke(ClaimsPrincipal user, Delegation d) =>
         d.Status is DelegationStatus.Pending or DelegationStatus.Approved
         && (d.DelegatorId == user.UserId() || user.Can(Permissions.ApproveDelegations));
-
-    private static string Field(DomainException ex) =>
-        ex.Message.Contains("reason", StringComparison.OrdinalIgnoreCase) ? "reason"
-        : ex.Message.Contains("yourself", StringComparison.Ordinal) ? "delegateId"
-        : ex.Message.Contains("Choose", StringComparison.Ordinal) ? "permissions"
-        : "endsAt";
 
     private static async Task<List<DelegationRow>> RowsAsync(EverestDbContext db, ClaimsPrincipal user, DateTimeOffset now, List<Delegation> rows)
     {

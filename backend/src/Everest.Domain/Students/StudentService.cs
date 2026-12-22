@@ -103,7 +103,7 @@ public class StudentService : Entity
 
         if (ObligationId is not null && (price != Price || currency != Currency))
         {
-            throw new DomainException("The student already owes this price. Cancel the service and enter it again to change it.");
+            throw new DomainException("The student already owes this price. Cancel the service and enter it again to change it.", "price");
         }
 
         Set(description, assignedToId, dueOn, currency, cost, price, note);
@@ -163,7 +163,7 @@ public class StudentService : Entity
     {
         if (Status == ServiceStatus.Cancelled)
         {
-            throw new DomainException("The service is already cancelled.");
+            throw new DomainException("The service is already cancelled.", "service");
         }
 
         var why = Guard.Required(reason, "The reason");
@@ -237,7 +237,7 @@ public class DocumentCustody : Entity
     {
         if (ReturnedOn is not null)
         {
-            throw new DomainException("It was already given back.");
+            throw new DomainException("It was already given back.", "document");
         }
 
         if (on < ReceivedOn)
@@ -252,7 +252,7 @@ public class DocumentCustody : Entity
     {
         if (returnDue is { } due && due < ReceivedOn)
         {
-            throw new DomainException("It can't be due back before it was received.");
+            throw new DomainException("It can't be due back before it was received.", "returnDue");
         }
 
         ReturnDue = returnDue;

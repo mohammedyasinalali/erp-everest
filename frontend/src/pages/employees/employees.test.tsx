@@ -147,7 +147,9 @@ describe('Employees (admin)', () => {
     const dialog = await screen.findByRole('dialog')
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفض' })))
     expect(posts.some((p) => p.url.endsWith('/reject'))).toBe(false)
-    fireEvent.change(within(dialog).getByLabelText('سبب الرفض'), { target: { value: 'ضغط شغل' } })
+    const reason = within(dialog).getByRole('textbox', { name: 'سبب الرفض' })
+    expect(reason).toHaveAccessibleDescription('هالحقل لازم.')
+    fireEvent.change(reason, { target: { value: 'ضغط شغل' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'رفض' })))
     expect(posts).toContainEqual({ url: '/api/leave-requests/req1/reject', body: { note: 'ضغط شغل' } })
   })
@@ -226,10 +228,10 @@ describe('My leave (staff)', () => {
     const ask = await screen.findByRole('button', { name: '+ طلب إجازة' })
     await act(async () => fireEvent.click(ask))
     const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: '' } })
-    // Submitted directly: browsers that don't enforce `required` on date inputs get this far.
-    await act(async () => fireEvent.submit(dialog.querySelector('form')!))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار تاريخ بداية الإجازة.')
+    const from = within(dialog).getByLabelText('من')
+    fireEvent.change(from, { target: { value: '' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إرسال الطلب' })))
+    expect(from).toHaveAccessibleDescription('هالحقل لازم.')
     expect(posts).toHaveLength(0)
   })
 
@@ -240,10 +242,11 @@ describe('My leave (staff)', () => {
     const ask = await screen.findByRole('button', { name: '+ طلب إجازة' })
     await act(async () => fireEvent.click(ask))
     const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: '2999-01-05' } }) // Saturday
+    const from = within(dialog).getByLabelText('من')
+    fireEvent.change(from, { target: { value: '2999-01-05' } }) // Saturday
     fireEvent.change(within(dialog).getByLabelText('لحد'), { target: { value: '2999-01-06' } }) // Sunday
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إرسال الطلب' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('ما فيها أيام دوام')
+    expect(from).toHaveAccessibleDescription(/ما فيها أيام دوام/)
     expect(posts).toHaveLength(0)
   })
 
@@ -277,8 +280,37 @@ describe('Working days', () => {
   })
 })
 
-describe('Employee salary', () => {
+describe('Employee form', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('says under each field what is wrong, here and when the server refuses', async () => {
+    const posts: Post[] = []
+    const refusing: Route = (_url, method) =>
+      method === 'PUT' ? json({ errors: { userId: ['This account is already linked to another employee.'] } }, 400) : undefined
+    const fetchMock = mockApi({ signedIn: admin, routes: routes(posts, [refusing]) })
+    await renderApp('/employees/sara')
+    const edit = await screen.findByRole('button', { name: 'تعديل' })
+    await act(async () => fireEvent.click(edit))
+    const dialog = await screen.findByRole('dialog')
+    const field = (name: string) => dialog.querySelector(`[name="${name}"]`)!
+    const save = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    fireEvent.change(field('fullName'), { target: { value: ' ' } })
+    fireEvent.change(field('annualLeaveDays'), { target: { value: '61' } })
+    fireEvent.change(field('monthlySalary'), { target: { value: '0' } })
+    await save()
+    expect(field('fullName')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(field('annualLeaveDays')).toHaveAccessibleDescription('أكبر رقم مسموح 60.')
+    expect(field('monthlySalary')).toHaveAccessibleDescription('أقل رقم مسموح 0.01.')
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+
+    fireEvent.change(field('fullName'), { target: { value: 'سارة' } })
+    fireEvent.change(field('annualLeaveDays'), { target: { value: '20' } })
+    fireEvent.change(field('monthlySalary'), { target: { value: '' } })
+    await save()
+    expect(field('userId')).toHaveAccessibleDescription('هالحساب مربوط بموظف تاني، أو مو حساب شركة.')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: حساب الدخول')
+  })
 
   it('is sent with the employee form', async () => {
     const posts: Post[] = []

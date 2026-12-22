@@ -124,6 +124,24 @@ describe('Tasks page', () => {
     await waitFor(() => expect(lists.at(-1)).toBe('/api/tasks?view=All&filter=Overdue'))
   })
 
+  it('says under each field of a task what is missing', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: staff, routes: routes(calls) })
+    await renderApp('/tasks')
+    await screen.findByText('اتصل بأحمد بخصوص الديكونت')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ أضف مهمة' })))
+    const dialog = screen.getByRole('dialog', { name: 'مهمة جديدة' })
+    fireEvent.change(within(dialog).getByLabelText('مربوطة بـ'), { target: { value: 'student' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    expect(within(dialog).getByRole('textbox', { name: 'المهمة' })).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(within(dialog).getByRole('combobox', { name: 'الطالب' })).toHaveAccessibleDescription('اختار من الخيارات.')
+    // Not about a student after all: nothing to choose any more.
+    fireEvent.change(within(dialog).getByLabelText('مربوطة بـ'), { target: { value: 'none' } })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: المهمة.')
+    expect(calls).toHaveLength(0)
+  })
+
   it('adds a task for a colleague about an agent', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: staff, routes: routes(calls) })

@@ -3,11 +3,13 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
+import Form, { FormAlert, type FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { ApiError } from '../../lib/api'
 import { currencies, formatDate, formatMoney, parseAmount, type Currency } from '../../lib/format'
 import { useCloseBooks, useResolveCount, useSaveSpending, useTreasury } from '../../treasury/api'
+import { treasuryRefusal } from '../../treasury/refusal'
 import type { CountRow, LiquidityLine, SpendingView, TreasuryOverview } from '../../treasury/types'
 import LocationDialog from './LocationDialog'
 import MovementDialog from './MovementDialog'
@@ -242,36 +244,26 @@ function SpendingForm({ spending }: { spending: SpendingView | null }) {
     EUR: spending?.monthly.EUR?.toString() ?? '',
     TRY: spending?.monthly.TRY?.toString() ?? '',
   })
-  const [invalid, setInvalid] = useState(false)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  const filled = currencies.filter((c) => values[c].trim())
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        const next: Partial<Record<Currency, number>> = {}
-        for (const c of currencies) {
-          if (!values[c].trim()) continue
-          const amount = parseAmount(values[c])
-          if (amount === null) {
-            setInvalid(true)
-            return
-          }
-          next[c] = amount
-        }
-        setInvalid(false)
-        save.mutate(next)
+    <Form
+      ownAlert
+      check={() => Object.fromEntries(filled.map((c) => [`monthly.${c}`, parseAmount(values[c]) === null && t('form.amount')]))}
+      problem={problem}
+      onSubmit={() => {
+        setProblem(null)
+        const monthly: Partial<Record<Currency, number>> = Object.fromEntries(filled.map((c) => [c, parseAmount(values[c])]))
+        save.mutate(monthly, { onError: (e) => setProblem(treasuryRefusal(e, t)) })
       }}
     >
       <h3>{t('treasury.spending.title')}</h3>
-      {(invalid || save.isError) && (
-        <p className="notice" role="alert">
-          {invalid ? t('treasury.spending.invalid') : t('common.saveError')}
-        </p>
-      )}
+      <FormAlert />
       <div className="toolbar">
         {currencies.map((c) => (
           <label key={c} className="field">
             <span>{t('treasury.spending.in', { currency: c })}</span>
-            <input inputMode="decimal" dir="ltr" value={values[c]} onChange={(e) => setValues({ ...values, [c]: e.target.value })} />
+            <input name={`monthly.${c}`} inputMode="decimal" dir="ltr" value={values[c]} onChange={(e) => setValues({ ...values, [c]: e.target.value })} />
           </label>
         ))}
       </div>
@@ -281,15 +273,13 @@ function SpendingForm({ spending }: { spending: SpendingView | null }) {
         </button>
         {spending && <span className="muted">{t('treasury.spending.version', { version: spending.version, by: spending.setBy ?? '' })}</span>}
       </div>
-    </form>
+    </Form>
   )
 }
 
 export function Differences({ rows, canResolve }: { rows: CountRow[]; canResolve: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const resolve = useResolveCount()
-  const [notes, setNotes] = useState<Record<string, string>>({})
   return (
     <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
       {rows.map((c) => (
@@ -308,27 +298,36 @@ export function Differences({ rows, canResolve }: { rows: CountRow[]; canResolve
               {c.resolution && ` · ${c.resolution}`}
             </small>
           </div>
-          {canResolve && c.status === 'Open' && (
-            <form
-              className="toolbar"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const note = notes[c.id]?.trim()
-                if (note) resolve.mutate({ id: c.id, reason: note })
-              }}
-            >
-              <label className="field">
-                <span>{t('treasury.counts.found')}</span>
-                <input value={notes[c.id] ?? ''} maxLength={500} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} />
-              </label>
-              <button type="submit" className="btn small" disabled={resolve.isPending}>
-                {t('treasury.counts.resolve')}
-              </button>
-            </form>
-          )}
+          {canResolve && c.status === 'Open' && <ResolveForm id={c.id} />}
         </li>
       ))}
     </ul>
+  )
+}
+
+function ResolveForm({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const resolve = useResolveCount()
+  const [found, setFound] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  return (
+    <Form
+      problem={problem}
+      onSubmit={() => {
+        setProblem(null)
+        resolve.mutate({ id, reason: found.trim() }, { onError: (e) => setProblem(treasuryRefusal(e, t)) })
+      }}
+    >
+      <div className="toolbar">
+        <label className="field">
+          <span>{t('treasury.counts.found')}</span>
+          <input name="reason" required value={found} maxLength={500} onChange={(e) => setFound(e.target.value)} />
+        </label>
+        <button type="submit" className="btn small" disabled={resolve.isPending}>
+          {t('treasury.counts.resolve')}
+        </button>
+      </div>
+    </Form>
   )
 }
 
@@ -339,7 +338,7 @@ function CloseBooks({ closedThrough, today }: { closedThrough: string | null; to
   const [through, setThrough] = useState('')
   const [note, setNote] = useState('')
   const supervise = can(state.user, 'treasury.supervise')
-  const error = close.error instanceof ApiError && close.error.code ? close.error.code : close.isError ? 'other' : null
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
     <section className="card" aria-labelledby="t-close">
       <h2 id="t-close">{t('treasury.close.title')}</h2>
@@ -350,30 +349,37 @@ function CloseBooks({ closedThrough, today }: { closedThrough: string | null; to
       </p>
       <p className="muted">{t('treasury.close.note')}</p>
       {supervise && (
-        <form
-          className="toolbar"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (through) close.mutate({ through, note: note.trim() || null }, { onSuccess: () => setNote('') })
+        <Form
+          problem={problem}
+          onSubmit={() => {
+            setProblem(null)
+            close.mutate(
+              { through, note: note.trim() || null },
+              {
+                onSuccess: () => setNote(''),
+                onError: (e) => {
+                  const code = e instanceof ApiError ? (e.code ?? '') : ''
+                  const aboutDay = ['reopen_ceo_only', 'pending_inside', 'unchanged'].includes(code)
+                  setProblem(aboutDay ? { fields: { through: t(`treasury.close.errors.${code}`) } } : treasuryRefusal(e, t))
+                },
+              },
+            )
           }}
         >
-          {error && (
-            <p className="notice" role="alert">
-              {['reopen_ceo_only', 'pending_inside', 'unchanged'].includes(error) ? t(`treasury.close.errors.${error}`) : t('common.saveError')}
-            </p>
-          )}
-          <label className="field">
-            <span>{t('treasury.close.day')}</span>
-            <input type="date" value={through} max={today} onChange={(e) => setThrough(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>{t('treasury.close.why')}</span>
-            <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-          </label>
-          <button type="submit" className="btn" disabled={close.isPending || !through}>
-            {t('treasury.close.save')}
-          </button>
-        </form>
+          <div className="toolbar">
+            <label className="field">
+              <span>{t('treasury.close.day')}</span>
+              <input name="through" type="date" required value={through} max={today} onChange={(e) => setThrough(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('treasury.close.why')}</span>
+              <input name="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <button type="submit" className="btn" disabled={close.isPending}>
+              {t('treasury.close.save')}
+            </button>
+          </div>
+        </Form>
       )}
     </section>
   )

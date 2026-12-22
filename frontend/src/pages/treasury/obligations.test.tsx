@@ -109,8 +109,9 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '3500' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'خصّص' })))
     // Never more than what's left on the other side.
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('ما بيضل غير $3,000 للتخصيص.')
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '2000' } }))
+    const amount = within(dialog).getByRole('textbox', { name: 'المبلغ بالـ USD' })
+    expect(amount).toHaveAccessibleDescription('ما بيضل غير $3,000 للتخصيص.')
+    await act(async () => fireEvent.change(amount, { target: { value: '2000' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'خصّص' })))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ targetId: 'adv', sourceId: 'owed-a', amount: '2000' }))
 
@@ -121,7 +122,7 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     expect(within(again).getByText(/لازم مستند التفويض الموقّع/)).toBeInTheDocument()
     await act(async () => fireEvent.change(within(again).getByLabelText('المبلغ بالـ USD'), { target: { value: '1000' } }))
     await act(async () => fireEvent.click(within(again).getByRole('button', { name: 'خصّص' })))
-    expect(within(again).getByRole('alert')).toHaveTextContent('التسوية بين طرفين بدها مستند التفويض الموقّع.')
+    expect(within(again).getByText('التسوية بين طرفين بدها مستند التفويض الموقّع.').closest('.field')).toHaveTextContent('مستند التفويض')
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
   })
 })

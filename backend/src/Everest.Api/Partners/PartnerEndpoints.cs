@@ -81,7 +81,7 @@ internal static class PartnerEndpoints
             }
             catch (DomainException ex)
             {
-                return Problems.Validation("name", ex.Message);
+                return Problems.Validation("name", ex);
             }
         }
 
@@ -116,7 +116,7 @@ internal static class PartnerEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("name", ex.Message);
+            return Problems.Validation("name", ex);
         }
 
         await db.SaveChangesAsync();
@@ -183,7 +183,7 @@ internal static class PartnerEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("terms", ex.Message);
+            return Problems.Validation("terms", ex);
         }
 
         return await SaveAsync(db, agreement.PartnerId);
@@ -205,7 +205,7 @@ internal static class PartnerEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("agreement", ex.Message);
+            return Problems.Validation("agreement", ex);
         }
 
         return await SaveAsync(db, partner.Id);
@@ -226,7 +226,7 @@ internal static class PartnerEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("lastDay", ex.Message);
+            return Problems.Validation("agreement", ex);
         }
 
         return await SaveAsync(db, agreement.PartnerId);
@@ -319,11 +319,11 @@ internal static class PartnerEndpoints
         }
         catch (RouteExceptionRequired ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("note", ex);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("agreementId", ex.Message);
+            return Problems.Validation("agreementId", ex);
         }
 
         try

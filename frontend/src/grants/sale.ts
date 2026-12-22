@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next'
+import type { FormProblem } from '../components/Form'
 import { ApiError } from '../lib/api'
 import { parseAmount, todayIso } from '../lib/format'
+import { refused } from '../lib/refusal'
 import type { GrantBuyer, GrantSaleKind, SellGrant } from './types'
 
 /** A sale as typed, before it's checked. */
@@ -70,21 +72,48 @@ export function saleBody(d: SaleDraft): SellGrant | null {
   }
 }
 
-/** The API's refusal of a sale, in words. */
-export function saleError(e: unknown, t: TFunction): string {
+/** What the inputs' own rules can't say about a sale. */
+export const saleCheck = (d: SaleDraft, t: TFunction) => ({
+  price: parseAmount(d.price) === null && t('form.amount'),
+  directCosts: !!d.directCosts.trim() && parseAmount(d.directCosts) === null && t('form.amount'),
+})
+
+const refusedFields = [
+  'movementId',
+  'offsetObligationId',
+  'buyerId',
+  'application',
+  'sale',
+  'soldOn',
+  'source',
+  'universityId',
+  'partnerId',
+  'validUntil',
+] as const
+
+/** Why the API refused something about a grant, by field. `known` adds what only one form can say. */
+export function grantProblem(e: unknown, t: TFunction, known: Record<string, string> = {}): FormProblem {
   if (e instanceof ApiError) {
-    if (e.code === 'loss_approval_required') return t('grants.errors.lossApproval')
-    if (e.code === 'exceeds_balance') return t('grants.errors.exceeds', { available: e.details.available })
-    if (e.code === 'stale') return t('grants.errors.stale')
-    if (e.code === 'backdate_not_allowed') return t('grants.errors.backdate')
-    if (e.code === 'period_closed') return t('grants.errors.closed')
-    if (e.status === 403) return t('grants.errors.forbidden')
-    // The first field the API refused, in words; anything else is a rule of the sale (sold, expired, credit only to agents).
-    const field = ['movementId', 'offsetObligationId', 'buyerId', 'application', 'sale', 'source', 'universityId', 'partnerId'].find(
-      (f) => e.errors[f],
-    )
-    if (field) return t(`grants.errors.fields.${field}`)
-    if (e.status === 400) return t('grants.errors.invalid')
+    if (e.code === 'stale') return { text: t('grants.errors.stale') }
+    if (e.code === 'backdate_not_allowed') return { text: t('grants.errors.backdate') }
+    if (e.code === 'period_closed') return { text: t('grants.errors.closed') }
+    if (e.status === 403) return { text: t('grants.errors.forbidden') }
   }
-  return t('common.saveError')
+  const reasons = Object.fromEntries(refusedFields.map((f) => [f, t(`grants.errors.fields.${f}`)]))
+  return refused(e, t, { ...reasons, grant: t('grants.errors.invalid'), ...known })
+}
+
+/** The same for a sale: its codes are about the price, the day, or what pays it. */
+export function saleProblem(e: unknown, t: TFunction, kind: GrantSaleKind): FormProblem {
+  if (e instanceof ApiError) {
+    if (e.code === 'loss_approval_required') return { fields: { price: t('grants.errors.lossApproval') } }
+    if (e.code === 'exceeds_balance') {
+      const text = t('grants.errors.exceeds', { available: e.details.available })
+      return { fields: { [kind === 'Offset' ? 'offsetObligationId' : 'movementId']: text } }
+    }
+    if (e.code === 'commission_held') return { fields: { offsetObligationId: t('treasury.errors.commission_held') } }
+    if (e.code === 'backdate_not_allowed') return { fields: { soldOn: t('grants.errors.backdate') } }
+    if (e.code === 'period_closed') return { fields: { soldOn: t('grants.errors.closed') } }
+  }
+  return grantProblem(e, t)
 }

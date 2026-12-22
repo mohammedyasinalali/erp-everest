@@ -120,10 +120,10 @@ describe('Registering a student', () => {
     await act(async () => fireEvent.click(next))
 
     expect(calls).toHaveLength(0)
-    expect(screen.getByLabelText('الاسم الكامل')).toHaveAccessibleDescription('اكتب الاسم الكامل.')
-    expect(screen.getByLabelText('الاسم الكامل')).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'الاسم الكامل' })).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(screen.getByRole('textbox', { name: 'الاسم الكامل' })).toHaveFocus()
     expect(passport).toHaveAccessibleDescription('رقم الجواز قصير: لازم يكون 5 أحرف وأرقام على الأقل.')
-    expect(screen.getByLabelText('بلد إصدار الجواز')).toBeInvalid()
+    expect(screen.getByRole('combobox', { name: 'بلد إصدار الجواز' })).toBeInvalid()
     expect(email).toBeInvalid()
     expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: الاسم الكامل، رقم الجواز، بلد إصدار الجواز، الإيميل (اختياري).')
 
@@ -142,8 +142,8 @@ describe('Registering a student', () => {
     const next = await screen.findByRole('button', { name: 'التالي: الأوراق' }, slow)
     await act(async () => fireEvent.click(next))
     expect(calls).toHaveLength(1)
-    expect(screen.getByLabelText('رقم الجواز')).toBeInvalid()
-    expect(screen.getByLabelText('الوكيل')).toBeInvalid()
+    expect(screen.getByRole('textbox', { name: 'رقم الجواز' })).toBeInvalid()
+    expect(screen.getByRole('combobox', { name: 'الوكيل' })).toBeInvalid()
     expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: رقم الجواز، الوكيل.')
   })
 
@@ -215,7 +215,13 @@ describe('Registering a student', () => {
     await act(async () => fireEvent.click(pick('University A · Computer Engineering')))
     expect(screen.queryByRole('button', { name: 'اختار: University A · Law' })).not.toBeInTheDocument()
     await act(async () => fireEvent.click(pick('University B · Computer Engineering')))
-    fireEvent.change(screen.getByLabelText(/القسط المتفق عليه.*University B/), { target: { value: '4500' } })
+    const fee = screen.getByLabelText(/القسط المتفق عليه.*University B/)
+    fireEvent.change(fee, { target: { value: '0' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'قدّم الطلبين' })))
+    expect(calls).toHaveLength(0)
+    expect(fee).toBeInvalid()
+    expect(screen.getByLabelText(/القسط المتفق عليه.*University A/)).toBeValid()
+    fireEvent.change(fee, { target: { value: '4500' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'قدّم الطلبين' })))
 
     expect(calls[0]).toMatchObject({

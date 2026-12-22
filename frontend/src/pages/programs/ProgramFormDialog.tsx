@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
 import { currencies, parseAmount, type Currency } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useSaveProgram } from '../../programs/api'
 import { degrees, programStatuses, studyLanguages, type Degree, type ProgramRow, type ProgramStatus, type StudyLanguage } from '../../programs/types'
 import { useUniversities } from '../../students/api'
@@ -62,32 +64,34 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
   const save = useSaveProgram(program?.id)
   const [form, setForm] = useState(() => toForm(program))
   const [wasOpen, setWasOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setForm(toForm(program))
-      setError(null)
+      setProblem(null)
     }
   }
 
   const set = <K extends keyof Form>(key: K) => (value: Form[K]) => setForm((f) => ({ ...f, [key]: value }))
   const orNull = (v: string) => (v.trim() ? v.trim() : null)
-  const amount = (v: string) => (v.trim() ? parseAmount(v) : null)
+  const annual = parseAmount(form.annualFee)
+  const advance = parseAmount(form.advancePayment)
+
+  function check() {
+    const badFee = (v: string) => v.trim() && parseAmount(v) === null && t('form.amount')
+    return {
+      annualFee: badFee(form.annualFee),
+      advancePayment: badFee(form.advancePayment) || (annual !== null && advance !== null && advance > annual && t('programs.form.advanceTooHigh')),
+      prepSchool: badFee(form.prepSchool),
+      deposit: badFee(form.deposit),
+    }
+  }
 
   function submit() {
-    if (!form.universityId) return setError(t('students.enrollment.chooseUniversity'))
-    const annual = parseAmount(form.annualFee)
-    if (!annual) return setError(t('programs.form.feeRequired'))
-    const optional = [form.advancePayment, form.prepSchool, form.deposit].map(amount)
-    if ([form.advancePayment, form.prepSchool, form.deposit].some((v, i) => v.trim() && optional[i] === null))
-      return setError(t('programs.form.feeInvalid'))
-    if (optional[0] !== null && optional[0] > annual) return setError(t('programs.form.advanceTooHigh'))
-    const duration = form.durationYears.trim() ? Number(form.durationYears) : null
-    if (duration !== null && !(duration > 0 && duration <= 10)) return setError(t('programs.form.durationInvalid'))
-
-    setError(null)
+    if (annual === null) return
+    setProblem(null)
     save.mutate(
       {
         universityId: form.universityId,
@@ -98,27 +102,25 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
         languageNote: orNull(form.languageNote),
         currency: form.currency,
         annualFee: annual,
-        advancePayment: optional[0],
-        prepSchool: optional[1],
-        deposit: optional[2],
+        advancePayment: advance,
+        prepSchool: parseAmount(form.prepSchool),
+        deposit: parseAmount(form.deposit),
         feesNote: orNull(form.feesNote),
         thesis: form.degree === 'Master' ? form.thesis === 'yes' : null,
         distance: form.distance,
         evening: form.evening,
         status: form.status,
-        durationYears: duration,
+        durationYears: form.durationYears.trim() ? Number(form.durationYears) : null,
         academicYear: orNull(form.academicYear),
         notes: orNull(form.notes),
       },
       {
         onSuccess: onClose,
         onError: (err) =>
-          setError(
+          setProblem(
             err instanceof ApiError && err.code === 'duplicate_program'
-              ? t('programs.form.duplicate')
-              : err instanceof ApiError && err.status === 400
-                ? t('students.form.invalid')
-                : t('common.saveError'),
+              ? { fields: { name: t('programs.form.duplicate') } }
+              : refused(err, t, { universityId: t('form.needsChoice'), advancePayment: t('programs.form.advanceTooHigh') }),
           ),
       },
     )
@@ -127,7 +129,17 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
   const money = (key: 'annualFee' | 'advancePayment' | 'prepSchool' | 'deposit', label: string) => (
     <label className="field">
       <span>{label}</span>
-      <input dir="ltr" type="number" inputMode="decimal" min="0" step="0.01" value={form[key]} onChange={(e) => set(key)(e.target.value)} />
+      <input
+        name={key}
+        required={key === 'annualFee'}
+        dir="ltr"
+        type="number"
+        inputMode="decimal"
+        min="0.01"
+        step="0.01"
+        value={form[key]}
+        onChange={(e) => set(key)(e.target.value)}
+      />
     </label>
   )
 
@@ -137,17 +149,14 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
       title={program ? t('programs.form.editTitle') : t('programs.form.addTitle')}
       submitLabel={t('common.save')}
       submitting={save.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('programs.filter.university')}</span>
-        <select required value={form.universityId} onChange={(e) => set('universityId')(e.target.value)}>
+        <select name="universityId" required value={form.universityId} onChange={(e) => set('universityId')(e.target.value)}>
           <option value="" disabled>
             {t('students.enrollment.chooseUniversity')}
           </option>
@@ -161,17 +170,17 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
       <div className="field-row">
         <label className="field">
           <span>{t('programs.filter.major')}</span>
-          <input required dir="auto" maxLength={200} value={form.name} onChange={(e) => set('name')(e.target.value)} />
+          <input name="name" required dir="auto" maxLength={200} value={form.name} onChange={(e) => set('name')(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('programs.faculty')}</span>
-          <input dir="auto" maxLength={200} value={form.faculty} onChange={(e) => set('faculty')(e.target.value)} />
+          <input name="faculty" dir="auto" maxLength={200} value={form.faculty} onChange={(e) => set('faculty')(e.target.value)} />
         </label>
       </div>
       <div className="field-row">
         <label className="field">
           <span>{t('programs.filter.degree')}</span>
-          <select value={form.degree} onChange={(e) => set('degree')(e.target.value as Degree)}>
+          <select name="degree" value={form.degree} onChange={(e) => set('degree')(e.target.value as Degree)}>
             {degrees.map((d) => (
               <option key={d} value={d}>
                 {t(`programs.degrees.${d}`)}
@@ -182,7 +191,7 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
         {form.degree === 'Master' && (
           <label className="field">
             <span>{t('programs.filter.thesis')}</span>
-            <select value={form.thesis} onChange={(e) => set('thesis')(e.target.value as 'yes' | 'no')}>
+            <select name="thesis" value={form.thesis} onChange={(e) => set('thesis')(e.target.value as 'yes' | 'no')}>
               <option value="yes">{t('programs.filter.withThesis')}</option>
               <option value="no">{t('programs.filter.withoutThesis')}</option>
             </select>
@@ -192,7 +201,7 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
       <div className="field-row">
         <label className="field">
           <span>{t('programs.filter.language')}</span>
-          <select value={form.language} onChange={(e) => set('language')(e.target.value as StudyLanguage)}>
+          <select name="language" value={form.language} onChange={(e) => set('language')(e.target.value as StudyLanguage)}>
             {studyLanguages.map((l) => (
               <option key={l} value={l}>
                 {t(`programs.languages.${l}`)}
@@ -202,7 +211,7 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
         </label>
         <label className="field">
           <span>{t('programs.form.languageNote')}</span>
-          <input dir="ltr" maxLength={40} placeholder="70%TR-30%EN" value={form.languageNote} onChange={(e) => set('languageNote')(e.target.value)} />
+          <input name="languageNote" dir="ltr" maxLength={40} placeholder="70%TR-30%EN" value={form.languageNote} onChange={(e) => set('languageNote')(e.target.value)} />
         </label>
       </div>
 
@@ -210,7 +219,7 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
       <div className="field-row">
         <label className="field">
           <span>{t('upload.currency')}</span>
-          <select value={form.currency} onChange={(e) => set('currency')(e.target.value as Currency)}>
+          <select name="currency" value={form.currency} onChange={(e) => set('currency')(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -226,7 +235,7 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
         {money('deposit', t('programs.fees.deposit'))}
         <label className="field">
           <span>{t('programs.form.feesNote')}</span>
-          <input maxLength={300} value={form.feesNote} onChange={(e) => set('feesNote')(e.target.value)} />
+          <input name="feesNote" maxLength={300} value={form.feesNote} onChange={(e) => set('feesNote')(e.target.value)} />
         </label>
       </div>
 
@@ -234,7 +243,7 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
       <div className="field-row">
         <label className="field">
           <span>{t('programs.filter.status')}</span>
-          <select value={form.status} onChange={(e) => set('status')(e.target.value as ProgramStatus)}>
+          <select name="status" value={form.status} onChange={(e) => set('status')(e.target.value as ProgramStatus)}>
             {programStatuses.map((s) => (
               <option key={s} value={s}>
                 {t(`programs.status.${s}`)}
@@ -244,26 +253,26 @@ export default function ProgramFormDialog({ open, program, onClose }: { open: bo
         </label>
         <label className="field">
           <span>{t('programs.form.duration')}</span>
-          <input dir="ltr" type="number" min="0.5" max="10" step="0.5" value={form.durationYears} onChange={(e) => set('durationYears')(e.target.value)} />
+          <input name="durationYears" dir="ltr" type="number" min="0.5" max="10" step="0.5" value={form.durationYears} onChange={(e) => set('durationYears')(e.target.value)} />
         </label>
       </div>
       <div className="field-row">
         <label className="field">
           <span>{t('programs.form.academicYear')}</span>
-          <input dir="ltr" maxLength={20} placeholder="2026-2027" value={form.academicYear} onChange={(e) => set('academicYear')(e.target.value)} />
+          <input name="academicYear" dir="ltr" maxLength={20} placeholder="2026-2027" value={form.academicYear} onChange={(e) => set('academicYear')(e.target.value)} />
         </label>
         <div className="field checks">
           <label>
-            <input type="checkbox" checked={form.distance} onChange={(e) => set('distance')(e.target.checked)} /> {t('programs.distance')}
+            <input name="distance" type="checkbox" checked={form.distance} onChange={(e) => set('distance')(e.target.checked)} /> {t('programs.distance')}
           </label>
           <label>
-            <input type="checkbox" checked={form.evening} onChange={(e) => set('evening')(e.target.checked)} /> {t('programs.evening')}
+            <input name="evening" type="checkbox" checked={form.evening} onChange={(e) => set('evening')(e.target.checked)} /> {t('programs.evening')}
           </label>
         </div>
       </div>
       <label className="field">
         <span>{t('programs.form.notes')}</span>
-        <textarea maxLength={2000} value={form.notes} onChange={(e) => set('notes')(e.target.value)} />
+        <textarea name="notes" maxLength={2000} value={form.notes} onChange={(e) => set('notes')(e.target.value)} />
       </label>
     </Dialog>
   )

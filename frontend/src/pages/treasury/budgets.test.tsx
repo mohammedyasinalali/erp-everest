@@ -76,12 +76,12 @@ function body(init?: RequestInit) {
   return init?.body ? JSON.parse(String(init.body)) : undefined
 }
 
-function routes(calls: Call[], payment?: () => Response): Route[] {
+function routes(calls: Call[], payment?: () => Response, centre?: () => Response): Route[] {
   return [
     (url, method, init) => {
       if (!url.includes('/api/treasury')) return undefined
       calls.push({ url, method, body: body(init) })
-      if (url.includes('/budgets/cost-centres')) return json(centres)
+      if (url.includes('/budgets/cost-centres')) return method === 'POST' && centre ? centre() : json(centres)
       if (url.includes('/budgets/allocation')) return json(allocation)
       if (url.includes('/decide')) return new Response(null, { status: 200 })
       if (url.includes('/api/treasury/budgets?')) return json(month)
@@ -120,9 +120,11 @@ describe('Budgets', { timeout: 20000 }, () => {
 
   it('books a payment to a cost centre and says when it passes the budget', async () => {
     const calls: Call[] = []
-    const over = () =>
-      json({ title: 'over', status: 409, code: 'over_budget', costCentreId: 'mkt', overBy: 150, currency: 'USD', month: '2026-11-01' }, 409)
-    mockApi({ signedIn: finance, routes: routes(calls, over) })
+    const answers = [
+      json({ status: 400, errors: { registration: ['No registration has that application code.'] } }, 400),
+      json({ title: 'over', status: 409, code: 'over_budget', costCentreId: 'mkt', overBy: 150, currency: 'USD', month: '2026-11-01' }, 409),
+    ]
+    mockApi({ signedIn: finance, routes: routes(calls, () => answers.shift()!) })
     await renderApp('/treasury')
     expect(await screen.findByText(/المصروف الشهري من موازنات هالشهر/, {}, slow)).toBeInTheDocument()
     await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'سجّل حركة' }, slow)))
@@ -136,14 +138,20 @@ describe('Budgets', { timeout: 20000 }, () => {
 
     // A centre without its class is caught before sending.
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار نوع المصروف')
+    const spendingClass = within(dialog).getByRole('combobox', { name: 'نوع المصروف' })
+    expect(spendingClass).toHaveAccessibleDescription('اختار من الخيارات.')
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
 
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('نوع المصروف'), { target: { value: 'Seasonal' } }))
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('رمز الطلب (لخدمة طالب)'), { target: { value: 'EVER-000123' } }))
+    await act(async () => fireEvent.change(spendingClass, { target: { value: 'Seasonal' } }))
+    const registration = within(dialog).getByLabelText('رمز الطلب (لخدمة طالب)')
+    await act(async () => fireEvent.change(registration, { target: { value: 'EVER-999999' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
+    await waitFor(() => expect(registration).toHaveAccessibleDescription(/^ما في تسجيل بهالرمز/))
+
+    await act(async () => fireEvent.change(registration, { target: { value: 'EVER-000123' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
     await waitFor(() =>
-      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toMatchObject({
         kind: 'Payment', costCentreId: 'mkt', spendingClass: 'Seasonal', registration: 'EVER-000123',
       }),
     )
@@ -154,6 +162,46 @@ describe('Budgets', { timeout: 20000 }, () => {
       'href',
       '/treasury/budgets?month=2026-11&ask=mkt&currency=USD&amount=150',
     )
+  })
+
+  it('takes zero as a budget, and says which amounts it does not take', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: ceo, routes: routes(calls) })
+    await renderApp('/treasury/budgets?month=2026-11')
+    const set = await screen.findAllByRole('button', { name: 'تحديد موازنة' }, slow)
+    await act(async () => fireEvent.click(set[0]))
+    const dialog = screen.getByRole('dialog')
+    const amount = dialog.querySelector('[name="amount"]')!
+    const save = () => act(async () => fireEvent.submit(dialog.querySelector('form')!))
+    fireEvent.change(dialog.querySelector('[name="costCentreId"]')!, { target: { value: 'gen' } })
+    fireEvent.change(amount, { target: { value: '7,000' } })
+    await save()
+    expect(amount).toHaveAccessibleDescription(/اكتب صفر أو أكتر/)
+
+    fireEvent.change(amount, { target: { value: '0' } })
+    await save()
+    expect(calls).toContainEqual(expect.objectContaining({ method: 'POST', body: expect.objectContaining({ costCentreId: 'gen', amount: 0 }) }))
+  })
+
+  it("marks the cost centre's code when another has it", async () => {
+    const taken = () => json({ status: 400, errors: { code: ['Another cost centre has this code.'] } }, 400)
+    mockApi({ signedIn: ceo, routes: routes([], undefined, taken) })
+    await renderApp('/treasury/budgets?month=2026-11')
+    const add = await screen.findByRole('button', { name: 'مركز تكلفة جديد' }, slow)
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog')
+    const code = within(dialog).getByLabelText('الرمز')
+    const name = within(dialog).getByLabelText('الاسم')
+    const save = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await save()
+    expect(code).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(name).toHaveAccessibleDescription('هالحقل لازم.')
+
+    await act(async () => fireEvent.change(code, { target: { value: 'GEN' } }))
+    await act(async () => fireEvent.change(name, { target: { value: 'عام' } }))
+    await save()
+    await waitFor(() => expect(code).toHaveAccessibleDescription('في مركز تاني بنفس الرمز.'))
+    expect(name).toBeValid()
   })
 
   it('opens the overrun request filled in from a refused payment link', async () => {

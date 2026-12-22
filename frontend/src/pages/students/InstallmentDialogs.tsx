@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
-import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
+import { refused } from '../../lib/refusal'
+import { fileProblem, uploadRefused } from '../../lib/uploads'
 import { useRecordPayment, useSaveInstallment, useSetCommission } from '../../students/api'
 import type { EnrollmentView, StudentInstallment } from '../../students/types'
 
@@ -30,6 +32,8 @@ function MoneyField({
       <span id={id}>{label}</span>
       <div className="money-input">
         <input
+          name="amount"
+          required
           aria-labelledby={id}
           dir="ltr"
           type="number"
@@ -40,7 +44,7 @@ function MoneyField({
           value={amount}
           onChange={(e) => onAmount(e.target.value)}
         />
-        <select aria-label={t('upload.currency')} value={currency} onChange={(e) => onCurrency(e.target.value as Currency)}>
+        <select name="currency" aria-label={t('upload.currency')} value={currency} onChange={(e) => onCurrency(e.target.value as Currency)}>
           {currencies.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -67,7 +71,7 @@ export function InstallmentDialog({
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState<Currency>('USD')
   const [dueOn, setDueOn] = useState(todayIso())
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
   if (open !== wasOpen) {
@@ -77,21 +81,25 @@ export function InstallmentDialog({
       setAmount(installment ? String(installment.amount.amount) : last ? String(last.amount.amount) : '')
       setCurrency(installment?.amount.currency ?? last?.amount.currency ?? 'USD')
       setDueOn(installment?.dueOn ?? todayIso())
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
     const value = parseAmount(amount)
-    if (!enrollment) return
-    if (!value) return setError(t('upload.errors.amount'))
-    if (!dueOn) return setError(t('students.installment.dueRequired'))
+    if (!enrollment || !value) return
     save.mutate(
       { enrollmentId: enrollment.id, installmentId: installment?.id, amount: value, currency, dueOn },
       {
         onSuccess: onClose,
         onError: (err) =>
-          setError(err instanceof ApiError && err.status === 400 ? t('students.installment.locked') : t('common.saveError')),
+          setProblem(
+            refused(err, t, {
+              installment: t('students.installment.locked'),
+              amount: t('students.installment.belowSplit'),
+              currency: t('students.installment.splitCurrency'),
+            }),
+          ),
       },
     )
   }
@@ -103,18 +111,15 @@ export function InstallmentDialog({
       subtitle={enrollment?.university.name}
       submitLabel={t('common.save')}
       submitting={save.isPending}
+      check={() => ({ amount: !parseAmount(amount) && t('form.amount') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <MoneyField label={t('students.installment.amount')} amount={amount} currency={currency} onAmount={setAmount} onCurrency={setCurrency} />
       <label className="field">
         <span>{t('students.installment.dueOn')}</span>
-        <input type="date" required value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+        <input name="dueOn" type="date" required value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       </label>
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         {t('students.installment.renumberHint')}
@@ -142,7 +147,7 @@ export function RecordPaymentDialog({
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState<Currency>('USD')
   const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
   if (open !== wasOpen) {
@@ -152,28 +157,24 @@ export function RecordPaymentDialog({
       setAmount(installment ? String(installment.amount.amount) : '')
       setCurrency(installment?.amount.currency ?? 'USD')
       setFile(null)
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
     const value = parseAmount(amount)
-    if (!installment) return
-    if (!paidOn || paidOn > todayIso()) return setError(t('upload.errors.date'))
-    if (!value) return setError(t('upload.errors.amount'))
-    if (!file) return setError(t('upload.errors.noFile'))
-    if (file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
-    if (!isAcceptedFile(file)) return setError(t('upload.errors.type'))
-    setError(null)
+    if (!installment || !value || !file) return
+    setProblem(null)
     record.mutate(
       { installmentId: installment.id, paidOn, amount: value, currency, file },
       {
         onSuccess: onClose,
-        onError: (err) => {
-          if (err instanceof ApiError && err.status === 409) setError(t('upload.errors.exists'))
-          else if (err instanceof ApiError && err.status === 400) setError(t('upload.errors.invalid'))
-          else setError(t('upload.errors.network'))
-        },
+        onError: (err) =>
+          setProblem(
+            err instanceof ApiError && err.status === 409
+              ? { text: t('upload.errors.exists') }
+              : uploadRefused(err, t, { paidOn: t('upload.errors.date'), amount: t('form.amount') }),
+          ),
       },
     )
   }
@@ -194,26 +195,17 @@ export function RecordPaymentDialog({
       }
       submitLabel={record.isPending ? t('upload.sending') : t('students.payment.submit')}
       submitting={record.isPending}
+      check={() => ({ amount: !parseAmount(amount) && t('form.amount'), file: fileProblem(file, t) })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('upload.paidOn')}</span>
-        <input type="date" required max={todayIso()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+        <input name="paidOn" type="date" required max={todayIso()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
       </label>
       <MoneyField label={t('upload.amount')} amount={amount} currency={currency} onAmount={setAmount} onCurrency={setCurrency} />
-      <FileDrop
-        file={file}
-        onChange={(next) => {
-          setFile(next)
-          setError(null)
-        }}
-      />
+      <FileDrop file={file} onChange={setFile} />
       <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
         {t('students.payment.hint')}
       </p>
@@ -237,7 +229,7 @@ export function CommissionDialog({
   const set = useSetCommission()
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState<Currency>('USD')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
   if (open !== wasOpen) {
@@ -245,36 +237,26 @@ export function CommissionDialog({
     if (open) {
       setAmount(enrollment?.commission ? String(enrollment.commission.amount.amount) : '')
       setCurrency(enrollment?.commission?.amount.currency ?? enrollment?.installments[0]?.amount.currency ?? 'USD')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function save(remove: boolean) {
     if (!enrollment) return
     const value = parseAmount(amount)
-    if (!remove && !value) return setError(t('students.commission.invalid'))
     set.mutate(
       { enrollmentId: enrollment.id, amount: remove ? null : { amount: value!, currency } },
       {
         onSuccess: onClose,
-        // The API answers a commission that was just paid or changed with a validation problem on
-        // "amount" (or a conflict); anything else (network, server) is a plain save error.
-        // A share above Everest's commission (cap), in another currency, or entered by someone other than the agent's
-        // account owner (403) has its own message.
-        onError: (err) =>
-          setError(
-            !(err instanceof ApiError)
-              ? t('common.saveError')
-              : err.status === 403
-                ? t('students.commission.ownerOnly')
-                : err.status === 400 && 'cap' in err.errors
-                  ? t('students.commission.cap')
-                  : err.status === 400 && 'currency' in err.errors
-                    ? t('students.commission.currency')
-                    : err.status === 409 || (err.status === 400 && 'amount' in err.errors)
-                      ? t('students.commission.locked')
-                      : t('common.saveError'),
-          ),
+        // The API answers a commission that was just paid or changed with a validation problem on "amount" (or a
+        // conflict): the amount itself was checked here. A share above Everest's own commission is named "cap".
+        onError: (err) => {
+          if (!(err instanceof ApiError)) setProblem({ text: t('common.saveError') })
+          else if (err.status === 403) setProblem({ text: t('students.commission.ownerOnly') })
+          else if ('cap' in err.errors) setProblem({ fields: { amount: t('students.commission.cap') } })
+          else if (err.status === 409 || 'amount' in err.errors) setProblem({ text: t('students.commission.locked') })
+          else setProblem(refused(err, t, { currency: t('students.commission.currency') }))
+        },
       },
     )
   }
@@ -286,14 +268,11 @@ export function CommissionDialog({
       subtitle={enrollment ? `${enrollment.university.name} · ${agentName}` : undefined}
       submitLabel={t('common.save')}
       submitting={set.isPending}
+      check={() => ({ amount: !parseAmount(amount) && t('form.amount') })}
+      problem={problem}
       onSubmit={() => save(false)}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <MoneyField label={t('students.commission.amount')} amount={amount} currency={currency} onAmount={setAmount} onCurrency={setCurrency} />
       <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>
         {t('students.commission.hint')}

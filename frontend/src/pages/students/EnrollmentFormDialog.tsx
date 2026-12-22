@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { buildPlan, useAddEnrollment, useSaveUniversity, useUniversities, useUpdateEnrollment } from '../../students/api'
 import type { EnrollmentView, StudentProfile } from '../../students/types'
 
@@ -42,7 +44,7 @@ export default function EnrollmentFormDialog({
   const [every, setEvery] = useState('6')
   const [commission, setCommission] = useState('')
   const [commissionCurrency, setCommissionCurrency] = useState<Currency>('USD')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
   if (open !== wasOpen) {
@@ -60,7 +62,7 @@ export default function EnrollmentFormDialog({
       setEvery('6')
       setCommission('')
       setCommissionCurrency('USD')
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -73,23 +75,13 @@ export default function EnrollmentFormDialog({
       : []
   const pending = add.isPending || update.isPending || saveUniversity.isPending
 
-  function fail(err: unknown) {
-    setError(err instanceof ApiError && err.status === 400 ? t('students.enrollment.invalid') : t('common.saveError'))
-  }
+  const check = () => ({
+    amount: !editing && installmentCount > 0 && !installmentAmount && t('form.amount'),
+    commission: !editing && commission.trim() && !parseAmount(commission) && t('form.amount'),
+  })
 
   async function submit() {
-    setError(null)
-    if (!universityId) return setError(t('students.enrollment.chooseUniversity'))
-    if (universityId === NEW_UNIVERSITY && (!newName.trim() || !newCountry.trim()))
-      return setError(t('students.enrollment.newUniversityRequired'))
-    if (!editing) {
-      if (!(installmentCount >= 0 && installmentCount <= 60 && Number.isInteger(installmentCount)))
-        return setError(t('students.enrollment.countInvalid'))
-      if (installmentCount > 0 && !installmentAmount) return setError(t('upload.errors.amount'))
-      if (installmentCount > 0 && !firstDueOn) return setError(t('students.enrollment.firstDueRequired'))
-      if (commission.trim() && !parseAmount(commission)) return setError(t('students.commission.invalid'))
-    }
-
+    setProblem(null)
     try {
       let id = universityId
       if (universityId === NEW_UNIVERSITY) {
@@ -110,8 +102,11 @@ export default function EnrollmentFormDialog({
       }
       onClose()
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'duplicate_name') setError(t('settings.universities.duplicate'))
-      else fail(err)
+      setProblem(
+        err instanceof ApiError && err.code === 'duplicate_name'
+          ? { fields: { name: t('settings.universities.duplicate') } }
+          : refused(err, t, { universityId: t('form.needsChoice'), commission: t('students.commission.ownerOnly') }),
+      )
     }
   }
 
@@ -122,18 +117,14 @@ export default function EnrollmentFormDialog({
       subtitle={student.fullName}
       submitLabel={t('common.save')}
       submitting={pending}
+      check={check}
+      problem={problem}
       onSubmit={() => void submit()}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
-
       <label className="field">
         <span>{t('students.enrollment.university')}</span>
-        <select required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
+        <select name="universityId" required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
           <option value="" disabled>
             {t('students.enrollment.chooseUniversity')}
           </option>
@@ -149,11 +140,11 @@ export default function EnrollmentFormDialog({
         <div className="field-row">
           <label className="field">
             <span>{t('settings.universities.name')}</span>
-            <input dir="auto" maxLength={200} value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <input name="name" required dir="auto" maxLength={200} value={newName} onChange={(e) => setNewName(e.target.value)} />
           </label>
           <label className="field">
             <span>{t('settings.universities.country')}</span>
-            <input maxLength={100} value={newCountry} onChange={(e) => setNewCountry(e.target.value)} />
+            <input name="country" required maxLength={100} value={newCountry} onChange={(e) => setNewCountry(e.target.value)} />
           </label>
         </div>
       )}
@@ -161,11 +152,11 @@ export default function EnrollmentFormDialog({
       <div className="field-row">
         <label className="field">
           <span>{t('students.enrollment.program')}</span>
-          <input maxLength={200} value={program} onChange={(e) => setProgram(e.target.value)} />
+          <input name="program" maxLength={200} value={program} onChange={(e) => setProgram(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('students.enrollment.enrolledOn')}</span>
-          <input type="date" required value={enrolledOn} onChange={(e) => setEnrolledOn(e.target.value)} />
+          <input name="enrolledOn" type="date" required value={enrolledOn} onChange={(e) => setEnrolledOn(e.target.value)} />
         </label>
       </div>
 
@@ -175,11 +166,11 @@ export default function EnrollmentFormDialog({
           <div className="field-row">
             <label className="field">
               <span>{t('students.enrollment.count')}</span>
-              <input type="number" min={0} max={60} step={1} value={count} onChange={(e) => setCount(e.target.value)} />
+              <input name="count" type="number" min={0} max={60} step={1} value={count} onChange={(e) => setCount(e.target.value)} />
             </label>
             <label className="field">
               <span>{t('students.enrollment.every')}</span>
-              <select value={every} onChange={(e) => setEvery(e.target.value)}>
+              <select name="every" value={every} onChange={(e) => setEvery(e.target.value)}>
                 {[1, 2, 3, 4, 6, 12].map((m) => (
                   <option key={m} value={m}>
                     {t('students.enrollment.months', { count: m })}
@@ -194,6 +185,8 @@ export default function EnrollmentFormDialog({
                 <span id="plan-amount">{t('students.enrollment.amountEach')}</span>
                 <div className="money-input">
                   <input
+                    name="amount"
+                    required
                     aria-labelledby="plan-amount"
                     dir="ltr"
                     type="number"
@@ -203,7 +196,7 @@ export default function EnrollmentFormDialog({
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                   />
-                  <select aria-label={t('upload.currency')} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+                  <select name="currency" aria-label={t('upload.currency')} value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
                     {currencies.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
@@ -212,7 +205,7 @@ export default function EnrollmentFormDialog({
               </div>
               <label className="field">
                 <span>{t('students.enrollment.firstDue')}</span>
-                <input type="date" value={firstDueOn} onChange={(e) => setFirstDueOn(e.target.value)} />
+                <input name="firstDueOn" type="date" required value={firstDueOn} onChange={(e) => setFirstDueOn(e.target.value)} />
               </label>
             </div>
           )}
@@ -232,6 +225,7 @@ export default function EnrollmentFormDialog({
               <span id="commission-amount">{t('students.commission.label', { agent: student.agent.name })}</span>
               <div className="money-input">
                 <input
+                  name="commission"
                   aria-labelledby="commission-amount"
                   dir="ltr"
                   type="number"
@@ -243,6 +237,7 @@ export default function EnrollmentFormDialog({
                   onChange={(e) => setCommission(e.target.value)}
                 />
                 <select
+                  name="commissionCurrency"
                   aria-label={t('upload.currency')}
                   value={commissionCurrency}
                   onChange={(e) => setCommissionCurrency(e.target.value as Currency)}

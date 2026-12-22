@@ -338,7 +338,7 @@ internal static class DocumentWrites
             }
             catch (DomainException ex)
             {
-                return (null, Problems.Validation("url", ex.Message));
+                return (null, Problems.Validation("url", ex));
             }
         }
 
@@ -498,7 +498,7 @@ internal static class DocumentWrites
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("endsAt", ex.Message);
+            return Problems.Validation("endsAt", ex);
         }
 
         // One grant per person and document: a new one replaces what was still running.

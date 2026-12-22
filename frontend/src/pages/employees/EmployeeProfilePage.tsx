@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { useEmployee, useEmployeeStatus, useRecordLeave, useReviewLeave } from '../../employees/api'
@@ -13,6 +14,7 @@ import LeaveFormDialog from '../../employees/LeaveFormDialog'
 import type { EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, todayIso } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import NotFoundPage from '../NotFoundPage'
 import DepartureCard from './DepartureCard'
 import EmployeeFormDialog from './EmployeeFormDialog'
@@ -35,6 +37,8 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Of whichever dialog is open.
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const record = useRecordLeave(e.id)
   const status = useEmployeeStatus(e.id)
   const review = useReviewLeave()
@@ -117,7 +121,7 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
             </button>
           ) : (
             <>
-              <button type="button" className="btn danger" onClick={() => setLeaving(true)}>
+              <button type="button" className="btn danger" onClick={() => { setProblem(null); setLeaving(true) }}>
                 {t('employees.markLeft')}
               </button>
               <button type="button" className="btn primary" onClick={() => setRecording(true)}>
@@ -164,6 +168,7 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
                     className="btn sm"
                     onClick={() => {
                       setNote('')
+                      setProblem(null)
                       setRejecting(r.id)
                     }}
                   >
@@ -223,17 +228,21 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
         submitLabel={t('employees.markLeft')}
         submitting={status.isPending}
         danger
+        problem={problem}
         onClose={() => setLeaving(false)}
         onSubmit={() =>
           status.mutate(
             { action: 'left', leftOn },
-            { onSuccess: () => setLeaving(false), onError: () => setError(t('employees.errors.leftOn')) },
+            {
+              onSuccess: () => setLeaving(false),
+              onError: (err) => setProblem(refused(err, t, { leftOn: t('employees.errors.leftOn') })),
+            },
           )
         }
       >
         <label className="field">
           <span>{t('employees.leftOnLabel')}</span>
-          <input type="date" required min={e.hiredOn} value={leftOn} onChange={(ev) => setLeftOn(ev.target.value)} />
+          <input name="leftOn" type="date" required min={e.hiredOn} value={leftOn} onChange={(ev) => setLeftOn(ev.target.value)} />
         </label>
       </Dialog>
 
@@ -243,16 +252,21 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
         submitLabel={t('leave.reject')}
         submitting={review.isPending}
         danger
+        problem={problem}
         onClose={() => setRejecting(null)}
         onSubmit={() => {
-          if (!rejecting || !note.trim()) return
+          if (!rejecting) return
+          setProblem(null)
           review.mutate(
             { id: rejecting, action: 'reject', note: note.trim() },
             {
               onSuccess: () => setRejecting(null),
               onError: (err) => {
-                setRejecting(null)
-                onReviewError(err)
+                // Not theirs to decide any more: the page says why.
+                if (err instanceof ApiError && (err.status === 409 || err.status === 403)) {
+                  setRejecting(null)
+                  onReviewError(err)
+                } else setProblem(refused(err, t))
               },
             },
           )
@@ -260,7 +274,7 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
       >
         <label className="field">
           <span>{t('leave.rejectReason')}</span>
-          <textarea required maxLength={500} value={note} onChange={(ev) => setNote(ev.target.value)} />
+          <textarea name="note" required maxLength={500} value={note} onChange={(ev) => setNote(ev.target.value)} />
         </label>
       </Dialog>
     </>

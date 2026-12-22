@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
-import { ApiError } from '../../lib/api'
+import type { FormProblem } from '../../components/Form'
 import { formatDate } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useSaveSeason } from '../../reports/api'
 import type { SeasonRow } from '../../reports/types'
 
@@ -14,25 +15,18 @@ export default function SeasonsDialog({ open, seasons, onClose }: { open: boolea
   const save = useSaveSeason()
   const [editing, setEditing] = useState<string | null>(null)
   const [form, setForm] = useState(blank)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setEditing(null)
       setForm(blank)
-      save.reset()
+      setProblem(null)
     }
   }
 
-  const error = save.error instanceof ApiError
-    ? save.error.errors.startsOn
-      ? t('reports.seasons.overlap')
-      : save.error.errors.name
-        ? t('reports.seasons.nameTaken')
-        : t('reports.seasons.invalid')
-    : save.isError
-      ? t('common.saveError')
-      : null
+  const target = Number(form.target)
 
   return (
     <Dialog
@@ -41,20 +35,25 @@ export default function SeasonsDialog({ open, seasons, onClose }: { open: boolea
       subtitle={t('reports.seasons.subtitle')}
       submitLabel={editing ? t('reports.seasons.save') : t('reports.seasons.add')}
       submitting={save.isPending}
+      check={() => ({
+        endsOn: form.endsOn <= form.startsOn && t('reports.seasons.endAfterStart'),
+        target: (!Number.isInteger(target) || target <= 0) && t('reports.seasons.targetNumber'),
+      })}
+      problem={problem}
       onClose={onClose}
-      onSubmit={() => {
-        const target = Number(form.target)
-        if (!form.name.trim() || !form.startsOn || !form.endsOn || !Number.isInteger(target) || target <= 0) return
+      onSubmit={() =>
         save.mutate(
           { id: editing ?? undefined, body: { name: form.name.trim(), startsOn: form.startsOn, endsOn: form.endsOn, target } },
           {
             onSuccess: () => {
               setEditing(null)
               setForm(blank)
+              setProblem(null)
             },
+            onError: (e) => setProblem(refused(e, t, { name: t('reports.seasons.nameTaken'), startsOn: t('reports.seasons.overlap') })),
           },
         )
-      }}
+      }
     >
       {seasons.length > 0 && (
         <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 12px', display: 'grid', gap: 6 }}>
@@ -78,26 +77,28 @@ export default function SeasonsDialog({ open, seasons, onClose }: { open: boolea
           ))}
         </ul>
       )}
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('reports.seasons.name')}</span>
-        <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={60} placeholder="2026-2027" />
+        <input
+          name="name"
+          required
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          maxLength={60}
+          placeholder="2026-2027"
+        />
       </label>
       <label className="field">
         <span>{t('reports.seasons.startsOn')}</span>
-        <input type="date" value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} />
+        <input name="startsOn" required type="date" value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} />
       </label>
       <label className="field">
         <span>{t('reports.seasons.endsOn')}</span>
-        <input type="date" value={form.endsOn} onChange={(e) => setForm({ ...form, endsOn: e.target.value })} />
+        <input name="endsOn" required type="date" value={form.endsOn} onChange={(e) => setForm({ ...form, endsOn: e.target.value })} />
       </label>
       <label className="field">
         <span>{t('reports.seasons.target')}</span>
-        <input inputMode="numeric" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} />
+        <input name="target" required inputMode="numeric" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} />
       </label>
     </Dialog>
   )

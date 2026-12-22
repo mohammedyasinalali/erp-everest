@@ -57,7 +57,7 @@ public enum ClaimDecision
 }
 
 /// <summary>Raised when an entered amount differs from what the agreement gives and no reason was written.</summary>
-public sealed class CommissionReasonRequired(string message) : DomainException(message);
+public sealed class CommissionReasonRequired(string message, string field) : DomainException(message, field);
 
 /// <summary>
 /// Everest's commission from the paying partner on one application (R05-01, R05-03, R05-04). It is opened when the
@@ -227,7 +227,7 @@ public class PartnerCommission : Entity
 
         if (tax > gross + bonus)
         {
-            throw new DomainException("The tax can't be more than the commission.");
+            throw new DomainException("The tax can't be more than the commission.", "tax");
         }
 
         reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
@@ -239,7 +239,7 @@ public class PartnerCommission : Entity
         if (Calculated is { } calculated && gross != calculated && reason is null)
         {
             throw new CommissionReasonRequired(
-                $"The agreement gives {calculated:0.##} {Currency}. Write why this commission is different.");
+                $"The agreement gives {calculated:0.##} {Currency}. Write why this commission is different.", "reason");
         }
 
         var before = Total;
@@ -284,18 +284,18 @@ public class PartnerCommission : Entity
         _ = new Money(confirmed, Currency);
         if (confirmed <= 0)
         {
-            throw new DomainException("Enter the confirmed amount.");
+            throw new DomainException("Enter the confirmed amount.", "amount");
         }
 
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (confirmed != total && note is null)
         {
-            throw new CommissionReasonRequired("Write why the confirmed amount differs from the entered one.");
+            throw new CommissionReasonRequired("Write why the confirmed amount differs from the entered one.", "note");
         }
 
         if (confirmed < Losses + CollectedTotal)
         {
-            throw new DomainException("The confirmed amount can't be less than what was collected and the losses already approved.");
+            throw new DomainException("The confirmed amount can't be less than what was collected and the losses already approved.", "amount");
         }
 
         if (total != Total)
@@ -321,7 +321,7 @@ public class PartnerCommission : Entity
         number = number?.Trim() ?? string.Empty;
         if (number.Length is 0 or > 64)
         {
-            throw new DomainException("Write the invoice number.");
+            throw new DomainException("Write the invoice number.", "number");
         }
 
         InvoiceNumber = number;
@@ -344,13 +344,13 @@ public class PartnerCommission : Entity
         _ = new Money(amount, Currency);
         if (amount <= 0)
         {
-            throw new DomainException("Enter the amount received.");
+            throw new DomainException("Enter the amount received.", "amount");
         }
 
         if (amount > Outstanding)
         {
             throw new DomainException(
-                $"Only {Outstanding:0.##} {Currency} is outstanding. Record the extra as an advance or a difference for review.");
+                $"Only {Outstanding:0.##} {Currency} is outstanding. Record the extra as an advance or a difference for review.", "amount");
         }
 
         if (movementId is not null && kind != CollectionType.Cash)
@@ -411,13 +411,13 @@ public class PartnerCommission : Entity
         {
             if (approvedLoss is not { } loss || loss <= 0)
             {
-                throw new DomainException("Enter the approved loss.");
+                throw new DomainException("Enter the approved loss.", "approvedLoss");
             }
 
             _ = new Money(loss, Currency);
             if (loss > Outstanding)
             {
-                throw new DomainException($"The loss can't be more than what is outstanding ({Outstanding:0.##} {Currency}).");
+                throw new DomainException($"The loss can't be more than what is outstanding ({Outstanding:0.##} {Currency}).", "approvedLoss");
             }
         }
 
@@ -452,12 +452,12 @@ public class PartnerCommission : Entity
     {
         if (OpenClaim is not null)
         {
-            throw new DomainException("A review claim is open: decide it first.");
+            throw new DomainException("A review claim is open: decide it first.", "commission");
         }
 
         if (IsConfirmed || Status == PartnerCommissionStatus.Closed)
         {
-            throw new DomainException("The deputy already confirmed this commission: it can't be changed.");
+            throw new DomainException("The deputy already confirmed this commission: it can't be changed.", "commission");
         }
     }
 
@@ -593,7 +593,7 @@ public class CommissionClaim : Entity
         details = details?.Trim() ?? string.Empty;
         if (details.Length is 0 or > 2000)
         {
-            throw new DomainException("Write what the partner said or why the claim is opened.");
+            throw new DomainException("Write what the partner said or why the claim is opened.", "details");
         }
 
         CommissionId = commission.Id;
@@ -609,7 +609,7 @@ public class CommissionClaim : Entity
         note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (note is null || note.Length > 2000)
         {
-            throw new DomainException("Write the decision.");
+            throw new DomainException("Write the decision.", "note");
         }
 
         Decision = decision;

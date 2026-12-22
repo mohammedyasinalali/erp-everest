@@ -102,7 +102,7 @@ internal static class PortalApplicationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(ex.Field ?? "student", ex.Message);
+            return Problems.Validation("student", ex);
         }
 
         db.Students.Add(student);
@@ -154,7 +154,7 @@ internal static class PortalApplicationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(ex.Field ?? "student", ex.Message);
+            return Problems.Validation("student", ex);
         }
         catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
         {

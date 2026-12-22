@@ -204,7 +204,7 @@ internal static class GrantEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("grant", ex.Message);
+            return Problems.Validation("grant", ex);
         }
 
         db.Grants.Add(grant);
@@ -235,21 +235,21 @@ internal static class GrantEndpoints
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> TermsAsync(
         Guid id, GrantTermsRequest request, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, clock, id, "terms", g =>
+        ChangeAsync(db, clock, id, "grant", g =>
             g.UpdateTerms(request.Faculties, request.Exceptions, request.Language, request.ValidUntil, request.SourceReference, request.Note));
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ValueAsync(
         Guid id, GrantValueRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, clock, id, "valuation", g => g.Value(request.Valuation, http.User.UserId(), clock.Now));
+        ChangeAsync(db, clock, id, "grant", g => g.Value(request.Valuation, http.User.UserId(), clock.Now));
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> MarketAsync(
         Guid id, GrantMarketRequest request, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, clock, id, "price", g => g.SetMarketPrice(request.Price, request.On ?? clock.Today));
+        ChangeAsync(db, clock, id, "grant", g => g.SetMarketPrice(request.Price, request.On ?? clock.Today));
 
     private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ApproveLossAsync(
         Guid id, GrantLossApprovalRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
-        var result = await ChangeAsync(db, clock, id, "floor", g => g.ApproveLoss(request.Floor, request.Note, http.User.UserId(), clock.Now));
+        var result = await ChangeAsync(db, clock, id, "grant", g => g.ApproveLoss(request.Floor, request.Note, http.User.UserId(), clock.Now));
         if (result.Result is Ok<GrantDetail> ok)
         {
             var grant = ok.Value!.Grant;
@@ -272,7 +272,7 @@ internal static class GrantEndpoints
 
         if (grant.Status != GrantStatus.InStock || grant.Valuation is not { } capital)
         {
-            return Problems.Validation("price", "Only a valued grant in stock can be sold.");
+            return Problems.Validation("grant", "Only a valued grant in stock can be sold.");
         }
 
         if (request.Price <= 0 || request.Price > capital)
@@ -371,12 +371,21 @@ internal static class GrantEndpoints
                 request.Kind == GrantSaleKind.Offset ? "Choose what the company owes the agent to set it against." : "Only an offset takes a balance."));
         }
 
+        var partyKind = request.Buyer switch
+        {
+            GrantBuyer.Agent => PartyKind.Agent,
+            GrantBuyer.Student => PartyKind.Student,
+            _ => PartyKind.Other,
+        };
         var me = http.User.UserId();
         GrantSale sale;
+        Obligation owed;
         try
         {
             sale = grant.Sell(request.Kind, request.Buyer, request.Buyer == GrantBuyer.Other ? null : buyerId, name, request.Price, day,
                 me, clock.Now, request.DocumentRef, request.DirectCosts, applicationId, request.Note);
+            owed = new Obligation(ObligationKind.Debt, ObligationDirection.OwedToUs, partyKind, sale.BuyerId, sale.BuyerName, sale.Price,
+                sale.Currency, day, request.Kind == GrantSaleKind.Deferred ? request.DueOn : null, $"Grant G-{grant.Number} sold", me);
         }
         catch (GrantLossApprovalRequired ex)
         {
@@ -389,17 +398,9 @@ internal static class GrantEndpoints
         }
         catch (DomainException ex)
         {
-            return (IResult)(Problems.Validation("sale", ex.Message));
+            return (IResult)(Problems.Validation("sale", ex));
         }
 
-        var partyKind = request.Buyer switch
-        {
-            GrantBuyer.Agent => PartyKind.Agent,
-            GrantBuyer.Student => PartyKind.Student,
-            _ => PartyKind.Other,
-        };
-        var owed = new Obligation(ObligationKind.Debt, ObligationDirection.OwedToUs, partyKind, sale.BuyerId, sale.BuyerName, sale.Price,
-            sale.Currency, day, request.Kind == GrantSaleKind.Deferred ? request.DueOn : null, $"Grant G-{grant.Number} sold", me);
         sale.Owe(owed.Id);
         try
         {
@@ -442,7 +443,8 @@ internal static class GrantEndpoints
         }
         catch (DomainException ex)
         {
-            return (IResult)(Problems.Validation("sale", ex.Message));
+            // What was picked to pay it with doesn't fit: another currency, or later than the sale.
+            return (IResult)(Problems.Validation(request.MovementId is null ? "offsetObligationId" : "movementId", ex.Message));
         }
 
         db.Obligations.Add(owed);
@@ -481,7 +483,7 @@ internal static class GrantEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("swap", ex.Message);
+            return Problems.Validation("grant", ex);
         }
 
         db.Grants.Add(replacement);
@@ -501,7 +503,7 @@ internal static class GrantEndpoints
         return day > clock.Today
             ? Task.FromResult<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>>(
                 Problems.Validation("on", "The date can't be in the future."))
-            : ChangeAsync(db, clock, id, "reason", g => g.Withdraw(request.Reason, day, request.Note));
+            : ChangeAsync(db, clock, id, "grant", g => g.Withdraw(request.Reason, day, request.Note));
     }
 
     private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> TrackAsync(
@@ -537,7 +539,7 @@ internal static class GrantEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("issuance", ex.Message);
+            return Problems.Validation("sale", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, grant));
@@ -588,7 +590,7 @@ internal static class GrantEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("reason", ex.Message);
+            return Problems.Validation("sale", ex);
         }
 
         if (await SaveAsync(db) is { } conflict)
@@ -704,7 +706,7 @@ internal static class GrantEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(field, ex.Message);
+            return Problems.Validation(field, ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, grant));

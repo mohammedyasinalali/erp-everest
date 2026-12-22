@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   useApplication,
@@ -22,10 +23,12 @@ import {
 import { ApplicationFiles, ApplicationHistory, StagePill } from '../../applications/ui'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
-import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import { formatDate, formatMoney, parseAmount } from '../../lib/format'
+import { refused } from '../../lib/refusal'
+import { fileProblem } from '../../lib/uploads'
 import { useRoutes, useSetRoute } from '../../partners/api'
 import NotFoundPage from '../NotFoundPage'
 import DisputesCard from './DisputesCard'
@@ -37,15 +40,23 @@ export default function ApplicationPage() {
   return <QueryState query={application}>{(data) => <Detail detail={data} />}</QueryState>
 }
 
-function errorText(err: unknown, t: (key: string) => string): string {
-  if (!(err instanceof ApiError)) return t('common.saveError')
-  if (err.code === 'deputy_only') return t('applications.errors.deputyOnly')
-  if (err.code === 'admissions_only') return t('applications.errors.admissionsOnly')
-  if (err.code === 'open_application_exists') return t('applications.errors.openExists')
-  if (err.code === 'application_changed') return t('applications.errors.changed')
-  if (err.code === 'stage_not_allowed') return t('applications.errors.stageNotAllowed')
-  if (err.status === 400) return t('applications.errors.invalid')
-  return t('common.saveError')
+function applicationProblem(err: unknown, t: TFunction): FormProblem {
+  if (err instanceof ApiError) {
+    if (err.code === 'deputy_only') return { text: t('applications.errors.deputyOnly') }
+    if (err.code === 'admissions_only') return { text: t('applications.errors.admissionsOnly') }
+    if (err.code === 'open_application_exists') return { fields: { programId: t('applications.errors.openExists') } }
+    if (err.code === 'papers_missing') return { fields: { programId: t('applications.errors.papersMissing') } }
+    if (err.code === 'application_changed') return { text: t('applications.errors.changed') }
+    if (err.code === 'stage_not_allowed') return { text: t('applications.errors.stageNotAllowed') }
+  }
+  return refused(err, t, {
+    programId: t('form.needsChoice'),
+    fee: t('form.amount'),
+    file: t('documents.badFile'),
+    // Not one of the fields: it was closed meanwhile, or something behind the stage refused.
+    application: t('applications.errors.changed'),
+    stage: t('applications.errors.invalid'),
+  })
 }
 
 function Detail({ detail: d }: { detail: ApplicationDetail }) {
@@ -239,7 +250,7 @@ function MoveDialog({ detail, stage, onClose }: { detail: ApplicationDetail; sta
   const [note, setNote] = useState('')
   const [offerExpiresOn, setOfferExpiresOn] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState<ApplicationStage | null>(stage)
 
   if (stage !== shown) {
@@ -247,7 +258,7 @@ function MoveDialog({ detail, stage, onClose }: { detail: ApplicationDetail; sta
     setNote('')
     setOfferExpiresOn('')
     setFile(null)
-    setError(null)
+    setProblem(null)
   }
 
   const fileKind = stage ? requiredFile[stage] : undefined
@@ -255,11 +266,7 @@ function MoveDialog({ detail, stage, onClose }: { detail: ApplicationDetail; sta
 
   function submit() {
     if (!stage) return
-    if (needsNote.includes(stage) && !note.trim()) return setError(t('applications.move.noteRequired'))
-    if (fileKind && !hasFile && !file) return setError(t('upload.errors.noFile'))
-    if (file && file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
-    if (file && !isAcceptedFile(file)) return setError(t('upload.errors.type'))
-    move.mutate({ stage, note, offerExpiresOn, file }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+    move.mutate({ stage, note, offerExpiresOn, file }, { onSuccess: onClose, onError: (err) => setProblem(applicationProblem(err, t)) })
   }
 
   return (
@@ -269,15 +276,12 @@ function MoveDialog({ detail, stage, onClose }: { detail: ApplicationDetail; sta
       subtitle={stage === 'FinalAcceptance' ? t('applications.move.finalHint') : undefined}
       submitLabel={t('common.save')}
       submitting={move.isPending}
+      check={() => ({ file: fileKind && (file || !hasFile) && fileProblem(file, t) })}
+      problem={problem}
       danger={stage === 'Rejected'}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       {fileKind && (
         <div className="field">
           <span>
@@ -290,12 +294,19 @@ function MoveDialog({ detail, stage, onClose }: { detail: ApplicationDetail; sta
       {stage === 'PreliminaryAcceptance' && (
         <label className="field">
           <span>{t('applications.offerExpires')}</span>
-          <input type="date" value={offerExpiresOn} onChange={(e) => setOfferExpiresOn(e.target.value)} />
+          <input name="offerExpiresOn" type="date" value={offerExpiresOn} onChange={(e) => setOfferExpiresOn(e.target.value)} />
         </label>
       )}
       <label className="field">
         <span>{stage && needsNote.includes(stage) ? t(`applications.move.noteFor.${stage}`) : t('applications.move.note')}</span>
-        <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea
+          name="note"
+          required={stage !== null && needsNote.includes(stage)}
+          rows={3}
+          maxLength={2000}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </label>
     </Dialog>
   )
@@ -306,14 +317,14 @@ function VisaDialog({ detail, open, onClose }: { detail: ApplicationDetail; open
   const save = useSetVisa(detail.application.id)
   const [status, setStatus] = useState<VisaStatus>(detail.application.visaStatus)
   const [note, setNote] = useState(detail.visaNote ?? '')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setStatus(detail.application.visaStatus)
       setNote(detail.visaNote ?? '')
-      setError(null)
+      setProblem(null)
     }
   }
   return (
@@ -323,19 +334,15 @@ function VisaDialog({ detail, open, onClose }: { detail: ApplicationDetail; open
       subtitle={t('applications.visa.hint')}
       submitLabel={t('common.save')}
       submitting={save.isPending}
+      problem={problem}
       onSubmit={() =>
-        save.mutate({ status, note: note.trim() || null }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+        save.mutate({ status, note: note.trim() || null }, { onSuccess: onClose, onError: (err) => setProblem(applicationProblem(err, t)) })
       }
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('applications.visa.status')}</span>
-        <select value={status} onChange={(e) => setStatus(e.target.value as VisaStatus)}>
+        <select name="status" value={status} onChange={(e) => setStatus(e.target.value as VisaStatus)}>
           {visaStatuses.map((v) => (
             <option key={v} value={v}>
               {t(`applications.visa.${v}`)}
@@ -345,7 +352,7 @@ function VisaDialog({ detail, open, onClose }: { detail: ApplicationDetail; open
       </label>
       <label className="field">
         <span>{t('applications.move.note')}</span>
-        <input maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -358,25 +365,25 @@ function EditDialog({ detail, open, onClose }: { detail: ApplicationDetail; open
   const update = useUpdateApplication(a.id)
   const [programId, setProgramId] = useState(a.program.id)
   const [term, setTerm] = useState<IntakeTerm>(a.intakeTerm)
-  const [year, setYear] = useState(a.intakeYear)
+  const [year, setYear] = useState(String(a.intakeYear))
   const [fee, setFee] = useState(String(a.fee.amount))
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setProgramId(a.program.id)
       setTerm(a.intakeTerm)
-      setYear(a.intakeYear)
+      setYear(String(a.intakeYear))
       setFee(String(a.fee.amount))
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
     const amount = parseAmount(fee)
-    if (amount === null || amount <= 0) return setError(t('applications.new.badFee'))
-    update.mutate({ programId, intakeYear: year, intakeTerm: term, fee: amount }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+    if (amount === null) return
+    update.mutate({ programId, intakeYear: Number(year), intakeTerm: term, fee: amount }, { onSuccess: onClose, onError: (err) => setProblem(applicationProblem(err, t)) })
   }
 
   return (
@@ -386,19 +393,16 @@ function EditDialog({ detail, open, onClose }: { detail: ApplicationDetail; open
       subtitle={detail.enrollmentId ? t('applications.edit.afterRegistration') : t('applications.edit.beforeRegistration')}
       submitLabel={t('common.save')}
       submitting={update.isPending}
+      check={() => ({ fee: parseAmount(fee) === null && t('form.amount') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <ProgramField value={programId} current={`${a.university.name} · ${a.program.name}`} onChange={setProgramId} />
       <div className="field-row">
         <label className="field">
           <span>{t('applications.new.term')}</span>
-          <select value={term} onChange={(e) => setTerm(e.target.value as IntakeTerm)}>
+          <select name="intakeTerm" value={term} onChange={(e) => setTerm(e.target.value as IntakeTerm)}>
             {intakeTerms.map((x) => (
               <option key={x} value={x}>
                 {t(`applications.terms.${x}`)}
@@ -408,14 +412,14 @@ function EditDialog({ detail, open, onClose }: { detail: ApplicationDetail; open
         </label>
         <label className="field">
           <span>{t('applications.new.year')}</span>
-          <input type="number" min={2000} max={2100} value={year} onChange={(e) => setYear(Number(e.target.value))} />
+          <input name="intakeYear" type="number" required min={2000} max={2100} value={year} onChange={(e) => setYear(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>
           {t('applications.fee')} ({a.fee.currency})
         </span>
-        <input inputMode="decimal" dir="ltr" value={fee} onChange={(e) => setFee(e.target.value)} />
+        <input name="fee" required inputMode="decimal" dir="ltr" value={fee} onChange={(e) => setFee(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -429,8 +433,14 @@ function ProgramField({ value, current, onChange }: { value: string; current: st
   return (
     <div className="field">
       <span>{t('applications.cols.program')}</span>
-      <input type="search" placeholder={t('applications.new.searchHint')} value={search} onChange={(e) => setSearch(e.target.value)} />
-      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('applications.cols.program')}>
+      <input
+        name="programSearch"
+        type="search"
+        placeholder={t('applications.new.searchHint')}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <select name="programId" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('applications.cols.program')}>
         <option value={value}>{current}</option>
         {(programs.data?.items ?? [])
           .filter((p) => p.id !== value)
@@ -454,14 +464,14 @@ function CancelDialog({ detail, open, onClose }: { detail: ApplicationDetail; op
   const cancel = useCancelApplication(detail.application.id)
   const [reason, setReason] = useState('')
   const [notes, setNotes] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setReason('')
       setNotes('')
-      setError(null)
+      setProblem(null)
     }
   }
   return (
@@ -472,24 +482,19 @@ function CancelDialog({ detail, open, onClose }: { detail: ApplicationDetail; op
       submitLabel={t('applications.cancel.action')}
       danger
       submitting={cancel.isPending}
-      onSubmit={() => {
-        if (!reason.trim()) return setError(t('applications.cancel.reasonRequired'))
-        cancel.mutate({ reason: reason.trim(), notes: notes.trim() || null }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
-      }}
+      problem={problem}
+      onSubmit={() =>
+        cancel.mutate({ reason: reason.trim(), notes: notes.trim() || null }, { onSuccess: onClose, onError: (err) => setProblem(applicationProblem(err, t)) })
+      }
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('applications.cancel.reason')}</span>
-        <input maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input name="reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('applications.cancel.notes')}</span>
-        <textarea rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea name="notes" rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -503,7 +508,7 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
   const setRoute = useSetRoute(a.id)
   const [agreementId, setAgreementId] = useState(detail.route?.agreementId ?? '')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
   const paid = a.stage === 'PaymentUnderReview' || a.stage === 'FinalAcceptance' || a.stage === 'Completed'
   const moving = detail.route !== null && detail.route !== undefined && agreementId !== detail.route.agreementId
@@ -514,24 +519,24 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
     if (open) {
       setAgreementId(detail.route?.agreementId ?? '')
       setNote('')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
-    if (!agreementId) return setError(t('applications.route.pick'))
-    if (needsReason && !note.trim()) return setError(t('applications.route.reasonRequired'))
     setRoute.mutate(
       { agreementId, note: note.trim() || null },
       {
         onSuccess: onClose,
         onError: (err) =>
-          setError(
-            err instanceof ApiError && err.errors.note
-              ? t('applications.route.reasonRequired')
-              : err instanceof ApiError && err.status === 400
-                ? t('applications.route.notCovered')
-                : t('common.saveError'),
+          setProblem(
+            err instanceof ApiError && err.code === 'stale'
+              ? { text: t('applications.errors.changed') }
+              : refused(err, t, {
+                  note: t('applications.route.reasonRequired'),
+                  agreementId: t('applications.route.notCovered'),
+                  commission: t('applications.route.commissionFixed'),
+                }),
           ),
       },
     )
@@ -544,6 +549,8 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
       subtitle={t('applications.route.hint')}
       submitLabel={t('common.save')}
       submitting={setRoute.isPending}
+      check={() => ({ agreementId: !agreementId && t('applications.route.pick') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
@@ -555,7 +562,13 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
           <div className="checks" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
             {options.data.map((o) => (
               <label key={o.agreementId}>
-                <input type="radio" name="route" checked={agreementId === o.agreementId} onChange={() => setAgreementId(o.agreementId)} />{' '}
+                <input
+                  type="radio"
+                  name="agreementId"
+                  required
+                  checked={agreementId === o.agreementId}
+                  onChange={() => setAgreementId(o.agreementId)}
+                />{' '}
                 {o.partnerName} <small className="muted">· {t(`partners.kinds.${o.kind}`)} · {t('partners.version', { version: o.version })}</small>
                 {o.expectedCommission && (
                   <small>
@@ -571,13 +584,8 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
       {needsReason && <p className="notice">{t('applications.route.paidHint')}</p>}
       <label className="field">
         <span>{needsReason ? t('applications.route.reason') : t('applications.route.note')}</span>
-        <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" required={needsReason} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
     </Dialog>
   )
 }

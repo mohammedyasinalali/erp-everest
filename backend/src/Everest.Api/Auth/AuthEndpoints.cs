@@ -257,7 +257,7 @@ internal static class AuthEndpoints
         var result = await signInManager.UserManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (!result.Succeeded)
         {
-            return TypedResults.ValidationProblem(result.ToErrorDictionary());
+            return TypedResults.ValidationProblem(result.ToErrorDictionary("newPassword"));
         }
 
         if (user.MustChangePassword)
@@ -281,6 +281,16 @@ internal static class AuthEndpoints
         return new CurrentUser(user.Id, user.FullName, user.Email!, role, user.AgentId, user.PreferredLanguage, user.MustChangePassword);
     }
 
-    internal static Dictionary<string, string[]> ToErrorDictionary(this IdentityResult result) =>
-        result.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+    /// <summary>What Identity refused, by the request's fields. The email is the user name too.</summary>
+    internal static Dictionary<string, string[]> ToErrorDictionary(this IdentityResult result, string passwordField = "password") =>
+        result.Errors.GroupBy(e => FieldOf(e.Code, passwordField))
+            .ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+
+    private static string FieldOf(string code, string passwordField) => code switch
+    {
+        nameof(IdentityErrorDescriber.PasswordMismatch) => "currentPassword",
+        _ when code.StartsWith("Password", StringComparison.Ordinal) => passwordField,
+        _ when code.EndsWith("Email", StringComparison.Ordinal) || code.EndsWith("UserName", StringComparison.Ordinal) => "email",
+        _ => code,
+    };
 }

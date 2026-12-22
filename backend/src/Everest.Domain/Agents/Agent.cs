@@ -59,12 +59,12 @@ public class Agent : Entity
     {
         if (toOwnerId == OwnerId)
         {
-            throw new DomainException("The account already belongs to this employee.");
+            throw new DomainException("The account already belongs to this employee.", "toOwnerId");
         }
 
         if (appliesFromYear < at.Year - 1 || appliesFromYear > at.Year + 1)
         {
-            throw new DomainException("The year the split applies from must be last year, this year or next year.");
+            throw new DomainException("The year the split applies from must be last year, this year or next year.", "appliesFromYear");
         }
 
         return new AgentTransfer(this, toOwnerId, reason, appliesFromYear, requestedById, at);
@@ -118,7 +118,7 @@ public class Agent : Entity
     {
         if (startsOn is not null && endsOn is not null && endsOn < startsOn)
         {
-            throw new DomainException("Contract end date must be on or after its start date.");
+            throw new DomainException("Contract end date must be on or after its start date.", "contractEndsOn");
         }
 
         ContractStartsOn = startsOn;

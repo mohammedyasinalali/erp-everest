@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
 import { homeFor } from '../auth/types'
+import Form, { FormAlert, type FormProblem } from '../components/Form'
 import LanguageSwitcher from '../components/LanguageSwitcher'
-import { api, ApiError } from '../lib/api'
+import { api } from '../lib/api'
 import { passwordProblems } from '../lib/password'
+import { refused } from '../lib/refusal'
 import styles from './LoginPage.module.css'
 
 /**
@@ -19,7 +21,7 @@ export default function ChangePasswordPage() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [saving, setSaving] = useState(false)
 
   if (state.status === 'loading') return null
@@ -27,21 +29,20 @@ export default function ChangePasswordPage() {
   const forced = state.user.mustChangePassword
   const home = homeFor(state.user.role)
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    const problems = passwordProblems(next)
-    if (problems.length > 0) return setError(t('password.rules'))
-    if (next !== confirm) return setError(t('password.mismatch'))
-    if (next === current) return setError(t('password.same'))
+  const check = () => ({
+    newPassword: passwordProblems(next).length > 0 ? t('password.rules') : next === current && t('password.same'),
+    confirmPassword: next !== confirm && t('password.mismatch'),
+  })
 
+  async function onSubmit() {
     setSaving(true)
-    setError(null)
+    setProblem(null)
     try {
       await api.post('/auth/change-password', { currentPassword: current, newPassword: next })
       passwordChanged()
       void navigate(home, { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 400 ? t('password.wrongCurrent') : t('common.saveError'))
+      setProblem(refused(err, t, { currentPassword: t('password.wrongCurrent'), newPassword: t('password.rules') }))
     } finally {
       setSaving(false)
     }
@@ -52,22 +53,19 @@ export default function ChangePasswordPage() {
       <div className={styles.lang}>
         <LanguageSwitcher />
       </div>
-      <form className={styles.card} onSubmit={(e) => void onSubmit(e)}>
+      <Form className={styles.card} onSubmit={() => void onSubmit()} check={check} problem={problem} ownAlert>
         <div className={styles.logo}>
           EVEREST <span>EDU</span>
         </div>
         <h1>{forced ? t('password.forcedTitle') : t('password.title')}</h1>
         <p className="muted">{forced ? t('password.forcedSubtitle', { name: state.user.fullName }) : t('password.subtitle')}</p>
 
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
+        <FormAlert className={styles.error} />
 
         <label className={styles.field}>
           <span>{forced ? t('password.temporary') : t('password.current')}</span>
           <input
+            name="currentPassword"
             type="password"
             dir="ltr"
             autoComplete="current-password"
@@ -79,11 +77,11 @@ export default function ChangePasswordPage() {
         <label className={styles.field}>
           <span>{t('password.new')}</span>
           <input
+            name="newPassword"
             type="password"
             dir="ltr"
             autoComplete="new-password"
             required
-            minLength={10}
             value={next}
             onChange={(e) => setNext(e.target.value)}
             aria-describedby="password-rules"
@@ -95,6 +93,7 @@ export default function ChangePasswordPage() {
         <label className={styles.field}>
           <span>{t('password.confirm')}</span>
           <input
+            name="confirmPassword"
             type="password"
             dir="ltr"
             autoComplete="new-password"
@@ -118,7 +117,7 @@ export default function ChangePasswordPage() {
             </button>
           )}
         </p>
-      </form>
+      </Form>
     </div>
   )
 }

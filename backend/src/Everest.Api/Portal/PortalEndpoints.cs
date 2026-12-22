@@ -103,7 +103,7 @@ internal static class PortalEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
 
         var stored = await FileUploads.SaveAsync(file, $"receipts/{agentId}", storage);

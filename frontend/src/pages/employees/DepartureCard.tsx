@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import {
   assetKinds,
@@ -18,6 +20,7 @@ import {
 import type { EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
 import { endOfCompanyDay, formatDate, todayIso } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useAssignees } from '../../tasks/api'
 
 const codes = [
@@ -32,12 +35,17 @@ const codes = [
   'already_returned',
 ]
 
-function errorText(err: unknown, t: (key: string) => string): string {
-  if (err instanceof ApiError) {
-    if (err.code && codes.includes(err.code)) return t(`departure.errors.${err.code}`)
-    if (err.status === 400) return t('departure.errors.invalid')
-  }
-  return t('common.saveError')
+function departureRefusal(err: unknown, t: TFunction): FormProblem {
+  if (err instanceof ApiError && err.code && codes.includes(err.code)) return { text: t(`departure.errors.${err.code}`) }
+  return refused(err, t, {
+    givenOn: t('departure.errors.givenOn'),
+    lastDay: t('employees.errors.leftOn'),
+    // Closing: the hire date moved past the last day meanwhile.
+    leftOn: t('employees.errors.leftOn'),
+    handoverUntil: t('departure.errors.handoverUntil'),
+    permissions: t('departure.errors.permissions'),
+    toUserId: t('departure.errors.toUserId'),
+  })
 }
 
 /**
@@ -144,7 +152,7 @@ function AddAssetDialog({ employeeId, open, onClose }: { employeeId: string; ope
   const [identifier, setIdentifier] = useState('')
   const [givenOn, setGivenOn] = useState(todayIso())
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
@@ -155,15 +163,14 @@ function AddAssetDialog({ employeeId, open, onClose }: { employeeId: string; ope
       setIdentifier('')
       setGivenOn(todayIso())
       setNote('')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
-    if (!name.trim()) return setError(t('departure.assets.nameRequired'))
     add.mutate(
       { kind, name: name.trim(), identifier: identifier.trim() || null, givenOn: givenOn || null, note: note.trim() || null },
-      { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) },
+      { onSuccess: onClose, onError: (err) => setProblem(departureRefusal(err, t)) },
     )
   }
 
@@ -174,17 +181,13 @@ function AddAssetDialog({ employeeId, open, onClose }: { employeeId: string; ope
       subtitle={t('departure.assets.addHint')}
       submitLabel={t('common.save')}
       submitting={add.isPending}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('departure.assets.kind')}</span>
-        <select value={kind} onChange={(e) => setKind(e.target.value as AssetKind)}>
+        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as AssetKind)}>
           {assetKinds.map((k) => (
             <option key={k} value={k}>
               {t(`departure.assets.kinds.${k}`)}
@@ -194,19 +197,19 @@ function AddAssetDialog({ employeeId, open, onClose }: { employeeId: string; ope
       </label>
       <label className="field">
         <span>{t('departure.assets.name')}</span>
-        <input dir="auto" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+        <input name="name" required dir="auto" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('departure.assets.identifier')}</span>
-        <input dir="auto" maxLength={200} value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
+        <input name="identifier" dir="auto" maxLength={200} value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('departure.assets.givenOn')}</span>
-        <input type="date" max={todayIso()} value={givenOn} onChange={(e) => setGivenOn(e.target.value)} />
+        <input name="givenOn" type="date" max={todayIso()} value={givenOn} onChange={(e) => setGivenOn(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('departure.note')}</span>
-        <input dir="auto" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" dir="auto" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -216,14 +219,14 @@ function ReturnAssetDialog({ employeeId, asset, onClose }: { employeeId: string;
   const { t } = useTranslation()
   const giveBack = useReturnAsset(employeeId)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState(asset)
 
   if (asset !== shown) {
     setShown(asset)
     if (asset) {
       setNote('')
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -234,19 +237,15 @@ function ReturnAssetDialog({ employeeId, asset, onClose }: { employeeId: string;
       subtitle={t('departure.assets.returnHint')}
       submitLabel={t('departure.assets.takeBack')}
       submitting={giveBack.isPending}
+      problem={problem}
       onSubmit={() =>
-        asset && giveBack.mutate({ id: asset.id, note: note.trim() || null }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+        asset && giveBack.mutate({ id: asset.id, note: note.trim() || null }, { onSuccess: onClose, onError: (err) => setProblem(departureRefusal(err, t)) })
       }
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('departure.note')}</span>
-        <input dir="auto" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" dir="auto" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -388,7 +387,7 @@ function OpenDialog({ employee: e, open, onClose }: { employee: EmployeeProfile;
   const start = useOpenDeparture(e.id)
   const [lastDay, setLastDay] = useState(todayIso())
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
 
   if (open !== wasOpen) {
@@ -396,7 +395,7 @@ function OpenDialog({ employee: e, open, onClose }: { employee: EmployeeProfile;
     if (open) {
       setLastDay(todayIso())
       setReason('')
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -407,23 +406,19 @@ function OpenDialog({ employee: e, open, onClose }: { employee: EmployeeProfile;
       subtitle={t('departure.openHint')}
       submitLabel={t('departure.open')}
       submitting={start.isPending}
+      problem={problem}
       onSubmit={() =>
-        start.mutate({ lastDay, reason: reason.trim() || null }, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+        start.mutate({ lastDay, reason: reason.trim() || null }, { onSuccess: onClose, onError: (err) => setProblem(departureRefusal(err, t)) })
       }
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('departure.lastDayLabel')}</span>
-        <input type="date" required min={e.hiredOn} value={lastDay} onChange={(ev) => setLastDay(ev.target.value)} />
+        <input name="lastDay" type="date" required min={e.hiredOn} value={lastDay} onChange={(ev) => setLastDay(ev.target.value)} />
       </label>
       <label className="field">
         <span>{t('departure.reason')}</span>
-        <input dir="auto" maxLength={1000} value={reason} onChange={(ev) => setReason(ev.target.value)} />
+        <input name="reason" dir="auto" maxLength={1000} value={reason} onChange={(ev) => setReason(ev.target.value)} />
       </label>
     </Dialog>
   )
@@ -448,7 +443,7 @@ function StepDialogs({
   const [scope, setScope] = useState<string[]>([])
   const [toUserId, setToUserId] = useState('')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState<Step | null>(null)
 
   if (step !== shown) {
@@ -459,32 +454,24 @@ function StepDialogs({
       setScope(d.handoverPermissions)
       setToUserId('')
       setNote('')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function send(body: DepartureAction) {
-    act.mutate(body, { onSuccess: onClose, onError: (err) => setError(errorText(err, t)) })
+    act.mutate(body, { onSuccess: onClose, onError: (err) => setProblem(departureRefusal(err, t)) })
   }
 
   function submit() {
     const text = note.trim() || null
     if (step === 'decide') {
       if (decision === 'Stop') return send({ action: 'decide', decision, note: text })
-      if (!until) return setError(t('departure.untilRequired'))
       // Until the end of the chosen day.
       return send({ action: 'decide', decision, note: text, handoverUntil: endOfCompanyDay(until), permissions: scope })
     }
-    if (step === 'reassign') return toUserId ? send({ action: 'reassign-tasks', toUserId }) : setError(t('departure.successorRequired'))
-    if (step === 'cancel' && !text) return setError(t('departure.cancelReasonRequired'))
+    if (step === 'reassign') return send({ action: 'reassign-tasks', toUserId })
     if (step === 'complete' || step === 'cancel') send({ action: step, note: text })
   }
-
-  const alert = error && (
-    <p className="notice" role="alert">
-      {error}
-    </p>
-  )
 
   return (
     <Dialog
@@ -493,11 +480,11 @@ function StepDialogs({
       subtitle={step ? t(`departure.steps.${step}.hint`) : undefined}
       submitLabel={step ? t(`departure.steps.${step}.submit`) : ''}
       submitting={act.isPending}
+      problem={problem}
       danger={step === 'cancel' || (step === 'decide' && decision === 'Stop')}
       onSubmit={submit}
       onClose={onClose}
     >
-      {alert}
       {step === 'decide' && (
         <>
           <fieldset className="field">
@@ -523,7 +510,7 @@ function StepDialogs({
             <>
               <label className="field">
                 <span>{t('departure.untilDay')}</span>
-                <input type="date" min={todayIso()} value={until} onChange={(e) => setUntil(e.target.value)} />
+                <input name="handoverUntil" type="date" required min={todayIso()} value={until} onChange={(e) => setUntil(e.target.value)} />
               </label>
               <fieldset className="field">
                 <legend>{t('departure.scope')}</legend>
@@ -532,6 +519,7 @@ function StepDialogs({
                   {d.positionPermissions.map((p) => (
                     <label key={p}>
                       <input
+                        name="permissions"
                         type="checkbox"
                         checked={scope.includes(p)}
                         onChange={(e) => setScope(e.target.checked ? [...scope, p] : scope.filter((s) => s !== p))}
@@ -548,7 +536,7 @@ function StepDialogs({
       {step === 'reassign' && (
         <label className="field">
           <span>{t('departure.successor')}</span>
-          <select value={toUserId} onChange={(e) => setToUserId(e.target.value)}>
+          <select name="toUserId" required value={toUserId} onChange={(e) => setToUserId(e.target.value)}>
             <option value="">{t('departure.choose')}</option>
             {(people.data ?? [])
               .filter((p) => p.id !== d.userId)
@@ -563,7 +551,15 @@ function StepDialogs({
       {step !== 'reassign' && (
         <label className="field">
           <span>{t(step === 'cancel' ? 'departure.cancelReason' : step === 'complete' ? 'departure.settlement' : 'departure.note')}</span>
-          <textarea dir="auto" maxLength={1000} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea
+            name="note"
+            required={step === 'cancel'}
+            dir="auto"
+            maxLength={1000}
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </label>
       )}
     </Dialog>

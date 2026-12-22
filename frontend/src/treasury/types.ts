@@ -262,11 +262,8 @@ export interface CashSourceValue {
 }
 export const noCashSource: CashSourceValue = { locationId: '', movementId: '', rate: '' }
 
-/** What keeps a choice from being sent: nothing chosen, or no rate for another currency. */
-export function cashSourceProblem(v: CashSourceValue, currency: Currency): 'missing' | 'rate' | null {
-  if (!v.locationId && !v.movementId) return 'missing'
-  return v.locationId && currency !== 'USD' && !(Number(v.rate) > 0) ? 'rate' : null
-}
+/** An amount as typed, where zero counts too: an opening balance, counted cash. */
+export const zeroOrMore = (text: string) => /^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(text.trim())
 
 /** Who a debt or an advance is with, as a form edits it. */
 export interface Party {
@@ -274,7 +271,6 @@ export interface Party {
   id: string
   name: string
 }
-export const partyMissing = (p: Party) => (p.kind === 'Other' ? !p.name.trim() : !p.id)
 
 export interface PartyOption {
   id: string

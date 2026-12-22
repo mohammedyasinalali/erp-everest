@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
 import { currencies, type Currency } from '../../lib/format'
 import { useHolders, useSaveLocation } from '../../treasury/api'
-import { locationKinds, type LocationKind, type LocationRow } from '../../treasury/types'
+import { treasuryRefusal } from '../../treasury/refusal'
+import { locationKinds, zeroOrMore, type LocationKind, type LocationRow } from '../../treasury/types'
 
 /** Opens a location (or renames it, changes who holds it, closes it when empty): the deputy and the CEO. */
 export default function LocationDialog({
@@ -29,30 +31,27 @@ export default function LocationDialog({
   const [openedOn, setOpenedOn] = useState(today)
   const [legacyRef, setLegacyRef] = useState('')
   const [close, setClose] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function submit() {
-    const balance = Number(opening)
-    if (!name.trim() || !holderId || !(balance >= 0)) {
-      setError(t('treasury.location.incomplete'))
-      return
-    }
-    setError(null)
+    setProblem(null)
     const body = location
       ? { name: name.trim(), holderId, close }
-      : { name: name.trim(), kind, currency, holderId, openingBalance: balance, openedOn, legacyRef: legacyRef.trim() || null }
+      : { name: name.trim(), kind, currency, holderId, openingBalance: Number(opening), openedOn, legacyRef: legacyRef.trim() || null }
     save.mutate(
       { id: location?.id, body },
       {
         onSuccess: onClose,
         onError: (e) => {
-          const field = e instanceof ApiError ? Object.keys(e.errors)[0] : undefined
-          setError(
-            field === 'name' ? t('treasury.location.nameTaken')
-              : field === 'legacyRef' ? t('treasury.location.legacyTaken')
-                : e instanceof ApiError && e.code === 'not_empty' ? t('treasury.location.notEmpty')
-                  : e instanceof ApiError && e.code === 'period_closed' ? t('treasury.errors.period_closed')
-                    : t('common.saveError'),
+          const known = {
+            name: t('treasury.location.nameTaken'),
+            holderId: t('treasury.location.holderInactive'),
+            legacyRef: t('treasury.location.legacyTaken'),
+          }
+          setProblem(
+            e instanceof ApiError && e.code === 'not_empty'
+              ? { fields: { close: t('treasury.location.notEmpty') } }
+              : treasuryRefusal(e, t, known, 'openedOn'),
           )
         },
       },
@@ -66,23 +65,20 @@ export default function LocationDialog({
       subtitle={location ? undefined : t('treasury.location.addNote')}
       submitLabel={t('treasury.location.save')}
       submitting={save.isPending}
+      check={() => ({ openingBalance: !location && !zeroOrMore(opening) && t('treasury.zeroOrMore') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('treasury.location.name')}</span>
-        <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+        <input name="name" required value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
       </label>
       {!location && (
         <div className="toolbar">
           <label className="field">
             <span>{t('treasury.location.kind')}</span>
-            <select value={kind} onChange={(e) => setKind(e.target.value as LocationKind)}>
+            <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as LocationKind)}>
               {locationKinds.map((k) => (
                 <option key={k} value={k}>
                   {t(`treasury.locationKinds.${k}`)}
@@ -92,7 +88,7 @@ export default function LocationDialog({
           </label>
           <label className="field">
             <span>{t('treasury.location.currency')}</span>
-            <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+            <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
               {currencies.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -104,7 +100,7 @@ export default function LocationDialog({
       )}
       <label className="field">
         <span>{t('treasury.location.holder')}</span>
-        <select value={holderId} onChange={(e) => setHolderId(e.target.value)}>
+        <select name="holderId" required value={holderId} onChange={(e) => setHolderId(e.target.value)}>
           <option value="">—</option>
           {(holders.data ?? []).map((h) => (
             <option key={h.id} value={h.id}>
@@ -118,16 +114,16 @@ export default function LocationDialog({
           <div className="toolbar">
             <label className="field">
               <span>{t('treasury.location.opening')}</span>
-              <input inputMode="decimal" dir="ltr" value={opening} onChange={(e) => setOpening(e.target.value)} />
+              <input name="openingBalance" required inputMode="decimal" dir="ltr" value={opening} onChange={(e) => setOpening(e.target.value)} />
             </label>
             <label className="field">
               <span>{t('treasury.location.openedOn')}</span>
-              <input type="date" value={openedOn} max={today} onChange={(e) => setOpenedOn(e.target.value)} />
+              <input name="openedOn" type="date" required value={openedOn} max={today} onChange={(e) => setOpenedOn(e.target.value)} />
             </label>
           </div>
           <label className="field">
             <span>{t('treasury.location.legacyRef')}</span>
-            <input value={legacyRef} maxLength={80} dir="ltr" onChange={(e) => setLegacyRef(e.target.value)} />
+            <input name="legacyRef" value={legacyRef} maxLength={80} dir="ltr" onChange={(e) => setLegacyRef(e.target.value)} />
             <small className="muted">{t('treasury.location.legacyNote')}</small>
           </label>
         </>
@@ -135,8 +131,8 @@ export default function LocationDialog({
       {location && !location.closedOn && (
         <div className="checks">
           <label>
-            <input type="checkbox" checked={close} onChange={(e) => setClose(e.target.checked)} />
-            {t('treasury.location.close')}
+            <input name="close" type="checkbox" checked={close} onChange={(e) => setClose(e.target.checked)} />
+            <span>{t('treasury.location.close')}</span>
           </label>
         </div>
       )}

@@ -104,12 +104,12 @@ public class UniversityProgram : Entity
         fees.Validate();
         if (thesis is not null && degree != Degree.Master)
         {
-            throw new DomainException("Thesis / non-thesis only applies to master's programs.");
+            throw new DomainException("Thesis / non-thesis only applies to master's programs.", "thesis");
         }
 
         if (durationYears is <= 0 or > 10)
         {
-            throw new DomainException("Duration must be between 0 and 10 years.");
+            throw new DomainException("Duration must be between 0 and 10 years.", "durationYears");
         }
 
         University = university;

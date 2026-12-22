@@ -28,17 +28,17 @@ public sealed record ProgramFees(
 
         if (AnnualFee <= 0)
         {
-            throw new DomainException("The annual fee must be greater than zero.");
+            throw new DomainException("The annual fee must be greater than zero.", "annualFee");
         }
 
         if (AdvancePayment > AnnualFee)
         {
-            throw new DomainException("The advance payment price can't be more than the annual fee.");
+            throw new DomainException("The advance payment price can't be more than the annual fee.", "advancePayment");
         }
 
         if (Note is { Length: > 300 })
         {
-            throw new DomainException("The fees note is at most 300 characters.");
+            throw new DomainException("The fees note is at most 300 characters.", "feesNote");
         }
     }
 }

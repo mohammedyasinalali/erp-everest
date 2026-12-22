@@ -323,7 +323,7 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("contract", ex.Message);
+            return Problems.Validation("contract", ex);
         }
 
         db.PayContracts.Add(contract);
@@ -412,7 +412,7 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("decision", ex);
         }
 
         await db.SaveChangesAsync();
@@ -465,7 +465,7 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("item", ex.Message);
+            return Problems.Validation("item", ex);
         }
 
         db.PayItems.Add(item);
@@ -510,7 +510,7 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("item", ex.Message);
+            return Problems.Validation("item", ex);
         }
 
         await db.SaveChangesAsync();
@@ -576,7 +576,7 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("adjustment", ex.Message);
+            return Problems.Validation("adjustment", ex);
         }
 
         db.PayAdjustments.Add(adjustment);
@@ -621,7 +621,7 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("decision", ex);
         }
 
         if (adjustment.Approval == PayApproval.Approved)

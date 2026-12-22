@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { currencies, formatDate, formatMoney, isolated, parseAmount, type Currency } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import {
   useBudgetMonth,
   useDecideBudget,
@@ -15,11 +17,12 @@ import {
   useRequestOverrun,
   useSaveCostCentre,
 } from '../../treasury/api'
-import { overrunAsked } from '../../treasury/booking'
+import { bookingRefusals, overrunAsked } from '../../treasury/booking'
 import {
   allocationBases,
   consumptionTone,
   spendingClasses,
+  zeroOrMore,
   type AllocationBase,
   type BudgetRow,
   type CostCentreRow,
@@ -340,20 +343,16 @@ function ProposeDialog({
   const [forMonth, setForMonth] = useState(month)
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function submit() {
-    const value = parseAmount(amount)
-    if (!centreId || value === null || value < 0) {
-      setError(t('budgets.incomplete'))
-      return
-    }
+    setProblem(null)
     propose.mutate(
-      { costCentreId: centreId, month: `${forMonth}-01`, currency, amount: value, note: note.trim() || null },
+      { costCentreId: centreId, month: `${forMonth}-01`, currency, amount: Number(amount), note: note.trim() || null },
       {
         onSuccess: onClose,
         onError: (e) =>
-          setError(e instanceof ApiError && e.code === 'pending_exists' ? t('budgets.errors.pendingExists') : t('common.saveError')),
+          setProblem(e instanceof ApiError && e.code === 'pending_exists' ? { text: t('budgets.errors.pendingExists') } : refused(e, t, bookingRefusals(t))),
       },
     )
   }
@@ -365,23 +364,21 @@ function ProposeDialog({
       subtitle={governs ? t('budgets.setNote') : t('budgets.proposeNote')}
       submitLabel={t('common.save')}
       submitting={propose.isPending}
+      // Zero is a budget too: nothing may be spent without an approved overrun.
+      check={() => ({ amount: !zeroOrMore(amount) && t('treasury.zeroOrMore') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <CentrePicker centres={centres} value={centreId} onChange={setCentreId} />
       <div className="toolbar">
         <label className="field">
           <span>{t('budgets.month')}</span>
-          <input type="month" value={forMonth} onChange={(e) => setForMonth(e.target.value)} />
+          <input name="month" type="month" required value={forMonth} onChange={(e) => setForMonth(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('treasury.location.currency')}</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -389,12 +386,12 @@ function ProposeDialog({
         </label>
         <label className="field">
           <span>{t('budgets.columns.budget')}</span>
-          <input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input name="amount" required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>{t('budgets.note')}</span>
-        <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -418,17 +415,13 @@ function OverrunDialog({
   const [forMonth, setForMonth] = useState(month)
   const [amount, setAmount] = useState(preset.amount ?? '')
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function submit() {
-    const value = parseAmount(amount)
-    if (!centreId || value === null || !(value > 0) || !reason.trim()) {
-      setError(t('budgets.incomplete'))
-      return
-    }
+    setProblem(null)
     ask.mutate(
-      { costCentreId: centreId, month: `${forMonth}-01`, currency, amount: value, reason: reason.trim() },
-      { onSuccess: onClose, onError: () => setError(t('common.saveError')) },
+      { costCentreId: centreId, month: `${forMonth}-01`, currency, amount: parseAmount(amount)!, reason: reason.trim() },
+      { onSuccess: onClose, onError: (e) => setProblem(refused(e, t, bookingRefusals(t))) },
     )
   }
 
@@ -439,23 +432,20 @@ function OverrunDialog({
       subtitle={t('budgets.overruns.askNote')}
       submitLabel={t('budgets.overruns.send')}
       submitting={ask.isPending}
+      check={() => ({ amount: parseAmount(amount) === null && t('form.amount') })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <CentrePicker centres={centres} value={centreId} onChange={setCentreId} />
       <div className="toolbar">
         <label className="field">
           <span>{t('budgets.month')}</span>
-          <input type="month" value={forMonth} onChange={(e) => setForMonth(e.target.value)} />
+          <input name="month" type="month" required value={forMonth} onChange={(e) => setForMonth(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('treasury.location.currency')}</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -463,12 +453,12 @@ function OverrunDialog({
         </label>
         <label className="field">
           <span>{t('budgets.overruns.amount')}</span>
-          <input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input name="amount" required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>{t('budgets.overruns.reason')}</span>
-        <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        <input name="reason" required value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -482,21 +472,18 @@ function CentreDialog({ centre, onClose }: { centre: CostCentreRow | null; onClo
   const [department, setDepartment] = useState('')
   const [base, setBase] = useState<AllocationBase>(centre?.allocationBase ?? 'NotAllocated')
   const [active, setActive] = useState(centre?.isActive ?? true)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const departments = ['Management', 'Agents', 'Admissions', 'Documents', 'HumanResources', 'Finance', 'Sales', 'Marketing', 'IT']
 
   function submit() {
-    if (!name.trim() || (!centre && !code.trim())) {
-      setError(t('budgets.incomplete'))
-      return
-    }
+    setProblem(null)
     save.mutate(
       centre
         ? { id: centre.id, body: { name: name.trim(), allocationBase: base, isActive: active } }
         : { body: { code: code.trim(), name: name.trim(), department: department || null, allocationBase: base, isActive: true } },
       {
         onSuccess: onClose,
-        onError: (e) => setError(e instanceof ApiError && e.status === 400 ? Object.values(e.errors).flat()[0] ?? t('common.saveError') : t('common.saveError')),
+        onError: (e) => setProblem(refused(e, t, { code: t('budgets.costCentres.codeTaken') })),
       },
     )
   }
@@ -508,23 +495,19 @@ function CentreDialog({ centre, onClose }: { centre: CostCentreRow | null; onClo
       subtitle={t('budgets.costCentres.ruleNote')}
       submitLabel={t('common.save')}
       submitting={save.isPending}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       {!centre && (
         <div className="toolbar">
           <label className="field">
             <span>{t('budgets.costCentres.code')}</span>
-            <input dir="ltr" maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} />
+            <input name="code" required dir="ltr" maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
           <label className="field">
             <span>{t('budgets.costCentres.department')}</span>
-            <select value={department} onChange={(e) => setDepartment(e.target.value)}>
+            <select name="department" value={department} onChange={(e) => setDepartment(e.target.value)}>
               <option value="">{t('budgets.costCentres.general')}</option>
               {departments.map((d) => (
                 <option key={d} value={d}>
@@ -537,11 +520,11 @@ function CentreDialog({ centre, onClose }: { centre: CostCentreRow | null; onClo
       )}
       <label className="field">
         <span>{t('budgets.costCentres.name')}</span>
-        <input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        <input name="name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('budgets.costCentres.rule')}</span>
-        <select value={base} onChange={(e) => setBase(e.target.value as AllocationBase)}>
+        <select name="allocationBase" value={base} onChange={(e) => setBase(e.target.value as AllocationBase)}>
           {allocationBases.map((b) => (
             <option key={b} value={b}>
               {t(`budgets.bases.${b}`)}
@@ -552,8 +535,8 @@ function CentreDialog({ centre, onClose }: { centre: CostCentreRow | null; onClo
       {centre && (
         <div className="checks">
           <label>
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-            {t('budgets.costCentres.active')}
+            <input name="isActive" type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            <span>{t('budgets.costCentres.active')}</span>
           </label>
         </div>
       )}
@@ -566,7 +549,7 @@ function CentrePicker({ centres, value, onChange }: { centres: CostCentreRow[]; 
   return (
     <label className="field">
       <span>{t('budgets.columns.centre')}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select name="costCentreId" required value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">—</option>
         {centres
           .filter((c) => c.isActive)
@@ -583,7 +566,7 @@ function CentrePicker({ centres, value, onChange }: { centres: CostCentreRow[]; 
 function ReasonDialog({ title, onClose, onSubmit }: { title: string; onClose: () => void; onSubmit: (reason: string) => Promise<unknown> }) {
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [busy, setBusy] = useState(false)
   return (
     <Dialog
@@ -592,27 +575,20 @@ function ReasonDialog({ title, onClose, onSubmit }: { title: string; onClose: ()
       title={title}
       submitLabel={t('budgets.reject')}
       submitting={busy}
+      problem={problem}
       onSubmit={() => {
-        if (!reason.trim()) {
-          setError(t('budgets.reasonNeeded'))
-          return
-        }
+        setProblem(null)
         setBusy(true)
-        onSubmit(reason.trim()).then(onClose, () => {
+        onSubmit(reason.trim()).then(onClose, (e: unknown) => {
           setBusy(false)
-          setError(t('common.saveError'))
+          setProblem(refused(e, t))
         })
       }}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('budgets.reason')}</span>
-        <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        <input name="note" required value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Dialog>
   )

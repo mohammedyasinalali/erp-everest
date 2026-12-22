@@ -1,61 +1,42 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAgents } from '../agents/api'
 import Dialog from '../components/Dialog'
-import Field from '../components/Field'
+import Form, { FormAlert, type FormProblem } from '../components/Form'
 import { degrees } from '../programs/types'
 import { useSaveStudent } from '../students/api'
 import { useSavePortalStudent } from './api'
-import { checkStudent, studentBody, studentForm, studentSaveError, type FieldErrors, type StudentForm, type StudentFormError } from './studentForm'
+import { passportTooShort, studentBody, studentForm, studentRefusal, type StudentForm } from './studentForm'
 import type { RegisteredStudent } from './types'
 import { CountrySelect } from './ui'
 
 /** A student's details: their state, checks and saving, for staff and (with `portal`) for agents. */
-function useStudentDetails(
-  portal: boolean,
-  student: RegisteredStudent | undefined,
-  needs: { degree: boolean; passport: boolean },
-  onSaved: (id: string) => void,
-) {
+function useStudentDetails(portal: boolean, student: RegisteredStudent | undefined, onSaved: (id: string) => void) {
   const { t } = useTranslation()
   const staffSave = useSaveStudent(student?.id)
   const portalSave = useSavePortalStudent(student?.id)
   const [form, setForm] = useState(() => studentForm(student))
-  const [error, setError] = useState<StudentFormError | null>(null)
-  const fields = useRef<HTMLDivElement>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
-  // Refused: go to the first wrong field. Only then, not while it is being corrected.
-  const [refusals, setRefusals] = useState(0)
-  useEffect(() => {
-    if (refusals > 0) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  }, [refusals])
-
-  function refuse(next: StudentFormError) {
-    setError(next)
-    setRefusals((n) => n + 1)
-  }
-
-  function change(values: Partial<StudentForm>) {
-    setForm((f) => ({ ...f, ...values }))
-    setError((e) => {
-      const left = Object.entries(e?.fields ?? {}).filter(([key]) => !(key in values))
-      return left.length > 0 ? { ...e, fields: Object.fromEntries(left) } : null
-    })
+  function check() {
+    const passport = form.passportNumber.trim()
+    return {
+      passportNumber: passport && passportTooShort(passport) && t('students.form.errors.passportNumber'),
+      passportCountry: passport && !form.passportCountry && t('applications.passportCountryRequired'),
+    }
   }
 
   function submit() {
-    const wrong = checkStudent(form, needs, t)
-    // A date typed halfway reads as empty: say so instead of saving without it.
-    if (fields.current?.querySelector<HTMLInputElement>('input[type="date"]')?.validity.badInput) {
-      wrong.birthDate = t('students.form.errors.birthDate')
-    }
-    if (Object.keys(wrong).length > 0) return refuse({ fields: wrong })
-    setError(null)
+    setProblem(null)
     const { agentId, ...body } = studentBody(form)
     const done = {
       onSuccess: (saved: { id: string }) => onSaved(saved.id),
-      onError: (err: unknown) => refuse(studentSaveError(err, t)),
+      onError: (err: unknown) => {
+        const { studentId, text, fields } = studentRefusal(err, t)
+        const link = studentId && <Link to={`/students/${studentId}`}>{t('applications.duplicate.open')}</Link>
+        setProblem({ fields, text: link ? <>{text} {link}</> : text })
+      },
     }
     if (portal) portalSave.mutate(body, done)
     else staffSave.mutate({ ...body, agentId }, done)
@@ -63,67 +44,36 @@ function useStudentDetails(
 
   function reset() {
     setForm(studentForm(student))
-    setError(null)
+    setProblem(null)
   }
 
-  return { form, change, fields, error, submit, reset, saving: staffSave.isPending || portalSave.isPending }
-}
-
-/** The names the fields carry on screen, in their order there. */
-const labels: Record<keyof StudentForm, string> = {
-  degree: 'students.form.degree',
-  fullName: 'students.form.fullName',
-  passportNumber: 'students.form.passport',
-  passportCountry: 'applications.passportCountry',
-  nationality: 'students.form.nationality',
-  birthDate: 'applications.birthDate',
-  phone: 'students.form.phone',
-  email: 'students.form.email',
-  fatherName: 'students.form.fatherName',
-  motherName: 'students.form.motherName',
-  gender: 'students.form.gender',
-  agentId: 'students.form.agent',
-}
-
-function FormError({ error }: { error: StudentFormError }) {
-  const { t, i18n } = useTranslation()
-  const wrong = (Object.keys(labels) as (keyof StudentForm)[]).filter((key) => error.fields[key]).map((key) => t(labels[key]))
-  return (
-    <>
-      {error.text ?? t('students.form.errors.summary', { fields: wrong.join(i18n.language === 'ar' ? '، ' : ', ') })}{' '}
-      {error.studentId && <Link to={`/students/${error.studentId}`}>{t('applications.duplicate.open')}</Link>}
-    </>
-  )
+  return { form, setForm, check, problem, submit, reset, saving: staffSave.isPending || portalSave.isPending }
 }
 
 function StudentFields({
   portal,
   student,
   form,
-  change,
-  fields,
-  errors = {},
+  setForm,
   complete,
 }: {
   portal: boolean
   student?: RegisteredStudent
   form: StudentForm
-  change: (values: Partial<StudentForm>) => void
-  fields: RefObject<HTMLDivElement | null>
-  errors?: FieldErrors
+  setForm: (update: (form: StudentForm) => StudentForm) => void
   /** Registering: the passport and the degree are needed to go on. */
   complete: boolean
 }) {
   const { t } = useTranslation()
   const agents = useAgents('All', '', { enabled: !portal })
   const hintId = useId()
-  const set = (key: keyof StudentForm) => (e: { target: { value: string } }) => change({ [key]: e.target.value })
+  const set = (key: keyof StudentForm) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
   // A passport already on file is changed by admissions after checking it (R01-01).
   const locked = !!student?.passportNumber && !student.canChangePassport
   const agentChanged = student && (student.agent?.id ?? '') !== form.agentId
 
   return (
-    <div ref={fields}>
+    <>
       <fieldset className="field choice">
         <legend>{t('students.form.degree')}</legend>
         <div className="choices">
@@ -136,33 +86,29 @@ function StudentFields({
                 required={complete}
                 checked={form.degree === d}
                 onChange={set('degree')}
-                aria-invalid={errors.degree ? true : undefined}
               />
               <span>{t(`programs.degrees.${d}`)}</span>
             </label>
           ))}
         </div>
-        {errors.degree && <small className="field-error">{errors.degree}</small>}
       </fieldset>
-      <Field label={t('students.form.fullName')} error={errors.fullName}>
-        {(a11y) => (
-          <input {...a11y} required maxLength={200} value={form.fullName} onChange={set('fullName')} placeholder={t('students.form.asInPassport')} />
-        )}
-      </Field>
+      <label className="field">
+        <span>{t('students.form.fullName')}</span>
+        <input name="fullName" required maxLength={200} value={form.fullName} onChange={set('fullName')} placeholder={t('students.form.asInPassport')} />
+      </label>
       <div className="field-row">
-        <Field label={t('students.form.passport')} error={errors.passportNumber}>
-          {(a11y) => (
-            <input
-              {...a11y}
-              dir="ltr"
-              required={complete || portal}
-              maxLength={50}
-              value={form.passportNumber}
-              onChange={set('passportNumber')}
-              readOnly={locked}
-            />
-          )}
-        </Field>
+        <label className="field">
+          <span>{t('students.form.passport')}</span>
+          <input
+            name="passportNumber"
+            dir="ltr"
+            required={complete || portal}
+            maxLength={50}
+            value={form.passportNumber}
+            onChange={set('passportNumber')}
+            readOnly={locked}
+          />
+        </label>
         {locked ? (
           <label className="field">
             <span>{t('applications.passportCountry')}</span>
@@ -173,74 +119,65 @@ function StudentFields({
             required={complete || portal}
             label={t('applications.passportCountry')}
             value={form.passportCountry}
-            onChange={(code) => change({ passportCountry: code })}
-            error={errors.passportCountry}
+            onChange={(code) => setForm((f) => ({ ...f, passportCountry: code }))}
           />
         )}
       </div>
       {locked && <small className="muted">{t(portal ? 'applications.passportLockedAgent' : 'applications.passportLockedHint')}</small>}
       <div className="field-row">
-        <Field label={t('students.form.nationality')} error={errors.nationality}>
-          {(a11y) => (
-            <input {...a11y} maxLength={100} value={form.nationality} onChange={set('nationality')} />
-          )}
-        </Field>
-        <Field label={t('applications.birthDate')} error={errors.birthDate}>
-          {(a11y) => (
-            <input {...a11y} type="date" value={form.birthDate} onChange={set('birthDate')} />
-          )}
-        </Field>
+        <label className="field">
+          <span>{t('students.form.nationality')}</span>
+          <input name="nationality" maxLength={100} value={form.nationality} onChange={set('nationality')} />
+        </label>
+        <label className="field">
+          <span>{t('applications.birthDate')}</span>
+          <input name="birthDate" type="date" value={form.birthDate} onChange={set('birthDate')} />
+        </label>
       </div>
       <div className="field-row">
-        <Field label={t('students.form.phone')} error={errors.phone}>
-          {(a11y) => (
-            <input {...a11y} dir="ltr" type="tel" maxLength={40} value={form.phone} onChange={set('phone')} />
-          )}
-        </Field>
-        <Field label={t('students.form.email')} error={errors.email}>
-          {(a11y) => (
-            <input {...a11y} dir="ltr" type="email" maxLength={254} value={form.email} onChange={set('email')} />
-          )}
-        </Field>
+        <label className="field">
+          <span>{t('students.form.phone')}</span>
+          <input name="phone" dir="ltr" type="tel" maxLength={40} value={form.phone} onChange={set('phone')} />
+        </label>
+        <label className="field">
+          <span>{t('students.form.email')}</span>
+          <input name="email" dir="ltr" type="email" maxLength={254} value={form.email} onChange={set('email')} />
+        </label>
       </div>
       <div className="field-row">
-        <Field label={t('students.form.fatherName')} error={errors.fatherName}>
-          {(a11y) => (
-            <input {...a11y} maxLength={200} value={form.fatherName} onChange={set('fatherName')} />
-          )}
-        </Field>
-        <Field label={t('students.form.motherName')} error={errors.motherName}>
-          {(a11y) => (
-            <input {...a11y} maxLength={200} value={form.motherName} onChange={set('motherName')} />
-          )}
-        </Field>
+        <label className="field">
+          <span>{t('students.form.fatherName')}</span>
+          <input name="fatherName" maxLength={200} value={form.fatherName} onChange={set('fatherName')} />
+        </label>
+        <label className="field">
+          <span>{t('students.form.motherName')}</span>
+          <input name="motherName" maxLength={200} value={form.motherName} onChange={set('motherName')} />
+        </label>
       </div>
       <div className="field-row">
-        <Field label={t('students.form.gender')} error={errors.gender}>
-          {(a11y) => (
-            <select {...a11y} value={form.gender} onChange={set('gender')}>
-              <option value="">—</option>
-              <option value="Male">{t('students.form.genders.Male')}</option>
-              <option value="Female">{t('students.form.genders.Female')}</option>
-            </select>
-          )}
-        </Field>
+        <label className="field">
+          <span>{t('students.form.gender')}</span>
+          <select name="gender" value={form.gender} onChange={set('gender')}>
+            <option value="">—</option>
+            <option value="Male">{t('students.form.genders.Male')}</option>
+            <option value="Female">{t('students.form.genders.Female')}</option>
+          </select>
+        </label>
         {!portal && (
-          <Field label={t('students.form.agent')} error={errors.agentId}>
-            {(a11y) => (
-              <select {...a11y} value={form.agentId} onChange={set('agentId')} aria-describedby={a11y['aria-describedby'] ?? hintId}>
-                <option value="">{t('students.form.noAgent')}</option>
-                {(agents.data ?? [])
-                  .filter((a) => !a.limited)
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.fullName}
-                      {a.status === 'Suspended' ? ` (${t('agents.status.Suspended')})` : ''}
-                    </option>
-                  ))}
-              </select>
-            )}
-          </Field>
+          <label className="field">
+            <span>{t('students.form.agent')}</span>
+            <select name="agentId" value={form.agentId} onChange={set('agentId')} aria-describedby={hintId}>
+              <option value="">{t('students.form.noAgent')}</option>
+              {(agents.data ?? [])
+                .filter((a) => !a.limited)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.fullName}
+                    {a.status === 'Suspended' ? ` (${t('agents.status.Suspended')})` : ''}
+                  </option>
+                ))}
+            </select>
+          </label>
         )}
       </div>
       {!portal && (
@@ -248,7 +185,7 @@ function StudentFields({
           {agentChanged ? t('students.form.agentChangeHint') : t('students.form.agentHint')}
         </small>
       )}
-    </div>
+    </>
   )
 }
 
@@ -263,31 +200,20 @@ export function StudentDetailsStep({
   onSaved: (id: string) => void
 }) {
   const { t } = useTranslation()
-  const details = useStudentDetails(portal, student, { degree: true, passport: true }, onSaved)
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    details.submit()
-  }
+  const details = useStudentDetails(portal, student, onSaved)
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <Form onSubmit={details.submit} check={details.check} problem={details.problem} ownAlert>
       <section className="card">
-        <StudentFields portal={portal} student={student} form={details.form} change={details.change} fields={details.fields} errors={details.error?.fields} complete />
+        <StudentFields portal={portal} student={student} form={details.form} setForm={details.setForm} complete />
       </section>
       <footer className="register-foot">
-        {details.error ? (
-          <span className="paper-error" role="alert">
-            <FormError error={details.error} />
-          </span>
-        ) : (
-          <span className="muted">{!student && t('applications.register.savedAsYouGo')}</span>
-        )}
+        <FormAlert className="paper-error" otherwise={<span className="muted">{!student && t('applications.register.savedAsYouGo')}</span>} />
         <button type="submit" className="btn primary" disabled={details.saving}>
           {t('applications.register.toPapers')}
         </button>
       </footer>
-    </form>
+    </Form>
   )
 }
 
@@ -304,7 +230,7 @@ export function EditStudentDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const details = useStudentDetails(portal, student, { degree: false, passport: portal }, onClose)
+  const details = useStudentDetails(portal, student, onClose)
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
@@ -317,16 +243,12 @@ export function EditStudentDialog({
       title={t('students.form.editTitle')}
       submitLabel={t('common.save')}
       submitting={details.saving}
-      noValidate
+      check={details.check}
+      problem={details.problem}
       onSubmit={details.submit}
       onClose={onClose}
     >
-      {details.error && (
-        <p className="notice" role="alert">
-          <FormError error={details.error} />
-        </p>
-      )}
-      <StudentFields portal={portal} student={student} form={details.form} change={details.change} fields={details.fields} errors={details.error?.fields} complete={false} />
+      <StudentFields portal={portal} student={student} form={details.form} setForm={details.setForm} complete={false} />
     </Dialog>
   )
 }

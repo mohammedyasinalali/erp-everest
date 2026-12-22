@@ -199,7 +199,7 @@ internal static class TaskEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("task", ex.Message);
+            return Problems.Validation("task", ex);
         }
 
         db.Tasks.Add(task);
@@ -234,7 +234,7 @@ internal static class TaskEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("task", ex.Message);
+            return Problems.Validation("task", ex);
         }
 
         await db.SaveChangesAsync();

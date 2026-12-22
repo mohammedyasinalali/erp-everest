@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { useEmployee } from '../../employees/api'
 import { ApiError } from '../../lib/api'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useAddContract, useContracts } from '../../payroll/api'
 import type { ContractRow } from '../../payroll/types'
 import Decide, { ApprovalPill } from './Decide'
@@ -111,47 +113,48 @@ function ContractDialog({ employeeId, onClose }: { employeeId: string; onClose: 
   const [currency, setCurrency] = useState<Currency>('USD')
   const [delay, setDelay] = useState('5')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function submit() {
-    const value = parseAmount(monthly)
-    const days = Number(delay)
-    if (!from || value === null || !(value > 0) || !Number.isInteger(days) || days < 1 || days > 15) return setError(t('payroll.contracts.incomplete'))
+    setProblem(null)
     add.mutate(
-      { employeeId, body: { effectiveFrom: from, monthlyAmount: value, currency, payDelayDays: days, note: note.trim() || null } },
+      { employeeId, body: { effectiveFrom: from, monthlyAmount: parseAmount(monthly)!, currency, payDelayDays: Number(delay), note: note.trim() || null } },
       {
         onSuccess: onClose,
         onError: (e) =>
-          setError(
-            e instanceof ApiError && e.code
-              ? t(`payroll.errors.${e.code}`, { defaultValue: t('common.saveError') })
-              : e instanceof ApiError && Object.keys(e.errors)[0] === 'effectiveFrom'
-                ? t('payroll.errors.currencyDay')
-                : t('common.saveError'),
+          setProblem(
+            e instanceof ApiError && (e.code === 'month_closed' || e.code === 'duplicate')
+              ? { fields: { effectiveFrom: t(`payroll.errors.${e.code}`) } }
+              : refused(e, t, { effectiveFrom: t('payroll.errors.currencyDay') }),
           ),
       },
     )
   }
 
   return (
-    <Dialog open title={t('payroll.contracts.add')} subtitle={t('payroll.contracts.addHint')} submitLabel={t('common.save')} submitting={add.isPending} onClose={onClose} onSubmit={submit}>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
+    <Dialog
+      open
+      title={t('payroll.contracts.add')}
+      subtitle={t('payroll.contracts.addHint')}
+      submitLabel={t('common.save')}
+      submitting={add.isPending}
+      onClose={onClose}
+      onSubmit={submit}
+      check={() => ({ monthlyAmount: parseAmount(monthly) === null && t('form.amount') })}
+      problem={problem}
+    >
       <label className="field">
         <span>{t('payroll.contracts.from')}</span>
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <input name="effectiveFrom" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>
       <div className="toolbar">
         <label className="field">
           <span>{t('payroll.contracts.monthly')}</span>
-          <input inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+          <input name="monthlyAmount" required inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('payroll.contracts.currency')}</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -162,11 +165,11 @@ function ContractDialog({ employeeId, onClose }: { employeeId: string; onClose: 
       </div>
       <label className="field">
         <span>{t('payroll.contracts.delay')}</span>
-        <input type="number" min={1} max={15} value={delay} onChange={(e) => setDelay(e.target.value)} />
+        <input name="payDelayDays" type="number" required min={1} max={15} value={delay} onChange={(e) => setDelay(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('payroll.contracts.note')}</span>
-        <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )

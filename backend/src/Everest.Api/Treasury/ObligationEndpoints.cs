@@ -272,7 +272,7 @@ internal static class ObligationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("obligation", ex.Message);
+            return Problems.Validation("obligation", ex);
         }
 
         db.Obligations.Add(obligation);
@@ -346,7 +346,7 @@ internal static class ObligationEndpoints
     {
         if ((movementId is null) == (sourceId is null))
         {
-            return Problems.Validation("source", "Allocate from a movement or from an obligation the other way.");
+            return Problems.Validation("sourceId", "Allocate from a movement or from an obligation the other way.");
         }
 
         var day = on ?? clock.Today;
@@ -414,11 +414,11 @@ internal static class ObligationEndpoints
         }
         catch (AuthorizationRequired ex)
         {
-            return Problems.Validation("file", ex.Message);
+            return Problems.Validation("file", ex);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("allocation", ex.Message);
+            return Problems.Validation(movement is null ? "sourceId" : "movementId", ex);
         }
 
         // Only kept when it's what the allocation rests on.
