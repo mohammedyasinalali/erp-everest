@@ -62,6 +62,8 @@ export interface EnrollmentView {
 export interface StudentProfile {
   id: string
   fullName: string
+  firstName: string
+  lastName: string | null
   nationality: string | null
   passportNumber: string | null
   phone: string | null
@@ -81,7 +83,8 @@ export interface StudentProfile {
 }
 
 export interface SaveStudentRequest {
-  fullName: string
+  firstName: string
+  lastName: string
   nationality: string | null
   passportNumber: string | null
   passportCountry: string | null

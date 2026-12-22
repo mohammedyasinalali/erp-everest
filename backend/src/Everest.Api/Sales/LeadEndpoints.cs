@@ -217,7 +217,7 @@ internal static class LeadEndpoints
             if (student is null)
             {
                 student = new Student(lead.FullName);
-                student.UpdateDetails(lead.FullName, request.Nationality, lead.Phone, request.Email, request.BirthDate);
+                student.UpdateDetails(request.Nationality, lead.Phone, request.Email, request.BirthDate);
                 student.SetPassport(request.PassportNumber, request.PassportCountry);
                 db.Students.Add(student);
                 created = true;

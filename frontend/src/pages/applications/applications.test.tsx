@@ -140,7 +140,8 @@ describe('Admissions queue', () => {
     })
     await renderApp('/students/new')
 
-    fireEvent.change(await screen.findByLabelText('الاسم الكامل', {}, slow), { target: { value: 'عمر' } })
+    fireEvent.change(await screen.findByLabelText('الاسم', {}, slow), { target: { value: 'عمر' } })
+    fireEvent.change(screen.getByLabelText('الكنية'), { target: { value: 'الشامي' } })
     fireEvent.change(screen.getByLabelText('رقم الجواز'), { target: { value: 'n 123-456' } })
     fireEvent.change(screen.getByLabelText('بلد إصدار الجواز'), { target: { value: 'SY' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'التالي: الأوراق' })))
@@ -156,6 +157,8 @@ const portalStudent: PortalStudentProfile = {
   id: 's1',
   code: 'STU-000001',
   fullName: 'عمر الشامي',
+  firstName: 'عمر',
+  lastName: 'الشامي',
   nationality: 'سوريا',
   passportNumber: 'N123456',
   passportCountry: 'SY',
@@ -176,11 +179,102 @@ describe('Agent portal applications', () => {
     await renderApp('/portal/students/s1')
 
     expect(await screen.findByRole('heading', { name: /عمر الشامي/ }, slow)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'EVER-000001' })).toHaveAttribute('href', '/portal/applications/p1')
+    expect(screen.getByRole('link', { name: 'افتح الطلب EVER-000001: Bahçeşehir University' })).toHaveAttribute('href', '/portal/applications/p1')
+    expect(screen.getByText('لسا ما طلع قبول')).toBeInTheDocument()
     // A paper from the agent before them is on file, but they don't open it.
     expect(screen.getByText('موجودة عند إيفرست')).toBeInTheDocument()
     expect(screen.getByText('ناقص 3 أوراق')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'طلابي' })[0]).toBeInTheDocument()
+  })
+
+  it('shows the photo, every detail and the acceptance that came out', async () => {
+    const file = (id: string, fileName: string, contentType: string) => ({ id, fileName, contentType, sizeBytes: 2048 })
+    const accepted: PortalStudentProfile = {
+      ...portalStudent,
+      phone: '+90 555 111 22 33',
+      applicant: { degree: 'Bachelor', gender: 'Male', fatherName: 'سامر', motherName: null },
+      files: [
+        { id: 'f1', kind: 'Photo', file: file('old', 'old.jpg', 'image/jpeg'), uploadedAt: '2026-12-01T09:00:00Z', byAgent: true },
+        { id: 'f2', kind: 'Photo', file: file('new', 'new.png', 'image/png'), uploadedAt: '2026-12-02T09:00:00Z', byAgent: true },
+      ],
+      applications: [
+        { ...row, id: 'p2', code: 'EVER-000002', university: { id: 'u2', name: 'Medipol' }, stage: 'Rejected', stageNote: 'المعدل ما بكفي' },
+        {
+          ...row,
+          stage: 'PaymentUnderReview',
+          letters: [
+            { id: 'l1', kind: 'PreliminaryAcceptance', file: file('letter', 'offer.pdf', 'application/pdf'), uploadedAt: '2026-12-12T09:00:00Z', byAgent: false },
+          ],
+        },
+      ],
+    }
+    mockApi({ signedIn: agent, routes: [(url) => (url.endsWith('/api/portal/students/s1') ? json(accepted) : undefined)] })
+    await renderApp('/portal/students/s1')
+
+    // The last photo is the one shown.
+    expect(await screen.findByRole('img', { name: 'صورة عمر الشامي' }, slow)).toHaveAttribute('src', '/api/files/new')
+    expect(screen.getByText('طلع القبول المبدئي: Bahçeşehir University')).toBeInTheDocument()
+    const info = screen.getByRole('region', { name: 'معلومات الطالب' })
+    for (const text of ['عمر', 'الشامي', 'بكالوريوس', 'سامر', 'ذكر']) expect(within(info).getByText(text)).toBeInTheDocument()
+    const applied = screen.getByRole('region', { name: 'الطلبات المقدّمة' })
+    expect(within(applied).getByRole('link', { name: 'افتح القبول' })).toHaveAttribute('href', '/api/files/letter')
+    expect(within(applied).getByText('المعدل ما بكفي')).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(within(info).getByRole('button', { name: 'تعديل المعلومات' })))
+    const dialog = screen.getByRole('dialog', { name: 'تعديل الطالب' })
+    expect(within(dialog).getByRole('textbox', { name: 'الاسم' })).toHaveValue('عمر')
+    expect(within(dialog).getByRole('textbox', { name: 'الكنية' })).toHaveValue('الشامي')
+  })
+
+  it('takes only a picture as the photo', async () => {
+    const calls: Call[] = []
+    mockApi({
+      signedIn: agent,
+      routes: [
+        (url, method, init) => {
+          if (method !== 'POST' || !url.endsWith('/files')) return undefined
+          calls.push({ url, method, body: body(init) })
+          return json({}, 201)
+        },
+        (url) => (url.endsWith('/api/portal/students/s1') ? json(portalStudent) : undefined),
+      ],
+    })
+    await renderApp('/portal/students/s1')
+
+    const input = await screen.findByLabelText('أضف صورة', {}, slow)
+    await act(async () => fireEvent.change(input, { target: { files: [new File(['%PDF'], 'me.pdf', { type: 'application/pdf' })] } }))
+    expect(screen.getByRole('alert')).toHaveTextContent('الصورة لازم تكون JPG أو PNG أو WebP.')
+    expect(calls).toHaveLength(0)
+
+    await act(async () => fireEvent.change(input, { target: { files: [new File(['x'], 'me.png', { type: 'image/png' })] } }))
+    await waitFor(() => expect(calls[0]).toEqual({ url: '/api/portal/students/s1/files', method: 'POST', body: { kind: 'Photo', file: 'file' } }))
+  })
+
+  it('opens a student from anywhere on their row, and shows every stage their applications are at', async () => {
+    const listed = {
+      id: 's1',
+      code: 'STU-000001',
+      fullName: 'عمر الشامي',
+      passportNumber: 'N123456',
+      passportCountry: 'SY',
+      stages: ['Submitted', 'FinalAcceptance', 'Submitted'],
+      createdAt: '2026-12-10T09:00:00Z',
+      missingPapers: 0,
+    }
+    mockApi({
+      signedIn: agent,
+      routes: [
+        (url) => (url.endsWith('/api/portal/students') ? json([listed]) : undefined),
+        (url) => (url.endsWith('/api/portal/students/s1') ? json(portalStudent) : undefined),
+      ],
+    })
+    const { router } = await renderApp('/portal/students')
+
+    const cells = (await screen.findByText('عمر الشامي', {}, slow)).closest('tr')!
+    expect(within(cells).getByText('قبول نهائي')).toBeInTheDocument()
+    expect(within(cells).getByText('×2')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(cells).getByText('N123456')))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/portal/students/s1'))
   })
 
   it('sends back an application after missing papers', async () => {

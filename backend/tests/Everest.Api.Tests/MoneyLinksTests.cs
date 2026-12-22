@@ -79,7 +79,7 @@ public class MoneyLinksTests(ApiFactory factory)
     private async Task<Guid> OwedShareAsync(HttpClient ceo, Guid agentId, decimal amount)
     {
         var student = await ReadAsync<StudentProfile>(
-            await ceo.PostAsJsonAsync("/api/students", new { fullName = "طالب الوكيل", agentId }), HttpStatusCode.Created);
+            await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "الوكيل", agentId }), HttpStatusCode.Created);
         var enrollment = await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments", new
         {
             universityId = await ProgramsTests.UniversityAsync(ceo),
@@ -343,7 +343,7 @@ public class MoneyLinksTests(ApiFactory factory)
         Assert.Equal("everest_commission_missing", await CodeAsync(await (await DeputyAsync()).PostAsync($"{url}/approve", null)));
 
         // A registration entered directly has no commission of Everest's: the deputy decides, not finance.
-        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { fullName = "طالب مباشر", agentId }), HttpStatusCode.Created);
+        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "مباشر", agentId }), HttpStatusCode.Created);
         var direct = await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments", new
         {
             universityId = await ProgramsTests.UniversityAsync(ceo), enrolledOn = "2026-10-01", program = "Law", installments = Array.Empty<object>(),

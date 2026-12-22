@@ -122,7 +122,7 @@ public static class DemoDataSeeder
 
         // ── Students who came to the company directly (no agent, no commission) ─────
         var lana = new Student("لانا خوري");
-        lana.UpdateDetails("لانا خوري", "سوريا", "+90 555 111 22 33", "lana@example.com");
+        lana.UpdateDetails("سوريا", "+90 555 111 22 33", "lana@example.com");
         lana.SetPassport("N0123456", "SY");
         var lanaMed = Enroll(db, lana, medipol, new DateOnly(2026, 9, 15), "طب الأسنان");
         lanaMed.AddInstallment(Usd(3000), new DateOnly(2026, 9, 15))
@@ -131,7 +131,7 @@ public static class DemoDataSeeder
         lanaMed.AddInstallment(Usd(3000), new DateOnly(2027, 2, 15));
 
         var majd = new Student("مجد العبدالله");
-        majd.UpdateDetails("مجد العبدالله", "الأردن", "+962 79 111 2222", null);
+        majd.UpdateDetails("الأردن", "+962 79 111 2222", null);
         var majdEng = Enroll(db, majd, ozyegin, new DateOnly(2026, 10, 1), "هندسة البرمجيات");
         majdEng.AddInstallment(new Money(4500, Currency.EUR), new DateOnly(2026, 12, 1));
 

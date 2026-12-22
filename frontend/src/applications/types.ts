@@ -104,6 +104,8 @@ export interface ApplicationRow {
   offerExpiresOn: string | null
   agent: NamedRef | null
   createdAt: string
+  /** The acceptance letters that came out; on a student's file only. */
+  letters?: ApplicationFile[] | null
 }
 
 export interface ApplicationStep {
@@ -167,7 +169,11 @@ export interface ApplyToPrograms {
 /** What registering needs to know of a student, the same for staff and agents. */
 export interface RegisteredStudent {
   id: string
+  code: string
   fullName: string
+  firstName: string
+  /** Null only for a name that came from an old file as a single word. */
+  lastName: string | null
   nationality: string | null
   passportNumber: string | null
   passportCountry: string | null
@@ -190,15 +196,13 @@ export interface PortalStudentRow {
   fullName: string
   passportNumber: string | null
   passportCountry: string | null
-  applications: number
-  latestStage: ApplicationStage | null
+  /** Where each of their applications stands, the latest change first. */
+  stages: ApplicationStage[]
   createdAt: string
   /** Papers still missing for the degree they want. */
   missingPapers: number
 }
 
-export interface PortalStudentProfile extends RegisteredStudent {
-  code: string
-}
+export type PortalStudentProfile = RegisteredStudent
 
 export type PortalSaveStudent = Omit<SaveStudentRequest, 'agentId'>

@@ -49,9 +49,8 @@ internal static class PortalApplicationEndpoints
             .Select(s => new
             {
                 Student = s,
-                Applications = db.Applications.Count(a => a.StudentId == s.Id && a.AgentId == agentId),
-                Latest = db.Applications.Where(a => a.StudentId == s.Id && a.AgentId == agentId)
-                    .OrderByDescending(a => a.StageChangedAt).Select(a => (ApplicationStage?)a.Stage).FirstOrDefault(),
+                Stages = db.Applications.Where(a => a.StudentId == s.Id && a.AgentId == agentId)
+                    .OrderByDescending(a => a.StageChangedAt).Select(a => a.Stage).ToList(),
                 Papers = db.StudentFiles.Where(f => f.StudentId == s.Id).Select(f => f.Kind).ToList(),
             })
             .ToListAsync();
@@ -61,8 +60,7 @@ internal static class PortalApplicationEndpoints
             r.Student.FullName,
             r.Student.PassportNumber,
             r.Student.PassportCountry,
-            r.Applications,
-            r.Latest,
+            r.Stages,
             r.Student.CreatedAt,
             r.Student.Degree is { } degree ? StudentPapers.Missing(degree, r.Papers).Count : 0)).ToList());
     }
@@ -81,7 +79,9 @@ internal static class PortalApplicationEndpoints
             await StudentRecords.FilesAsync(db, s.Id, agentId),
             await StudentRecords.ApplicationsAsync(db, s.Id, agentId),
             ApplicantDetails.Of(s),
-            await StudentRecords.PapersOnFileAsync(db, s.Id));
+            await StudentRecords.PapersOnFileAsync(db, s.Id),
+            s.FirstName,
+            s.LastName);
 
     private static async Task<Results<Created<PortalStudentProfile>, ValidationProblem, ProblemHttpResult>> CreateStudentAsync(
         PortalSaveStudentRequest request, HttpContext http, EverestDbContext db)
@@ -95,8 +95,8 @@ internal static class PortalApplicationEndpoints
         Student student;
         try
         {
-            student = new Student(request.FullName, agent);
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student = new Student(request.FirstName, request.LastName, agent);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
             student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
         }
@@ -147,7 +147,8 @@ internal static class PortalApplicationEndpoints
 
         try
         {
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetName(request.FirstName, request.LastName);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
             student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
             await db.SaveChangesAsync();

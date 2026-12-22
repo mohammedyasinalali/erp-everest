@@ -57,6 +57,8 @@ const receipt = {
 const omar: StudentProfile = {
   id: 's1',
   fullName: 'عمر الشامي',
+  firstName: 'عمر',
+  lastName: 'الشامي',
   nationality: 'سوريا',
   passportNumber: 'N123',
   phone: '+90 500',

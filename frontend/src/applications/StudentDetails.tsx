@@ -8,6 +8,7 @@ import { degrees } from '../programs/types'
 import { useSaveStudent } from '../students/api'
 import { useSavePortalStudent } from './api'
 import { passportTooShort, studentBody, studentForm, studentRefusal, type StudentForm } from './studentForm'
+import { countryName } from './text'
 import type { RegisteredStudent } from './types'
 import { CountrySelect } from './ui'
 
@@ -64,7 +65,7 @@ function StudentFields({
   /** Registering: the passport and the degree are needed to go on. */
   complete: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const agents = useAgents('All', '', { enabled: !portal })
   const hintId = useId()
   const set = (key: keyof StudentForm) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -92,10 +93,16 @@ function StudentFields({
           ))}
         </div>
       </fieldset>
-      <label className="field">
-        <span>{t('students.form.fullName')}</span>
-        <input name="fullName" required maxLength={200} value={form.fullName} onChange={set('fullName')} placeholder={t('students.form.asInPassport')} />
-      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('students.form.firstName')}</span>
+          <input name="firstName" required maxLength={100} value={form.firstName} onChange={set('firstName')} placeholder={t('students.form.asInPassport')} />
+        </label>
+        <label className="field">
+          <span>{t('students.form.lastName')}</span>
+          <input name="lastName" required maxLength={99} value={form.lastName} onChange={set('lastName')} placeholder={t('students.form.asInPassport')} />
+        </label>
+      </div>
       <div className="field-row">
         <label className="field">
           <span>{t('students.form.passport')}</span>
@@ -112,7 +119,7 @@ function StudentFields({
         {locked ? (
           <label className="field">
             <span>{t('applications.passportCountry')}</span>
-            <input readOnly value={form.passportCountry} />
+            <input readOnly value={countryName(form.passportCountry, i18n.language)} />
           </label>
         ) : (
           <CountrySelect

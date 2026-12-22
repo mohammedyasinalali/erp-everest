@@ -235,8 +235,7 @@
       "explainer": "كل طالب بملف واحد بحسب جوازه. بعد ما ترفع أوراقه قدّم طلب لكل جامعة.",
       "none": "لسا ما ضفت طلاب.",
       "added": "انضاف",
-      "noApplications": "بلا طلبات",
-      "applyHint": "لسا ما قدّمت لهالطالب على أي برنامج."
+      "noApplications": "بلا طلبات"
     },
     "applications": {
       "steps": {
@@ -1087,7 +1086,6 @@
     "paidOf": "المدفوع",
     "form": {
       "editTitle": "تعديل الطالب",
-      "fullName": "الاسم الكامل",
       "nationality": "الجنسية",
       "passport": "رقم الجواز",
       "phone": "رقم الهاتف",
@@ -1108,7 +1106,9 @@
       "errors": {
         "passportNumber": "رقم الجواز قصير: لازم يكون 5 أحرف وأرقام على الأقل.",
         "passportTaken": "هالجواز مسجّل من قبل."
-      }
+      },
+      "firstName": "الاسم",
+      "lastName": "الكنية"
     },
     "enrollment": {
       "addTitle": "تسجيل بجامعة",
@@ -1706,6 +1706,27 @@
       "applied_one": "انبعت الطلب لقسم القبول.",
       "applied_two": "انبعت الطلبين لقسم القبول.",
       "applied_few": "انبعت {{count}} طلبات لقسم القبول."
+    },
+    "photo": {
+      "add": "أضف صورة",
+      "change": "غيّر الصورة",
+      "of": "صورة {{name}}",
+      "type": "الصورة لازم تكون JPG أو PNG أو WebP."
+    },
+    "acceptance": {
+      "final": "طلع القبول النهائي: {{university}}",
+      "preliminary": "طلع القبول المبدئي: {{university}}",
+      "none": "لسا ما طلع قبول",
+      "notYet": "لسا ما طلع",
+      "letter": "افتح القبول"
+    },
+    "info": {
+      "title": "معلومات الطالب",
+      "edit": "تعديل المعلومات",
+      "email": "الإيميل",
+      "applied": "الطلبات المقدّمة",
+      "open": "افتح الطلب",
+      "openNamed": "افتح الطلب {{code}}: {{university}}"
     }
   },
   "imports": {

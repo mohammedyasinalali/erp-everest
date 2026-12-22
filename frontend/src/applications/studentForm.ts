@@ -11,7 +11,8 @@ export type StudentForm = Record<keyof SaveStudentRequest, string>
 
 export function studentForm(s?: RegisteredStudent): StudentForm {
   return {
-    fullName: s?.fullName ?? '',
+    firstName: s?.firstName ?? '',
+    lastName: s?.lastName ?? '',
     nationality: s?.nationality ?? '',
     passportNumber: s?.passportNumber ?? '',
     passportCountry: s?.passportCountry ?? '',
@@ -29,7 +30,8 @@ export function studentForm(s?: RegisteredStudent): StudentForm {
 export function studentBody(form: StudentForm): SaveStudentRequest {
   const orNull = (v: string) => (v.trim() ? v.trim() : null)
   return {
-    fullName: form.fullName.trim(),
+    firstName: form.firstName.trim(),
+    lastName: form.lastName.trim(),
     nationality: orNull(form.nationality),
     passportNumber: orNull(form.passportNumber),
     passportCountry: form.passportNumber.trim() ? form.passportCountry || null : null,

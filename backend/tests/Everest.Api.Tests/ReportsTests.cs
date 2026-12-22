@@ -61,7 +61,7 @@ public class ReportsTests(ApiFactory factory)
             new { name = "2015-2016", startsOn = "2013-01-01", endsOn = "2013-06-30", target = 5 })).StatusCode);
 
         // One student registered at two universities: two registrations, one person.
-        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { fullName = "طالب الموسم القديم" }), HttpStatusCode.Created);
+        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "الموسم القديم" }), HttpStatusCode.Created);
         foreach (var on in new[] { "2016-01-10", "2016-02-01" })
         {
             var universityId = await ProgramsTests.UniversityAsync(ceo);

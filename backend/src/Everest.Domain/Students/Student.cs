@@ -6,7 +6,14 @@ namespace Everest.Domain.Students;
 
 public class Student : Entity
 {
+    /// <summary>The first name and the surname together, as lists and letters show it.</summary>
     public string FullName { get; private set; } = null!;
+
+    /// <summary>The given names, as in the passport.</summary>
+    public string FirstName { get; private set; } = null!;
+
+    /// <summary>The surname (الكنية). Null only for a name that came as a single word.</summary>
+    public string? LastName { get; private set; }
 
     public string? Nationality { get; private set; }
 
@@ -51,15 +58,29 @@ public class Student : Entity
     {
     }
 
+    /// <summary>A student whose name was written in one piece: an old file, an inquiry.</summary>
     public Student(string fullName, Agent? agent = null)
     {
-        FullName = Guard.Required(fullName, nameof(FullName));
+        (FirstName, LastName) = PersonName.Split(Guard.Required(fullName, nameof(FullName)));
+        FullName = LastName is null ? FirstName : $"{FirstName} {LastName}";
         AssignAgent(agent);
     }
 
-    public void UpdateDetails(string fullName, string? nationality, string? phone, string? email, DateOnly? birthDate = null)
+    public Student(string firstName, string lastName, Agent? agent)
     {
-        FullName = Guard.Required(fullName, nameof(FullName));
+        SetName(firstName, lastName);
+        AssignAgent(agent);
+    }
+
+    public void SetName(string firstName, string lastName)
+    {
+        FirstName = Guard.Required(firstName, nameof(FirstName));
+        LastName = Guard.Required(lastName, nameof(LastName));
+        FullName = $"{FirstName} {LastName}";
+    }
+
+    public void UpdateDetails(string? nationality, string? phone, string? email, DateOnly? birthDate = null)
+    {
         Nationality = Guard.Optional(nationality);
         Phone = Guard.Optional(phone);
         Email = Guard.Optional(email);

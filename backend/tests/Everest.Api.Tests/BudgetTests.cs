@@ -224,9 +224,9 @@ public class BudgetTests(ApiFactory factory)
         var agent = await AgentScenario.CreateAsync(factory);
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var registered = new List<EnrollmentView>();
-        foreach (var (name, agentId) in new[] { ("طالب أ", (Guid?)agent.AgentId), ("طالب ب", agent.AgentId), ("طالب ج", null) })
+        foreach (var (name, agentId) in new[] { ("أ", (Guid?)agent.AgentId), ("ب", agent.AgentId), ("ج", null) })
         {
-            var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { fullName = name, agentId }), HttpStatusCode.Created);
+            var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = name, agentId }), HttpStatusCode.Created);
             registered.Add(await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments",
                 new { universityId, enrolledOn = "2014-03-10", program = "Medicine", installments = Array.Empty<object>() }), HttpStatusCode.Created));
         }

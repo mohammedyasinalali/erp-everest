@@ -1,15 +1,12 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import ContactButtons from '../../components/ContactButtons'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import { fileUrl } from '../../agents/api'
-import { countryName } from '../../applications/text'
 import AppliedNotice from '../../applications/AppliedNotice'
 import { StudentPapersCard } from '../../applications/PapersChecklist'
-import { EditStudentDialog } from '../../applications/StudentDetails'
-import { ApplicationsTable } from '../../applications/ui'
+import { StudentApplicationsCard, StudentHead, StudentInfoCard } from '../../applications/StudentFile'
 import ReceiptStatusPill from '../../agents/ReceiptStatusPill'
 import { commissionStatusPill } from '../../agents/types'
 import Dialog from '../../components/Dialog'
@@ -55,7 +52,6 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const mayDeleteStudent = can(state.user, 'admissions.process')
   const mayManageEnrollments = can(state.user, 'enrollments.manage')
   const mayEditRegistered = can(state.user, 'applications.edit_registered')
-  const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
   const location = useLocation()
@@ -94,74 +90,47 @@ function Profile({ student: s }: { student: StudentProfile }) {
         <span>{s.fullName}</span>
       </nav>
 
-      <div className="page-head">
-        <div className="who">
-          <span className="avatar lg" aria-hidden="true">
-            {s.fullName.trim().charAt(0)}
-          </span>
-          <div>
-            <h1 style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              {s.fullName}
-              <small className="muted" dir="ltr" style={{ fontSize: 14 }}>
-                {s.code}
-                {s.legacyCode && <span title={t('students.legacyCode')}> · {s.legacyCode}</span>}
-              </small>
-              {!s.agent && (
-                <span className="pill muted" style={{ fontSize: 13 }}>
-                  {t('students.direct')}
-                </span>
-              )}
-            </h1>
-            <p style={{ display: 'flex', gap: '4px 18px', flexWrap: 'wrap', fontSize: 14 }}>
-              {s.agent && (
-                <span>
-                  {t('students.viaAgent')} <Link to={`/agents/${s.agent.id}`}>{s.agent.name}</Link>
-                </span>
-              )}
-              {s.nationality && <span>{s.nationality}</span>}
-              {s.passportNumber && (
-                <span>
-                  {t('students.passport')}: <span dir="ltr">{s.passportNumber}</span>
-                  {s.passportCountry && <> ({countryName(s.passportCountry, lang)})</>}
-                </span>
-              )}
-              {s.birthDate && (
-                <span>
-                  {t('applications.birthDate')}: {formatDate(s.birthDate, lang, { withYear: true })}
-                </span>
-              )}
-              {s.phone && (
-                <span className="phone-line">
-                  <span dir="ltr">{s.phone}</span>
-                  <ContactButtons phone={s.phone} name={s.fullName} />
-                </span>
-              )}
-              {s.email && <span dir="ltr">{s.email}</span>}
-            </p>
-          </div>
-        </div>
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setAddingTask(true)}>
-            + {t('tasks.short')}
-          </button>
-          <button type="button" className="btn" onClick={() => setEditing(true)}>
-            {t('common.edit')}
-          </button>
-          {mayDeleteStudent && s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
-            <button type="button" className="btn danger" onClick={() => setConfirm({ kind: 'student' })}>
-              {t('common.delete')}
+      <StudentHead
+        student={registered}
+        base={`/students/${s.id}`}
+        tags={
+          <>
+            {s.legacyCode && (
+              <span className="muted" dir="ltr" title={t('students.legacyCode')}>
+                {s.legacyCode}
+              </span>
+            )}
+            {!s.agent && <span className="pill muted">{t('students.direct')}</span>}
+          </>
+        }
+        about={
+          s.agent && (
+            <>
+              {t('students.viaAgent')} <Link to={`/agents/${s.agent.id}`}>{s.agent.name}</Link>
+            </>
+          )
+        }
+        actions={
+          <>
+            <button type="button" className="btn" onClick={() => setAddingTask(true)}>
+              + {t('tasks.short')}
             </button>
-          )}
-          {mayManageEnrollments && (
-            <button type="button" className="btn" onClick={() => setEnrolling(true)}>
-              + {t('students.enroll')}
-            </button>
-          )}
-          <Link to={`/students/${s.id}/register`} className="btn primary">
-            {s.applications.length + s.enrollments.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
-          </Link>
-        </div>
-      </div>
+            {mayDeleteStudent && s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
+              <button type="button" className="btn danger" onClick={() => setConfirm({ kind: 'student' })}>
+                {t('common.delete')}
+              </button>
+            )}
+            {mayManageEnrollments && (
+              <button type="button" className="btn" onClick={() => setEnrolling(true)}>
+                + {t('students.enroll')}
+              </button>
+            )}
+            <Link to={`/students/${s.id}/register`} className="btn primary">
+              {s.applications.length + s.enrollments.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
+            </Link>
+          </>
+        }
+      />
       <AppliedNotice state={location.state} />
 
       {error && (
@@ -170,16 +139,9 @@ function Profile({ student: s }: { student: StudentProfile }) {
         </p>
       )}
 
-      <section className="card" aria-labelledby="student-applications">
-        <div className="pane-head">
-          <h2 id="student-applications">{t('applications.title')}</h2>
-        </div>
-        {s.applications.length === 0 ? (
-          <p className="empty">{t('applications.noneForStudent')}</p>
-        ) : (
-          <ApplicationsTable rows={s.applications} showStudent={false} linkTo={(a) => `/applications/${a.id}`} />
-        )}
-      </section>
+      <StudentInfoCard student={registered} />
+
+      <StudentApplicationsCard student={registered} linkTo={(a) => `/applications/${a.id}`} />
 
       <StudentPapersCard student={registered} base={`/students/${s.id}`} />
 
@@ -351,7 +313,6 @@ function Profile({ student: s }: { student: StudentProfile }) {
       ))}
 
       <TaskFormDialog open={addingTask} about={{ kind: 'student', id: s.id, name: s.fullName }} onClose={() => setAddingTask(false)} />
-      <EditStudentDialog open={editing} student={registered} onClose={() => setEditing(false)} />
       <EnrollmentFormDialog open={enrolling} student={s} onClose={() => setEnrolling(false)} />
       <EnrollmentFormDialog
         open={editingEnrollment !== null}

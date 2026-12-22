@@ -55,7 +55,7 @@ public class AgentOwnersTests(ApiFactory factory)
 
     private static async Task<StudentProfile> StudentAsync(HttpClient client, Guid? agentId) =>
         await ReadAsync<StudentProfile>(
-            await client.PostAsJsonAsync("/api/students", new { fullName = Unique("طالب"), agentId }), HttpStatusCode.Created);
+            await client.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = $"{Guid.NewGuid():N}"[..8], agentId }), HttpStatusCode.Created);
 
     private static Task<HttpResponseMessage> TransferAsync(HttpClient client, Guid agentId, Guid toOwnerId, int year = 2027) =>
         client.PostAsJsonAsync($"/api/agents/{agentId}/transfers", new { toOwnerId, reason = "إعادة توزيع الحسابات", appliesFromYear = year });
@@ -223,7 +223,7 @@ public class AgentOwnersTests(ApiFactory factory)
 
         // Nor can they file a student under the other market's agent.
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await arab.PostAsJsonAsync("/api/students", new { fullName = "x", agentId = iranianAgent.Id })).StatusCode);
+            (await arab.PostAsJsonAsync("/api/students", new { firstName = "x", lastName = "y", agentId = iranianAgent.Id })).StatusCode);
 
         // Everyone else is unaffected.
         var ceoList = await ceo.GetFromJsonAsync<List<AgentListItem>>("/api/agents", Json);

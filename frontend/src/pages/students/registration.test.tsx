@@ -22,6 +22,8 @@ const student: StudentProfile = {
   id: 's9',
   code: 'STU-000009',
   fullName: 'هادي منصور',
+  firstName: 'هادي',
+  lastName: 'منصور',
   nationality: null,
   passportNumber: 'N1234567',
   passportCountry: 'SY',
@@ -91,7 +93,8 @@ describe('Registering a student', () => {
     mockApi({ signedIn: staff, routes: routes(calls, () => student) })
     const { router } = await renderApp('/students/new')
 
-    fireEvent.change(await screen.findByLabelText('الاسم الكامل', {}, slow), { target: { value: ' هادي منصور ' } })
+    fireEvent.change(await screen.findByLabelText('الاسم', {}, slow), { target: { value: ' هادي ' } })
+    fireEvent.change(screen.getByLabelText('الكنية'), { target: { value: 'منصور ' } })
     fireEvent.change(screen.getByLabelText('رقم الجواز'), { target: { value: 'N1234567' } })
     fireEvent.change(screen.getByLabelText('بلد إصدار الجواز'), { target: { value: 'SY' } })
     fireEvent.change(screen.getByLabelText('اسم الأب'), { target: { value: 'سامر' } })
@@ -101,7 +104,7 @@ describe('Registering a student', () => {
     expect(calls[0]).toMatchObject({
       url: '/api/students',
       method: 'POST',
-      body: { fullName: 'هادي منصور', passportNumber: 'N1234567', passportCountry: 'SY', degree: 'Bachelor', fatherName: 'سامر', gender: null, agentId: null },
+      body: { firstName: 'هادي', lastName: 'منصور', passportNumber: 'N1234567', passportCountry: 'SY', degree: 'Bachelor', fatherName: 'سامر', gender: null, agentId: null },
     })
     await waitFor(() => expect(router.state.location.pathname).toBe('/students/s9/register'))
     expect(await screen.findByRole('heading', { name: 'الأوراق المطلوبة: بكالوريوس' })).toBeInTheDocument()
@@ -120,12 +123,13 @@ describe('Registering a student', () => {
     await act(async () => fireEvent.click(next))
 
     expect(calls).toHaveLength(0)
-    expect(screen.getByRole('textbox', { name: 'الاسم الكامل' })).toHaveAccessibleDescription('هالحقل لازم.')
-    expect(screen.getByRole('textbox', { name: 'الاسم الكامل' })).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'الاسم' })).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(screen.getByRole('textbox', { name: 'الكنية' })).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(screen.getByRole('textbox', { name: 'الاسم' })).toHaveFocus()
     expect(passport).toHaveAccessibleDescription('رقم الجواز قصير: لازم يكون 5 أحرف وأرقام على الأقل.')
     expect(screen.getByRole('combobox', { name: 'بلد إصدار الجواز' })).toBeInvalid()
     expect(email).toBeInvalid()
-    expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: الاسم الكامل، رقم الجواز، بلد إصدار الجواز، الإيميل (اختياري).')
+    expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: الاسم، الكنية، رقم الجواز، بلد إصدار الجواز، الإيميل (اختياري).')
 
     // Correcting a field clears only its own message.
     fireEvent.change(passport, { target: { value: 'N1234567' } })
@@ -257,7 +261,7 @@ describe('Registering a student', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/portal/students/s9'))
 
     await act(() => router.navigate('/portal/students/new'))
-    const form = (await screen.findByLabelText('الاسم الكامل')).closest('form')!
+    const form = (await screen.findByLabelText('الاسم')).closest('form')!
     expect(within(form).queryByLabelText('الوكيل')).not.toBeInTheDocument()
   })
 

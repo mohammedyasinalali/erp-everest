@@ -87,10 +87,14 @@ public record StudentProfile(
     bool CanChangePassport,
     /// <summary>The student's ID in the old Excel files, when they came from an import.</summary>
     string? LegacyCode = null,
-    Everest.Api.Applications.ApplicantDetails? Applicant = null);
+    Everest.Api.Applications.ApplicantDetails? Applicant = null,
+    string FirstName = "",
+    string? LastName = null);
 
 public record SaveStudentRequest(
-    [Required, MaxLength(200)] string FullName,
+    // Together with the space between them they fit the full name (200).
+    [Required, MaxLength(100)] string FirstName,
+    [Required, MaxLength(99)] string LastName,
     [MaxLength(100)] string? Nationality,
     [MaxLength(50)] string? PassportNumber,
     [MaxLength(40)] string? Phone,
