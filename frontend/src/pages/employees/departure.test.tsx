@@ -187,4 +187,14 @@ describe('Employee departure (R09-04)', () => {
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أغلق المغادرة' })))
     expect(calls[0]).toEqual({ url: '/api/departures/dep1/complete', body: { note: 'استلم مستحقاته' } })
   })
+
+  it("doesn't offer an admin to decide on their own account", async () => {
+    mockApi({ signedIn: admin, routes: routes([], { ...departure, userId: admin.id }) })
+    await renderApp('/employees/sara')
+
+    const card = (await screen.findByRole('heading', { name: 'المغادرة' }, slow)).closest('section')!
+    expect(within(card).getByText('بانتظار قرار الإدارة')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'قرار الإدارة على الحساب' })).not.toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'إلغاء المغادرة' })).toBeInTheDocument()
+  })
 })

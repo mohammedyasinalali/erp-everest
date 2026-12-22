@@ -146,7 +146,7 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
             m.ToId is { } t ? names.GetValueOrDefault(t) : null, m.Amount, m.Currency, m.ToAmount, m.ToCurrency, m.UsdRate,
             m.UsdEquivalent, m.OperationOn, m.RecordedAt, users.GetValueOrDefault(m.RecordedById), m.Counterparty, m.ActualRecipient,
             m.Description, m.EvidenceFileId, m.ExceptionReason, m.NeedsEvidence, m.DeclineReason, m.ReversalOfId, m.ReversedById,
-            m.CostCentreId, m.SpendingClass, m.EnrollmentId);
+            m.CostCentreId, m.SpendingClass, m.EnrollmentId, m.RecordedById);
 
     public async Task<List<CountRow>> CountRowsAsync(IQueryable<CashCount> query, int take = 60)
     {

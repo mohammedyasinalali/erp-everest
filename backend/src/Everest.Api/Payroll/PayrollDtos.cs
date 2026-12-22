@@ -4,6 +4,9 @@ using Everest.Domain.Payroll;
 
 namespace Everest.Api.Payroll;
 
+/// <summary>Who the contracts belong to: enough for the payroll page, without the HR file.</summary>
+public record PayrollEmployee(Guid Id, string FullName, string JobTitle, Department Department, DateOnly HiredOn);
+
 public record ContractRow(
     Guid Id, DateOnly EffectiveFrom, decimal MonthlyAmount, Currency Currency, int PayDelayDays, string? Note, PayApproval Approval,
     string? CreatedBy, string? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionNote);

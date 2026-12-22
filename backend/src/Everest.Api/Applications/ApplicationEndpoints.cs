@@ -116,7 +116,7 @@ internal static class ApplicationEndpoints
             return TypedResults.NotFound();
         }
 
-        if (file.UploadedById != http.User.UserId() && !http.User.Can(Permissions.ProcessAdmissions))
+        if (!StudentRecords.StaffMayRemove(file, http.User))
         {
             return Problems.Forbidden("admissions_only", "Only admissions or whoever uploaded a paper can remove it.");
         }

@@ -148,10 +148,16 @@ public class PayrollTests(ApiFactory factory)
         Assert.Equal(PayApproval.Rejected, refused.Approval);
         var contracts = await ReadAsync<List<ContractRow>>(await deputy.GetAsync($"/api/payroll/employees/{employee.Id}/contracts"));
         Assert.Equal([raise.Id, first.Id], contracts.Select(c => c.Id));
+        // The contracts page names whose they are from payroll, without the HR file.
+        var header = await ReadAsync<PayrollEmployee>(await deputy.GetAsync($"/api/payroll/employees/{employee.Id}"));
+        Assert.Equal(employee.FullName, header.FullName);
+        Assert.Equal(HttpStatusCode.NotFound, (await deputy.GetAsync($"/api/payroll/employees/{Guid.NewGuid()}")).StatusCode);
 
         // Salaries are for the deputy and the CEO only: finance and staff see none of it.
         var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
         Assert.Equal(HttpStatusCode.Forbidden, (await finance.GetAsync($"/api/payroll/employees/{employee.Id}/contracts")).StatusCode);
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        Assert.Equal(HttpStatusCode.Forbidden, (await marketing.GetAsync($"/api/payroll/employees/{employee.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await finance.GetAsync("/api/payroll/months/2026-12")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await deputy.GetAsync("/api/payroll/approvals")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await ceo.GetAsync("/api/payroll/months/2026-13")).StatusCode);

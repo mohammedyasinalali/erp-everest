@@ -73,7 +73,8 @@ public record CancelApplicationRequest([Required, MaxLength(500)] string Reason,
 
 public record ResubmitRequest([MaxLength(2000)] string? Note);
 
-public record StudentFileRow(Guid Id, StudentFileKind Kind, FileDto File, DateTimeOffset UploadedAt, bool ByAgent);
+/// <summary><paramref name="CanRemove"/>: the viewer may take it off the file (until the student applies).</summary>
+public record StudentFileRow(Guid Id, StudentFileKind Kind, FileDto File, DateTimeOffset UploadedAt, bool ByAgent, bool CanRemove);
 
 public record PortalStudentRow(
     Guid Id,

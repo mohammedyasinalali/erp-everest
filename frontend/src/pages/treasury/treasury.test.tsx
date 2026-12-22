@@ -47,6 +47,7 @@ const transfer: MovementRow = {
   operationOn: '2026-11-16',
   recordedAt: '2026-11-16T08:00:00Z',
   recordedBy: 'محمد',
+  recordedById: '1',
   counterparty: null,
   actualRecipient: null,
   description: null,

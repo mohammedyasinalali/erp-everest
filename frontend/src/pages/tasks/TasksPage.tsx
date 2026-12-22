@@ -8,10 +8,11 @@ import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate, todayIso } from '../../lib/format'
 import { useDeleteTask, useTasks, useTaskStep } from '../../tasks/api'
+import { mayGiveTasks } from '../../tasks/types'
 import type { TaskFilter, TaskRow, TaskView } from '../../tasks/types'
 import TaskFormDialog from './TaskFormDialog'
 
-const views: TaskView[] = ['Mine', 'Created', 'All']
+const allViews: TaskView[] = ['Mine', 'Created', 'All']
 const filters: TaskFilter[] = ['Open', 'Overdue', 'Awaiting', 'Done', 'All']
 
 function pick<T extends string>(value: string | null, allowed: T[], fallback: T): T {
@@ -22,11 +23,14 @@ function pick<T extends string>(value: string | null, allowed: T[], fallback: T)
 export default function TasksPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
+  const mayGive = mayGiveTasks(useAuth().state.user)
+  // "The ones I gave" is only for those who give tasks.
+  const views = mayGive ? allViews : allViews.filter((v) => v !== 'Created')
   const view = pick(params.get('view'), views, 'Mine')
   const filter = pick(params.get('filter'), filters, 'Open')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<TaskRow | 'new' | null>(params.get('new') ? 'new' : null)
+  const [editing, setEditing] = useState<TaskRow | 'new' | null>(params.get('new') && mayGive ? 'new' : null)
   const [returning, setReturning] = useState<TaskRow | null>(null)
   const [deleting, setDeleting] = useState<TaskRow | null>(null)
   const [note, setNote] = useState('')
@@ -63,11 +67,13 @@ export default function TasksPage() {
           <h1>{t('nav.tasks')}</h1>
           <p>{t('tasks.subtitle')}</p>
         </div>
-        <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setEditing('new')}>
-            + {t('tasks.add')}
-          </button>
-        </div>
+        {mayGive && (
+          <div className="actions">
+            <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+              + {t('tasks.add')}
+            </button>
+          </div>
+        )}
       </div>
 
       <section className="card">

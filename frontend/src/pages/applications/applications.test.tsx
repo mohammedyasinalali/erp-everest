@@ -194,8 +194,8 @@ describe('Agent portal applications', () => {
       phone: '+90 555 111 22 33',
       applicant: { degree: 'Bachelor', gender: 'Male', fatherName: 'سامر', motherName: null },
       files: [
-        { id: 'f1', kind: 'Photo', file: file('old', 'old.jpg', 'image/jpeg'), uploadedAt: '2026-12-01T09:00:00Z', byAgent: true },
-        { id: 'f2', kind: 'Photo', file: file('new', 'new.png', 'image/png'), uploadedAt: '2026-12-02T09:00:00Z', byAgent: true },
+        { id: 'f1', kind: 'Photo', file: file('old', 'old.jpg', 'image/jpeg'), uploadedAt: '2026-12-01T09:00:00Z', byAgent: true, canRemove: false },
+        { id: 'f2', kind: 'Photo', file: file('new', 'new.png', 'image/png'), uploadedAt: '2026-12-02T09:00:00Z', byAgent: true, canRemove: false },
       ],
       applications: [
         { ...row, id: 'p2', code: 'EVER-000002', university: { id: 'u2', name: 'Medipol' }, stage: 'Rejected', stageNote: 'المعدل ما بكفي' },

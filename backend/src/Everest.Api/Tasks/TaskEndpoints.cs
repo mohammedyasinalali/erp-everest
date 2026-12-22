@@ -50,9 +50,8 @@ internal static class TaskEndpoints
 
     private static bool CanManage(WorkTask t, ClaimsPrincipal user) => IsAdmin(user) || t.CreatedById == user.UserId();
 
-    /// <summary>Without <see cref="Permissions.AssignTasks"/> a task is only ever for its writer.</summary>
-    private static bool MayAssign(SaveTaskRequest r, ClaimsPrincipal user) =>
-        IsAdmin(user) || user.Can(Permissions.AssignTasks) || r.AssigneeId == user.UserId();
+    /// <summary>Tasks are written by those who give them (<see cref="Permissions.AssignTasks"/>) and no one else.</summary>
+    private static bool MayGive(ClaimsPrincipal user) => IsAdmin(user) || user.Can(Permissions.AssignTasks);
 
     private static bool CanComplete(WorkTask t, ClaimsPrincipal user) =>
         t.Status == WorkTaskStatus.Open && (CanManage(t, user) || t.AssigneeId == user.UserId());
@@ -124,7 +123,7 @@ internal static class TaskEndpoints
             t.Id, t.Title, t.Description, t.Department, t.Priority, t.Status, t.DueOn, t.IsOverdueOn(today), t.RequiresApproval,
             Ref(t.AssigneeId, users), Ref(t.CreatedById, users)!, Ref(t.StudentId, students), Ref(t.AgentId, agents),
             t.ReturnNote, t.CreatedAt, t.CompletedAt,
-            CanManage(t, user) && t.Status != WorkTaskStatus.Done, CanComplete(t, user), CanApprove(t, user))).ToList();
+            CanManage(t, user) && MayGive(user) && t.Status != WorkTaskStatus.Done, CanComplete(t, user), CanApprove(t, user))).ToList();
     }
 
     private static async Task<TaskRow> RowAsync(EverestDbContext db, WorkTask task, ClaimsPrincipal user, DateOnly today) =>
@@ -190,7 +189,7 @@ internal static class TaskEndpoints
     private static async Task<Results<Created<TaskRow>, ForbidHttpResult, ValidationProblem>> CreateAsync(
         SaveTaskRequest r, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
-        if (!MayAssign(r, http.User))
+        if (!MayGive(http.User))
         {
             return TypedResults.Forbid();
         }
@@ -226,7 +225,7 @@ internal static class TaskEndpoints
             return TypedResults.NotFound();
         }
 
-        if (!CanManage(task, http.User) || !MayAssign(r, http.User))
+        if (!CanManage(task, http.User) || !MayGive(http.User))
         {
             return TypedResults.Forbid();
         }

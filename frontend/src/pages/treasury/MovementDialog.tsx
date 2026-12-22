@@ -4,7 +4,7 @@ import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
 import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
-import { formatMoney, parseAmount } from '../../lib/format'
+import { formatDate, formatMoney, parseAmount } from '../../lib/format'
 import { fileProblem } from '../../lib/uploads'
 import { useObligations, useRecordMovement } from '../../treasury/api'
 import { appendBooking, bookingRefusals, noBooking } from '../../treasury/booking'
@@ -209,22 +209,28 @@ export default function MovementDialog({
             <input name="usdRate" required inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} />
           </label>
         )}
-        <label className="field">
-          <span>{t('treasury.record.on')}</span>
-          {/* A debt can't be paid on a day before it opened. */}
-          <input
-            name="operationOn"
-            type="date"
-            required
-            value={on}
-            min={settles?.openedOn}
-            max={today}
-            disabled={!canBackdate}
-            onChange={(e) => setOn(e.target.value)}
-          />
-        </label>
+        {canBackdate ? (
+          <label className="field">
+            <span>{t('treasury.record.on')}</span>
+            {/* A debt can't be paid on a day before it opened. */}
+            <input
+              name="operationOn"
+              type="date"
+              required
+              value={on}
+              min={settles?.openedOn}
+              max={today}
+              onChange={(e) => setOn(e.target.value)}
+            />
+          </label>
+        ) : (
+          // An earlier day is the supervisors': everyone else records today's.
+          <div className="field">
+            <span>{t('treasury.record.on')}</span>
+            <p className="field-text">{formatDate(on, i18n.language, { withYear: true })}</p>
+          </div>
+        )}
       </div>
-      {!canBackdate && <small className="muted">{t('treasury.record.todayOnly')}</small>}
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.record.counterparty')}</span>

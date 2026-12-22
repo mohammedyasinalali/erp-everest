@@ -185,9 +185,7 @@ export default function UsersPage() {
                             )}
                           </td>
                           <td className="act">
-                            {locked ? (
-                              <small className="muted">{t('users.ceoOnlyShort')}</small>
-                            ) : (
+                            {locked ? null : (
                             <>
                             <button type="button" className="btn sm" onClick={() => setEditing(u)}>
                               {t('common.edit')}

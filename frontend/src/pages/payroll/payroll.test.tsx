@@ -69,6 +69,9 @@ function routes(calls: Call[]): Route[] {
       if (url.includes('/api/payroll/months/2026-10/close')) return json({ ...month, closed: true })
       if (url.includes('/api/payroll/months/2026-10')) return json(month)
       if (url.includes('/api/payroll/payslips/p1')) return json(payslip)
+      if (url.endsWith('/api/payroll/employees/e1/contracts')) return json([])
+      if (url.endsWith('/api/payroll/employees/e1'))
+        return json({ id: 'e1', fullName: 'موظف تجريبي', jobTitle: 'محاسب', department: 'Finance', hiredOn: '2026-01-04' })
       if (url.includes('/api/payroll/approvals')) return json({ contracts: [], items: [item({})], adjustments: [] } satisfies ApprovalsView)
       if (url.includes('/decide')) return json(item({ approval: 'Approved' }))
       return undefined
@@ -118,6 +121,19 @@ describe('Payroll', { timeout: 20000 }, () => {
     fireEvent.change(note, { target: { value: 'ساعات' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
     await waitFor(() => expect(employee).toHaveAccessibleDescription('ما في عقد معتمد لهالشهر.'))
+  })
+
+  it('opens contracts from payroll alone, and the HR file only for an admin', async () => {
+    const lent = { ...staff, permissions: ['payroll.manage' as const], delegatedPermissions: ['payroll.manage' as const] }
+    mockApi({ signedIn: lent, routes: routes([]) })
+    await renderApp('/payroll/employees/e1')
+    expect(await screen.findByRole('heading', { name: /موظف تجريبي/ }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'ملف الموظف' })).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
+
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/payroll/employees/e1')
+    expect(await screen.findByRole('link', { name: 'ملف الموظف' }, { timeout: 5000 })).toHaveAttribute('href', '/employees/e1')
   })
 
   it('shows an employee their own payslip: paid 900 of 1500 leaves 600', async () => {

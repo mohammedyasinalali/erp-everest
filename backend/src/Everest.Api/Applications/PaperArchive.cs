@@ -8,24 +8,24 @@ namespace Everest.Api.Applications;
 
 /// <summary>
 /// Every paper on a student's file in one zip, for admissions to submit on a university's system: each named by the
-/// student's code and what it is (EVR-00013_Pasaport.pdf), never by whatever the uploader called it.
+/// student's code and what it is (EVR-00013_Passport.pdf), never by whatever the uploader called it.
 /// </summary>
 internal static class PaperArchive
 {
-    /// <summary>The names the universities' systems read: Turkish, in plain letters so no system mangles them.</summary>
+    /// <summary>The papers' English names in the app, in plain letters with no spaces so no system mangles them.</summary>
     private static string Name(StudentFileKind kind) => kind switch
     {
-        StudentFileKind.Passport => "Pasaport",
-        StudentFileKind.NationalId => "Kimlik",
-        StudentFileKind.Photo => "Fotograf",
-        StudentFileKind.Diploma => "Lise_Diplomasi",
-        StudentFileKind.Transcript => "Transkript",
-        StudentFileKind.BachelorDiploma => "Lisans_Diplomasi",
-        StudentFileKind.MasterDiploma => "Yuksek_Lisans_Diplomasi",
-        StudentFileKind.RecommendationLetter => "Referans_Mektubu",
-        StudentFileKind.LanguageCertificate => "Dil_Belgesi",
-        StudentFileKind.Translation => "Tercume",
-        _ => "Diger",
+        StudentFileKind.Passport => "Passport",
+        StudentFileKind.NationalId => "ID_card",
+        StudentFileKind.Photo => "Photo",
+        StudentFileKind.Diploma => "High_school_diploma",
+        StudentFileKind.Transcript => "Transcript",
+        StudentFileKind.BachelorDiploma => "Bachelors_diploma",
+        StudentFileKind.MasterDiploma => "Masters_diploma",
+        StudentFileKind.RecommendationLetter => "Recommendation_letter",
+        StudentFileKind.LanguageCertificate => "Language_certificate",
+        StudentFileKind.Translation => "Translation",
+        _ => "Other",
     };
 
     private static string Extension(string fileName, string contentType)
@@ -51,7 +51,7 @@ internal static class PaperArchive
 
     /// <summary>
     /// The zip, in a temporary file that goes away once it has been sent; null when the student has no papers.
-    /// Two of a kind are numbered in the order they came: Pasaport, Pasaport_2.
+    /// Two of a kind are numbered in the order they came: Passport, Passport_2.
     /// </summary>
     public static async Task<Stream?> BuildAsync(Student student, EverestDbContext db, IFileStorage storage, CancellationToken cancellationToken)
     {

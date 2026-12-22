@@ -220,7 +220,7 @@ export default function EnrollmentFormDialog({
             </p>
           )}
 
-          {student.agent && (
+          {student.agent && student.canSetCommission && (
             <div className="field">
               <span id="commission-amount">{t('students.commission.label', { agent: student.agent.name })}</span>
               <div className="money-input">

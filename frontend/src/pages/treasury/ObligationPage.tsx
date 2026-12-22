@@ -291,10 +291,17 @@ function AllocateDialog({ view, onClose, canBackdate }: { view: ObligationView; 
           <span>{t('treasury.allocations.amountIn', { currency: o.currency })}</span>
           <input name="amount" required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
-        <label className="field">
-          <span>{t('treasury.record.on')}</span>
-          <input name="on" type="date" required value={on} min={from} max={view.today} disabled={!canBackdate} onChange={(e) => setOn(e.target.value)} />
-        </label>
+        {canBackdate ? (
+          <label className="field">
+            <span>{t('treasury.record.on')}</span>
+            <input name="on" type="date" required value={on} min={from} max={view.today} onChange={(e) => setOn(e.target.value)} />
+          </label>
+        ) : (
+          <div className="field">
+            <span>{t('treasury.record.on')}</span>
+            <p className="field-text">{formatDate(on, i18n.language, { withYear: true })}</p>
+          </div>
+        )}
       </div>
       <small className="muted">{t('treasury.allocations.most', { money: money(most) })}</small>
       <label className="field">

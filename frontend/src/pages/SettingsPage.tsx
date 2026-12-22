@@ -38,11 +38,6 @@ export default function SettingsPage() {
       <QueryState query={calendar}>
         {(c) => (
           <>
-            {!c.canEdit && (
-              <p className="notice" role="note">
-                {t('settings.readOnly')}
-              </p>
-            )}
             <WeekendCard weekend={c.weekendDays} canEdit={c.canEdit} />
             <HolidaysCard holidays={c.holidays} canEdit={c.canEdit} />
           </>
@@ -113,7 +108,7 @@ function CompanyLogoCard() {
 }
 
 function WeekendCard({ weekend, canEdit }: { weekend: DayOfWeek[]; canEdit: boolean }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const save = useSetWeekend()
   const [days, setDays] = useState<DayOfWeek[]>(weekend)
   const [saved, setSaved] = useState(false)
@@ -131,19 +126,18 @@ function WeekendCard({ weekend, canEdit }: { weekend: DayOfWeek[]; canEdit: bool
       <p className="muted" style={{ marginTop: 0 }}>
         {t('settings.weekend.subtitle')}
       </p>
-      <div className="filters" role="group" aria-label={t('settings.weekend.title')} style={{ marginBottom: 16 }}>
-        {weekDays.map((day) => (
-          <button
-            key={day}
-            type="button"
-            aria-pressed={days.includes(day)}
-            disabled={!canEdit}
-            onClick={() => toggle(day)}
-          >
-            {t(`settings.days.${day}`)}
-          </button>
-        ))}
-      </div>
+      {canEdit ? (
+        <div className="filters" role="group" aria-label={t('settings.weekend.title')} style={{ marginBottom: 16 }}>
+          {weekDays.map((day) => (
+            <button key={day} type="button" aria-pressed={days.includes(day)} onClick={() => toggle(day)}>
+              {t(`settings.days.${day}`)}
+            </button>
+          ))}
+        </div>
+      ) : (
+        // Only the CEO and HR change it; everyone else just sees which days are off.
+        <p style={{ margin: 0 }}>{new Intl.ListFormat(i18n.language).format(weekDays.filter((d) => days.includes(d)).map((d) => t(`settings.days.${d}`)))}</p>
+      )}
       {allOff && (
         <p className="notice" role="alert">
           {t('settings.weekend.allOff')}

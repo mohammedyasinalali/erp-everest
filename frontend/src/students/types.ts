@@ -57,6 +57,8 @@ export interface EnrollmentView {
   total: Money[]
   paid: Money[]
   canDelete: boolean
+  /** The viewer enters the agent's share on it (the agent's account owner, the deputy, the CEO). */
+  canSetCommission: boolean
 }
 
 export interface StudentProfile {
@@ -77,6 +79,8 @@ export interface StudentProfile {
   files: StudentFile[]
   applications: ApplicationRow[]
   canChangePassport: boolean
+  /** The viewer enters the agent's share when registering the student (the agent's account owner). */
+  canSetCommission: boolean
   /** The student's ID in the old Excel files, when they came from an import. */
   legacyCode?: string | null
   applicant: ApplicantDetails

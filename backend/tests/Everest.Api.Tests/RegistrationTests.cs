@@ -291,6 +291,33 @@ public class RegistrationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Each_paper_says_whether_the_viewer_may_remove_it()
+    {
+        var admissions = await AdmissionsAsync();
+        var employee = await factory.NewUserAsync("Staff", position: "Employee");
+        var student = await StudentAsync(admissions);
+        var url = $"/api/students/{student.Id}";
+        await TestPapers.UploadAsync(admissions, url, "Passport");
+        await TestPapers.UploadAsync(employee, url, "Transcript");
+
+        bool CanRemove(StudentProfile p, string kind) => p.Files.Single(f => f.Kind.ToString() == kind).CanRemove;
+        var seenByEmployee = (await employee.GetFromJsonAsync<StudentProfile>(url, Json))!;
+        Assert.False(CanRemove(seenByEmployee, "Passport"));
+        Assert.True(CanRemove(seenByEmployee, "Transcript"));
+        var seenByAdmissions = (await admissions.GetFromJsonAsync<StudentProfile>(url, Json))!;
+        Assert.True(CanRemove(seenByAdmissions, "Passport") && CanRemove(seenByAdmissions, "Transcript"));
+
+        // What the flag says is what the server does.
+        var passport = seenByEmployee.Files.Single(f => f.Kind.ToString() == "Passport").Id;
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.DeleteAsync($"{url}/files/{passport}")).StatusCode);
+
+        // Once the student has applied, nobody removes a paper.
+        await TestPapers.UploadAsync(admissions, url, "NationalId", "Diploma");
+        await ReadAsync<List<ApplicationRow>>(await ApplyAsync(admissions, url, (await ProgramAsync(admissions)).Id), HttpStatusCode.Created);
+        Assert.All((await admissions.GetFromJsonAsync<StudentProfile>(url, Json))!.Files, f => Assert.False(f.CanRemove));
+    }
+
+    [Fact]
     public async Task Admissions_downloads_every_paper_in_one_zip_named_by_the_student_code()
     {
         var staff = await AdmissionsAsync();
@@ -309,9 +336,9 @@ public class RegistrationTests(ApiFactory factory)
 
         using var zip = new ZipArchive(await response.Content.ReadAsStreamAsync());
         Assert.Equal(
-            new[] { $"{profile.Code}_Fotograf.png", $"{profile.Code}_Pasaport.pdf", $"{profile.Code}_Pasaport_2.pdf", $"{profile.Code}_Transkript.pdf" },
+            new[] { $"{profile.Code}_Passport.pdf", $"{profile.Code}_Passport_2.pdf", $"{profile.Code}_Photo.png", $"{profile.Code}_Transcript.pdf" },
             zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray());
-        using var reader = new StreamReader(zip.GetEntry($"{profile.Code}_Transkript.pdf")!.Open());
+        using var reader = new StreamReader(zip.GetEntry($"{profile.Code}_Transcript.pdf")!.Open());
         Assert.Equal("%PDF-1.4 scan", await reader.ReadToEndAsync());
 
         // Not for a position that doesn't submit applications.

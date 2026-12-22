@@ -53,8 +53,15 @@ public class AgentShareTests(ApiFactory factory)
         await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{everestUrl}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{everestUrl}/confirm", new { amount = 1200, note = "الجامعة أكدت 1200" }));
 
-        // Only the agent's account owner (or the deputy and the CEO) enters the share.
+        // Only the agent's account owner (or the deputy and the CEO) enters the share, and only they are offered it.
         Assert.Equal(HttpStatusCode.Forbidden, (await finance.PutAsJsonAsync(share, Share(500))).StatusCode);
+        var studentUrl = $"/api/students/{application.Application.Student.Id}";
+        foreach (var (user, may) in new[] { (finance, false), (admissions, false), (owner, true), (ceo, true) })
+        {
+            var profile = (await user.GetFromJsonAsync<StudentProfile>(studentUrl, Json))!;
+            Assert.Equal(may, profile.CanSetCommission);
+            Assert.Equal(may, profile.Enrollments.Single().CanSetCommission);
+        }
 
         // R05-02: never above Everest's commission, and in its currency.
         var over = await owner.PutAsJsonAsync(share, Share(1300));

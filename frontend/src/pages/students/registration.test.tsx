@@ -15,6 +15,7 @@ const paper = (kind: StudentFileKind): StudentFile => ({
   file: { id: `stored-${kind}`, fileName: `${kind}.pdf`, contentType: 'application/pdf', sizeBytes: 2048 },
   uploadedAt: '2026-12-21T10:00:00Z',
   byAgent: false,
+  canRemove: true,
 })
 const basics = (['Passport', 'NationalId', 'Diploma', 'Transcript'] as const).map(paper)
 
@@ -36,6 +37,7 @@ const student: StudentProfile = {
   applications: [],
   enrollments: [],
   canChangePassport: true,
+  canSetCommission: false,
   applicant: { degree: 'Bachelor', gender: null, fatherName: null, motherName: null },
 }
 

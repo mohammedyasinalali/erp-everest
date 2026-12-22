@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
-import { currencies, formatMoney, parseAmount, type Currency } from '../../lib/format'
+import { currencies, formatDate, formatMoney, parseAmount, type Currency } from '../../lib/format'
 import { useSaveObligation } from '../../treasury/api'
 import { bookingBody, bookingRefusals, noBooking } from '../../treasury/booking'
 import { treasuryRefusal } from '../../treasury/refusal'
@@ -155,10 +155,17 @@ export default function ObligationDialog({
         </label>
       </div>
       <div className="toolbar">
-        <label className="field">
-          <span>{t('treasury.obligations.openedOn')}</span>
-          <input name="openedOn" type="date" required value={openedOn} max={today} disabled={!canBackdate} onChange={(e) => setOpenedOn(e.target.value)} />
-        </label>
+        {canBackdate ? (
+          <label className="field">
+            <span>{t('treasury.obligations.openedOn')}</span>
+            <input name="openedOn" type="date" required value={openedOn} max={today} onChange={(e) => setOpenedOn(e.target.value)} />
+          </label>
+        ) : (
+          <div className="field">
+            <span>{t('treasury.obligations.openedOn')}</span>
+            <p className="field-text">{formatDate(openedOn, i18n.language, { withYear: true })}</p>
+          </div>
+        )}
         <label className="field">
           <span>{t('treasury.obligations.dueOn')}</span>
           <input name="dueOn" type="date" value={dueOn} min={openedOn} onChange={(e) => setDueOn(e.target.value)} />

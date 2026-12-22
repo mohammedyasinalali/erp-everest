@@ -537,6 +537,15 @@ dialog.modal footer {
   background: var(--white);
 }
 
+/* A value shown without a way to change it, lined up with the inputs around it. */
+.field > .field-text {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  font-size: 15px;
+}
+
 .field select {
   /* Long option labels must not widen the dialog on phones. */
   max-width: 100%;
