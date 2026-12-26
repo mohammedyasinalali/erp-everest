@@ -23,7 +23,9 @@
       "leave": "{{count}} leave requests waiting",
       "leave_one": "1 leave request waiting",
       "tasks": "{{count}} open tasks for you",
-      "tasks_one": "1 open task for you"
+      "tasks_one": "1 open task for you",
+      "attendance": "{{count}} attendance requests waiting",
+      "attendance_one": "1 attendance request waiting"
     },
     "menu": "Menu",
     "audit": "Activity log",
@@ -39,7 +41,9 @@
     "grants": "Grants",
     "services": "Services follow-up",
     "disputes": "Source disputes",
-    "extraPermissions": "Extra permissions"
+    "extraPermissions": "Extra permissions",
+    "myAttendance": "My attendance",
+    "attendance": "Staff attendance"
   },
   "common": {
     "notFound": "Page not found",
@@ -55,7 +59,11 @@
     "breadcrumb": "Breadcrumb",
     "delete": "Delete",
     "language": "Language",
-    "back": "Back"
+    "back": "Back",
+    "exportExcel": "Export to Excel",
+    "exportFailed": "The file couldn't be prepared. Try again.",
+    "addAnother": "Add another…",
+    "remove": "Remove {{name}}"
   },
   "form": {
     "correct": "Correct these fields: {{fields}}.",
@@ -318,7 +326,6 @@
       "contractDatesError": "The contract must end after it starts."
     },
     "location": "{{city}}, {{country}}",
-    "login": "Login",
     "noLogin": "No login account",
     "createLogin": "Create login",
     "owner": {
@@ -360,7 +367,30 @@
       },
       "inactive": "Choose an employee with an active account.",
       "badOwner": "Choose an employee with an active account, other than the current owner."
-    }
+    },
+    "people": {
+      "title": "Agent's staff",
+      "add": "Add a person",
+      "edit": "Edit person",
+      "none": "No staff recorded.",
+      "jobTitle": "Role (optional)",
+      "editOne": "Edit {{name}}",
+      "removeOne": "Delete {{name}}",
+      "removeTitle": "Delete {{name}}?",
+      "logins": "Portal accounts",
+      "loginOff": "Deactivated"
+    },
+    "sub": {
+      "title": "Sub-agents",
+      "hint": "Each sub-agent has its own students and statement.",
+      "under": "Sub-agent of",
+      "main": "Main agent",
+      "refused": "Choose a main agent from your markets. A sub-agent can't have sub-agents.",
+      "students_one": "{{count}} student",
+      "students_other": "{{count}} students"
+    },
+    "addLogin": "Add a login",
+    "login": "Login"
   },
   "receipts": {
     "explainer": "Tuition installments for this agent's students. The agent pays at the bank and uploads the receipt; you confirm or reject it.",
@@ -671,14 +701,16 @@
       "role": "Role",
       "agent": "Agent",
       "pickAgent": "Choose the agent",
-      "noAgents": "Every agent already has an account.",
+      "noAgents": "No agents yet.",
       "language": "Interface language",
       "tempPassword": "Temporary password",
       "generate": "Generate",
       "tempHint": "They change it the first time they sign in.",
       "position": "Position",
       "agentAccount": "Agent account",
-      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents."
+      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents.",
+      "agentHasLogins_one": "Has {{count}} account. The new one is for another person there, who sees the same statement.",
+      "agentHasLogins_other": "Has {{count}} accounts. The new one is for another person there, who sees the same statement."
     },
     "temp": {
       "title": "Account ready",
@@ -934,7 +966,11 @@
       "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}",
       "StudentAssigned": "{{by}} made you responsible for {{student}}",
       "PermissionsGranted": "{{by}} gave you extra permissions: {{permissions}}",
-      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}"
+      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}",
+      "AttendanceRequested": "{{employee}} sent an attendance request: {{matter}} ({{day}})",
+      "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}",
+      "CommissionClaimOpened": "Review claim on the commission of {{code}} ({{partner}}): {{claimReason}}",
+      "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}"
     }
   },
   "settings": {
@@ -1246,7 +1282,8 @@
         "too_many_rows": "The file has more than 5000 rows. Split it in two."
       },
       "nothing": "Nothing in this file would be added or updated. Correct it or choose another."
-    }
+    },
+    "inUse": "Students applied to this program, so it can't be deleted."
   },
   "logo": {
     "label": "Logo",
@@ -1391,7 +1428,7 @@
   },
   "audit": {
     "title": "Activity log",
-    "subtitle": "Who added, changed, opened or downloaded what, and who signed in. Nobody can change or delete the log.",
+    "subtitle": "Who added, changed, opened, downloaded or printed what, and who signed in. Nobody can change or delete the log.",
     "action": "Action",
     "allActions": "All actions",
     "from": "From",
@@ -1421,7 +1458,8 @@
       "two_factor_enabled": "Turned on two-step sign-in",
       "two_factor_disabled": "Turned off two-step sign-in",
       "two_factor_reset": "Two-step sign-in reset",
-      "recovery_codes_renewed": "New recovery codes"
+      "recovery_codes_renewed": "New recovery codes",
+      "print": "Print"
     },
     "types": {
       "Agent": "Agent",
@@ -1447,7 +1485,68 @@
       "Market": "Market",
       "UserMarket": "Account's market",
       "StudentResponsible": "Responsible employee",
-      "ExtraPermission": "Extra permission"
+      "ExtraPermission": "Extra permission",
+      "WorkSchedule": "Work schedule",
+      "AttendanceDay": "Attendance day",
+      "AttendanceRequest": "Attendance request",
+      "Application": "Application",
+      "AgentContact": "Agent's staff",
+      "Partner": "Partner",
+      "Agreement": "Agreement",
+      "PartnerCommission": "Everest commission",
+      "CommissionCollection": "Commission collection",
+      "CommissionClaim": "Review claim",
+      "CommissionClaimFile": "Claim attachment",
+      "CommissionEvidence": "Proof of a condition",
+      "Grant": "Grant",
+      "GrantSale": "Grant sale",
+      "GrantAttempt": "Grant usage attempt",
+      "FounderEntry": "Founder's account entry",
+      "CompanyAsset": "Asset",
+      "AgentOwnerPeriod": "Agent owner period",
+      "AgentTransfer": "Agent transfer",
+      "ApplicationFile": "Application file",
+      "ApplicationStageChange": "Application stage",
+      "SourceClaim": "Source claim",
+      "SourceDispute": "Source dispute",
+      "StudentApplication": "Application",
+      "DocumentGrant": "Document access",
+      "DocumentLink": "Document link",
+      "DocumentCustody": "Original paper custody",
+      "Departure": "Departure",
+      "EmployeeAsset": "Employee asset",
+      "ImportBatch": "Import",
+      "ImportReviewRow": "Import row",
+      "BackupRun": "Backup",
+      "CompanyProfile": "Company profile",
+      "PayAdjustment": "Pay adjustment",
+      "PayContract": "Pay contract",
+      "PayItem": "Pay item",
+      "PayrollMonth": "Payroll month",
+      "Payslip": "Payslip",
+      "AlertPolicy": "Alert settings",
+      "DailyReport": "Daily report",
+      "Season": "Season",
+      "Lead": "Lead",
+      "LeadNote": "Lead note",
+      "Offer": "Offer",
+      "InstallmentFunding": "Installment funding",
+      "StudentFile": "Student file",
+      "StudentService": "Student service",
+      "Allocation": "Allocation",
+      "Budget": "Budget",
+      "BudgetOverrun": "Budget overrun",
+      "CashCount": "Cash count",
+      "CashLocation": "Cash location",
+      "CashMovement": "Cash movement",
+      "CostCentre": "Cost centre",
+      "Obligation": "Debt",
+      "SpendingPolicy": "Approved monthly spending",
+      "TreasuryClose": "Treasury close",
+      "ManagementReport": "Management dashboard",
+      "Treasury": "Treasury",
+      "FounderAccount": "Founder's account",
+      "Attendance": "Employee attendance"
     }
   },
   "applications": {
@@ -1606,7 +1705,10 @@
       "note": "Note (optional)",
       "reasonRequired": "The student has paid, so write why the route changes.",
       "notCovered": "That agreement doesn't cover this university or is no longer in force.",
-      "commissionFixed": "This application's commission is confirmed or has an open claim, so its route can't change."
+      "commissionFixed": "This application's commission is confirmed or has an open claim, so its route can't change.",
+      "noRule": "no rule fits the student: commission by hand",
+      "exclusiveHint": "{{partner}} has these students exclusively. Write why this one goes another way.",
+      "exclusiveReason": "Another partner has this student exclusively: write the reason for going another way."
     },
     "papersList": {
       "missing": "Missing",
@@ -1842,6 +1944,28 @@
       "startsAfterEarlier": "It must start after the earlier versions.",
       "endBeforeStart": "It can't be before the start date.",
       "universities": "Choose the universities this company's agreement covers."
+    },
+    "rules": {
+      "same": "The same commission for every student",
+      "byStudent": "By student (rules)",
+      "everyone": "Every student",
+      "all": "All",
+      "hint": "The first rule that fits the student decides, in this order. If none fits, nothing is worked out by itself and finance enters the commission by hand.",
+      "rule": "Rule {{n}}",
+      "nationality": "Nationality (passport country)",
+      "degree": "Degree",
+      "faculty": "Faculty",
+      "language": "Study language",
+      "term": "Semester",
+      "add": "+ Add a rule",
+      "up": "Move up",
+      "remove": "Delete the rule",
+      "exampleOf": "Example of"
+    },
+    "exclusive": {
+      "title": "Exclusive",
+      "yes": "The students it covers apply through this partner only",
+      "label": "The students this agreement covers apply through this partner only"
     }
   },
   "partnerCommissions": {
@@ -1884,12 +2008,26 @@
       "hint": "The commission before tax, then tax and additions. Anything different from the agreement needs a reason.",
       "agreementGives": "The agreement gives",
       "waitsForPayment": "Waits for the student's first confirmed payment",
-      "onPaid": "on the amount paid"
+      "onPaid": "on the amount paid",
+      "noRule": "No rule of the agreement fits the student: entered by hand"
     },
     "conditions": {
       "title": "Eligibility conditions",
-      "hint": "Tick the conditions that are met",
-      "none": "The agreement has no conditions: the commission is met."
+      "hint": "Attach the proof or write its reference, with its date. No money is recorded.",
+      "none": "The agreement has no conditions: the commission is met.",
+      "proven": "Proven",
+      "missing": "Missing",
+      "prove": "Record the proof",
+      "withdraw": "Take the proof off",
+      "noProof": "Ticked before proofs were kept",
+      "provenOn": "Date of the proof",
+      "code": "Acceptance code",
+      "reference": "Reference or number",
+      "paper": "A paper on the application",
+      "noPaper": "None",
+      "newFile": "Or upload a new file",
+      "needsProof": "Attach the proof or write its reference.",
+      "futureDate": "The date can't be in the future."
     },
     "review": {
       "title": "Deputy’s review",
@@ -1932,7 +2070,7 @@
       "decision": "Decision",
       "decisionNote": "Explain the decision",
       "loss": "Approved loss",
-      "recover": "Recover from the agent per their agreement",
+      "recover": "Part of the loss comes back from the agent",
       "pending": "Waiting for a decision",
       "system": "System",
       "reasons": {
@@ -1943,7 +2081,18 @@
       "decisions": {
         "Restored": "The commission stands",
         "LossApproved": "Loss approved"
-      }
+      },
+      "recovery": "Recovered from the agent",
+      "recoverAmount": "Amount to recover from the agent",
+      "recoverHint": "It's recorded as a debt of the agent in the treasury, for finance to collect or offset. Nothing is deducted by itself.",
+      "recovered": "Back from the agent",
+      "outOf": "of",
+      "recoveryCancelled": "the debt was cancelled in the treasury",
+      "openDebt": "Open the debt",
+      "files": "Attachments",
+      "attach": "Add an attachment",
+      "attachHint": "The partner's letter, their statement, or any paper about the claim.",
+      "file": "Attachment (optional)"
     },
     "errors": {
       "stale": "Someone changed this commission at the same time. Reload and try again.",
@@ -1959,7 +2108,8 @@
       "moved": "The commission can't take this step now: it may be confirmed, closed or have an open claim. Reload the page.",
       "taxTooMuch": "The tax can't be more than the commission with its additions.",
       "belowCollected": "The amount can't be less than what was collected and the approved losses.",
-      "receiptGone": "This movement no longer fits: it may be reversed or in another currency. Choose another."
+      "receiptGone": "This movement no longer fits: it may be reversed or in another currency. Choose another.",
+      "recovery": "The amount to recover must be above zero and within the loss."
     },
     "status": {
       "Expected": "Expected",
@@ -1971,6 +2121,23 @@
       "Collected": "Collected",
       "UnderReview": "Under review",
       "Closed": "Closed with a loss"
+    },
+    "log": {
+      "title": "Claims log",
+      "subtitle": "Every refusal or dispute over Everest's commissions: its reason, decision, loss and what came back from the agent.",
+      "waiting": "Waiting for a decision",
+      "losses": "Approved losses",
+      "toRecover": "To recover from agents",
+      "recovered": "Recovered from agents",
+      "searchHint": "Search by application code, student or partner",
+      "none": "No claims here.",
+      "files_one": "one attachment",
+      "files_other": "{{count}} attachments",
+      "states": {
+        "open": "Waiting for a decision",
+        "decided": "Decided",
+        "all": "All"
+      }
     }
   },
   "sales": {
@@ -2120,7 +2287,8 @@
       "receivables": "Owed by partners",
       "approvals": "Waiting for approval",
       "collections": "Collected",
-      "profit": "Commercial profit"
+      "profit": "Commercial profit",
+      "netAssets": "Net assets {{currency}}"
     },
     "approvals": {
       "CommissionsToReview": "{{count}} partner commissions to review",
@@ -2156,7 +2324,9 @@
       "receivables": "Owed by partners",
       "commitments": "Owed to agents",
       "shares": "Shares to approve",
-      "payouts": "Payouts to approve"
+      "payouts": "Payouts to approve",
+      "netAssets": "Net assets (before the founder's account)",
+      "liquidity": "Liquidity"
     },
     "target": {
       "title": "Target {{target}} · {{season}}",
@@ -2178,19 +2348,25 @@
         "Season": "Season"
       },
       "against": "vs {{range}}",
-      "change": "was {{previous}} · {{percent}}",
-      "difference": "was {{previous}} · {{difference}}",
+      "difference": "difference",
       "unavailable": {
         "noData": "Not available: nothing recorded back then",
         "noPreviousSeason": "Not available: no earlier season",
         "notStarted": "The season hasn't started"
-      }
+      },
+      "was": "was"
     },
     "filters": {
       "season": "Season",
       "period": "Period",
       "from": "From",
-      "to": "To"
+      "to": "To",
+      "market": "Market",
+      "allMarkets": "All markets",
+      "noMarket": "No market (direct students)",
+      "currency": "Currency",
+      "allCurrencies": "All currencies",
+      "companyWide": "Liquidity, net assets and approvals are the whole company's. The target shows with all markets only."
     },
     "periods": {
       "day": "Today",
@@ -2274,6 +2450,14 @@
       "short": "{{currency}}: only {{months}} months, under two",
       "noSpending": "{{currency}}: no approved spending",
       "noLocations": "The treasury has no money locations yet."
+    },
+    "netParts": {
+      "Cash": "Cash",
+      "OwedToUs": "Debts and advances owed to us",
+      "Commissions": "Confirmed partner commissions",
+      "Grants": "Grants in stock",
+      "Assets": "Assets",
+      "OwedByUs": "We owe"
     }
   },
   "treasury": {
@@ -2400,7 +2584,8 @@
       "commission_held": "This commission is held for review: nothing is set against it until that is settled.",
       "commission_payout": "An agent's commission is paid from the agent's page, once the CEO approves the payout.",
       "commission_debt": "It is an agent's commission: change or remove the share on the registration.",
-      "allocated": "Reverse its allocations and cancel the debts opened from it first."
+      "allocated": "Reverse its allocations and cancel the debts opened from it first.",
+      "founder_exceeds": "That much of the capital or loan isn't left. Record the rest as a drawing."
     },
     "movements": {
       "title": "Movements",
@@ -2616,7 +2801,12 @@
       "duplicate": "Another approved version starts that day.",
       "no_contract": "There's no approved contract for that month.",
       "currencyDay": "A change of currency starts on the first of a month.",
-      "changed": "It changed meanwhile. Reload the page and check it."
+      "changed": "It changed meanwhile. Reload the page and check it.",
+      "share_open": "Close the period's payroll first: the drawings come from its payslips.",
+      "share_taken": "A share was already worked out for some of these months.",
+      "noShare": "No approved contract with a share for that period.",
+      "share_covered": "The drawings already cover the share: nothing is left to pay.",
+      "shareTo": "The period must end before the payslip's month, in the contract's currency."
     },
     "approve": "Approve",
     "refuse": "Refuse",
@@ -2631,13 +2821,16 @@
     "itemKinds": {
       "Overtime": "Overtime",
       "Incentive": "Incentive",
-      "Deduction": "Deduction"
+      "Deduction": "Deduction",
+      "Share": "Share of profit"
     },
     "lineKinds": {
       "Salary": "Salary",
       "Overtime": "Overtime",
       "Incentive": "Incentive",
-      "Deduction": "Deduction"
+      "Deduction": "Deduction",
+      "Drawing": "Drawing on the share",
+      "Share": "Share of profit"
     },
     "lines": "Lines",
     "salaryLine": "{{days}} of {{of}} days ({{from}} – {{to}}) at {{monthly}} a month",
@@ -2689,6 +2882,29 @@
       "title": "My payslips",
       "subtitle": "Yours only, once the month is closed.",
       "none": "No payslips yet."
+    },
+    "drawingLine": "{{days}} of {{of}} days ({{from}} – {{to}}) at a drawing of {{monthly}} a month",
+    "share": {
+      "has": "A management contract, with a share of the profit",
+      "percent": "Share %",
+      "basis": "Of which profit, and when it is due (as in the contract)",
+      "drawingField": "Monthly drawing on account (optional)",
+      "drawingHint": "Paid with the salary, and taken off the share when it is worked out.",
+      "guaranteeField": "Guarantee: the least the share comes to for the period (optional)",
+      "guaranteeHint": "Used when the share comes to less, before the drawings are taken off.",
+      "badPercent": "Enter a percentage above 0 and up to 100. Example: 12.5",
+      "terms": "{{percent}}% share of {{basis}}",
+      "drawing": "drawing of {{money}} a month",
+      "guarantee": "guarantee of {{money}}",
+      "itemHint": "Worked out from the contract approved at the period's end: the share of the profit or the guarantee, less the drawings on the payslips. It waits for the CEO's approval.",
+      "from": "From month",
+      "to": "To month",
+      "profitIn": "The period's profit, {{currency}}",
+      "badProfit": "Enter a number, negative for a loss. Example: 25000",
+      "badRange": "The last month is before the first.",
+      "working": "{{percent}}% of {{profit}} = {{share}}",
+      "guaranteed": "the guarantee of {{money}} applies",
+      "drawn": "less {{money}} drawn"
     }
   },
   "budgets": {
@@ -2869,7 +3085,9 @@
       "note": "Note",
       "market": "Market price",
       "age": "In stock for",
-      "lossFloor": "Approved down to"
+      "lossFloor": "Approved down to",
+      "agreement": "Agreement",
+      "allowedAttempts": "Attempts allowed (empty = no limit)"
     },
     "statuses": {
       "InStock": "In stock",
@@ -2928,7 +3146,8 @@
       "withdraw": "Take out of stock",
       "sell": "Sell",
       "track": "Student and issuance",
-      "cancelSale": "Cancel sale"
+      "cancelSale": "Cancel sale",
+      "terms": "Edit terms"
     },
     "sell": {
       "title": "Sell the grant",
@@ -2967,12 +3186,17 @@
         "universityId": "Choose the university.",
         "partnerId": "Choose who it came from.",
         "soldOn": "The grant has expired by that date. Choose a day before it ends.",
-        "validUntil": "It must be the day it was received or later."
+        "validUntil": "It must be the day it was received or later.",
+        "agreementId": "That agreement isn't with this partner, or doesn't cover this university.",
+        "allowedAttempts": "A number from 1 to 100, or empty.",
+        "attempt": "The grant can't be tried again now. Reload the page."
       },
       "aboveCapital": "A price above the capital needs no approval. Enter one at or under it.",
       "refund": "The refund can't be more than the sale price.",
       "nameStudent": "Enter the student's application code before marking it issued.",
-      "saleCancelled": "This sale is already cancelled. Reload the page."
+      "saleCancelled": "This sale is already cancelled. Reload the page.",
+      "attemptDate": "The date must be after the sale and before the grant expires.",
+      "answerDate": "The answer can't come before the attempt."
     },
     "results": {
       "title": "Grant results",
@@ -2996,6 +3220,32 @@
       "age": "Age",
       "count": "Grants",
       "bucket": "{{range}} days"
+    },
+    "agreementVersion": "Version {{version}}",
+    "noAgreement": "No agreement covers this university",
+    "termsNote": "Where the grant came from, what it covers and until when. The capital isn't changed here, and every change is kept in the activity log.",
+    "attempts": {
+      "title": "Usage attempts",
+      "used": "{{used}} of the {{allowed}} attempts the agreement allows are used.",
+      "noLimit": "No limit on attempts is recorded. If the agreement sets one, enter it from \"Edit terms\".",
+      "none": "Not tried yet.",
+      "on": "Attempt date",
+      "student": "Student",
+      "answer": "University's answer",
+      "record": "Record the answer",
+      "remove": "Delete",
+      "add": "Record an attempt",
+      "noneLeft": "The attempts the agreement allows are used up. Swap the grant or cancel the sale.",
+      "addNote": "The grant was requested from the university in this student's name. One attempt waits for its answer at a time.",
+      "recordNote": "If accepted, the grant is recorded as issued to the student.",
+      "answeredOn": "Date of the answer",
+      "why": "Why it was refused",
+      "outcomes": {
+        "Waiting": "Waiting for the answer",
+        "Accepted": "Accepted",
+        "Refused": "Refused",
+        "Dropped": "Stopped"
+      }
     }
   },
   "services": {
@@ -3222,7 +3472,8 @@
     "funding.manage": "Manage installment funding",
     "students.direct": "See direct students",
     "students.assign": "Set who is responsible for a student",
-    "tasks.assign": "Give tasks to others"
+    "tasks.assign": "Give tasks to others",
+    "founder.account": "The founder's account"
   },
   "departure": {
     "title": "Leaving",
@@ -3420,5 +3671,210 @@
       "already_held": "They already have these permissions. Reload the page.",
       "gone": "This permission was already taken back."
     }
+  },
+  "attendance": {
+    "mine": "My attendance",
+    "team": "Staff attendance",
+    "trial": "Attendance is on trial for now and does not affect pay.",
+    "teamHint": "The employees you manage. Accepting or refusing lateness does not change pay by itself.",
+    "noRecord": "Your account isn't linked to an employee record yet. Ask management to link it.",
+    "noTeam": "You don't manage any employees.",
+    "noDays": "No days recorded this month.",
+    "today": "Today",
+    "month": "Month",
+    "review": "Waiting for your decision",
+    "nothingToReview": "Nothing is waiting for your decision.",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "hoursMinutes": "{{hours}} {{minutes}}",
+    "steps": {
+      "CheckIn": "You haven't checked in yet",
+      "Working": "You're at work",
+      "OnBreak": "You're on a break",
+      "Done": "You're done for the day"
+    },
+    "buttons": {
+      "check-in": "Check in",
+      "check-out": "Check out",
+      "break/start": "Start a break",
+      "break/end": "Back from the break"
+    },
+    "shift": "Your shift {{time}}",
+    "inAt": "In at {{time}}",
+    "outAt": "Out at {{time}}",
+    "breakSince": "On a break since {{time}}",
+    "cols": {
+      "employee": "Employee",
+      "day": "Day",
+      "shift": "Shift",
+      "in": "Check-in",
+      "out": "Check-out",
+      "times": "In and out",
+      "break": "Break",
+      "worked": "Time worked",
+      "notes": "Notes",
+      "decide": "Decision"
+    },
+    "states": {
+      "Off": "No shift",
+      "Holiday": "Public holiday",
+      "Expected": "Not in yet"
+    },
+    "matters": {
+      "Late": "Late",
+      "EarlyLeave": "Left early",
+      "Absence": "Absent",
+      "Overtime": "Overtime",
+      "Correction": "Correct the times"
+    },
+    "statuses": {
+      "Pending": "Waiting",
+      "Approved": "Accepted",
+      "Rejected": "Refused"
+    },
+    "explain": {
+      "Late": "Explain lateness",
+      "EarlyLeave": "Explain leaving early",
+      "Absence": "Explain absence"
+    },
+    "claimOvertime": "Claim the overtime",
+    "missingCheckOut": "No check-out",
+    "enteredBy": "Entered by {{name}}",
+    "noExcuse": "No reason given.",
+    "correct": "Correct",
+    "correctDay": "Correct {{day}}",
+    "correctTitle": "Ask to correct the times",
+    "correctHint": "The times change once your manager accepts.",
+    "send": "Send",
+    "reason": "Reason",
+    "breakMinutes": "Break in minutes",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "refuseTitle": "Refuse",
+    "enter": "Enter times",
+    "enterDay": "Edit times of {{day}}",
+    "edit": "Edit",
+    "enterTitle": "Enter {{name}}'s times",
+    "enterHint": "By hand, for whoever forgot or couldn't check in.",
+    "schedule": {
+      "heading": "Work schedule",
+      "mine": "My schedule",
+      "none": "Your manager hasn't set your schedule yet.",
+      "missing": "No schedule",
+      "noShifts": "No working days.",
+      "next": "From {{date}}",
+      "since": "From {{date}}",
+      "current": "current",
+      "break": "Break {{time}}",
+      "set": "+ Set the schedule",
+      "change": "Change the schedule",
+      "title": "{{name}}'s schedule",
+      "hint": "Days before this date keep the shifts they had.",
+      "from": "From",
+      "days": "Working days",
+      "startOf": "{{day}} start",
+      "endOf": "{{day}} end"
+    },
+    "errors": {
+      "checkedInAt": "The check-in must be on that day and not in the future.",
+      "checkedOutAt": "The check-out must be after the check-in and not in the future.",
+      "breakMinutes": "The break is longer than the time at work.",
+      "breakShift": "The break must be shorter than every shift.",
+      "effectiveFrom": "The date must be today or later.",
+      "days": "Check the times: a shift must end at a different time than it starts.",
+      "alreadyDecided": "This was already sent or decided. Refresh the page.",
+      "changed": "Someone changed the schedule just now. Try again.",
+      "pressed": "Your attendance changed somewhere else. This is where it stands now."
+    }
+  },
+  "founder": {
+    "title": "Founder's account",
+    "subtitle": "Capital, loans and the running account, each apart. Only the CEO sees it.",
+    "onlyYou": "Only you see it. It isn't in the dashboard's figures or the daily report.",
+    "add": "Add an entry",
+    "addNote": "Cash goes through the treasury and changes the balance there. Salary, commission and distributions are credited without cash.",
+    "in": "In {{currency}}",
+    "history": "History",
+    "none": "No entries yet.",
+    "on": "Date",
+    "kind": "Entry",
+    "amount": "Amount",
+    "running": "Balance after",
+    "balances": {
+      "Capital": "Capital",
+      "Loans": "Founder's loans",
+      "Current": "Running account"
+    },
+    "afterFounder": "Net assets after the founder's account",
+    "notes": {
+      "capital": "Put into the company and not taken back",
+      "loans": "The company owes it to the founder",
+      "current": "Left to the founder from salary, commission and distributions",
+      "overdrawn": "More was drawn than was owed",
+      "afterFounder": "After the loans and the running account. Capital stays in"
+    },
+    "kinds": {
+      "Capital": "Capital",
+      "Loan": "Loan from the founder",
+      "Drawing": "Drawing",
+      "Salary": "Salary",
+      "Commission": "Commission",
+      "Distribution": "Profit distribution"
+    },
+    "back": {
+      "Capital": "Capital returned",
+      "Loan": "Founder's loan repaid"
+    },
+    "kindNotes": {
+      "Capital": "The company's own money, not a debt.",
+      "Loan": "A debt the company pays back.",
+      "Drawing": "Cash the founder took on the running account.",
+      "Salary": "Credited to the founder. Don't enter it here if they are on the payroll.",
+      "Commission": "Credited without cash. Record a drawing when it's taken.",
+      "Distribution": "Credited without cash. Record a drawing when it's taken."
+    },
+    "direction": "Direction",
+    "fromFounder": "From the founder to the company",
+    "toFounder": "From the company to the founder",
+    "isOpening": "An opening balance from the old records (doesn't move the treasury)",
+    "opening": "Opening balance, reference {{ref}}",
+    "note": "Note",
+    "private": "The note and the kind stay here. The treasury only shows \"Founder's account\".",
+    "cancel": "Cancel entry",
+    "why": "Reason",
+    "undone": "Cancelled: {{reason}}",
+    "changed": "This entry changed meanwhile. Refresh the page and check."
+  },
+  "assets": {
+    "title": "Assets",
+    "subtitle": "What the company owns besides cash, debts and grants, at today's value. It counts in the net assets.",
+    "add": "Add an asset",
+    "addNote": "Buying it is spending, recorded in the treasury. This is only what we have and what it's worth.",
+    "none": "No assets yet.",
+    "total": "Total now: {{money}}",
+    "name": "Asset",
+    "kind": "Kind",
+    "kinds": {
+      "Furniture": "Furniture",
+      "Device": "Devices",
+      "Vehicle": "Vehicle",
+      "Property": "Property",
+      "Software": "Software",
+      "Deposit": "Refundable deposit",
+      "Other": "Other"
+    },
+    "place": "Place",
+    "responsible": "Responsible",
+    "purchasedOn": "Bought on",
+    "cost": "Price paid",
+    "value": "Value now",
+    "note": "Note",
+    "edit": "Edit",
+    "remove": "No longer ours",
+    "removeNote": "{{name}}: sold, lost or entered by mistake. It leaves the net assets and stays in the list.",
+    "removedOn": "Since",
+    "removed": "Gone on {{date}}: {{reason}}",
+    "why": "What happened to it",
+    "changed": "This asset changed meanwhile. Refresh the page and check."
   }
 }

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Everest.Api.Agents;
 using Everest.Api.Applications;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Students;
@@ -27,7 +28,7 @@ internal static class LeadEndpoints
         leads.MapGet("/consultants", ConsultantsAsync);
         leads.MapGet("/program-price/{programId:guid}", ProgramPriceAsync);
         leads.MapPut("/program-price/{programId:guid}", SetFloorAsync).RequireAuthorization(Policies.For(Permissions.ApproveOffers));
-        leads.MapGet("/{id:guid}", GetAsync);
+        leads.MapGet("/{id:guid}", GetAsync).AuditView("Lead");
         leads.MapPut("/{id:guid}", UpdateAsync);
         leads.MapPost("/{id:guid}/notes", AddNoteAsync);
         leads.MapPost("/{id:guid}/lost", LostAsync);

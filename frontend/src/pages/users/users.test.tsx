@@ -67,8 +67,8 @@ function routes(posts: Post[]): Route[] {
     (url) =>
       url.endsWith('/users/available-agents')
         ? json([
-            { id: 'ag2', fullName: 'رامي حداد', city: 'غازي عنتاب', status: 'Active' },
-            { id: 'ag3', fullName: 'نور الخطيب', city: 'عمّان', status: 'Active' },
+            { id: 'ag2', fullName: 'رامي حداد', city: 'غازي عنتاب', status: 'Active', logins: 0 },
+            { id: 'ag3', fullName: 'نور الخطيب', city: 'عمّان', status: 'Active', logins: 2 },
           ])
         : undefined,
     (url) => (url.endsWith('/api/users') ? json(users) : undefined),
@@ -226,12 +226,20 @@ describe('Users page', () => {
     fireEvent.change(within(dialog).getByLabelText('المنصب'), { target: { value: 'Agent' } })
     const picker = await within(dialog).findByLabelText('الوكيل')
     await within(picker).findByText(/رامي حداد/)
-    fireEvent.change(picker, { target: { value: 'ag3' } })
-    expect(within(dialog).getByLabelText('الاسم الكامل')).toHaveValue('نور الخطيب')
+    fireEvent.change(picker, { target: { value: 'ag2' } })
+    expect(within(dialog).getByLabelText('الاسم الكامل')).toHaveValue('رامي حداد')
 
-    fireEvent.change(within(dialog).getByLabelText('الإيميل'), { target: { value: 'nour@agent.local' } })
+    fireEvent.change(within(dialog).getByLabelText('الإيميل'), { target: { value: 'rami@agent.local' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إنشاء الحساب' })))
-    expect(posts[0].body).toMatchObject({ role: 'Agent', agentId: 'ag3', fullName: 'نور الخطيب' })
+    expect(posts[0].body).toMatchObject({ role: 'Agent', agentId: 'ag2', fullName: 'رامي حداد' })
+  })
+
+  it("leaves the name to type for another of the agent's staff", async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/users?newAgent=ag3')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/عنده حسابين/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('الاسم الكامل')).toHaveValue('')
   })
 
   it('opens ready to create a login for the agent chosen on their profile', async () => {

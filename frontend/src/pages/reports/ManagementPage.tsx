@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { marketName, useMarkets } from '../../agents/markets'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
+import { currencies, type Currency } from '../../lib/format'
 import { useManagement } from '../../reports/api'
-import { filterQuery, periods, type Period, type PeriodFilter } from '../../reports/types'
+import { filterQuery, noMarket, periods, readFilter, type Period, type PeriodFilter } from '../../reports/types'
 import ManagementView from './ManagementView'
+import { useFounder } from '../../treasury/api'
+import { founderHas } from '../../treasury/types'
+import { FounderBoxes } from '../treasury/FounderPage'
 import SeasonsDialog from './SeasonsDialog'
 
 function formatDateTime(iso: string, lang: string): string {
@@ -21,12 +26,8 @@ export default function ManagementPage() {
   const manages = can(state.user, 'reports.manage')
   const [params, setParams] = useSearchParams()
   const [seasons, setSeasons] = useState(false)
-  const filter: PeriodFilter = {
-    period: (params.get('period') as Period | null) ?? undefined,
-    season: params.get('season') ?? undefined,
-    from: params.get('from') ?? undefined,
-    to: params.get('to') ?? undefined,
-  }
+  const filter = readFilter(params)
+  const markets = useMarkets()
   const query = useManagement(filter)
   const set = (change: Partial<PeriodFilter>) => {
     const next = { ...filter, ...change }
@@ -98,7 +99,31 @@ export default function ManagementPage() {
               </label>
             </>
           )}
+          <label className="field">
+            <span>{t('reports.filters.market')}</span>
+            <select value={filter.market ?? ''} onChange={(e) => set({ market: e.target.value || undefined })}>
+              <option value="">{t('reports.filters.allMarkets')}</option>
+              {(markets.data ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {marketName(m, i18n.language)}
+                </option>
+              ))}
+              <option value={noMarket}>{t('reports.filters.noMarket')}</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('reports.filters.currency')}</span>
+            <select value={filter.currency ?? ''} onChange={(e) => set({ currency: (e.target.value || undefined) as Currency | undefined })}>
+              <option value="">{t('reports.filters.allCurrencies')}</option>
+              {currencies.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
+        {filter.market && <p className="muted">{t('reports.filters.companyWide')}</p>}
         {noSeason && (
           <p className="notice" role="alert">
             {t('reports.needSeason')}
@@ -112,10 +137,31 @@ export default function ManagementPage() {
       </section>
 
       {!(query.error instanceof ApiError && query.error.status === 400) && (
-        <QueryState query={query}>{(summary) => <ManagementView summary={summary} query={filterQuery({ ...filter, period: summary.period, season: summary.season?.id })} />}</QueryState>
+        <QueryState query={query}>{(summary) => <ManagementView summary={summary} filter={{ ...filter, period: summary.period, season: summary.season?.id }} />}</QueryState>
       )}
+
+      {can(state.user, 'founder.account') && <FounderCard />}
 
       <SeasonsDialog open={seasons} seasons={data?.seasons ?? []} onClose={() => setSeasons(false)} />
     </>
+  )
+}
+
+/** The founder's own account, apart from the company's figures and shown to the CEO alone (R08-03). */
+function FounderCard() {
+  const { t } = useTranslation()
+  const founder = useFounder()
+  const lines = (founder.data?.lines ?? []).filter(founderHas)
+  return (
+    <section className="card" aria-labelledby="mgmt-founder">
+      <h2 id="mgmt-founder">
+        <Link to="/treasury/founder">{t('founder.title')}</Link>
+      </h2>
+      <p className="muted">{t('founder.onlyYou')}</p>
+      {founder.isSuccess && lines.length === 0 && <p className="empty">{t('founder.none')}</p>}
+      {lines.map((l) => (
+        <FounderBoxes key={l.currency} line={l} />
+      ))}
+    </section>
   )
 }

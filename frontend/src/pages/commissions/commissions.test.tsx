@@ -1,11 +1,20 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CommissionDetail, CommissionsPage } from '../../commissions/types'
+import type { ClaimLog, ClaimRow, CommissionDetail, CommissionsPage, EvidenceRow } from '../../commissions/types'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 const slow = { timeout: 5000 }
 
 type Call = { url: string; method: string; body: unknown }
+
+const evidence = (condition: EvidenceRow['condition']): EvidenceRow => ({
+  condition,
+  provenOn: '2026-12-01',
+  reference: 'REF-1',
+  file: null,
+  recordedBy: 'سارة',
+  recordedAt: '2026-12-01T10:00:00Z',
+})
 
 const base: CommissionDetail = {
   id: 'c1',
@@ -31,7 +40,8 @@ const base: CommissionDetail = {
   enteredAt: null,
   expectedOn: null,
   required: ['PaymentProof', 'EnrollmentConfirmed'],
-  met: ['PaymentProof'],
+  evidence: [evidence('PaymentProof')],
+  applicationPapers: [{ fileId: 'f9', kind: 'StudentCertificate', name: 'belge.pdf' }],
   confirmedAmount: null,
   confirmNote: null,
   confirmedBy: null,
@@ -50,6 +60,24 @@ const base: CommissionDetail = {
   canReview: false,
   base: 'TuitionFee',
   needsReconfirmation: false,
+  noRule: false,
+  agent: 'مكتب دمشق',
+}
+
+const claim: ClaimRow = {
+  id: 'k1',
+  reason: 'PartnerRejected',
+  details: 'الجامعة رفضت',
+  statusBefore: 'Confirmed',
+  openedBy: 'سارة',
+  openedAt: '2026-12-15T10:00:00Z',
+  decision: null,
+  approvedLoss: null,
+  recovery: null,
+  decisionNote: null,
+  decidedBy: null,
+  decidedAt: null,
+  files: [],
 }
 
 const page: CommissionsPage = {
@@ -121,18 +149,28 @@ describe('Everest commissions', { timeout: 20000 }, () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes('status=UnderReview'))).toBe(true))
   })
 
-  it('finance ticks conditions and must give a reason for an amount other than the agreement', async () => {
+  it('finance proves conditions and must give a reason for an amount other than the agreement', async () => {
     const calls: Call[] = []
     mockApi({
       signedIn: admin,
       routes: routes(calls, base, (c, call) =>
-        call.url.endsWith('/conditions') ? { ...c, met: (call.body as { met: CommissionDetail['met'] }).met, status: 'Met' } : c,
+        call.url.endsWith('/evidence') ? { ...c, evidence: [...c.evidence, evidence('EnrollmentConfirmed')], status: 'Met' } : c,
       ),
     })
     await renderApp('/commissions/c1')
     const conditions = await screen.findByRole('region', { name: 'شروط الاستحقاق' }, slow)
-    await act(async () => fireEvent.click(within(conditions).getByRole('checkbox', { name: 'التثبيت' })))
-    await waitFor(() => expect(calls.find((c) => c.url.endsWith('/conditions'))?.body).toEqual({ met: ['PaymentProof', 'EnrollmentConfirmed'] }))
+    expect(within(conditions).getByText('REF-1')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(conditions).getByRole('button', { name: 'سجّل الإثبات: التثبيت' })))
+    const proof = screen.getByRole('dialog')
+    await act(async () => fireEvent.click(within(proof).getByRole('button', { name: 'حفظ' })))
+    expect(within(proof).getByLabelText(/المرجع أو الرقم/)).toHaveAccessibleDescription(/أرفق الإثبات أو اكتب مرجعه/)
+    expect(calls.some((c) => c.url.endsWith('/evidence'))).toBe(false)
+    await act(async () => fireEvent.change(within(proof).getByLabelText('ورقة من ملف الطلب'), { target: { value: 'f9' } }))
+    await act(async () => fireEvent.change(within(proof).getByLabelText('تاريخ الإثبات'), { target: { value: '2026-12-05' } }))
+    await act(async () => fireEvent.click(within(proof).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/evidence'))?.body).toEqual({ condition: 'EnrollmentConfirmed', provenOn: '2026-12-05', fileId: 'f9' }),
+    )
     expect(await screen.findByText('كل الشروط تحققت. العمولة بانتظار مراجعة النائب.', {}, slow)).toBeInTheDocument()
     // Finance has no review button.
     expect(screen.queryByRole('button', { name: 'أكّد العمولة' })).not.toBeInTheDocument()
@@ -161,7 +199,7 @@ describe('Everest commissions', { timeout: 20000 }, () => {
 
   it('the deputy confirms, then collections are recorded against what is outstanding', async () => {
     const calls: Call[] = []
-    const met: CommissionDetail = { ...base, status: 'Met', met: ['PaymentProof', 'EnrollmentConfirmed'], canReview: true }
+    const met: CommissionDetail = { ...base, status: 'Met', evidence: [evidence('PaymentProof'), evidence('EnrollmentConfirmed')], canReview: true }
     mockApi({
       signedIn: admin,
       routes: routes(calls, met, (c, call) =>
@@ -252,27 +290,12 @@ describe('Everest commissions', { timeout: 20000 }, () => {
       signedIn: admin,
       routes: routes(calls, confirmed, (c, call) =>
         call.url.endsWith('/claims')
-          ? {
+          ? { ...c, status: 'UnderReview', claims: [claim] }
+          : {
               ...c,
-              status: 'UnderReview',
-              claims: [
-                {
-                  id: 'k1',
-                  reason: 'PartnerRejected',
-                  details: 'الجامعة رفضت',
-                  statusBefore: 'Confirmed',
-                  openedBy: 'سارة',
-                  openedAt: '2026-12-15T10:00:00Z',
-                  decision: null,
-                  approvedLoss: null,
-                  recoverFromAgent: false,
-                  decisionNote: null,
-                  decidedBy: null,
-                  decidedAt: null,
-                },
-              ],
-            }
-          : { ...c, status: 'Closed' },
+              status: 'Closed',
+              claims: [{ ...claim, decision: 'LossApproved', approvedLoss: 2000, recovery: { amount: 500, recovered: 0, obligationId: 'o1', cancelled: false } }],
+            },
       ),
     })
     await renderApp('/commissions/c1')
@@ -288,17 +311,69 @@ describe('Everest commissions', { timeout: 20000 }, () => {
     dialog = screen.getByRole('dialog')
     await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'خسارة معتمدة' })))
     await act(async () => fireEvent.change(within(dialog).getByLabelText('الخسارة المعتمدة'), { target: { value: '2000' } }))
-    await act(async () => fireEvent.click(within(dialog).getByRole('checkbox', { name: /تنسترد من الوكيل/ })))
+    await act(async () => fireEvent.click(within(dialog).getByRole('checkbox', { name: /بيرجع من الوكيل/ })))
+    const back = within(dialog).getByLabelText('المبلغ المسترد من الوكيل')
+    await act(async () => fireEvent.change(back, { target: { value: '2500' } }))
     await act(async () => fireEvent.change(within(dialog).getByLabelText('شرح القرار'), { target: { value: 'خسارة' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(back).toHaveAccessibleDescription(/ما يتجاوز الخسارة/)
+    await act(async () => fireEvent.change(back, { target: { value: '500' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() =>
       expect(calls.find((c) => c.url.endsWith('/claims/k1/decide'))?.body).toEqual({
         decision: 'LossApproved',
         approvedLoss: 2000,
-        recoverFromAgent: true,
+        recoverFromAgent: 500,
         note: 'خسارة',
       }),
     )
+    expect(await screen.findByRole('link', { name: 'افتح الدين' }, slow)).toHaveAttribute('href', '/treasury/obligations/o1')
+  })
+
+  it('a loss on a student without an agent has nobody to recover it from', async () => {
+    const open: CommissionDetail = { ...base, status: 'UnderReview', agent: null, claims: [claim], canReview: true }
+    mockApi({ signedIn: admin, routes: routes([], open) })
+    await renderApp('/commissions/c1')
+    const decide = await screen.findByRole('button', { name: 'قرّر' }, slow)
+    await act(async () => fireEvent.click(decide))
+    const dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'خسارة معتمدة' })))
+    expect(within(dialog).getByLabelText('الخسارة المعتمدة')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('checkbox', { name: /الوكيل/ })).not.toBeInTheDocument()
+  })
+
+  it('the claims log is for those who decide claims', async () => {
+    const calls: Call[] = []
+    const log: ClaimLog = {
+      items: [{ commissionId: 'c1', applicationCode: 'EVER-000001', student: base.student, partner: base.partner, currency: 'USD', claim }],
+      hasMore: false,
+      open: 1,
+      totals: [{ currency: 'USD', losses: 300, toRecover: 200, recovered: 50 }],
+    }
+    const answers: Route[] = [
+      (url, method) => {
+        if (!url.includes('/api/commissions/claims?')) return undefined
+        calls.push({ url, method, body: undefined })
+        return json(log)
+      },
+      ...routes([], base),
+    ]
+    mockApi({ signedIn: admin, routes: answers })
+    const { unmount } = await renderApp('/commissions')
+    const link = await screen.findByRole('link', { name: 'سجل المطالبات' }, slow)
+    await act(async () => fireEvent.click(link))
+    expect(await screen.findByText('الجامعة رفضت', {}, slow)).toBeInTheDocument()
+    expect(calls[0].url).toContain('open=true')
+    await act(async () => fireEvent.change(screen.getByRole('combobox'), { target: { value: 'all' } }))
+    await waitFor(() => expect(calls.some((c) => !c.url.includes('open='))).toBe(true))
+    unmount()
+    vi.unstubAllGlobals()
+
+    // Finance manages commissions without deciding claims.
+    mockApi({ signedIn: { ...staff, permissions: ['commissions.manage'] }, routes: answers })
+    await renderApp('/commissions')
+    expect(await screen.findByRole('link', { name: 'EVER-000001' }, slow)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'سجل المطالبات' })).not.toBeInTheDocument()
   })
 
   it('is in the menu only for those who manage commissions', async () => {

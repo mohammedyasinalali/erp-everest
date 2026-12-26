@@ -1,4 +1,6 @@
+import type { IntakeTerm } from '../applications/types'
 import type { Currency, Money } from '../lib/format'
+import type { Degree, StudyLanguage } from '../programs/types'
 
 export type PartnerKind = 'University' | 'Company'
 export type AgreementStatus = 'Draft' | 'Active' | 'Ended'
@@ -38,6 +40,18 @@ export interface AgreementDiscount {
   value: number
 }
 
+/** The commission of some of the agreement's students. An empty list doesn't narrow it; the first rule that fits decides. */
+export interface AgreementRule {
+  /** Two-letter codes of the passport's country. */
+  nationalities: string[]
+  degrees: Degree[]
+  faculties: string[]
+  languages: StudyLanguage[]
+  terms: IntakeTerm[]
+  rateKind: RateKind
+  rate: number
+}
+
 export interface PartnerRow {
   id: string
   name: string
@@ -59,7 +73,10 @@ export interface AgreementView {
   currency: Currency
   base: CommissionBase
   rateKind: RateKind
+  /** 0 when the rules decide. */
   rate: number
+  rules: AgreementRule[]
+  exclusive: boolean
   discounts: AgreementDiscount[]
   conditions: EligibilityCondition[]
   collection: CollectionType
@@ -90,6 +107,8 @@ export interface SaveTerms {
   base: CommissionBase
   rateKind: RateKind
   rate: number
+  rules: AgreementRule[]
+  exclusive: boolean
   discounts: AgreementDiscount[]
   conditions: EligibilityCondition[]
   collection: CollectionType
@@ -114,6 +133,10 @@ export interface RouteOption {
   kind: PartnerKind
   version: number
   expectedCommission: Money | null
+  /** False when none of its rules fits the student: the commission would be entered by hand. */
+  fits: boolean
+  /** This partner alone brings such a student there: another route needs its reason. */
+  exclusive: boolean
 }
 
 export interface ApplicationRoute {

@@ -1,4 +1,5 @@
 using Everest.Api.Agents;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
@@ -31,7 +32,7 @@ internal static class ObligationEndpoints
         treasury.MapGet("/obligations", ListAsync).RequireAuthorization(view);
         treasury.MapGet("/parties", PartiesAsync).RequireAuthorization(record);
         treasury.MapPost("/obligations", CreateAsync).RequireAuthorization(record);
-        treasury.MapGet("/obligations/{id:guid}", OneAsync).RequireAuthorization(view);
+        treasury.MapGet("/obligations/{id:guid}", OneAsync).RequireAuthorization(view).AuditView("Obligation");
         treasury.MapPost("/obligations/{id:guid}/cancel", CancelAsync).RequireAuthorization(supervise);
         treasury.MapPost("/allocations", AllocateAsync).RequireAuthorization(record).DisableAntiforgery();
         treasury.MapPost("/allocations/{id:guid}/reverse", ReverseAsync).RequireAuthorization(supervise);

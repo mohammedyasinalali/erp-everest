@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Domain.Common;
@@ -17,14 +18,14 @@ internal static class ReportEndpoints
     {
         var reports = api.MapGroup("/reports").WithTags("Reports").RequireAuthorization(Policies.For(Permissions.ViewReports));
         var manage = Policies.For(Permissions.ManageReports);
-        reports.MapGet("/management", SummaryAsync);
-        reports.MapGet("/management/{metric}", DetailsAsync);
+        reports.MapGet("/management", SummaryAsync).AuditView("ManagementReport");
+        reports.MapGet("/management/{metric}", DetailsAsync).AuditView("ManagementReport", key: "metric");
         reports.MapGet("/seasons", SeasonsAsync);
         reports.MapPost("/seasons", CreateSeasonAsync).RequireAuthorization(manage);
         reports.MapPut("/seasons/{id:guid}", UpdateSeasonAsync).RequireAuthorization(manage);
         reports.MapGet("/daily", DailyListAsync);
         reports.MapPost("/daily", MakeDailyAsync).RequireAuthorization(manage);
-        reports.MapGet("/daily/{date}", DailyAsync);
+        reports.MapGet("/daily/{date}", DailyAsync).AuditView("DailyReport", key: "date");
         reports.MapPost("/daily/{date}/deliver", DeliverAsync).RequireAuthorization(manage);
         reports.MapGet("/alerts", AlertsAsync);
         reports.MapGet("/alert-policy", PolicyAsync);
@@ -34,11 +35,11 @@ internal static class ReportEndpoints
     // ── Dashboard ────────────────────────────────────────────────────────────
 
     private static async Task<Results<Ok<ManagementSummary>, ValidationProblem>> SummaryAsync(
-        ManagementFigures figures, string? period, Guid? season, DateOnly? from, DateOnly? to)
+        ManagementFigures figures, string? period, Guid? season, DateOnly? from, DateOnly? to, string? market, Currency? currency)
     {
         try
         {
-            return TypedResults.Ok(await figures.SummaryAsync(new PeriodQuery(period, season, from, to)));
+            return TypedResults.Ok(await figures.SummaryAsync(new PeriodQuery(period, season, from, to, market, currency)));
         }
         catch (PeriodException ex)
         {
@@ -47,11 +48,11 @@ internal static class ReportEndpoints
     }
 
     private static async Task<Results<Ok<DetailsPage>, ValidationProblem>> DetailsAsync(
-        string metric, ManagementFigures figures, string? period, Guid? season, DateOnly? from, DateOnly? to)
+        string metric, ManagementFigures figures, string? period, Guid? season, DateOnly? from, DateOnly? to, string? market, Currency? currency)
     {
         try
         {
-            return TypedResults.Ok(await figures.DetailsAsync(metric, new PeriodQuery(period, season, from, to)));
+            return TypedResults.Ok(await figures.DetailsAsync(metric, new PeriodQuery(period, season, from, to, market, currency)));
         }
         catch (PeriodException ex)
         {

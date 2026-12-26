@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Domain.Imports;
@@ -60,7 +61,7 @@ internal static class ImportEndpoints
     {
         var imports = api.MapGroup("/imports").WithTags("Imports").RequireAuthorization(Policies.For(Permissions.ImportData));
         imports.MapGet("/", ListAsync);
-        imports.MapGet("/{id:guid}", GetAsync);
+        imports.MapGet("/{id:guid}", GetAsync).AuditView("ImportBatch");
         imports.MapPost("/students/preview", PreviewAsync).DisableAntiforgery();
         imports.MapPost("/students", ImportAsync).DisableAntiforgery();
     }

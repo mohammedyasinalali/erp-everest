@@ -1,4 +1,4 @@
-import type { Currency } from '../lib/format'
+import type { Currency, Money } from '../lib/format'
 
 export type LocationKind = 'Safe' | 'Custody' | 'Bank' | 'ThirdParty'
 export const locationKinds: LocationKind[] = ['Safe', 'Custody', 'Bank', 'ThirdParty']
@@ -432,4 +432,87 @@ export function consumptionTone(row: Pick<BudgetRow, 'consumption' | 'over' | 'u
   if (row.consumption === null) return 'muted'
   if (row.consumption > 100) return 'bad'
   return row.consumption >= 80 ? 'warn' : 'ok'
+}
+
+export type FounderEntryKind = 'Capital' | 'Loan' | 'Salary' | 'Commission' | 'Distribution' | 'Drawing'
+export const founderEntryKinds: FounderEntryKind[] = ['Capital', 'Loan', 'Drawing', 'Salary', 'Commission', 'Distribution']
+
+/** Capital and loans go both ways; a drawing only out; the rest is credited without cash. */
+export const founderCash = (kind: FounderEntryKind) => ['Capital', 'Loan', 'Drawing'].includes(kind)
+
+/** The founder's balances in one currency. Capital is the company's own; the loans and the running account are owed. */
+export interface FounderAccountLine {
+  currency: Currency
+  capital: number
+  loans: number
+  current: number
+  netAssets: number
+  afterFounder: number
+}
+
+/** Whether the founder has anything in this currency. */
+export const founderHas = (l: FounderAccountLine) => l.capital !== 0 || l.loans !== 0 || l.current !== 0
+
+export interface FounderEntry {
+  id: string
+  kind: FounderEntryKind
+  out: boolean
+  balance: 'Capital' | 'Loans' | 'Current'
+  amount: number
+  currency: Currency
+  on: string
+  legacyRef: string | null
+  movementId: string | null
+  locationId: string | null
+  location: string | null
+  note: string | null
+  undone: boolean
+  undoneReason: string | null
+  running: number | null
+}
+
+export interface FounderView {
+  today: string
+  lines: FounderAccountLine[]
+  entries: FounderEntry[]
+}
+
+export type AssetKind = 'Furniture' | 'Device' | 'Vehicle' | 'Property' | 'Software' | 'Deposit' | 'Other'
+export const assetKinds: AssetKind[] = ['Furniture', 'Device', 'Vehicle', 'Property', 'Software', 'Deposit', 'Other']
+
+export interface AssetRow {
+  id: string
+  kind: AssetKind
+  name: string
+  place: string | null
+  responsibleId: string | null
+  responsible: string | null
+  purchasedOn: string
+  cost: number
+  value: number
+  currency: Currency
+  legacyRef: string | null
+  note: string | null
+  removedOn: string | null
+  removeReason: string | null
+}
+
+export interface AssetsView {
+  today: string
+  totals: Money[]
+  items: AssetRow[]
+  people: HolderOption[]
+}
+
+export interface SaveAsset {
+  kind: AssetKind
+  name: string
+  place: string | null
+  responsibleId: string | null
+  value: number
+  note: string | null
+  purchasedOn?: string
+  cost?: number
+  currency?: Currency
+  legacyRef?: string | null
 }

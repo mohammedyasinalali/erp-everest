@@ -25,6 +25,7 @@ const summary: ManagementSummary = {
     unavailable: null,
     lines: [{ currency: 'USD', available: 40000, inTransit: 0, heldForOthers: 0, monthlySpending: 25000, months: 1.6, warning: true }],
   },
+  netAssets: [{ currency: 'USD', cash: 40000, owedToUs: 0, commissions: 9000, grants: 0, assets: 2500, owedByUs: 2500, total: 49000 }],
   commitments: [{ status: 'Due', amount: { amount: 2500, currency: 'USD' }, count: 3 }],
   approvals: [
     { kind: 'PayoutsRequested', count: 2, link: '/management/payouts' },
@@ -127,28 +128,53 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     await renderApp('/management')
     const now = await screen.findByRole('region', { name: 'السيولة والالتزامات والموافقات' }, slow)
     // R08-03: 40000 against 25000 a month is 1.6 months, under two: a warning.
-    expect(within(now).getByRole('link', { name: '$40,000' })).toHaveAttribute('href', '/treasury')
+    expect(within(now).getByRole('link', { name: '$40,000' })).toHaveAttribute('href', '/management/liquidity?period=season&season=s1')
     expect(now).toHaveTextContent('USD: 1.6 شهر بس، أقل من شهرين')
     expect(now).toHaveTextContent('$2,500')
     expect(within(now).getByRole('link', { name: '2 دفعات للوكلاء بتستنى موافقتك' })).toHaveAttribute('href', '/management/payouts')
+    // R08-03: what we own less what we owe, with its parts.
+    expect(within(now).getByRole('link', { name: '$49,000' })).toHaveAttribute('href', expect.stringMatching(/^\/management\/netAssets/))
+    expect(now).toHaveTextContent('نقد $40,000 · عمولات مؤكدة على الجهات $9,000 · أصول $2,500 · علينا $2,500')
     // Nothing waiting isn't listed.
     expect(now).not.toHaveTextContent('عروض أسعار')
 
     expect(screen.getByRole('link', { name: '$1,100' })).toHaveAttribute('href', '/management/collections?period=season&season=s1')
-    expect(screen.getByRole('link', { name: '22' })).toHaveAttribute('href', '/management/people?period=season&season=s1')
+    expect(screen.getAllByRole('link', { name: '22' })[0]).toHaveAttribute('href', '/management/people?period=season&season=s1')
 
     const target = screen.getByRole('region', { name: 'هدف 4000 · 2026-2027' })
     expect(target).toHaveTextContent('المطلوب 20 باليوم · ضايل 1600')
     expect(target).toHaveTextContent('المطلوب 21 باليوم · ضايل 1601')
+    expect(within(target).getByRole('link', { name: '2400' })).toHaveAttribute('href', '/management/people?period=season&season=s1')
 
     const compare = screen.getByRole('region', { name: 'المقارنة بنفس الفترة المنقضية' })
     expect(compare).toHaveTextContent('كانت 5 · +20%')
+    // The figure now and the one before it each open their own days.
+    const day = '/management/applications?period=custom&season=s1'
+    expect(within(compare).getByRole('link', { name: '6' })).toHaveAttribute('href', `${day}&from=2026-11-16&to=2026-11-16`)
+    expect(within(compare).getByRole('link', { name: '5' })).toHaveAttribute('href', `${day}&from=2026-11-15&to=2026-11-15`)
     // No rate against zero: the difference only.
     expect(compare).toHaveTextContent('كانت 0 · فرق +3')
     expect(compare).toHaveTextContent('غير متاح: ما في بيانات مسجلة بهديك الفترة')
 
     await act(async () => fireEvent.change(screen.getByLabelText('الموسم'), { target: { value: 's0' } }))
     await waitFor(() => expect(calls.some((c) => c.url.includes('season=s0'))).toBe(true))
+  })
+
+  it('narrows the figures to a market and a currency, and carries both into the details', async () => {
+    const calls: Call[] = []
+    const markets: Route = (url) =>
+      url.endsWith('/api/markets') ? json([{ id: 'm1', nameAr: 'العربي', nameEn: 'Arab', nameTr: 'Arap', isActive: true, isFounder: false, canAddAgents: true }]) : undefined
+    mockApi({ signedIn: admin, routes: [markets, ...routes(calls)] })
+    await renderApp('/management?period=month')
+    await screen.findByRole('option', { name: 'العربي' }, slow)
+    await act(async () => fireEvent.change(screen.getByLabelText('السوق'), { target: { value: 'm1' } }))
+    await act(async () => fireEvent.change(screen.getByLabelText('العملة'), { target: { value: 'USD' } }))
+    await waitFor(() => expect(calls.some((c) => c.url.includes('period=month&market=m1&currency=USD'))).toBe(true))
+    expect(screen.getByText(/السيولة وصافي الأصول والموافقات للشركة كلها/)).toBeInTheDocument()
+    const link = await screen.findByRole('link', { name: '$1,100' })
+    expect(link.getAttribute('href')).toMatch(/market=m1&currency=USD$/)
+    await act(async () => fireEvent.click(link))
+    expect(await screen.findByText(/· العربي · USD/, {}, slow)).toBeInTheDocument()
   })
 
   it('lists the rows behind a figure with their total', async () => {

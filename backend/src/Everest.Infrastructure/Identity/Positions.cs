@@ -185,6 +185,9 @@ public static class Permissions
     /// <summary>Reopen closed books and set the approved monthly spending (R07-01, R08-03: the CEO alone).</summary>
     public const string GovernTreasury = "treasury.govern";
 
+    /// <summary>The founder's own account with the company (R08-03): the CEO alone, and never given to anyone else.</summary>
+    public const string FounderAccount = "founder.account";
+
     /// <summary>
     /// Payroll (R09-02, R09-03): pay contracts, the month's items, closing the month and payslips. Salaries are for the
     /// management only: the deputy and the CEO.
@@ -241,6 +244,7 @@ public static class Permissions
         [RecordCash] = ViewTreasury,
         [SuperviseTreasury] = ViewTreasury,
         [GovernTreasury] = ViewTreasury,
+        [FounderAccount] = ViewTreasury,
         // Whoever approves a payout chooses the safe it's paid from.
         [ApprovePayouts] = ViewTreasury,
         [ApprovePayroll] = ManagePayroll,
@@ -255,10 +259,9 @@ public static class Permissions
 
     /// <summary>
     /// What this position can give an employee on top of their own: a manager gives what their position holds.
-    /// Exporting tables isn't built yet, so there's nothing to give there.
     /// </summary>
     public static IReadOnlyList<string> GrantableBy(string? position) =>
-        Positions.IsManager(position) ? For(position).Where(p => p != Export).ToList() : [];
+        Positions.IsManager(position) ? For(position).Where(p => p != FounderAccount).ToList() : [];
 
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
@@ -268,7 +271,7 @@ public static class Permissions
             ProcessAdmissions, EditRegistered, ManageEnrollments, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
             ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports, ManageReports,
-            ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
+            ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury, FounderAccount,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
             ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents,

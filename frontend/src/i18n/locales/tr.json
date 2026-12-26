@@ -19,7 +19,8 @@
       "review": "{{count}} dekont incelenecek",
       "missing": "{{count}} öğrencinin dekontu eksik",
       "leave": "{{count}} izin talebi bekliyor",
-      "tasks": "Size açık {{count}} görev"
+      "tasks": "Size açık {{count}} görev",
+      "attendance": "{{count}} mesai talebi bekliyor"
     },
     "menu": "Menü",
     "audit": "Etkinlik kaydı",
@@ -35,7 +36,9 @@
     "grants": "Burslar",
     "services": "Hizmet takibi",
     "disputes": "Kaynak anlaşmazlıkları",
-    "extraPermissions": "Ek yetkiler"
+    "extraPermissions": "Ek yetkiler",
+    "myAttendance": "Mesaim",
+    "attendance": "Çalışan mesaisi"
   },
   "common": {
     "notFound": "Sayfa bulunamadı",
@@ -51,7 +54,11 @@
     "breadcrumb": "Sayfa yolu",
     "delete": "Sil",
     "language": "Dil",
-    "back": "Geri"
+    "back": "Geri",
+    "exportExcel": "Excel'e aktar",
+    "exportFailed": "Dosya hazırlanamadı. Tekrar deneyin.",
+    "addAnother": "Bir tane daha ekle…",
+    "remove": "{{name}} kaldır"
   },
   "form": {
     "correct": "Şu alanları düzeltin: {{fields}}.",
@@ -296,7 +303,6 @@
       "contractDatesError": "Sözleşme bitişi başlangıçtan sonra olmalı."
     },
     "location": "{{city}}, {{country}}",
-    "login": "Giriş hesabı",
     "noLogin": "Giriş hesabı yok",
     "createLogin": "Giriş hesabı oluştur",
     "owner": {
@@ -338,7 +344,30 @@
       },
       "inactive": "Hesabı aktif bir çalışan seçin.",
       "badOwner": "Hesabı aktif, mevcut sorumludan başka bir çalışan seçin."
-    }
+    },
+    "people": {
+      "title": "Acente çalışanları",
+      "add": "Kişi ekle",
+      "edit": "Kişiyi düzenle",
+      "none": "Kayıtlı çalışan yok.",
+      "jobTitle": "Görevi (isteğe bağlı)",
+      "editOne": "{{name}} düzenle",
+      "removeOne": "{{name}} sil",
+      "removeTitle": "{{name}} silinsin mi?",
+      "logins": "Portal hesapları",
+      "loginOff": "Devre dışı"
+    },
+    "sub": {
+      "title": "Alt acenteler",
+      "hint": "Her alt acentenin öğrencileri ve hesap özeti ayrıdır.",
+      "under": "Bağlı olduğu acente:",
+      "main": "Ana acente",
+      "refused": "Pazarlarınızdan bir ana acente seçin. Alt acentenin alt acentesi olamaz.",
+      "students_one": "{{count}} öğrenci",
+      "students_other": "{{count}} öğrenci"
+    },
+    "addLogin": "Hesap ekle",
+    "login": "Giriş hesabı"
   },
   "receipts": {
     "explainer": "Acentenin öğrencilerinin üniversite taksitleri. Acente bankadan öder ve dekontu yükler; siz onaylar veya reddedersiniz.",
@@ -646,14 +675,16 @@
       "role": "Rol",
       "agent": "Acente",
       "pickAgent": "Acenteyi seçin",
-      "noAgents": "Tüm acentelerin hesabı var.",
+      "noAgents": "Henüz acente yok.",
       "language": "Arayüz dili",
       "tempPassword": "Geçici şifre",
       "generate": "Oluştur",
       "tempHint": "İlk girişte değiştirecek.",
       "position": "Pozisyon",
       "agentAccount": "Acente hesabı",
-      "marketsHint": "Sorumlusu olduğu öğrencilerin yanında bu pazarların acentelerini ve öğrencilerini görür. Pazarı yoksa hiçbir pazarın acentesini görmez."
+      "marketsHint": "Sorumlusu olduğu öğrencilerin yanında bu pazarların acentelerini ve öğrencilerini görür. Pazarı yoksa hiçbir pazarın acentesini görmez.",
+      "agentHasLogins_one": "{{count}} hesabı var. Yeni hesap oradaki başka bir kişi içindir ve aynı hesap özetini görür.",
+      "agentHasLogins_other": "{{count}} hesabı var. Yeni hesap oradaki başka bir kişi içindir ve aynı hesap özetini görür."
     },
     "temp": {
       "title": "Hesap hazır",
@@ -896,7 +927,11 @@
       "DocumentShared": "CEO, «{{title}}» gizli belgesini {{until}} tarihine kadar size açtı",
       "StudentAssigned": "{{by}} sizi {{student}} için sorumlu yaptı",
       "PermissionsGranted": "{{by}} size ek yetkiler verdi: {{permissions}}",
-      "PermissionsRevoked": "{{by}} şu yetkilerinizi geri aldı: {{permissions}}"
+      "PermissionsRevoked": "{{by}} şu yetkilerinizi geri aldı: {{permissions}}",
+      "AttendanceRequested": "{{employee}} mesai talebi gönderdi: {{matter}} ({{day}})",
+      "AttendanceDecided": "{{matter}}, {{day}}: {{decision}}",
+      "CommissionClaimOpened": "{{code}} komisyonunda inceleme talebi ({{partner}}): {{claimReason}}",
+      "CommissionClaimDecided": "{{code}} komisyonundaki talep karara bağlandı: {{claimDecision}}"
     }
   },
   "settings": {
@@ -1202,7 +1237,8 @@
         "too_many_rows": "Dosyada 5000'den fazla satır var. İkiye bölün."
       },
       "nothing": "Bu dosyada eklenecek veya güncellenecek bir şey yok. Düzeltin veya başka bir dosya seçin."
-    }
+    },
+    "inUse": "Bu programa başvuran öğrenciler var, silinemez."
   },
   "logo": {
     "label": "Logo",
@@ -1347,7 +1383,7 @@
   },
   "audit": {
     "title": "Etkinlik kaydı",
-    "subtitle": "Kim neyi ekledi, değiştirdi, açtı veya indirdi ve kim giriş yaptı. Kayıt kimse tarafından değiştirilemez veya silinemez.",
+    "subtitle": "Kim neyi ekledi, değiştirdi, açtı, indirdi veya yazdırdı ve kim giriş yaptı. Kaydı kimse değiştiremez veya silemez.",
     "action": "İşlem",
     "allActions": "Tüm işlemler",
     "from": "Başlangıç",
@@ -1377,7 +1413,8 @@
       "two_factor_enabled": "İki adımlı girişi açtı",
       "two_factor_disabled": "İki adımlı girişi kapattı",
       "two_factor_reset": "İki adımlı giriş sıfırlandı",
-      "recovery_codes_renewed": "Yeni kurtarma kodları"
+      "recovery_codes_renewed": "Yeni kurtarma kodları",
+      "print": "Yazdırma"
     },
     "types": {
       "Agent": "Acente",
@@ -1403,7 +1440,68 @@
       "Market": "Pazar",
       "UserMarket": "Hesap pazarı",
       "StudentResponsible": "Öğrenci sorumlusu",
-      "ExtraPermission": "Ek yetki"
+      "ExtraPermission": "Ek yetki",
+      "WorkSchedule": "Mesai planı",
+      "AttendanceDay": "Mesai günü",
+      "AttendanceRequest": "Mesai talebi",
+      "Application": "Başvuru",
+      "AgentContact": "Acente çalışanı",
+      "Partner": "Kurum",
+      "Agreement": "Anlaşma",
+      "PartnerCommission": "Everest komisyonu",
+      "CommissionCollection": "Komisyon tahsilatı",
+      "CommissionClaim": "İnceleme talebi",
+      "CommissionClaimFile": "Talep eki",
+      "CommissionEvidence": "Koşul kanıtı",
+      "Grant": "Burs",
+      "GrantSale": "Burs satışı",
+      "GrantAttempt": "Burs kullanım denemesi",
+      "FounderEntry": "Kurucu hesabı kaydı",
+      "CompanyAsset": "Varlık",
+      "AgentOwnerPeriod": "Temsilci sorumlusu dönemi",
+      "AgentTransfer": "Temsilci devri",
+      "ApplicationFile": "Başvuru dosyası",
+      "ApplicationStageChange": "Başvuru aşaması",
+      "SourceClaim": "Kaynak iddiası",
+      "SourceDispute": "Kaynak anlaşmazlığı",
+      "StudentApplication": "Başvuru",
+      "DocumentGrant": "Belge izni",
+      "DocumentLink": "Belge bağlantısı",
+      "DocumentCustody": "Asıl belge zimmeti",
+      "Departure": "İşten ayrılış",
+      "EmployeeAsset": "Çalışan zimmeti",
+      "ImportBatch": "İçe aktarma",
+      "ImportReviewRow": "İçe aktarma satırı",
+      "BackupRun": "Yedekleme",
+      "CompanyProfile": "Şirket bilgileri",
+      "PayAdjustment": "Maaş düzeltmesi",
+      "PayContract": "Maaş sözleşmesi",
+      "PayItem": "Maaş kalemi",
+      "PayrollMonth": "Bordro ayı",
+      "Payslip": "Maaş bordrosu",
+      "AlertPolicy": "Uyarı ayarları",
+      "DailyReport": "Günlük rapor",
+      "Season": "Sezon",
+      "Lead": "Talep",
+      "LeadNote": "Talep notu",
+      "Offer": "Teklif",
+      "InstallmentFunding": "Taksit finansmanı",
+      "StudentFile": "Öğrenci dosyası",
+      "StudentService": "Öğrenci hizmeti",
+      "Allocation": "Mahsup",
+      "Budget": "Bütçe",
+      "BudgetOverrun": "Bütçe aşımı",
+      "CashCount": "Kasa sayımı",
+      "CashLocation": "Kasa/hesap",
+      "CashMovement": "Kasa hareketi",
+      "CostCentre": "Masraf merkezi",
+      "Obligation": "Borç",
+      "SpendingPolicy": "Onaylı aylık gider",
+      "TreasuryClose": "Kasa kapanışı",
+      "ManagementReport": "Yönetim panosu",
+      "Treasury": "Kasa",
+      "FounderAccount": "Kurucu hesabı",
+      "Attendance": "Çalışan devamı"
     }
   },
   "applications": {
@@ -1562,7 +1660,10 @@
       "note": "Not (isteğe bağlı)",
       "reasonRequired": "Öğrenci ödeme yaptı, yolun neden değiştiğini yazın.",
       "notCovered": "Bu anlaşma bu üniversiteyi kapsamıyor veya artık yürürlükte değil.",
-      "commissionFixed": "Bu başvurunun komisyonu onaylanmış veya açık bir talebi var; rotası değiştirilemez."
+      "commissionFixed": "Bu başvurunun komisyonu onaylanmış veya açık bir talebi var; rotası değiştirilemez.",
+      "noRule": "öğrenciye uyan kural yok: komisyon elle girilir",
+      "exclusiveHint": "Bu öğrenciler {{partner}} için münhasır. Neden başka yoldan gittiğini yazın.",
+      "exclusiveReason": "Bu öğrenci başka bir kurum için münhasır: başka yolun nedenini yazın."
     },
     "papersList": {
       "missing": "Eksik",
@@ -1796,6 +1897,28 @@
       "startsAfterEarlier": "Önceki sürümlerden sonra başlamalı.",
       "endBeforeStart": "Başlangıç tarihinden önce olamaz.",
       "universities": "Bu şirketin anlaşmasının kapsadığı üniversiteleri seçin."
+    },
+    "rules": {
+      "same": "Her öğrenci için aynı komisyon",
+      "byStudent": "Öğrenciye göre (kurallar)",
+      "everyone": "Tüm öğrenciler",
+      "all": "Tümü",
+      "hint": "Öğrenciye uyan ilk kural, bu sırayla geçerli olur. Hiçbiri uymazsa otomatik hesaplama yapılmaz, komisyonu finans elle girer.",
+      "rule": "Kural {{n}}",
+      "nationality": "Uyruk (pasaport ülkesi)",
+      "degree": "Derece",
+      "faculty": "Fakülte",
+      "language": "Eğitim dili",
+      "term": "Dönem",
+      "add": "+ Kural ekle",
+      "up": "Yukarı taşı",
+      "remove": "Kuralı sil",
+      "exampleOf": "Örnek"
+    },
+    "exclusive": {
+      "title": "Münhasır",
+      "yes": "Kapsadığı öğrenciler yalnızca bu kurum üzerinden başvurur",
+      "label": "Anlaşmanın kapsadığı öğrenciler yalnızca bu kurum üzerinden başvurur"
     }
   },
   "partnerCommissions": {
@@ -1838,12 +1961,26 @@
       "hint": "Vergiden önceki komisyon, sonra vergi ve ekler. Anlaşmadan farklı her tutar bir neden ister.",
       "agreementGives": "Anlaşmaya göre",
       "waitsForPayment": "Öğrencinin onaylanan ilk ödemesi bekleniyor",
-      "onPaid": "ödenen tutar üzerinden"
+      "onPaid": "ödenen tutar üzerinden",
+      "noRule": "Anlaşmada öğrenciye uyan kural yok: elle girilir"
     },
     "conditions": {
       "title": "Hak ediş koşulları",
-      "hint": "Sağlanan koşulları işaretleyin",
-      "none": "Anlaşmada koşul yok: komisyon hak edildi."
+      "hint": "Kanıtı ekleyin ya da referansını tarihiyle yazın. Tahsilat kaydedilmez.",
+      "none": "Anlaşmada koşul yok: komisyon hak edildi.",
+      "proven": "Kanıtlandı",
+      "missing": "Eksik",
+      "prove": "Kanıtı kaydet",
+      "withdraw": "Kanıtı kaldır",
+      "noProof": "Kanıtlar saklanmadan önce işaretlendi",
+      "provenOn": "Kanıt tarihi",
+      "code": "Kabul kodu",
+      "reference": "Referans veya numara",
+      "paper": "Başvurudaki bir belge",
+      "noPaper": "Yok",
+      "newFile": "Ya da yeni dosya yükleyin",
+      "needsProof": "Kanıtı ekleyin ya da referansını yazın.",
+      "futureDate": "Tarih gelecekte olamaz."
     },
     "review": {
       "title": "Müdür yardımcısı incelemesi",
@@ -1886,7 +2023,7 @@
       "decision": "Karar",
       "decisionNote": "Kararı açıklayın",
       "loss": "Onaylanan zarar",
-      "recover": "Anlaşmasına göre acenteden geri alınacak",
+      "recover": "Zararın bir kısmı acenteden geri alınır",
       "pending": "Karar bekleniyor",
       "system": "Sistem",
       "reasons": {
@@ -1897,7 +2034,18 @@
       "decisions": {
         "Restored": "Komisyon geçerli",
         "LossApproved": "Zarar onaylandı"
-      }
+      },
+      "recovery": "Acenteden geri alınan",
+      "recoverAmount": "Acenteden geri alınacak tutar",
+      "recoverHint": "Kasada acentenin borcu olarak kaydedilir; finans tahsil eder ya da mahsup eder. Kendiliğinden kesinti yapılmaz.",
+      "recovered": "Acenteden dönen",
+      "outOf": "/",
+      "recoveryCancelled": "borç kasada iptal edildi",
+      "openDebt": "Borcu aç",
+      "files": "Ekler",
+      "attach": "Ek ekle",
+      "attachHint": "Kurumun yazısı, ekstresi ya da taleple ilgili herhangi bir belge.",
+      "file": "Ek (isteğe bağlı)"
     },
     "errors": {
       "stale": "Bu komisyon aynı anda değiştirildi. Sayfayı yenileyip tekrar deneyin.",
@@ -1913,7 +2061,8 @@
       "moved": "Komisyon şu anda bu adımı kabul etmiyor: onaylanmış, kapanmış veya açık bir talebi olabilir. Sayfayı yenileyin.",
       "taxTooMuch": "Vergi, eklerle birlikte komisyonu aşamaz.",
       "belowCollected": "Tutar, tahsil edilen ile onaylı zararların toplamından az olamaz.",
-      "receiptGone": "Bu hareket artık uygun değil: ters kaydedilmiş veya başka para biriminde olabilir. Başka birini seçin."
+      "receiptGone": "Bu hareket artık uygun değil: ters kaydedilmiş veya başka para biriminde olabilir. Başka birini seçin.",
+      "recovery": "Geri alınacak tutar sıfırdan büyük olmalı ve zararı aşmamalı."
     },
     "status": {
       "Expected": "Beklenen",
@@ -1925,6 +2074,23 @@
       "Collected": "Tahsil edildi",
       "UnderReview": "İncelemede",
       "Closed": "Zararla kapatıldı"
+    },
+    "log": {
+      "title": "Talep kaydı",
+      "subtitle": "Everest komisyonlarına yapılan her ret ve itiraz: nedeni, kararı, zararı ve acenteden dönen tutar.",
+      "waiting": "Karar bekliyor",
+      "losses": "Onaylanan zararlar",
+      "toRecover": "Acentelerden alınacak",
+      "recovered": "Acentelerden dönen",
+      "searchHint": "Başvuru kodu, öğrenci veya kurum ara",
+      "none": "Burada talep yok.",
+      "files_one": "bir ek",
+      "files_other": "{{count}} ek",
+      "states": {
+        "open": "Karar bekliyor",
+        "decided": "Karara bağlandı",
+        "all": "Tümü"
+      }
     }
   },
   "sales": {
@@ -2074,7 +2240,8 @@
       "receivables": "Kurumlardan alacak",
       "approvals": "Onay bekleyenler",
       "collections": "Tahsilat",
-      "profit": "Ticari kâr"
+      "profit": "Ticari kâr",
+      "netAssets": "Net varlıklar {{currency}}"
     },
     "approvals": {
       "CommissionsToReview": "İncelenecek {{count}} kurum komisyonu",
@@ -2110,7 +2277,9 @@
       "receivables": "Kurumlardan alacak",
       "commitments": "Acentelere borç",
       "shares": "Onay bekleyen paylar",
-      "payouts": "Onay bekleyen ödemeler"
+      "payouts": "Onay bekleyen ödemeler",
+      "netAssets": "Net varlıklar (kurucu hesabından önce)",
+      "liquidity": "Likidite"
     },
     "target": {
       "title": "Hedef {{target}} · {{season}}",
@@ -2132,19 +2301,25 @@
         "Season": "Sezon"
       },
       "against": "karşısında {{range}}",
-      "change": "önceki {{previous}} · {{percent}}",
-      "difference": "önceki {{previous}} · fark {{difference}}",
+      "difference": "fark",
       "unavailable": {
         "noData": "Mevcut değil: o dönemde kayıt yok",
         "noPreviousSeason": "Mevcut değil: önceki sezon yok",
         "notStarted": "Sezon henüz başlamadı"
-      }
+      },
+      "was": "önceki"
     },
     "filters": {
       "season": "Sezon",
       "period": "Dönem",
       "from": "Başlangıç",
-      "to": "Bitiş"
+      "to": "Bitiş",
+      "market": "Pazar",
+      "allMarkets": "Tüm pazarlar",
+      "noMarket": "Pazarsız (doğrudan öğrenciler)",
+      "currency": "Para birimi",
+      "allCurrencies": "Tüm para birimleri",
+      "companyWide": "Likidite, net varlıklar ve onaylar tüm şirkete aittir. Hedef yalnızca tüm pazarlarla gösterilir."
     },
     "periods": {
       "day": "Bugün",
@@ -2228,6 +2403,14 @@
       "short": "{{currency}}: yalnızca {{months}} ay, iki aydan az",
       "noSpending": "{{currency}}: onaylı gider yok",
       "noLocations": "Kasada henüz para yeri yok."
+    },
+    "netParts": {
+      "Cash": "Nakit",
+      "OwedToUs": "Bize olan borç ve avanslar",
+      "Commissions": "Onaylı kurum komisyonları",
+      "Grants": "Stoktaki burslar",
+      "Assets": "Varlıklar",
+      "OwedByUs": "Borcumuz"
     }
   },
   "treasury": {
@@ -2354,7 +2537,8 @@
       "commission_held": "Bu komisyon incelemede: sonuçlanana kadar mahsup yapılamaz.",
       "commission_payout": "Acente komisyonu, CEO onayından sonra acente sayfasından ödenir.",
       "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin.",
-      "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin."
+      "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin.",
+      "founder_exceeds": "Sermaye veya borçtan bu kadar kalmadı. Fazlasını çekiş olarak kaydedin."
     },
     "movements": {
       "title": "Hareketler",
@@ -2570,7 +2754,12 @@
       "duplicate": "Aynı gün başlayan başka onaylı sürüm var.",
       "no_contract": "O ay için onaylı sözleşme yok.",
       "currencyDay": "Para birimi değişikliği ayın ilk günü başlar.",
-      "changed": "Bu sırada durumu değişti. Sayfayı yenileyip kontrol edin."
+      "changed": "Bu sırada durumu değişti. Sayfayı yenileyip kontrol edin.",
+      "share_open": "Önce dönemin bordrosunu kapatın: avanslar o bordrolardan hesaplanır.",
+      "share_taken": "Bu ayların bir kısmı için pay zaten hesaplanmış.",
+      "noShare": "Bu dönem için paylı, onaylı bir sözleşme yok.",
+      "share_covered": "Alınan avanslar payı karşılıyor: ödenecek bir şey kalmadı.",
+      "shareTo": "Dönem, bordro ayından önce bitmeli ve sözleşmenin para biriminde olmalı."
     },
     "approve": "Onayla",
     "refuse": "Reddet",
@@ -2585,13 +2774,16 @@
     "itemKinds": {
       "Overtime": "Fazla mesai",
       "Incentive": "Teşvik",
-      "Deduction": "Kesinti"
+      "Deduction": "Kesinti",
+      "Share": "Kâr payı"
     },
     "lineKinds": {
       "Salary": "Maaş",
       "Overtime": "Fazla mesai",
       "Incentive": "Teşvik",
-      "Deduction": "Kesinti"
+      "Deduction": "Kesinti",
+      "Drawing": "Kâr payından avans",
+      "Share": "Kâr payı"
     },
     "lines": "Kalemler",
     "salaryLine": "{{of}} günün {{days}} günü ({{from}} – {{to}}), aylık {{monthly}}",
@@ -2643,6 +2835,29 @@
       "title": "Bordrolarım",
       "subtitle": "Yalnızca sizinkiler, ay kapandıktan sonra.",
       "none": "Henüz bordro yok."
+    },
+    "drawingLine": "{{of}} günün {{days}} günü ({{from}} – {{to}}), aylık {{monthly}} avans üzerinden",
+    "share": {
+      "has": "Yönetim sözleşmesi: kârdan pay içerir",
+      "percent": "Pay %",
+      "basis": "Hangi kârdan ve ne zaman hak edilir (sözleşmedeki gibi)",
+      "drawingField": "Aylık avans (isteğe bağlı)",
+      "drawingHint": "Maaşla ödenir ve pay hesaplanırken düşülür.",
+      "guaranteeField": "Garanti: dönem payının en az tutarı (isteğe bağlı)",
+      "guaranteeHint": "Pay bundan az çıkarsa bu tutar esas alınır, avanslar düşülmeden önce.",
+      "badPercent": "0'dan büyük, en çok 100 bir yüzde girin. Örnek: 12.5",
+      "terms": "{{basis}} üzerinden %{{percent}} pay",
+      "drawing": "aylık {{money}} avans",
+      "guarantee": "{{money}} garanti",
+      "itemHint": "Dönem sonunda onaylı sözleşmeden hesaplanır: kârdan pay veya garanti, eksi bordrolardaki avanslar. Genel müdürün onayını bekler.",
+      "from": "İlk ay",
+      "to": "Son ay",
+      "profitIn": "Dönemin kârı, {{currency}}",
+      "badProfit": "Bir sayı girin, zarar için eksi. Örnek: 25000",
+      "badRange": "Son ay ilk aydan önce.",
+      "working": "{{profit}} tutarının %{{percent}}'i = {{share}}",
+      "guaranteed": "{{money}} garanti uygulanır",
+      "drawn": "eksi {{money}} avans"
     }
   },
   "budgets": {
@@ -2823,7 +3038,9 @@
       "note": "Not",
       "market": "Piyasa fiyatı",
       "age": "Stokta",
-      "lossFloor": "Onaylanan alt sınır"
+      "lossFloor": "Onaylanan alt sınır",
+      "agreement": "Anlaşma",
+      "allowedAttempts": "İzin verilen deneme (boş = sınırsız)"
     },
     "statuses": {
       "InStock": "Stokta",
@@ -2882,7 +3099,8 @@
       "withdraw": "Stoktan çıkar",
       "sell": "Sat",
       "track": "Öğrenci ve düzenleme",
-      "cancelSale": "Satışı iptal et"
+      "cancelSale": "Satışı iptal et",
+      "terms": "Koşulları düzenle"
     },
     "sell": {
       "title": "Bursu sat",
@@ -2921,12 +3139,17 @@
         "universityId": "Üniversiteyi seçin.",
         "partnerId": "Nereden geldiğini seçin.",
         "soldOn": "Bursun süresi bu tarihte dolmuş. Bitişinden önce bir gün seçin.",
-        "validUntil": "Alındığı gün veya sonrası olmalı."
+        "validUntil": "Alındığı gün veya sonrası olmalı.",
+        "agreementId": "Bu anlaşma bu kurumla değil ya da bu üniversiteyi kapsamıyor.",
+        "allowedAttempts": "1 ile 100 arasında bir sayı ya da boş.",
+        "attempt": "Burs şu an yeniden denenemez. Sayfayı yenileyin."
       },
       "aboveCapital": "Sermayenin üzerindeki fiyat onay gerektirmez. Sermayede veya altında bir fiyat yazın.",
       "refund": "İade satış fiyatını aşamaz.",
       "nameStudent": "Düzenlendi olarak işaretlemeden önce öğrencinin başvuru kodunu yazın.",
-      "saleCancelled": "Bu satış zaten iptal edilmiş. Sayfayı yenileyin."
+      "saleCancelled": "Bu satış zaten iptal edilmiş. Sayfayı yenileyin.",
+      "attemptDate": "Tarih satıştan sonra ve burs sona ermeden önce olmalı.",
+      "answerDate": "Yanıt denemeden önce olamaz."
     },
     "results": {
       "title": "Burs sonuçları",
@@ -2950,6 +3173,32 @@
       "age": "Yaş",
       "count": "Burs",
       "bucket": "{{range}} gün"
+    },
+    "agreementVersion": "Sürüm {{version}}",
+    "noAgreement": "Bu üniversiteyi kapsayan anlaşma yok",
+    "termsNote": "Bursun kaynağı, kapsamı ve geçerliliği. Sermaye buradan değişmez; her değişiklik işlem kaydında tutulur.",
+    "attempts": {
+      "title": "Kullanım denemeleri",
+      "used": "Anlaşmanın izin verdiği {{allowed}} denemeden {{used}} tanesi kullanıldı.",
+      "noLimit": "Deneme sınırı kayıtlı değil. Anlaşma belirliyorsa \"Koşulları düzenle\" bölümünden girin.",
+      "none": "Henüz denenmedi.",
+      "on": "Deneme tarihi",
+      "student": "Öğrenci",
+      "answer": "Üniversitenin yanıtı",
+      "record": "Yanıtı kaydet",
+      "remove": "Sil",
+      "add": "Deneme kaydet",
+      "noneLeft": "Anlaşmanın izin verdiği denemeler bitti. Bursu değiştirin ya da satışı iptal edin.",
+      "addNote": "Burs üniversiteden bu öğrenci adına istendi. Aynı anda yalnızca bir deneme yanıt bekler.",
+      "recordNote": "Kabul edilirse burs öğrenci adına düzenlenmiş olarak kaydedilir.",
+      "answeredOn": "Yanıt tarihi",
+      "why": "Ret nedeni",
+      "outcomes": {
+        "Waiting": "Yanıt bekliyor",
+        "Accepted": "Kabul edildi",
+        "Refused": "Reddedildi",
+        "Dropped": "Durduruldu"
+      }
     }
   },
   "services": {
@@ -3176,7 +3425,8 @@
     "funding.manage": "Taksit finansmanını yönetme",
     "students.direct": "Doğrudan gelen öğrencileri görme",
     "students.assign": "Öğrencinin sorumlusunu belirleme",
-    "tasks.assign": "Başkalarına görev verme"
+    "tasks.assign": "Başkalarına görev verme",
+    "founder.account": "Kurucu hesabı"
   },
   "departure": {
     "title": "İşten ayrılma",
@@ -3374,5 +3624,210 @@
       "already_held": "Çalışan bu yetkilere zaten sahip. Sayfayı yenileyin.",
       "gone": "Bu yetki zaten geri alınmış."
     }
+  },
+  "attendance": {
+    "mine": "Mesaim",
+    "team": "Çalışan mesaisi",
+    "trial": "Mesai kaydı şimdilik deneme aşamasında, maaşı etkilemez.",
+    "teamHint": "Yöneticisi olduğunuz çalışanlar. Gecikmeyi kabul veya reddetmek maaşı kendiliğinden değiştirmez.",
+    "noRecord": "Hesabınız henüz bir çalışan kaydına bağlı değil. Yönetimden bağlamasını isteyin.",
+    "noTeam": "Yöneticisi olduğunuz çalışan yok.",
+    "noDays": "Bu ay kayıtlı gün yok.",
+    "today": "Bugün",
+    "month": "Ay",
+    "review": "Kararınızı bekleyenler",
+    "nothingToReview": "Kararınızı bekleyen bir şey yok.",
+    "minutes": "{{count}} dk",
+    "hours": "{{count}} sa",
+    "hoursMinutes": "{{hours}} {{minutes}}",
+    "steps": {
+      "CheckIn": "Henüz giriş yapmadınız",
+      "Working": "Mesaidesiniz",
+      "OnBreak": "Moladasınız",
+      "Done": "Bugünkü mesainiz bitti"
+    },
+    "buttons": {
+      "check-in": "Giriş yap",
+      "check-out": "Çıkış yap",
+      "break/start": "Molaya çık",
+      "break/end": "Moladan döndüm"
+    },
+    "shift": "Vardiyanız {{time}}",
+    "inAt": "Giriş {{time}}",
+    "outAt": "Çıkış {{time}}",
+    "breakSince": "Mola başlangıcı {{time}}",
+    "cols": {
+      "employee": "Çalışan",
+      "day": "Gün",
+      "shift": "Vardiya",
+      "in": "Giriş",
+      "out": "Çıkış",
+      "times": "Giriş ve çıkış",
+      "break": "Mola",
+      "worked": "Çalışma süresi",
+      "notes": "Notlar",
+      "decide": "Karar"
+    },
+    "states": {
+      "Off": "Vardiya yok",
+      "Holiday": "Resmi tatil",
+      "Expected": "Henüz gelmedi"
+    },
+    "matters": {
+      "Late": "Gecikme",
+      "EarlyLeave": "Erken çıkış",
+      "Absence": "Devamsızlık",
+      "Overtime": "Fazla mesai",
+      "Correction": "Saat düzeltme"
+    },
+    "statuses": {
+      "Pending": "Bekliyor",
+      "Approved": "Kabul edildi",
+      "Rejected": "Reddedildi"
+    },
+    "explain": {
+      "Late": "Gecikmeyi açıkla",
+      "EarlyLeave": "Erken çıkışı açıkla",
+      "Absence": "Devamsızlığı açıkla"
+    },
+    "claimOvertime": "Fazla mesai talep et",
+    "missingCheckOut": "Çıkış yapılmamış",
+    "enteredBy": "{{name}} girdi",
+    "noExcuse": "Neden yazılmadı.",
+    "correct": "Düzelt",
+    "correctDay": "{{day}} gününü düzelt",
+    "correctTitle": "Saat düzeltme talebi",
+    "correctHint": "Saatler yöneticiniz kabul edince değişir.",
+    "send": "Gönder",
+    "reason": "Neden",
+    "breakMinutes": "Mola (dakika)",
+    "accept": "Kabul et",
+    "refuse": "Reddet",
+    "refuseTitle": "Reddet",
+    "enter": "Saatleri gir",
+    "enterDay": "{{day}} saatlerini düzenle",
+    "edit": "Düzenle",
+    "enterTitle": "{{name}} için saatleri gir",
+    "enterHint": "Unutan veya giriş yapamayanlar için elle kayıt.",
+    "schedule": {
+      "heading": "Mesai planı",
+      "mine": "Mesai planım",
+      "none": "Yöneticiniz mesai planınızı henüz belirlemedi.",
+      "missing": "Mesai planı yok",
+      "noShifts": "Çalışma günü yok.",
+      "next": "{{date}} itibarıyla",
+      "since": "{{date}} itibarıyla",
+      "current": "geçerli",
+      "break": "Mola {{time}}",
+      "set": "+ Mesai belirle",
+      "change": "Mesaiyi değiştir",
+      "title": "{{name}} mesaisi",
+      "hint": "Bu tarihten önceki günler eski vardiyasında kalır.",
+      "from": "Başlangıç tarihi",
+      "days": "Çalışma günleri",
+      "startOf": "{{day}} başlangıcı",
+      "endOf": "{{day}} bitişi"
+    },
+    "errors": {
+      "checkedInAt": "Giriş o gün olmalı ve gelecekte olmamalı.",
+      "checkedOutAt": "Çıkış girişten sonra olmalı ve gelecekte olmamalı.",
+      "breakMinutes": "Mola çalışma süresinden uzun.",
+      "breakShift": "Mola her vardiyadan kısa olmalı.",
+      "effectiveFrom": "Tarih bugün veya sonrası olmalı.",
+      "days": "Saatleri kontrol edin: vardiya başladığı saatte bitemez.",
+      "alreadyDecided": "Bu zaten gönderildi veya karara bağlandı. Sayfayı yenileyin.",
+      "changed": "Biri planı az önce değiştirdi. Tekrar deneyin.",
+      "pressed": "Mesai durumunuz başka yerden değişti. Şu anki durum bu."
+    }
+  },
+  "founder": {
+    "title": "Kurucu hesabı",
+    "subtitle": "Sermaye, borçlar ve cari hesap ayrı ayrı. Yalnızca genel müdür görür.",
+    "onlyYou": "Yalnızca siz görürsünüz. Panodaki rakamlara ve günlük rapora girmez.",
+    "add": "Kayıt ekle",
+    "addNote": "Nakit kasadan geçer ve oradaki bakiyeyi değiştirir. Maaş, komisyon ve kâr payı nakit olmadan alacak yazılır.",
+    "in": "{{currency}} olarak",
+    "history": "Geçmiş",
+    "none": "Henüz kayıt yok.",
+    "on": "Tarih",
+    "kind": "Kayıt",
+    "amount": "Tutar",
+    "running": "Sonraki bakiye",
+    "balances": {
+      "Capital": "Sermaye",
+      "Loans": "Kurucunun verdiği borçlar",
+      "Current": "Cari hesap"
+    },
+    "afterFounder": "Kurucu hesabından sonra net varlıklar",
+    "notes": {
+      "capital": "Şirkete konan ve geri alınmayan",
+      "loans": "Şirketin kurucuya borcu",
+      "current": "Maaş, komisyon ve kâr payından kurucuya kalan",
+      "overdrawn": "Alacağından fazlası çekildi",
+      "afterFounder": "Borçlar ve cari hesap düşüldükten sonra. Sermaye içinde kalır"
+    },
+    "kinds": {
+      "Capital": "Sermaye",
+      "Loan": "Kurucudan borç",
+      "Drawing": "Çekiş",
+      "Salary": "Maaş",
+      "Commission": "Komisyon",
+      "Distribution": "Kâr payı"
+    },
+    "back": {
+      "Capital": "Sermaye iadesi",
+      "Loan": "Kurucu borcunun ödenmesi"
+    },
+    "kindNotes": {
+      "Capital": "Şirketin kendi parası, borç değil.",
+      "Loan": "Şirketin geri ödeyeceği borç.",
+      "Drawing": "Kurucunun cari hesabından aldığı nakit.",
+      "Salary": "Kurucuya alacak yazılır. Bordrodaysa buraya ayrıca girmeyin.",
+      "Commission": "Nakit olmadan alacak yazılır. Alındığında çekiş olarak kaydedin.",
+      "Distribution": "Nakit olmadan alacak yazılır. Alındığında çekiş olarak kaydedin."
+    },
+    "direction": "Yön",
+    "fromFounder": "Kurucudan şirkete",
+    "toFounder": "Şirketten kurucuya",
+    "isOpening": "Eski kayıtlardan açılış bakiyesi (kasayı değiştirmez)",
+    "opening": "Açılış bakiyesi, referans {{ref}}",
+    "note": "Not",
+    "private": "Not ve kayıt türü burada kalır. Kasada yalnızca \"Founder's account\" görünür.",
+    "cancel": "İptal et",
+    "why": "Sebep",
+    "undone": "İptal edildi: {{reason}}",
+    "changed": "Bu kayıt bu arada değişti. Sayfayı yenileyip kontrol edin."
+  },
+  "assets": {
+    "title": "Varlıklar",
+    "subtitle": "Şirketin nakit, borç ve burslar dışında sahip oldukları, bugünkü değeriyle. Net varlıklara girer.",
+    "add": "Varlık ekle",
+    "addNote": "Satın alma kasada gider olarak kaydedilir. Burada yalnızca neyimiz var ve ne kadar ediyor.",
+    "none": "Henüz varlık yok.",
+    "total": "Şu anki toplam: {{money}}",
+    "name": "Varlık",
+    "kind": "Tür",
+    "kinds": {
+      "Furniture": "Mobilya",
+      "Device": "Cihaz",
+      "Vehicle": "Araç",
+      "Property": "Gayrimenkul",
+      "Software": "Yazılım",
+      "Deposit": "İade edilecek depozito",
+      "Other": "Diğer"
+    },
+    "place": "Yer",
+    "responsible": "Sorumlu",
+    "purchasedOn": "Alış tarihi",
+    "cost": "Alış fiyatı",
+    "value": "Bugünkü değeri",
+    "note": "Not",
+    "edit": "Düzenle",
+    "remove": "Artık bizde değil",
+    "removeNote": "{{name}}: satıldı, kayboldu veya yanlış girildi. Net varlıklardan çıkar, listede kalır.",
+    "removedOn": "Tarihinden beri",
+    "removed": "{{date}} tarihinde çıktı: {{reason}}",
+    "why": "Ne oldu",
+    "changed": "Bu varlık bu arada değişti. Sayfayı yenileyip kontrol edin."
   }
 }

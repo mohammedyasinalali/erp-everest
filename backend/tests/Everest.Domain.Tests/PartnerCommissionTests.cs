@@ -1,3 +1,4 @@
+using Everest.Domain.Agents;
 using Everest.Domain.Applications;
 using Everest.Domain.Common;
 using Everest.Domain.Partners;
@@ -13,27 +14,37 @@ public class PartnerCommissionTests
     private static readonly Guid Finance = Guid.NewGuid();
     private static readonly Guid Deputy = Guid.NewGuid();
 
-    private static (StudentApplication Application, Agreement Agreement) Routed(decimal fee = 8000, decimal rate = 25)
+    private static readonly DateOnly Yesterday = Today.AddDays(-1);
+
+    private static void Prove(PartnerCommission commission, params EligibilityCondition[] conditions)
+    {
+        foreach (var condition in conditions)
+        {
+            commission.Prove(condition, Yesterday, "REF-1", null, Finance, Now, Today);
+        }
+    }
+
+    private static (StudentApplication Application, Agreement Agreement) Routed(decimal fee = 8000, decimal rate = 25, Agent? agent = null)
     {
         var university = new University("جامعة", "Turkey");
         var partner = Partner.ForUniversity(university);
         var agreement = partner.NewDraft(Currency.USD, new DateOnly(2026, 1, 1));
         agreement.SetTerms(agreement.EffectiveFrom, EffectiveBasis.ApplicationDate, null, Currency.USD, CommissionBase.TuitionFee,
-            RateKind.Percent, rate, [], [EligibilityCondition.PaymentProof, EligibilityCondition.EnrollmentConfirmed],
+            RateKind.Percent, rate, [], false, [], [EligibilityCondition.PaymentProof, EligibilityCondition.EnrollmentConfirmed],
             CollectionType.Cash, [], null, null);
         partner.Activate(agreement, Deputy, Now);
 
         var program = new UniversityProgram(university, "Medicine", Degree.Bachelor, StudyLanguage.English,
             new ProgramFees(Currency.USD, fee, null, null, null, null));
-        var application = new StudentApplication(new Student("طالب"), program, 2027, IntakeTerm.Fall, new Money(fee, Currency.USD), null, Now);
+        var application = new StudentApplication(new Student("طالب", agent), program, 2027, IntakeTerm.Fall, new Money(fee, Currency.USD), null, Now);
         return (application, agreement);
     }
 
-    private static PartnerCommission Confirmed(decimal amount)
+    private static PartnerCommission Confirmed(decimal amount, Agent? agent = null)
     {
-        var (application, agreement) = Routed();
+        var (application, agreement) = Routed(agent: agent);
         var commission = PartnerCommission.Open(application, agreement);
-        commission.SetConditions([EligibilityCondition.PaymentProof, EligibilityCondition.EnrollmentConfirmed]);
+        Prove(commission, EligibilityCondition.PaymentProof, EligibilityCondition.EnrollmentConfirmed);
         commission.Confirm(amount, "حسب كشف الجامعة", Deputy, Now, Today);
         return commission;
     }
@@ -48,21 +59,34 @@ public class PartnerCommissionTests
         Assert.Equal(2000, commission.Total);
         Assert.Equal(PartnerCommissionStatus.Expected, commission.Status);
 
-        commission.SetConditions([EligibilityCondition.PaymentProof]);
+        Prove(commission, EligibilityCondition.PaymentProof);
         Assert.Equal(PartnerCommissionStatus.Conditional, commission.Status);
 
         Assert.Throws<DomainException>(() => commission.Confirm(null, null, Deputy, Now, Today));
-        Assert.Throws<DomainException>(() => commission.SetConditions([EligibilityCondition.LanguagePassed]));
+        Assert.Throws<DomainException>(() => Prove(commission, EligibilityCondition.LanguagePassed));
 
-        commission.SetConditions([EligibilityCondition.EnrollmentConfirmed, EligibilityCondition.PaymentProof]);
+        // R04-03: a proof has a date that came, and a file or its reference.
+        Assert.Equal("provenOn", Assert.Throws<DomainException>(() =>
+            commission.Prove(EligibilityCondition.EnrollmentConfirmed, Today.AddDays(1), "x", null, Finance, Now, Today)).Field);
+        Assert.Equal("reference", Assert.Throws<DomainException>(() =>
+            commission.Prove(EligibilityCondition.PaymentProof, Today, " ", null, Finance, Now, Today)).Field);
+
+        Prove(commission, EligibilityCondition.EnrollmentConfirmed);
         Assert.Equal(PartnerCommissionStatus.Met, commission.Status);
+        Assert.Equal(0, commission.CollectedTotal); // proving isn't collecting
+
+        // Recorded by mistake, then again: one proof per condition.
+        commission.Withdraw(EligibilityCondition.EnrollmentConfirmed);
+        Assert.Equal(PartnerCommissionStatus.Conditional, commission.Status);
+        Prove(commission, EligibilityCondition.EnrollmentConfirmed, EligibilityCondition.EnrollmentConfirmed);
+        Assert.Equal(2, commission.Evidence.Count);
 
         commission.Confirm(null, null, Deputy, Now, Today);
         Assert.Equal(PartnerCommissionStatus.Confirmed, commission.Status);
         Assert.Equal(2000, commission.ConfirmedAmount);
 
         // Confirmed means locked: the conditions and amounts can't move any more.
-        Assert.Throws<DomainException>(() => commission.SetConditions([]));
+        Assert.Throws<DomainException>(() => commission.Withdraw(EligibilityCondition.PaymentProof));
         Assert.Throws<DomainException>(() => commission.SetAmounts(1, 0, 0, null, "x", Finance, Now, Today));
     }
 
@@ -128,7 +152,7 @@ public class PartnerCommissionTests
     [Fact]
     public void A_refusal_opens_a_claim_and_only_a_decision_settles_it()
     {
-        var commission = Confirmed(2000);
+        var commission = Confirmed(2000, new Agent("وكيل", "Turkey", "Istanbul", "+90 500 000 00 00"));
         commission.Collect(CollectionType.Cash, 500, Today, null, Finance, Now);
 
         var claim = commission.OpenReview(ClaimReason.PartnerRejected, "الجامعة رفضت دفع الباقي: الطالب انسحب", Finance, Now);
@@ -137,14 +161,24 @@ public class PartnerCommissionTests
         Assert.Throws<DomainException>(() => commission.OpenReview(ClaimReason.PartnerDisputed, "مرة تانية", Finance, Now));
 
         // The loss can't be more than what is still outstanding, and a decision needs a note.
-        Assert.Throws<DomainException>(() => commission.Decide(claim, ClaimDecision.LossApproved, 1600, false, "x", Deputy, Now));
-        Assert.Throws<DomainException>(() => commission.Decide(claim, ClaimDecision.LossApproved, 1500, false, null, Deputy, Now));
+        Assert.Throws<DomainException>(() => commission.Decide(claim, ClaimDecision.LossApproved, 1600, null, "x", Deputy, Now, Today));
+        Assert.Throws<DomainException>(() => commission.Decide(claim, ClaimDecision.LossApproved, 1500, null, null, Deputy, Now, Today));
 
-        commission.Decide(claim, ClaimDecision.LossApproved, 1500, true, "خسارة معتمدة، تسترد من الوكيل حسب الاتفاق", Deputy, Now);
+        // What the agent gives back is part of the loss.
+        Assert.Equal("recoverFromAgent", Assert.Throws<DomainException>(() =>
+            commission.Decide(claim, ClaimDecision.LossApproved, 1500, 1501, "x", Deputy, Now, Today)).Field);
+
+        commission.Decide(claim, ClaimDecision.LossApproved, 1500, 400, "خسارة معتمدة، تسترد من الوكيل حسب الاتفاق", Deputy, Now, Today);
         Assert.Equal(PartnerCommissionStatus.Closed, commission.Status);
         Assert.Equal(1500, commission.Losses);
         Assert.Equal(0, commission.Outstanding);
-        Assert.True(claim.RecoverFromAgent);
+        Assert.Equal(400, claim.RecoverFromAgent);
+
+        // A direct student has nobody to recover it from.
+        var direct = Confirmed(2000);
+        var theirs = direct.OpenReview(ClaimReason.PartnerRejected, "رفضت", Finance, Now);
+        Assert.Equal("recoverFromAgent", Assert.Throws<DomainException>(() =>
+            direct.Decide(theirs, ClaimDecision.LossApproved, 2000, 100, "x", Deputy, Now, Today)).Field);
     }
 
     [Fact]
@@ -154,7 +188,7 @@ public class PartnerCommissionTests
         commission.Collect(CollectionType.Cash, 500, Today, null, Finance, Now);
         var claim = commission.OpenReview(ClaimReason.PartnerDisputed, "الجامعة بتقول النسبة 20%", Finance, Now);
 
-        commission.Decide(claim, ClaimDecision.Restored, null, false, "الاتفاقية واضحة: 25%", Deputy, Now);
+        commission.Decide(claim, ClaimDecision.Restored, null, null, "الاتفاقية واضحة: 25%", Deputy, Now, Today);
         Assert.Equal(PartnerCommissionStatus.PartlyCollected, commission.Status);
         Assert.Null(claim.ApprovedLoss);
         Assert.Equal(1500, commission.Outstanding);
@@ -165,21 +199,27 @@ public class PartnerCommissionTests
     {
         var (application, agreement) = Routed();
         var commission = PartnerCommission.Open(application, agreement);
-        commission.SetConditions([EligibilityCondition.PaymentProof]);
+        Prove(commission, EligibilityCondition.PaymentProof);
+        var subject = AgreementSubject.Of(application);
 
         var (_, other) = Routed(rate: 10);
-        commission.Reroute(other, application.Fee, null, Today);
+        commission.Reroute(other, application.Fee, null, subject, Today);
         Assert.Equal(800, commission.Total);
         Assert.Equal(PartnerCommissionStatus.Conditional, commission.Status); // the met condition still counts
         Assert.Equal(2000, commission.ReducedFrom);
 
-        commission.Reprice(new Money(9000, Currency.USD), null, Today);
+        commission.Reprice(new Money(9000, Currency.USD), null, subject, Today);
         Assert.Equal(900, commission.Total);
 
-        commission.SetConditions([EligibilityCondition.PaymentProof, EligibilityCondition.EnrollmentConfirmed]);
+        // In a currency the agreement doesn't speak of: its old figure isn't left standing.
+        commission.Reprice(new Money(9000, Currency.EUR), null, subject, Today);
+        Assert.Equal((null, 0m), (commission.Calculated, commission.Total));
+        commission.Reprice(new Money(9000, Currency.USD), null, subject, Today);
+
+        Prove(commission, EligibilityCondition.EnrollmentConfirmed);
         commission.Confirm(null, null, Deputy, Now, Today);
-        Assert.Throws<DomainException>(() => commission.Reroute(agreement, application.Fee, null, Today));
-        commission.Reprice(new Money(4000, Currency.USD), null, Today);
+        Assert.Throws<DomainException>(() => commission.Reroute(agreement, application.Fee, null, subject, Today));
+        commission.Reprice(new Money(4000, Currency.USD), null, subject, Today);
         Assert.Equal(900, commission.Entitlement); // a confirmed amount doesn't follow the fee
     }
 }

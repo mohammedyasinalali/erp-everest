@@ -17,7 +17,8 @@ function dateLocale(lang: string): string {
 /** Money shows as "$1,150" / "€980" / "₺21,500" in Arabic and English, and the Turkish way in Turkish. */
 export function formatMoney(money: Money, lang: string): string {
   const whole = Number.isInteger(money.amount)
-  return new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
+  // Among Arabic text a leading minus would jump to the other side of its number: the mark keeps it in front.
+  return (money.amount < 0 && lang === 'ar' ? '\u200e' : '') + new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
     style: 'currency',
     currency: money.currency,
     currencyDisplay: 'narrowSymbol',
@@ -44,8 +45,9 @@ export function sumByCurrency(list: Money[]): Money[] {
 }
 
 /** "2026-11-05" → "5 تشرين الثاني" (year added when it isn't the current one or when asked). */
+/** A day, or a timestamp's day in the company's time zone. */
 export function formatDate(iso: string, lang: string, options: { withYear?: boolean } = {}): string {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  const [y, m, d] = (iso.includes('T') ? companyDay(iso) : iso).split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d))
   const showYear = options.withYear || y !== new Date().getFullYear()
   return new Intl.DateTimeFormat(dateLocale(lang), {

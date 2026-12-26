@@ -159,8 +159,8 @@ function Payslip({ view }: { view: PayslipView }) {
 }
 
 function describe(t: TFunction, l: PayLine, lang: string, currency: PayslipView['currency'], daysInMonth: number) {
-  if (l.kind !== 'Salary') return l.note ?? ''
-  return t('payroll.salaryLine', {
+  if (l.kind !== 'Salary' && l.kind !== 'Drawing') return l.note ?? ''
+  return t(l.kind === 'Salary' ? 'payroll.salaryLine' : 'payroll.drawingLine', {
     days: l.days,
     of: daysInMonth,
     from: l.from ? formatDate(l.from, lang) : '',

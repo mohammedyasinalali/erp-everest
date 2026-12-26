@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import QueryState from '../../components/QueryState'
 import { useCommissions, type CommissionFilter } from '../../commissions/api'
 import { commissionPill, commissionStatuses, type CommissionStatus, type CommissionTotal } from '../../commissions/types'
@@ -37,6 +39,7 @@ function Summary({ totals }: { totals: CommissionTotal[] }) {
 
 export default function CommissionsPage() {
   const { t, i18n } = useTranslation()
+  const { state } = useAuth()
   const lang = i18n.language
   // The management dashboard links straight to a status (e.g. ?status=Met).
   const [params] = useSearchParams()
@@ -55,6 +58,13 @@ export default function CommissionsPage() {
           <h1>{t('partnerCommissions.title')}</h1>
           <p>{t('partnerCommissions.subtitle')}</p>
         </div>
+        {can(state.user, 'commissions.review') && (
+          <div className="actions">
+            <Link to="/commissions/claims" className="btn">
+              {t('partnerCommissions.log.title')}
+            </Link>
+          </div>
+        )}
       </div>
 
       {query.data && <Summary totals={query.data.totals} />}

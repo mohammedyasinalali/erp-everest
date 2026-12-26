@@ -87,7 +87,14 @@ internal static class CalendarEndpoints
 
     private static async Task<Results<NoContent, NotFound>> DeleteHolidayAsync(Guid id, EverestDbContext db)
     {
-        var deleted = await db.PublicHolidays.Where(h => h.Id == id).ExecuteDeleteAsync();
-        return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+        if (await db.PublicHolidays.SingleOrDefaultAsync(h => h.Id == id) is not { } holiday)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // Through EF, so the activity log keeps what was deleted (R10-03).
+        db.PublicHolidays.Remove(holiday);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
     }
 }

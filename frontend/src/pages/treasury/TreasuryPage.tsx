@@ -42,6 +42,14 @@ export default function TreasuryPage() {
           <Link to="/treasury/budgets" className="btn">
             {t('budgets.title')}
           </Link>
+          <Link to="/treasury/assets" className="btn">
+            {t('assets.title')}
+          </Link>
+          {can(user, 'founder.account') && (
+            <Link to="/treasury/founder" className="btn">
+              {t('founder.title')}
+            </Link>
+          )}
           {can(user, 'treasury.supervise') && (
             <button type="button" className="btn" onClick={() => setAdding(true)}>
               {t('treasury.location.add')}

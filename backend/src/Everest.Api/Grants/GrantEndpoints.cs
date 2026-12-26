@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Everest.Api.Agents;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -7,6 +8,7 @@ using Everest.Api.Treasury;
 using Everest.Domain.Common;
 using Everest.Domain.Grants;
 using Everest.Domain.Notifications;
+using Everest.Domain.Partners;
 using Everest.Domain.Treasury;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
@@ -36,9 +38,10 @@ internal static class GrantEndpoints
 
         grants.MapGet("/", ListAsync).RequireAuthorization(view);
         grants.MapGet("/results", ResultsAsync).RequireAuthorization(view);
+        grants.MapGet("/origins", OriginsAsync).RequireAuthorization(manage);
         grants.MapGet("/receipts", ReceiptsAsync).RequireAuthorization(sell);
         grants.MapGet("/offsets", OffsetsAsync).RequireAuthorization(sell);
-        grants.MapGet("/{id:guid}", OneAsync).RequireAuthorization(view);
+        grants.MapGet("/{id:guid}", OneAsync).RequireAuthorization(view).AuditView("Grant");
         grants.MapPost("/", CreateAsync).RequireAuthorization(manage);
         grants.MapPut("/{id:guid}/terms", TermsAsync).RequireAuthorization(manage);
         grants.MapPost("/{id:guid}/value", ValueAsync).RequireAuthorization(Policies.For(Permissions.ValueGrants));
@@ -48,6 +51,9 @@ internal static class GrantEndpoints
         grants.MapPost("/{id:guid}/sell", SellAsync).RequireAuthorization(sell);
         grants.MapPost("/{id:guid}/swap", SwapAsync).RequireAuthorization(manage);
         grants.MapPost("/{id:guid}/withdraw", WithdrawAsync).RequireAuthorization(manage);
+        grants.MapPost("/{id:guid}/attempts", AttemptAsync).RequireAuthorization(manage);
+        grants.MapPost("/attempts/{id:guid}/answer", AnswerAsync).RequireAuthorization(manage);
+        grants.MapDelete("/attempts/{id:guid}", RemoveAttemptAsync).RequireAuthorization(manage);
         grants.MapPost("/sales/{id:guid}/track", TrackAsync).RequireAuthorization(manage);
         grants.MapPost("/sales/{id:guid}/cancel", CancelSaleAsync).RequireAuthorization(manage);
     }
@@ -78,9 +84,23 @@ internal static class GrantEndpoints
         // Every sale it carried, including those it took over from the grant it replaced.
         var sales = await SaleRowsAsync(db, user,
             db.GrantSales.AsNoTracking().Where(s => s.GrantId == grant.Id || s.OriginalGrantId == grant.Id).OrderByDescending(s => s.RecordedAt));
-        var userIds = new[] { grant.ValuedById, grant.LossApprovedById }.OfType<Guid>().ToList();
+        var attempts = await db.GrantAttempts.AsNoTracking().Where(a => a.GrantId == grant.Id)
+            .OrderByDescending(a => a.RecordedAt).ThenByDescending(a => a.Id).ToListAsync();
+        var applicationIds = attempts.Select(a => a.ApplicationId).Distinct().ToList();
+        var applications = await MarketScope.For(user).Applications(db.Applications, db).Where(a => applicationIds.Contains(a.Id))
+            .Select(a => new { a.Id, a.Code, Student = a.Student.FullName }).ToDictionaryAsync(a => a.Id);
+        var agreement = await db.Set<Agreement>().Where(a => a.Id == grant.AgreementId)
+            .Select(a => new GrantAgreement(a.Id, a.Version, a.EffectiveFrom, a.EndsOn)).SingleOrDefaultAsync();
+        var userIds = new[] { grant.ValuedById, grant.LossApprovedById }.OfType<Guid>().Concat(attempts.Select(a => a.RecordedById)).ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
-        return new GrantDetail(row, grant.AgreementId, grant.SourceReference, grant.Exceptions, grant.Note,
+        return new GrantDetail(row, agreement, grant.AllowedAttempts, Grant.Used(attempts),
+            attempts.Select(a =>
+            {
+                var application = applications.GetValueOrDefault(a.ApplicationId);
+                return new GrantAttemptRow(a.Id, a.On, application?.Code, application?.Student, a.Outcome, a.AnsweredOn, a.Note,
+                    users.GetValueOrDefault(a.RecordedById));
+            }).ToList(),
+            grant.SourceReference, grant.Exceptions, grant.Note,
             grant.ValuedById is { } v ? users.GetValueOrDefault(v) : null, grant.ValuedAt,
             grant.LossApprovedById is { } l ? users.GetValueOrDefault(l) : null, grant.LossNote, grant.SwapDifference,
             grant.ReplacesId, grant.ReplacedById, grant.WithdrawnFor, grant.WithdrawnOn, grant.CommissionCollectionId, sales);
@@ -152,6 +172,36 @@ internal static class GrantEndpoints
             g.Sum(x => x.ExpectedDifference ?? 0))).ToList();
     }
 
+    /// <summary>Who a grant at this university could have come from, for those who enter grants without seeing the agreements' terms.</summary>
+    private static async Task<Ok<List<GrantOrigin>>> OriginsAsync(Guid? universityId, EverestDbContext db)
+    {
+        var partners = await db.Partners.AsNoTracking().Include(p => p.Agreements).OrderBy(p => p.Name).ToListAsync();
+        return TypedResults.Ok(partners.Select(p => new GrantOrigin(p.Id, p.Name, p.Agreements
+            .Where(a => a.Status != AgreementStatus.Draft && universityId is { } u && p.Covers(a, u))
+            .OrderByDescending(a => a.Version)
+            .Select(a => new GrantAgreement(a.Id, a.Version, a.EffectiveFrom, a.EndsOn)).ToList())).ToList());
+    }
+
+    /// <summary>What is wrong with where a grant is said to come from: the agreement is this partner's, was in force, and covers the university.</summary>
+    private static async Task<ValidationProblem?> OriginProblemAsync(EverestDbContext db, Guid? partnerId, Guid? agreementId, Guid universityId)
+    {
+        if (partnerId is { } p && !await db.Partners.AnyAsync(x => x.Id == p))
+        {
+            return Problems.Validation("partnerId", "Choose who it came from.");
+        }
+
+        if (agreementId is not { } id)
+        {
+            return null;
+        }
+
+        var agreement = await db.Set<Agreement>().AsNoTracking().Include(a => a.Partner).SingleOrDefaultAsync(a => a.Id == id);
+        return agreement is null || agreement.PartnerId != partnerId || agreement.Status == AgreementStatus.Draft
+            || !agreement.Partner.Covers(agreement, universityId)
+            ? Problems.Validation("agreementId", "That agreement isn't with this partner for this university.")
+            : null;
+    }
+
     private static async Task<int> NextNumberAsync(EverestDbContext db) => (await db.Grants.MaxAsync(g => (int?)g.Number) ?? 0) + 1;
 
     private static async Task<Results<Created<GrantDetail>, ValidationProblem, ProblemHttpResult>> CreateAsync(
@@ -173,15 +223,9 @@ internal static class GrantEndpoints
             return Problems.Validation("universityId", "Choose the university.");
         }
 
-        if (request.PartnerId is { } partnerId && !await db.Partners.AnyAsync(p => p.Id == partnerId))
+        if (await OriginProblemAsync(db, request.PartnerId, request.AgreementId, request.UniversityId) is { } origin)
         {
-            return Problems.Validation("partnerId", "Choose who it came from.");
-        }
-
-        if (request.AgreementId is { } agreementId
-            && !await db.Set<Domain.Partners.Agreement>().AnyAsync(a => a.Id == agreementId && a.PartnerId == request.PartnerId))
-        {
-            return Problems.Validation("agreementId", "That agreement isn't with this partner.");
+            return origin;
         }
 
         // R06-01: a grant is bought for cash only against a sale already agreed, never for stock.
@@ -207,7 +251,7 @@ internal static class GrantEndpoints
         {
             grant = new Grant(await NextNumberAsync(db), request.Source, request.UniversityId, request.Currency, request.NominalValue, day, me,
                 request.PartnerId, request.AgreementId, request.SourceReference, request.CashCost, request.ValidUntil, request.Faculties,
-                request.Exceptions, request.Language, request.Note, clock.Now);
+                request.Exceptions, request.Language, request.Note, clock.Now, request.AllowedAttempts);
         }
         catch (DomainException ex)
         {
@@ -240,10 +284,18 @@ internal static class GrantEndpoints
         return TypedResults.Created($"/api/grants/{grant.Id}", await DetailAsync(db, clock, http.User, grant));
     }
 
-    private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> TermsAsync(
-        Guid id, GrantTermsRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(http, db, clock, id, "grant", g =>
-            g.UpdateTerms(request.Faculties, request.Exceptions, request.Language, request.ValidUntil, request.SourceReference, request.Note));
+    private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> TermsAsync(
+        Guid id, GrantTermsRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var universityId = await db.Grants.Where(g => g.Id == id).Select(g => (Guid?)g.UniversityId).SingleOrDefaultAsync();
+        if (universityId is { } u && await OriginProblemAsync(db, request.PartnerId, request.AgreementId, u) is { } origin)
+        {
+            return origin;
+        }
+
+        return await ChangeAsync(http, db, clock, id, "grant", g => g.UpdateTerms(request.PartnerId, request.AgreementId, request.Faculties,
+            request.Exceptions, request.Language, request.ValidUntil, request.AllowedAttempts, request.SourceReference, request.Note));
+    }
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ValueAsync(
         Guid id, GrantValueRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
@@ -488,13 +540,14 @@ internal static class GrantEndpoints
         try
         {
             replacement = grant.SwapFor(await NextNumberAsync(db), request.UniversityId, request.NominalValue, day, http.User.UserId(), sale,
-                request.ValidUntil, request.Faculties, request.Exceptions, request.Language, request.Note);
+                request.ValidUntil, request.Faculties, request.Exceptions, request.Language, request.Note, request.AllowedAttempts);
         }
         catch (DomainException ex)
         {
             return Problems.Validation("grant", ex);
         }
 
+        await DropAttemptAsync(db, id, day);
         db.Grants.Add(replacement);
         if (await SaveAsync(db) is { } conflict)
         {
@@ -554,6 +607,117 @@ internal static class GrantEndpoints
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
     }
 
+    /// <summary>Tries a sold grant for a student at the university (R06-03). The first student named on the sale is offered.</summary>
+    private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> AttemptAsync(
+        Guid id, GrantAttemptRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var day = request.On ?? clock.Today;
+        if (day > clock.Today)
+        {
+            return Problems.Validation("on", "The date can't be in the future.");
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM grants WHERE id = {id} FOR UPDATE");
+        var grant = await db.Grants.SingleOrDefaultAsync(g => g.Id == id);
+        if (grant is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var code = request.Application?.Trim().ToUpperInvariant();
+        var applicationId = await MarketScope.For(http.User).Applications(db.Applications, db).Where(a => a.Code == code && a.UniversityId == grant.UniversityId)
+            .Select(a => (Guid?)a.Id).SingleOrDefaultAsync();
+        if (applicationId is not { } application)
+        {
+            return Problems.Validation("application", "No application with that code at the grant's university.");
+        }
+
+        var sale = await db.GrantSales.SingleOrDefaultAsync(s => s.GrantId == id && s.Status == GrantSaleStatus.Active);
+        if (sale is null)
+        {
+            return Problems.Validation("attempt", "Only a sold grant is used for a student.");
+        }
+
+        try
+        {
+            var before = await db.GrantAttempts.AsNoTracking().Where(a => a.GrantId == id).ToListAsync();
+            db.GrantAttempts.Add(grant.Attempt(sale, before, application, day, request.Note, http.User.UserId(), clock.Now));
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("attempt", ex);
+        }
+
+        if (await SaveAsync(db) is { } conflict)
+        {
+            return conflict;
+        }
+
+        await tx.CommitAsync();
+        return TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
+    }
+
+    /// <summary>The university's answer to an attempt: accepted, the grant is issued to that student.</summary>
+    private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> AnswerAsync(
+        Guid id, GrantAnswerRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var day = request.On ?? clock.Today;
+        if (day > clock.Today)
+        {
+            return Problems.Validation("on", "The date can't be in the future.");
+        }
+
+        var attempt = await db.GrantAttempts.SingleOrDefaultAsync(a => a.Id == id);
+        if (attempt is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        try
+        {
+            attempt.Answer(request.Accepted, await db.GrantSales.SingleAsync(s => s.Id == attempt.SaleId), day, request.Note);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("attempt", ex);
+        }
+
+        if (await SaveAsync(db) is { } conflict)
+        {
+            return conflict;
+        }
+
+        return TypedResults.Ok(await DetailAsync(db, clock, http.User, await db.Grants.AsNoTracking().SingleAsync(g => g.Id == attempt.GrantId)));
+    }
+
+    /// <summary>Takes back an attempt entered by mistake, before its answer. The activity log keeps it.</summary>
+    private static async Task<Results<Ok<GrantDetail>, NotFound, ProblemHttpResult>> RemoveAttemptAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var attempt = await db.GrantAttempts.SingleOrDefaultAsync(a => a.Id == id);
+        if (attempt is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (attempt.Outcome != GrantAttemptOutcome.Waiting)
+        {
+            return Problems.Conflict("stale", "This attempt already has its answer.");
+        }
+
+        db.GrantAttempts.Remove(attempt);
+        if (await SaveAsync(db) is { } conflict)
+        {
+            return conflict;
+        }
+
+        return TypedResults.Ok(await DetailAsync(db, clock, http.User, await db.Grants.AsNoTracking().SingleAsync(g => g.Id == attempt.GrantId)));
+    }
+
+    private static async Task DropAttemptAsync(EverestDbContext db, Guid grantId, DateOnly on) =>
+        (await db.GrantAttempts.SingleOrDefaultAsync(a => a.GrantId == grantId && a.Outcome == GrantAttemptOutcome.Waiting))?.Drop(on);
+
     /// <summary>
     /// Cancels a sale (R06 rules 05, 06): the grant goes back to stock, an offset is undone and what the buyer owes is
     /// withdrawn. Money already received stays settled: giving it back is a payment in the treasury, by the contract.
@@ -580,6 +744,7 @@ internal static class GrantEndpoints
         try
         {
             sale.Cancel(grant, request.Reason, request.Refund, request.Note, day);
+            await DropAttemptAsync(db, grant.Id, day);
             if (sale.ObligationId is { } obligationId)
             {
                 var owed = await db.Obligations.SingleAsync(o => o.Id == obligationId);

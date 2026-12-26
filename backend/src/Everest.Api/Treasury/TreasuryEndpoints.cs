@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
@@ -28,11 +29,11 @@ internal static class TreasuryEndpoints
         var supervise = Policies.For(Permissions.SuperviseTreasury);
         var govern = Policies.For(Permissions.GovernTreasury);
 
-        treasury.MapGet("/", OverviewAsync).RequireAuthorization(view);
+        treasury.MapGet("/", OverviewAsync).RequireAuthorization(view).AuditView("Treasury");
         treasury.MapGet("/mine", MineAsync);
         treasury.MapGet("/holders", HoldersAsync).RequireAuthorization(supervise);
         treasury.MapPost("/locations", CreateLocationAsync).RequireAuthorization(supervise);
-        treasury.MapGet("/locations/{id:guid}", LocationAsync);
+        treasury.MapGet("/locations/{id:guid}", LocationAsync).AuditView("CashLocation");
         treasury.MapPut("/locations/{id:guid}", UpdateLocationAsync).RequireAuthorization(supervise);
         treasury.MapPost("/locations/{id:guid}/counts", CountAsync);
         treasury.MapPost("/movements", RecordAsync).DisableAntiforgery();
@@ -640,8 +641,10 @@ internal static class TreasuryEndpoints
             .ToListAsync();
         var collections = collectedFor.SelectMany(c => c.Collections.Where(x => x.MovementId == id && x.ReversedAt is null)
             .Select(x => (Commission: c, Collection: x))).ToList();
+        // The founder's entry behind it stops counting with it.
+        var founder = await db.FounderEntries.Where(e => e.MovementId == id).SumAsync(e => e.Amount);
         // What it settled or opened has to be undone first, or the same money would count twice.
-        if ((await books.UsedAsync([movement.Id])).GetValueOrDefault(movement.Id) > collections.Sum(c => c.Collection.Amount))
+        if ((await books.UsedAsync([movement.Id])).GetValueOrDefault(movement.Id) > collections.Sum(c => c.Collection.Amount) + founder)
         {
             return Problems.Conflict("allocated", "Reverse its allocations, and cancel what it opened, first.");
         }

@@ -41,7 +41,7 @@ public class ReportsTests(ApiFactory factory)
             $"/api/applications/{application.Application.Id}/route", new { agreementId = partner.Versions[0].Id }));
         var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!.Items.Single();
         var url = $"/api/commissions/{row.Id}";
-        await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await TestMoney.ProveAsync(finance, $"{url}", "PaymentProof", "EnrollmentConfirmed");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
         await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/invoice", new { number = $"INV-{row.Id:N}"[..20] }));
         return url;
@@ -142,6 +142,68 @@ public class ReportsTests(ApiFactory factory)
         Assert.Equal(["Day", "Month", "Year", "Season"], after.Comparisons.Select(c => c.Span));
         Assert.Equal(new DateOnly(2026, 11, 15), after.Comparisons[0].PreviousFrom);
         Assert.Equal((new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 16)), (after.Comparisons[1].PreviousFrom, after.Comparisons[1].PreviousTo));
+    }
+
+    [Fact]
+    public async Task A_market_or_a_currency_narrows_every_figure_and_its_rows_alike()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var arab = Everest.Domain.Agents.Market.ArabId;
+        const string q = "period=month";
+
+        // A student with an agent of the Arab market, registered, and a direct one: no market.
+        var agent = await ReadAsync<System.Text.Json.JsonElement>(await ceo.PostAsJsonAsync("/api/agents",
+            new { marketId = arab, fullName = "وكيل الفلتر", country = "Turkey", city = "Istanbul", phone = "+90 1" }), HttpStatusCode.Created);
+        async Task<ManagementSummary> Of_(string more) => await SummaryAsync(ceo, q + more);
+        var (allBefore, arabBefore, noneBefore) = (await Of_(""), await Of_($"&market={arab}"), await Of_("&market=none"));
+        foreach (var agentId in new[] { agent.GetProperty("id").GetGuid(), (Guid?)null })
+        {
+            var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students",
+                new { firstName = "طالب", lastName = "الفلتر", agentId }), HttpStatusCode.Created);
+            await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments", new
+            {
+                universityId = await ProgramsTests.UniversityAsync(ceo), enrolledOn = "2026-11-10", program = "Law", installments = Array.Empty<object>(),
+            }), HttpStatusCode.Created);
+        }
+
+        var url = await CollectableAsync(ceo, finance);
+        await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Cash", 500, await TestMoney.SafeAsync(factory, 0)));
+        var (all, inArab, none) = (await Of_(""), await Of_($"&market={arab}"), await Of_("&market=none"));
+        Assert.Equal((2, 1, 1), (all.Counts.Registrations - allBefore.Counts.Registrations, inArab.Counts.Registrations - arabBefore.Counts.Registrations,
+            none.Counts.Registrations - noneBefore.Counts.Registrations));
+        decimal Total(ManagementSummary s, string currency = "USD") => s.Collections.Where(c => c.Currency.ToString() == currency).Sum(c => c.Total);
+        Assert.Equal((500m, 0m, 500m), (Total(all) - Total(allBefore), Total(inArab) - Total(arabBefore), Total(none) - Total(noneBefore)));
+
+        // Each list adds up to its card under the same filters.
+        foreach (var filter in new[] { "", $"&market={arab}", "&market=none", "&currency=USD", "&market=none&currency=EUR" })
+        {
+            var s = await Of_(filter);
+            Assert.Equal(s.Counts.Registrations, (await DetailsAsync(ceo, "registrations", q + filter)).Count);
+            Assert.Equal(s.Counts.Applicants, (await DetailsAsync(ceo, "applicants", q + filter)).Count);
+            Assert.Equal(s.Collections.Select(c => c.Total), (await DetailsAsync(ceo, "collections", q + filter)).Sums.Select(m => m.Amount));
+            Assert.Equal(s.Profit.Select(p => p.Profit), (await DetailsAsync(ceo, "profit", q + filter)).Sums.Select(m => m.Amount));
+            Assert.Equal(s.Commitments.Sum(c => c.Amount.Amount), (await DetailsAsync(ceo, "commitments", q + filter)).Sums.Sum(m => m.Amount));
+            Assert.Equal(s.NetAssets.Select(n => n.Total), (await DetailsAsync(ceo, "netAssets", q + filter)).Sums.Select(m => m.Amount));
+            Assert.Equal(s.Liquidity.Lines.Where(l => l.Available != 0).Select(l => l.Available), (await DetailsAsync(ceo, "liquidity", q + filter)).Sums.Select(m => m.Amount));
+        }
+
+        // The company's money and target aren't one market's: the money stays whole, the target goes.
+        Assert.Equal(all.NetAssets, inArab.NetAssets);
+        Assert.Null(inArab.Target);
+        var usd = await Of_("&currency=USD");
+        Assert.All(usd.Collections, c => Assert.Equal("USD", c.Currency.ToString()));
+        Assert.All(usd.Liquidity.Lines, l => Assert.Equal("USD", l.Currency.ToString()));
+        Assert.Equal(all.Counts, usd.Counts);
+
+        // The figure before opens the same way as the one now.
+        var month = all.Comparisons.Single(c => c.Span == "Month");
+        Assert.Equal(month.Metrics.Single(m => m.Metric == "registrations").Current,
+            (await DetailsAsync(ceo, "registrations", $"period=custom&from={month.From:yyyy-MM-dd}&to={month.To:yyyy-MM-dd}")).Count);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await ceo.GetAsync($"/api/reports/management?{q}&market={Guid.NewGuid()}")).StatusCode);
+        var hospitality = await factory.NewUserAsync("Staff", position: "Hospitality");
+        Assert.Equal(HttpStatusCode.Forbidden, (await hospitality.GetAsync($"/api/reports/management/liquidity?{q}")).StatusCode);
     }
 
     [Fact]

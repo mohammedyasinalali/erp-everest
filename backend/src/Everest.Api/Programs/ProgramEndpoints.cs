@@ -118,8 +118,23 @@ internal static class ProgramEndpoints
         return TypedResults.Ok(ProgramQueries.ToRow(program, withNotes: true));
     }
 
-    private static async Task<Results<NoContent, NotFound>> DeleteAsync(Guid id, EverestDbContext db) =>
-        await db.Programs.Where(p => p.Id == id).ExecuteDeleteAsync() == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid id, EverestDbContext db)
+    {
+        if (await db.Programs.SingleOrDefaultAsync(p => p.Id == id) is not { } program)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (await db.Applications.AnyAsync(a => a.ProgramId == id))
+        {
+            return Problems.Conflict("in_use", "Students applied to this program, so it stays.");
+        }
+
+        // Through EF, so the activity log keeps what was deleted (R10-03).
+        db.Programs.Remove(program);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
 
     internal static void Apply(UniversityProgram program, University university, SaveProgramInput i) =>
         program.Update(university, i.Name, i.Faculty, i.Degree, i.Language, i.LanguageNote, i.Fees, i.Thesis,
