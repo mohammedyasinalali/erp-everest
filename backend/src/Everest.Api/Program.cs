@@ -1,3 +1,4 @@
+using Everest.Api.Exports;
 using Everest.Api.ExtraPermissions;
 using Everest.Api.Disputes;
 using Everest.Api.Partners;
@@ -138,6 +139,7 @@ api.MapApplicationEndpoints();
 api.MapPortalApplicationEndpoints();
 api.MapLogoEndpoints();
 api.MapSearchEndpoints();
+api.MapExportEndpoints();
 api.MapTaskEndpoints();
 api.MapProgramEndpoints().MapProgramPdfEndpoint().MapProgramImportEndpoints();
 api.MapImportEndpoints();

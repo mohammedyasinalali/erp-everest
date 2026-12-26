@@ -56,7 +56,9 @@
     "breadcrumb": "مسار الصفحة",
     "delete": "حذف",
     "language": "اللغة",
-    "back": "رجوع"
+    "back": "رجوع",
+    "exportExcel": "تصدير Excel",
+    "exportFailed": "ما قدرنا نجهّز الملف. جرّب مرة تانية."
   },
   "form": {
     "correct": "صلّح هالحقول: {{fields}}.",
@@ -1497,7 +1499,8 @@
       "Market": "سوق",
       "UserMarket": "سوق حساب",
       "StudentResponsible": "مسؤول طالب",
-      "ExtraPermission": "صلاحية إضافية"
+      "ExtraPermission": "صلاحية إضافية",
+      "Application": "طلب"
     }
   },
   "applications": {

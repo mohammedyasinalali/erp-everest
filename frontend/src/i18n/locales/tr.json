@@ -51,7 +51,9 @@
     "breadcrumb": "Sayfa yolu",
     "delete": "Sil",
     "language": "Dil",
-    "back": "Geri"
+    "back": "Geri",
+    "exportExcel": "Excel'e aktar",
+    "exportFailed": "Dosya hazırlanamadı. Tekrar deneyin."
   },
   "form": {
     "correct": "Şu alanları düzeltin: {{fields}}.",
@@ -1403,7 +1405,8 @@
       "Market": "Pazar",
       "UserMarket": "Hesap pazarı",
       "StudentResponsible": "Öğrenci sorumlusu",
-      "ExtraPermission": "Ek yetki"
+      "ExtraPermission": "Ek yetki",
+      "Application": "Başvuru"
     }
   },
   "applications": {
