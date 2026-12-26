@@ -1337,7 +1337,8 @@
         "too_many_rows": "الملف فيه أكتر من 5000 سطر. قسّمه لملفين."
       },
       "nothing": "ما في شي ينضاف أو يتحدّث بهالملف. صلّحه أو اختار غيره."
-    }
+    },
+    "inUse": "في طلاب مقدّمين على هالبرنامج، فما بينحذف."
   },
   "logo": {
     "label": "اللوغو",
@@ -1482,7 +1483,7 @@
   },
   "audit": {
     "title": "سجل النشاط",
-    "subtitle": "مين ضاف أو عدّل أو فتح أو نزّل شو، ومين دخل. ما حدا بيقدر يعدّل السجل أو يحذفه.",
+    "subtitle": "مين ضاف أو عدّل أو فتح أو نزّل أو طبع شو، ومين دخل. ما حدا بيقدر يعدّل السجل أو يحذفه.",
     "action": "العملية",
     "allActions": "كل العمليات",
     "from": "من",
@@ -1512,7 +1513,8 @@
       "two_factor_enabled": "فعّل التحقق بخطوتين",
       "two_factor_disabled": "وقّف التحقق بخطوتين",
       "two_factor_reset": "إعادة ضبط التحقق بخطوتين",
-      "recovery_codes_renewed": "أكواد استرجاع جديدة"
+      "recovery_codes_renewed": "أكواد استرجاع جديدة",
+      "print": "طباعة"
     },
     "types": {
       "Agent": "وكيل",
@@ -1555,7 +1557,51 @@
       "GrantSale": "بيع منحة",
       "GrantAttempt": "محاولة استخدام منحة",
       "FounderEntry": "حركة بحساب المؤسس",
-      "CompanyAsset": "أصل"
+      "CompanyAsset": "أصل",
+      "AgentOwnerPeriod": "فترة مسؤول وكيل",
+      "AgentTransfer": "نقل وكيل",
+      "ApplicationFile": "ملف طلب",
+      "ApplicationStageChange": "مرحلة طلب",
+      "SourceClaim": "ادعاء مصدر",
+      "SourceDispute": "خلاف مصدر",
+      "StudentApplication": "طلب",
+      "DocumentGrant": "إذن على مستند",
+      "DocumentLink": "ربط مستند",
+      "DocumentCustody": "عهدة ورقة أصلية",
+      "Departure": "إنهاء خدمة",
+      "EmployeeAsset": "عهدة موظف",
+      "ImportBatch": "استيراد",
+      "ImportReviewRow": "سطر استيراد",
+      "BackupRun": "نسخة احتياطية",
+      "CompanyProfile": "بيانات الشركة",
+      "PayAdjustment": "تسوية راتب",
+      "PayContract": "عقد راتب",
+      "PayItem": "بند راتب",
+      "PayrollMonth": "رواتب شهر",
+      "Payslip": "كشف راتب",
+      "AlertPolicy": "إعدادات التنبيه",
+      "DailyReport": "تقرير يومي",
+      "Season": "موسم",
+      "Lead": "استفسار",
+      "LeadNote": "ملاحظة استفسار",
+      "Offer": "عرض",
+      "InstallmentFunding": "تمويل قسط",
+      "StudentFile": "ملف طالب",
+      "StudentService": "خدمة طالب",
+      "Allocation": "تخصيص مبلغ",
+      "Budget": "موازنة",
+      "BudgetOverrun": "تجاوز موازنة",
+      "CashCount": "جرد نقد",
+      "CashLocation": "مكان مال",
+      "CashMovement": "حركة خزينة",
+      "CostCentre": "مركز تكلفة",
+      "Obligation": "دين",
+      "SpendingPolicy": "مصروف شهري معتمد",
+      "TreasuryClose": "إغلاق خزينة",
+      "ManagementReport": "لوحة الإدارة",
+      "Treasury": "الخزينة",
+      "FounderAccount": "حساب المؤسس",
+      "Attendance": "دوام موظف"
     }
   },
   "applications": {
@@ -2340,7 +2386,8 @@
       "commitments": "التزامات للوكلاء",
       "shares": "حصص بتستنى الاعتماد",
       "payouts": "دفعات بتستنى الموافقة",
-      "netAssets": "صافي الأصول (قبل حساب المؤسس)"
+      "netAssets": "صافي الأصول (قبل حساب المؤسس)",
+      "liquidity": "السيولة"
     },
     "target": {
       "title": "هدف {{target}} · {{season}}",
@@ -2362,19 +2409,25 @@
         "Season": "الموسم"
       },
       "against": "مقابل {{range}}",
-      "change": "كانت {{previous}} · {{percent}}",
-      "difference": "كانت {{previous}} · فرق {{difference}}",
+      "difference": "فرق",
       "unavailable": {
         "noData": "غير متاح: ما في بيانات مسجلة بهديك الفترة",
         "noPreviousSeason": "غير متاح: ما في موسم قبله",
         "notStarted": "الموسم لسا ما بلّش"
-      }
+      },
+      "was": "كانت"
     },
     "filters": {
       "season": "الموسم",
       "period": "الفترة",
       "from": "من",
-      "to": "لـ"
+      "to": "لـ",
+      "market": "السوق",
+      "allMarkets": "كل الأسواق",
+      "noMarket": "بلا سوق (الطلاب المباشرين)",
+      "currency": "العملة",
+      "allCurrencies": "كل العملات",
+      "companyWide": "السيولة وصافي الأصول والموافقات للشركة كلها. الهدف بيطلع بس مع كل الأسواق."
     },
     "periods": {
       "day": "اليوم",

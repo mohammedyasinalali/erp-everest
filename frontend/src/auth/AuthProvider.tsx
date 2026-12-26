@@ -111,6 +111,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [state.status, queryClient])
 
+  // Printing happens in the browser alone, so the app tells the activity log (R10-03).
+  useEffect(() => {
+    if (state.status !== 'authenticated') return
+    const printed = () => void api.post('/audit/print', { path: window.location.pathname }).catch(() => undefined)
+    window.addEventListener('beforeprint', printed)
+    return () => window.removeEventListener('beforeprint', printed)
+  }, [state.status])
+
   const passwordChanged = useCallback(() => {
     setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustChangePassword: false } } : s))
   }, [])

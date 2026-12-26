@@ -1282,7 +1282,8 @@
         "too_many_rows": "The file has more than 5000 rows. Split it in two."
       },
       "nothing": "Nothing in this file would be added or updated. Correct it or choose another."
-    }
+    },
+    "inUse": "Students applied to this program, so it can't be deleted."
   },
   "logo": {
     "label": "Logo",
@@ -1427,7 +1428,7 @@
   },
   "audit": {
     "title": "Activity log",
-    "subtitle": "Who added, changed, opened or downloaded what, and who signed in. Nobody can change or delete the log.",
+    "subtitle": "Who added, changed, opened, downloaded or printed what, and who signed in. Nobody can change or delete the log.",
     "action": "Action",
     "allActions": "All actions",
     "from": "From",
@@ -1457,7 +1458,8 @@
       "two_factor_enabled": "Turned on two-step sign-in",
       "two_factor_disabled": "Turned off two-step sign-in",
       "two_factor_reset": "Two-step sign-in reset",
-      "recovery_codes_renewed": "New recovery codes"
+      "recovery_codes_renewed": "New recovery codes",
+      "print": "Print"
     },
     "types": {
       "Agent": "Agent",
@@ -1500,7 +1502,51 @@
       "GrantSale": "Grant sale",
       "GrantAttempt": "Grant usage attempt",
       "FounderEntry": "Founder's account entry",
-      "CompanyAsset": "Asset"
+      "CompanyAsset": "Asset",
+      "AgentOwnerPeriod": "Agent owner period",
+      "AgentTransfer": "Agent transfer",
+      "ApplicationFile": "Application file",
+      "ApplicationStageChange": "Application stage",
+      "SourceClaim": "Source claim",
+      "SourceDispute": "Source dispute",
+      "StudentApplication": "Application",
+      "DocumentGrant": "Document access",
+      "DocumentLink": "Document link",
+      "DocumentCustody": "Original paper custody",
+      "Departure": "Departure",
+      "EmployeeAsset": "Employee asset",
+      "ImportBatch": "Import",
+      "ImportReviewRow": "Import row",
+      "BackupRun": "Backup",
+      "CompanyProfile": "Company profile",
+      "PayAdjustment": "Pay adjustment",
+      "PayContract": "Pay contract",
+      "PayItem": "Pay item",
+      "PayrollMonth": "Payroll month",
+      "Payslip": "Payslip",
+      "AlertPolicy": "Alert settings",
+      "DailyReport": "Daily report",
+      "Season": "Season",
+      "Lead": "Lead",
+      "LeadNote": "Lead note",
+      "Offer": "Offer",
+      "InstallmentFunding": "Installment funding",
+      "StudentFile": "Student file",
+      "StudentService": "Student service",
+      "Allocation": "Allocation",
+      "Budget": "Budget",
+      "BudgetOverrun": "Budget overrun",
+      "CashCount": "Cash count",
+      "CashLocation": "Cash location",
+      "CashMovement": "Cash movement",
+      "CostCentre": "Cost centre",
+      "Obligation": "Debt",
+      "SpendingPolicy": "Approved monthly spending",
+      "TreasuryClose": "Treasury close",
+      "ManagementReport": "Management dashboard",
+      "Treasury": "Treasury",
+      "FounderAccount": "Founder's account",
+      "Attendance": "Employee attendance"
     }
   },
   "applications": {
@@ -2279,7 +2325,8 @@
       "commitments": "Owed to agents",
       "shares": "Shares to approve",
       "payouts": "Payouts to approve",
-      "netAssets": "Net assets (before the founder's account)"
+      "netAssets": "Net assets (before the founder's account)",
+      "liquidity": "Liquidity"
     },
     "target": {
       "title": "Target {{target}} · {{season}}",
@@ -2301,19 +2348,25 @@
         "Season": "Season"
       },
       "against": "vs {{range}}",
-      "change": "was {{previous}} · {{percent}}",
-      "difference": "was {{previous}} · {{difference}}",
+      "difference": "difference",
       "unavailable": {
         "noData": "Not available: nothing recorded back then",
         "noPreviousSeason": "Not available: no earlier season",
         "notStarted": "The season hasn't started"
-      }
+      },
+      "was": "was"
     },
     "filters": {
       "season": "Season",
       "period": "Period",
       "from": "From",
-      "to": "To"
+      "to": "To",
+      "market": "Market",
+      "allMarkets": "All markets",
+      "noMarket": "No market (direct students)",
+      "currency": "Currency",
+      "allCurrencies": "All currencies",
+      "companyWide": "Liquidity, net assets and approvals are the whole company's. The target shows with all markets only."
     },
     "periods": {
       "day": "Today",

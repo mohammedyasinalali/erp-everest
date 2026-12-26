@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
@@ -37,7 +38,7 @@ internal static class CommissionEndpoints
             .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
         commissions.MapGet("/", ListAsync);
         commissions.MapGet("/cash", CashAsync);
-        commissions.MapGet("/{id:guid}", GetAsync);
+        commissions.MapGet("/{id:guid}", GetAsync).AuditView("PartnerCommission");
         commissions.MapPut("/{id:guid}", SaveAmountsAsync);
         commissions.MapPost("/{id:guid}/evidence", ProveAsync).DisableAntiforgery();
         commissions.MapDelete("/{id:guid}/evidence/{condition}", WithdrawAsync);

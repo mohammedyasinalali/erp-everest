@@ -71,6 +71,61 @@ public class AuditTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Records_prints_and_deletes_and_what_is_opened_on_every_screen()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var me = (await deputy.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!.Id;
+
+        // A deleted program and a deleted holiday leave what they were behind them.
+        var program = await PartnersTests.ReadAsync<Everest.Api.Programs.ProgramRow>(await deputy.PostAsJsonAsync("/api/programs", new
+        {
+            universityId = await ProgramsTests.UniversityAsync(ceo), name = "برنامج للحذف", degree = "Bachelor", language = "English", annualFee = 1000, currency = "USD",
+        }), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.NoContent, (await deputy.DeleteAsync($"/api/programs/{program.Id}")).StatusCode);
+        // One that students applied to stays.
+        var applied = await PartnersTests.ApplicationAsync(ceo, await ProgramsTests.UniversityAsync(ceo));
+        var used = await factory.WithDbAsync(db => db.Applications.Where(a => a.Id == applied.Application.Id).Select(a => a.ProgramId).SingleAsync());
+        var refused = await deputy.DeleteAsync($"/api/programs/{used}");
+        Assert.Equal((HttpStatusCode.Conflict, "in_use"), (refused.StatusCode, await PartnersTests.CodeAsync(refused)));
+        var holiday = await PartnersTests.ReadAsync<Everest.Api.Calendar.HolidayDto>(
+            await deputy.PostAsJsonAsync("/api/calendar/holidays", new { name = "عطلة للحذف", startsOn = "2031-05-01", endsOn = "2031-05-01" }), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.NoContent, (await deputy.DeleteAsync($"/api/calendar/holidays/{holiday.Id}")).StatusCode);
+        var deleted = await LogAsync(ceo, $"userId={me}&action=delete");
+        Assert.Equal(["عطلة للحذف", "برنامج للحذف"], deleted.Select(l => l.Details!.Value.GetProperty("Name").GetString()));
+
+        // The dashboard, a figure's details and the treasury: once, however often the open page reloads.
+        foreach (var url in new[] { "/api/reports/management", "/api/reports/management", "/api/reports/management/profit", "/api/treasury", "/api/payroll/months/2026-11" })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await deputy.GetAsync(url)).StatusCode);
+        }
+
+        // What wasn't found wasn't opened.
+        Assert.Equal(HttpStatusCode.NotFound, (await deputy.GetAsync($"/api/grants/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(
+            [("ManagementReport", null), ("ManagementReport", "profit"), ("PayrollMonth", "2026-11"), ("Treasury", (string?)null)],
+            (await LogAsync(ceo, $"userId={me}&action=view")).Select(l => (l.EntityType!, l.EntityId)).Order());
+
+        // R10-03: a print is told by the page: the record behind it, or the page alone.
+        var id = Guid.NewGuid();
+        foreach (var path in new[] { $"/payroll/payslips/{id}", "/treasury/budgets" })
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await deputy.PostAsJsonAsync("/api/audit/print", new { path })).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await deputy.PostAsJsonAsync("/api/audit/print", new { path = "/students?search=N1234567" })).StatusCode);
+        var prints = await LogAsync(ceo, $"userId={me}&action=print");
+        Assert.Equal([("/treasury/budgets", null), ($"/payroll/payslips/{id}", "Payslip")],
+            prints.Select(l => (l.Details!.Value.GetProperty("page").GetString()!, l.EntityType)));
+        Assert.Equal(id.ToString(), prints[1].EntityId);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().PostAsJsonAsync("/api/audit/print", new { path = "/" })).StatusCode);
+
+        // The log itself stays closed to everyone else, whoever they are.
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        Assert.Equal(HttpStatusCode.Forbidden, (await marketing.GetAsync("/api/audit")).StatusCode);
+    }
+
+    [Fact]
     public async Task The_database_refuses_to_change_or_delete_the_log()
     {
         await NewAgentAsync(await factory.AdminAsync(), "أي وكيل");

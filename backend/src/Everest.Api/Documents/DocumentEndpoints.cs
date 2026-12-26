@@ -24,7 +24,7 @@ internal static class DocumentEndpoints
         documents.MapGet("/parties", PartiesAsync);
         documents.MapGet("/linked", LinkedAsync);
         documents.MapGet("/{id:guid}", GetAsync).AuditView("Document");
-        documents.MapGet("/agent/{id:guid}", GetAgentPaperAsync);
+        documents.MapGet("/agent/{id:guid}", GetAgentPaperAsync).AuditView("AgentDocument");
         documents.MapDocumentWrites();
     }
 

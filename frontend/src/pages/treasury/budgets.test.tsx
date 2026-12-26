@@ -170,7 +170,7 @@ describe('Budgets', { timeout: 20000 }, () => {
     await renderApp('/treasury/budgets?month=2026-11')
     const set = await screen.findAllByRole('button', { name: 'تحديد موازنة' }, slow)
     await act(async () => fireEvent.click(set[0]))
-    const dialog = screen.getByRole('dialog')
+    const dialog = await screen.findByRole('dialog')
     const amount = dialog.querySelector('[name="amount"]')!
     const save = () => act(async () => fireEvent.submit(dialog.querySelector('form')!))
     fireEvent.change(dialog.querySelector('[name="costCentreId"]')!, { target: { value: 'gen' } })

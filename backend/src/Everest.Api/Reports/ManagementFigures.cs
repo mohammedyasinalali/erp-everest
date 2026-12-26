@@ -12,8 +12,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Reports;
 
-/// <summary>Which days the dashboard covers: a named period, or custom dates.</summary>
-public record PeriodQuery(string? Period, Guid? Season, DateOnly? From, DateOnly? To);
+/// <summary>What the dashboard covers: a named period or custom dates, and one market or currency when asked.</summary>
+/// <param name="Market">A market's id, or <see cref="ManagementFigures.NoMarket"/> for the students and agents of none.</param>
+public record PeriodQuery(string? Period, Guid? Season, DateOnly? From, DateOnly? To, string? Market = null, Currency? Currency = null);
 
 /// <summary>Thrown for a period the dashboard can't show (bad dates, unknown season or metric).</summary>
 public sealed class PeriodException(string field, string message) : Exception(message)
@@ -30,7 +31,10 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     public static readonly string[] Periods = ["day", "month", "year", "season", "custom"];
 
     public static readonly string[] Metrics =
-        ["applications", "applicants", "registrations", "people", "collections", "profit", "receivables", "commitments", "shares", "payouts", "netAssets"];
+        ["applications", "applicants", "registrations", "people", "collections", "profit", "receivables", "commitments", "shares", "payouts", "netAssets",
+            "liquidity"];
+
+    public const string NoMarket = "none";
 
     private const int MaxDays = 800;
 
@@ -40,6 +44,38 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     private record Range(DateOnly From, DateOnly To);
 
+    /// <summary>
+    /// A student's market is their agent's (R03-02). The treasury's money and what waits for a decision are the whole
+    /// company's: they are never narrowed to a market, only to a currency.
+    /// </summary>
+    private record Scope(bool ByMarket, Guid? Market, Currency? Currency)
+    {
+        public static readonly Scope All = new(false, null, null);
+
+        public bool Has(Currency currency) => Currency is null || Currency == currency;
+    }
+
+    private async Task<Scope> ScopeAsync(PeriodQuery q)
+    {
+        if (string.IsNullOrWhiteSpace(q.Market))
+        {
+            return Scope.All with { Currency = q.Currency };
+        }
+
+        if (q.Market == NoMarket)
+        {
+            return new Scope(true, null, q.Currency);
+        }
+
+        return Guid.TryParse(q.Market, out var id) && await db.Markets.AnyAsync(m => m.Id == id)
+            ? new Scope(true, id, q.Currency)
+            : throw new PeriodException("market", "Unknown market.");
+    }
+
+    private IQueryable<Guid> StudentsIn(Scope s) => db.Students
+        .Where(x => (x.Agent == null ? null : x.Agent.MarketId) == s.Market)
+        .Select(x => x.Id);
+
     private record Window(string Period, DateOnly From, DateOnly To, Season? Season, List<Season> Seasons);
 
     // ── The dashboard ────────────────────────────────────────────────────────
@@ -48,17 +84,18 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     {
         var today = clock.Today;
         var w = await WindowAsync(query, today);
+        var scope = await ScopeAsync(query);
         var range = new Range(w.From, w.To);
         var dataSince = await DataSinceAsync();
 
-        var commitments = (await CommissionRowsAsync(Committed))
+        var commitments = (await CommissionRowsAsync(Committed, scope))
             .GroupBy(r => (r.Status, r.Currency))
             .OrderBy(g => g.Key.Status).ThenBy(g => g.Key.Currency)
             .Select(g => new CommitmentLine(g.Key.Status.ToString(), new MoneyDto(g.Sum(r => r.Amount), g.Key.Currency), g.Count()))
             .ToList();
 
-        var receivables = await ReceivableRowsAsync();
-        var collections = (await CollectionRowsAsync(range))
+        var receivables = await ReceivableRowsAsync(scope);
+        var collections = (await CollectionRowsAsync(range, scope))
             .GroupBy(c => c.Currency)
             .OrderBy(g => g.Key)
             .Select(g => new CollectionLine(
@@ -68,7 +105,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 g.Where(c => c.Kind == CollectionType.Scholarships).Sum(c => c.Amount),
                 g.Sum(c => c.Amount)))
             .ToList();
-        var profit = (await ProfitRowsAsync(range))
+        var profit = (await ProfitRowsAsync(range, scope))
             .GroupBy(p => p.Currency)
             .OrderBy(g => g.Key)
             .Select(g => new ProfitLine(
@@ -82,11 +119,15 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
         {
             var asOf = today < s.EndsOn ? today : s.EndsOn;
             season = new SeasonView(s.Id, s.Name, s.StartsOn, s.EndsOn, s.Target, s.DaysElapsed(today), s.DaysElapsed(s.EndsOn), s.DaysLeft(today));
-            var achieved = asOf < s.StartsOn ? new CountsView(0, 0, 0, 0) : await CountsAsync(new Range(s.StartsOn, asOf));
-            var daysLeft = s.DaysLeft(today);
-            target = new TargetView(s.Target, daysLeft, daysLeft == 0,
-                Pace(new TargetPace(s.Target, achieved.RegisteredPeople, daysLeft)),
-                Pace(new TargetPace(s.Target, achieved.Registrations, daysLeft)));
+            // The target is the whole company's: one market against it would only mislead.
+            if (!scope.ByMarket)
+            {
+                var achieved = asOf < s.StartsOn ? new CountsView(0, 0, 0, 0) : await CountsAsync(new Range(s.StartsOn, asOf), scope);
+                var daysLeft = s.DaysLeft(today);
+                target = new TargetView(s.Target, daysLeft, daysLeft == 0,
+                    Pace(new TargetPace(s.Target, achieved.RegisteredPeople, daysLeft)),
+                    Pace(new TargetPace(s.Target, achieved.Registrations, daysLeft)));
+            }
         }
 
         return new ManagementSummary(
@@ -98,8 +139,8 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             season,
             w.Seasons.OrderByDescending(x => x.StartsOn).Select(x => new SeasonRow(x.Id, x.Name, x.StartsOn, x.EndsOn, x.Target)).ToList(),
             dataSince,
-            await LiquidityAsync(),
-            await NetAssetsAsync(),
+            await LiquidityAsync(scope),
+            (await NetAssetsAsync()).Where(n => scope.Has(n.Currency)).ToList(),
             commitments,
             await ApprovalsAsync(),
             new ReceivablesView(
@@ -107,9 +148,9 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 Sum(receivables.Where(r => !r.Confirmed).Select(r => (r.Currency, r.Amount)))),
             collections,
             profit,
-            await CountsAsync(range),
+            await CountsAsync(range, scope),
             target,
-            await ComparisonsAsync(today, w, dataSince));
+            await ComparisonsAsync(today, w, dataSince, scope));
     }
 
     private static PaceView Pace(TargetPace p) => new(p.Achieved, p.Remaining, p.RequiredDaily, p.Shortfall, p.Reached);
@@ -124,28 +165,31 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
         }
 
         var w = await WindowAsync(query, clock.Today);
+        var scope = await ScopeAsync(query);
         var range = new Range(w.From, w.To);
         List<(DetailRow Row, Currency? Currency, decimal Amount)> rows = metric switch
         {
-            "applications" => (await ApplicationRowsAsync(range))
+            "applications" => (await ApplicationRowsAsync(range, scope))
                 .Select(a => (new DetailRow(a.Code, $"{a.Student} · {a.University}", a.On, null, $"/applications/{a.Id}"), (Currency?)null, 0m)).ToList(),
-            "applicants" => (await ApplicationRowsAsync(range)).GroupBy(a => a.StudentId)
+            "applicants" => (await ApplicationRowsAsync(range, scope)).GroupBy(a => a.StudentId)
                 .Select(g => (new DetailRow(g.First().Student, string.Join(" · ", g.Select(a => a.Code)), g.Min(a => a.On), null, $"/students/{g.Key}"), (Currency?)null, 0m)).ToList(),
-            "registrations" => (await RegistrationRowsAsync(range))
+            "registrations" => (await RegistrationRowsAsync(range, scope))
                 .Select(r => (new DetailRow(r.Student, r.University, r.On, null, $"/students/{r.StudentId}"), (Currency?)null, 0m)).ToList(),
-            "people" => (await RegistrationRowsAsync(range)).GroupBy(r => r.StudentId)
+            "people" => (await RegistrationRowsAsync(range, scope)).GroupBy(r => r.StudentId)
                 .Select(g => (new DetailRow(g.First().Student, string.Join(" · ", g.Select(r => r.University)), g.Min(r => r.On), null, $"/students/{g.Key}"), (Currency?)null, 0m)).ToList(),
-            "collections" => (await CollectionRowsAsync(range))
+            "collections" => (await CollectionRowsAsync(range, scope))
                 .Select(c => (new DetailRow(c.Student, c.Code, c.On, new MoneyDto(c.Amount, c.Currency), $"/commissions/{c.CommissionId}"), (Currency?)c.Currency, c.Amount)).ToList(),
-            "profit" => (await ProfitRowsAsync(range))
+            "profit" => (await ProfitRowsAsync(range, scope))
                 .Select(p => (new DetailRow(p.Student, p.University, p.On, new MoneyDto(p.Profit, p.Currency), $"/students/{p.StudentId}"), (Currency?)p.Currency, p.Profit)).ToList(),
-            "receivables" => (await ReceivableRowsAsync())
+            "receivables" => (await ReceivableRowsAsync(scope))
                 .Select(r => (new DetailRow(r.Student, r.Code, null, new MoneyDto(r.Amount, r.Currency), $"/commissions/{r.Id}"), (Currency?)r.Currency, r.Amount)).ToList(),
-            "netAssets" => (await NetAssetRowsAsync())
+            "liquidity" => (await LiquidRowsAsync(scope))
+                .Select(l => (new DetailRow(l.Location.Name, null, null, new MoneyDto(l.Balance, l.Location.Currency), $"/treasury/locations/{l.Location.Id}"), (Currency?)l.Location.Currency, l.Balance)).ToList(),
+            "netAssets" => (await NetAssetRowsAsync()).Where(r => scope.Has(r.Currency))
                 .Select(r => (new DetailRow(r.Title, r.About, null, new MoneyDto(r.Amount, r.Currency), r.Link, r.Part.ToString()), (Currency?)r.Currency, r.Amount)).ToList(),
-            "commitments" => Commission(await CommissionRowsAsync(Committed)),
-            "shares" => Commission(await CommissionRowsAsync([CommissionStatus.Entered])),
-            _ => Commission(await CommissionRowsAsync([CommissionStatus.PayoutRequested])),
+            "commitments" => Commission(await CommissionRowsAsync(Committed, scope)),
+            "shares" => Commission(await CommissionRowsAsync([CommissionStatus.Entered], scope)),
+            _ => Commission(await CommissionRowsAsync([CommissionStatus.PayoutRequested], scope)),
         };
 
         return new DetailsPage(
@@ -222,7 +266,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     // ── Comparisons (R12-02) ─────────────────────────────────────────────────
 
-    private async Task<List<ComparisonView>> ComparisonsAsync(DateOnly today, Window w, DateOnly? dataSince)
+    private async Task<List<ComparisonView>> ComparisonsAsync(DateOnly today, Window w, DateOnly? dataSince, Scope scope)
     {
         var spans = new List<(string Span, Range Current, Range? Previous, string? Why)>
         {
@@ -261,9 +305,9 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
         var result = new List<ComparisonView>();
         foreach (var (span, current, previous, why) in spans)
         {
-            var now = why == "notStarted" ? new CountsView(0, 0, 0, 0) : await CountsAsync(current);
+            var now = why == "notStarted" ? new CountsView(0, 0, 0, 0) : await CountsAsync(current, scope);
             var reason = why ?? (previous is null || dataSince is null || previous.From < dataSince ? "noData" : null);
-            var before = reason is null ? await CountsAsync(previous!) : null;
+            var before = reason is null ? await CountsAsync(previous!, scope) : null;
             result.Add(new ComparisonView(span, current.From, current.To, previous?.From, previous?.To, reason,
             [
                 Change("applications", now.Applications, before?.Applications),
@@ -287,27 +331,31 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     /// <summary>When each application was submitted: its first stage, on the business clock.</summary>
     private IQueryable<ApplicationStageChange> Submissions => db.ApplicationStageChanges.AsNoTracking().Where(c => c.From == null);
 
-    private IQueryable<StudentApplication> ApplicationsIn(Range r)
+    private IQueryable<StudentApplication> ApplicationsIn(Range r, Scope s)
     {
         var from = clock.StartOf(r.From);
         var to = clock.StartOf(r.To.AddDays(1));
         var submitted = Submissions.Where(c => c.At >= from && c.At < to).Select(c => c.ApplicationId);
-        return db.Applications.AsNoTracking().Where(a => submitted.Contains(a.Id));
+        var applications = db.Applications.AsNoTracking().Where(a => submitted.Contains(a.Id));
+        return s.ByMarket ? applications.Where(a => StudentsIn(s).Contains(a.StudentId)) : applications;
     }
 
-    private IQueryable<Enrollment> RegistrationsIn(Range r) =>
-        db.Enrollments.AsNoTracking().Where(e => e.EnrolledOn >= r.From && e.EnrolledOn <= r.To);
+    private IQueryable<Enrollment> RegistrationsIn(Range r, Scope s)
+    {
+        var registrations = db.Enrollments.AsNoTracking().Where(e => e.EnrolledOn >= r.From && e.EnrolledOn <= r.To);
+        return s.ByMarket ? registrations.Where(e => StudentsIn(s).Contains(e.StudentId)) : registrations;
+    }
 
-    private async Task<CountsView> CountsAsync(Range r) => new(
-        await ApplicationsIn(r).CountAsync(),
-        await ApplicationsIn(r).Select(a => a.StudentId).Distinct().CountAsync(),
-        await RegistrationsIn(r).CountAsync(),
-        await RegistrationsIn(r).Select(e => e.StudentId).Distinct().CountAsync());
+    private async Task<CountsView> CountsAsync(Range r, Scope s) => new(
+        await ApplicationsIn(r, s).CountAsync(),
+        await ApplicationsIn(r, s).Select(a => a.StudentId).Distinct().CountAsync(),
+        await RegistrationsIn(r, s).CountAsync(),
+        await RegistrationsIn(r, s).Select(e => e.StudentId).Distinct().CountAsync());
 
     private record ApplicationRow(Guid Id, string Code, Guid StudentId, string Student, string University, DateOnly On);
 
-    private async Task<List<ApplicationRow>> ApplicationRowsAsync(Range r) =>
-        (await (from a in ApplicationsIn(r)
+    private async Task<List<ApplicationRow>> ApplicationRowsAsync(Range r, Scope s) =>
+        (await (from a in ApplicationsIn(r, s)
                 join c in Submissions on a.Id equals c.ApplicationId
                 orderby c.At
                 select new { a.Id, a.Code, a.StudentId, Student = a.Student.FullName, University = a.University.Name, c.At })
@@ -317,8 +365,8 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     private record RegistrationRow(Guid StudentId, string Student, string University, DateOnly On);
 
-    private Task<List<RegistrationRow>> RegistrationRowsAsync(Range r) =>
-        RegistrationsIn(r)
+    private Task<List<RegistrationRow>> RegistrationRowsAsync(Range r, Scope s) =>
+        RegistrationsIn(r, s)
             .OrderBy(e => e.EnrolledOn)
             .Select(e => new RegistrationRow(e.StudentId, e.Student.FullName, e.University.Name, e.EnrolledOn))
             .ToListAsync();
@@ -327,20 +375,31 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     private record CollectionRow(Guid CommissionId, string Code, string Student, Currency Currency, CollectionType Kind, decimal Amount, DateOnly On);
 
-    private Task<List<CollectionRow>> CollectionRowsAsync(Range r) =>
+    private Task<List<CollectionRow>> CollectionRowsAsync(Range r, Scope s) =>
         (from c in db.Set<CommissionCollection>().AsNoTracking()
-         join pc in db.PartnerCommissions on c.CommissionId equals pc.Id
+         join pc in PartnerCommissionsIn(s) on c.CommissionId equals pc.Id
          where c.ReceivedOn >= r.From && c.ReceivedOn <= r.To && c.ReversedAt == null
          orderby c.ReceivedOn
          select new CollectionRow(pc.Id, pc.Application.Code, pc.Application.Student.FullName, pc.Currency, c.Kind, c.Amount, c.ReceivedOn))
         .ToListAsync();
 
+    private IQueryable<PartnerCommission> PartnerCommissionsIn(Scope s)
+    {
+        var commissions = db.PartnerCommissions.AsNoTracking();
+        if (s.Currency is { } currency)
+        {
+            commissions = commissions.Where(pc => pc.Currency == currency);
+        }
+
+        return s.ByMarket ? commissions.Where(pc => StudentsIn(s).Contains(pc.Application.StudentId)) : commissions;
+    }
+
     private record ReceivableRow(Guid Id, string Code, string Student, Currency Currency, decimal Amount, bool Confirmed);
 
     /// <summary>What partners still owe on open commissions (positive only), split by whether it was confirmed.</summary>
-    private async Task<List<ReceivableRow>> ReceivableRowsAsync()
+    private async Task<List<ReceivableRow>> ReceivableRowsAsync(Scope s)
     {
-        var rows = await db.PartnerCommissions.AsNoTracking()
+        var rows = await PartnerCommissionsIn(s)
             .Where(pc => pc.Status != PartnerCommissionStatus.Closed && pc.Status != PartnerCommissionStatus.Collected)
             .Select(pc => new
             {
@@ -363,9 +422,11 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     private record CommissionRow(Guid AgentId, string Agent, string Student, CommissionStatus Status, Currency Currency, decimal Amount);
 
-    private Task<List<CommissionRow>> CommissionRowsAsync(CommissionStatus[] statuses) =>
+    private Task<List<CommissionRow>> CommissionRowsAsync(CommissionStatus[] statuses, Scope s) =>
         db.Commissions.AsNoTracking()
             .Where(c => statuses.Contains(c.Status))
+            .Where(c => !s.ByMarket || c.Agent.MarketId == s.Market)
+            .Where(c => s.Currency == null || c.Amount.Currency == s.Currency)
             .OrderBy(c => c.Agent.FullName)
             .Select(c => new CommissionRow(c.AgentId, c.Agent.FullName, c.Enrollment.Student.FullName, c.Status, c.Amount.Currency, c.Amount.Amount - c.Settled))
             .ToListAsync();
@@ -382,9 +443,9 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     /// student's services cost beyond what the student paid for them (R02-03). A service tied to no registration counts
     /// against the student's first registration in the period.
     /// </summary>
-    private async Task<List<ProfitRow>> ProfitRowsAsync(Range r)
+    private async Task<List<ProfitRow>> ProfitRowsAsync(Range r, Scope s)
     {
-        var enrollments = await RegistrationsIn(r)
+        var enrollments = await RegistrationsIn(r, s)
             .Select(e => new { e.Id, e.StudentId, Student = e.Student.FullName, University = e.University.Name, e.EnrolledOn })
             .ToListAsync();
         var ids = enrollments.Select(e => e.Id).ToList();
@@ -426,6 +487,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             .Concat(agent.Select(a => (a.EnrollmentId, a.Currency)))
             .Concat(cashback.Select(c => (c.EnrollmentId, c.Currency)))
             .Concat(services.Select(x => (x.EnrollmentId, x.Currency)))
+            .Where(k => s.Has(k.Currency))
             .Distinct();
         var byId = enrollments.ToDictionary(e => e.Id);
         return keys
@@ -471,7 +533,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             .Select(o => o.Direction == Everest.Domain.Treasury.ObligationDirection.OwedToUs
                 ? new NetAssetRow(NetPart.OwedToUs, o.PartyName, o.Reason, o.Currency, o.Left, $"/treasury/obligations/{o.Id}")
                 : new NetAssetRow(NetPart.OwedByUs, o.PartyName, o.Reason, o.Currency, -o.Left, $"/treasury/obligations/{o.Id}")));
-        rows.AddRange((await ReceivableRowsAsync()).Where(r => r.Confirmed)
+        rows.AddRange((await ReceivableRowsAsync(Scope.All)).Where(r => r.Confirmed)
             .Select(r => new NetAssetRow(NetPart.Commissions, r.Student, r.Code, r.Currency, r.Amount, $"/commissions/{r.Id}")));
         rows.AddRange((await (
                 from g in db.Grants.AsNoTracking()
@@ -497,10 +559,21 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     // ── Waiting for a decision ───────────────────────────────────────────────
 
-    private async Task<LiquidityView> LiquidityAsync()
+    private async Task<LiquidityView> LiquidityAsync(Scope s)
     {
         var lines = await treasury.LiquidityAsync();
-        return lines.Count == 0 ? new LiquidityView(false, "noLocations", lines) : new LiquidityView(true, null, lines);
+        return lines.Count == 0
+            ? new LiquidityView(false, "noLocations", lines)
+            : new LiquidityView(true, null, lines.Where(l => s.Has(l.Currency)).ToList());
+    }
+
+    /// <summary>The safes, custodies and banks behind the liquidity, with what is in each now.</summary>
+    private async Task<List<(Everest.Domain.Treasury.CashLocation Location, decimal Balance)>> LiquidRowsAsync(Scope s)
+    {
+        var locations = (await db.CashLocations.AsNoTracking().Where(l => l.ClosedOn == null).OrderBy(l => l.Name).ToListAsync())
+            .Where(l => l.CountsAsLiquidity && s.Has(l.Currency)).ToList();
+        var standings = await treasury.StandingsAsync(locations);
+        return locations.Select(l => (l, standings[l.Id].Balance)).Where(l => l.Balance != 0).ToList();
     }
 
     private async Task<List<ApprovalItem>> ApprovalsAsync() =>
