@@ -2,9 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { agentKeys, useOwnerOptions, useSaveAgent } from '../../agents/api'
-import { portfolios, type AgentPortfolio, type AgentProfile, type SaveAgentRequest } from '../../agents/types'
-import { can } from '../../auth/types'
-import { marketOf } from '../../agents/markets'
+import { marketName, useMarkets } from '../../agents/markets'
+import type { AgentProfile, SaveAgentRequest } from '../../agents/types'
 import { useAuth } from '../../auth/context'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
@@ -14,7 +13,7 @@ import { refused } from '../../lib/refusal'
 
 function emptyForm(agent?: AgentProfile): Record<keyof SaveAgentRequest, string> {
   return {
-    portfolio: agent?.portfolio ?? '',
+    marketId: agent?.market?.id ?? '',
     ownerId: '',
     fullName: agent?.fullName ?? '',
     country: agent?.country ?? '',
@@ -39,7 +38,7 @@ export default function AgentFormDialog({
   onClose: () => void
   onSaved: (agent: AgentProfile) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const save = useSaveAgent(agent?.id)
   const [form, setForm] = useState(() => emptyForm(agent))
   const [wasOpen, setWasOpen] = useState(open)
@@ -48,11 +47,13 @@ export default function AgentFormDialog({
   const [savingLogo, setSavingLogo] = useState(false)
   const client = useQueryClient()
   const user = useAuth().state.user
-  const market = marketOf(user?.position)
-  const reviewer = can(user, 'agents.approve_transfer')
-  // Adding: market managers add to their own market; others pick (the founder's is the CEO's and deputy's).
-  // Editing: only the CEO and deputy move an agent to another portfolio.
-  const pickPortfolio = agent ? agent.canChangePortfolio : market === null
+  // Adding: into one of the user's own markets, without choosing when there is only one.
+  // Editing: only the CEO and deputy move an agent to another market.
+  const editsMarket = !agent || agent.canChangeMarket
+  const markets = useMarkets({ enabled: open && editsMarket })
+  const choices = (markets.data ?? []).filter((m) => m.canAddAgents || m.id === agent?.market?.id)
+  const only = !agent && choices.length === 1 ? choices[0] : null
+  const shownMarket = only ?? agent?.market
   const owners = useOwnerOptions(open && !agent)
 
   // Reset the form each time the dialog opens.
@@ -80,7 +81,7 @@ export default function AgentFormDialog({
         contractStartsOn: orNull(form.contractStartsOn),
         contractEndsOn: orNull(form.contractEndsOn),
         notes: orNull(form.notes),
-        portfolio: pickPortfolio ? ((form.portfolio || null) as AgentPortfolio | null) : undefined,
+        marketId: !editsMarket ? undefined : (only?.id ?? (form.marketId || null)),
         ownerId: agent ? undefined : form.ownerId || null,
       },
       {
@@ -102,7 +103,7 @@ export default function AgentFormDialog({
             refused(err, t, {
               email: t('form.badEmail'),
               contractEndsOn: t('agents.form.contractDatesError'),
-              portfolio: t('agents.owner.portfolioError'),
+              marketId: t('markets.notYours'),
               ownerId: t('agents.owner.inactive'),
             }),
           ),
@@ -155,24 +156,25 @@ export default function AgentFormDialog({
         </label>
       </div>
       <div className="field-row">
-        {pickPortfolio ? (
+        {editsMarket && !only ? (
           <label className="field">
-            <span>{t('agents.owner.portfolio')}</span>
-            <select name="portfolio" value={form.portfolio} onChange={set('portfolio')}>
-              <option value="">{t('agents.owner.noPortfolio')}</option>
-              {portfolios
-                .filter((p) => p !== 'Founder' || reviewer)
-                .map((p) => (
-                  <option key={p} value={p}>
-                    {t(`agents.owner.portfolios.${p}`)}
-                  </option>
-                ))}
+            <span>{t('markets.one')}</span>
+            {/* An agent from before the markets may still have none; a new one always goes into one. */}
+            <select name="marketId" required={!agent || agent.market !== null} value={form.marketId} onChange={set('marketId')}>
+              <option value="" disabled={agent?.market !== null && !!agent}>
+                {agent && !agent.market ? t('markets.none') : t('agents.owner.choose')}
+              </option>
+              {choices.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {marketName(m, i18n.language)}
+                </option>
+              ))}
             </select>
           </label>
         ) : (
           <div className="field">
-            <span>{t('agents.owner.portfolio')}</span>
-            <p className="muted">{t(`agents.owner.portfolios.${agent?.portfolio ?? market ?? 'none'}`)}</p>
+            <span>{t('markets.one')}</span>
+            <p className="field-text">{shownMarket ? marketName(shownMarket, i18n.language) : t('markets.none')}</p>
           </div>
         )}
         {!agent && (

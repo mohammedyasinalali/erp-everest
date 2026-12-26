@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -112,9 +113,11 @@ internal static class TaskEndpoints
         var userIds = tasks.SelectMany(t => new[] { t.AssigneeId, t.CreatedById }).OfType<Guid>().Distinct().ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
         var studentIds = tasks.Select(t => t.StudentId).OfType<Guid>().Distinct().ToList();
-        var students = await db.Students.Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.FullName);
+        // The task is theirs to read; the student or agent it is about shows only to whoever sees them.
+        var scope = MarketScope.For(user);
+        var students = await scope.Students(db.Students).Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.FullName);
         var agentIds = tasks.Select(t => t.AgentId).OfType<Guid>().Distinct().ToList();
-        var agents = await db.Agents.Where(a => agentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName);
+        var agents = await scope.Agents(db.Agents).Where(a => agentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName);
 
         NamedRef? Ref(Guid? id, Dictionary<Guid, string> names) =>
             id is { } x && names.TryGetValue(x, out var name) ? new NamedRef(x, name) : null;
@@ -166,19 +169,20 @@ internal static class TaskEndpoints
         where u.IsActive && (r.Name == Roles.Admin || r.Name == Roles.Staff)
         select u;
 
-    private static async Task<ValidationProblem?> CheckAsync(SaveTaskRequest r, EverestDbContext db)
+    private static async Task<ValidationProblem?> CheckAsync(SaveTaskRequest r, EverestDbContext db, ClaimsPrincipal user, WorkTask? existing = null)
     {
         if (r.AssigneeId is { } a && !await CompanyUsers(db).AnyAsync(u => u.Id == a))
         {
             return Problems.Validation("assigneeId", "Tasks can only be given to active company users.");
         }
 
-        if (r.StudentId is { } s && !await db.Students.AnyAsync(x => x.Id == s))
+        var scope = MarketScope.For(user);
+        if (r.StudentId is { } s && s != existing?.StudentId && !await MarketScope.OfStudent(db, scope, s))
         {
             return Problems.Validation("studentId", "Student not found.");
         }
 
-        if (r.AgentId is { } g && !await db.Agents.AnyAsync(x => x.Id == g))
+        if (r.AgentId is { } g && g != existing?.AgentId && !await MarketScope.OfAgent(db, scope, g))
         {
             return Problems.Validation("agentId", "Agent not found.");
         }
@@ -194,7 +198,7 @@ internal static class TaskEndpoints
             return TypedResults.Forbid();
         }
 
-        if (await CheckAsync(r, db) is { } problem)
+        if (await CheckAsync(r, db, http.User) is { } problem)
         {
             return problem;
         }
@@ -230,7 +234,7 @@ internal static class TaskEndpoints
             return TypedResults.Forbid();
         }
 
-        if (await CheckAsync(r, db) is { } problem)
+        if (await CheckAsync(r, db, http.User, task) is { } problem)
         {
             return problem;
         }

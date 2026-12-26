@@ -60,7 +60,7 @@ internal sealed record AccessNow(bool Blocked, DateTimeOffset? HandoverUntil, Li
 
 /// <summary>
 /// Adds, on every request, what the database says about the account right now: permissions lent by delegations in
-/// force (R11-03), or the narrow scope of a leaving employee's handover (R09-04). Nothing of it is kept in the
+/// force (R11-03), or the narrow scope of a leaving employee's handover (R09-04), and the markets they work with. Nothing of it is kept in the
 /// sign-in cookie, so it stops working the moment it ends, even for a page that was already open.
 /// </summary>
 internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clock, IHttpContextAccessor http) : IClaimsTransformation
@@ -87,9 +87,11 @@ internal sealed class DelegatedPermissions(EverestDbContext db, CompanyClock clo
             return new ClaimsPrincipal(new ClaimsIdentity());
         }
 
-        var claims = access.InHandover
+        var markets = await db.UserMarkets.AsNoTracking().Where(m => m.UserId == userId).Select(m => m.MarketId).ToListAsync();
+        var claims = (access.InHandover
             ? access.Handover.Select(p => new Claim(EverestClaims.HandoverPermission, p)).Prepend(new Claim(EverestClaims.Handover, "true"))
-            : access.Lent.Select(p => new Claim(EverestClaims.Delegated, p));
+            : access.Lent.Select(p => new Claim(EverestClaims.Delegated, p)))
+            .Concat(markets.Select(m => new Claim(EverestClaims.Market, m.ToString())));
         return new ClaimsPrincipal(principal.Identities.Append(new ClaimsIdentity(claims, Marker)));
     }
 }

@@ -23,12 +23,36 @@ internal sealed class AgentConfiguration : IEntityTypeConfiguration<Agent>
         builder.HasIndex(a => a.Status);
         builder.HasIndex(a => a.FullName);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(a => a.LogoFileId).OnDelete(DeleteBehavior.Restrict);
-        builder.Property(a => a.Portfolio).HasConversion<string>().HasMaxLength(16);
-        builder.HasIndex(a => a.Portfolio);
+        builder.HasOne(a => a.Market).WithMany().HasForeignKey(a => a.MarketId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.OwnerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(a => a.OwnerId);
         builder.HasMany(a => a.Owners).WithOne().HasForeignKey(o => o.AgentId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(a => a.Owners).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class MarketConfiguration : IEntityTypeConfiguration<Market>
+{
+    public void Configure(EntityTypeBuilder<Market> builder)
+    {
+        builder.ToTable("markets");
+        builder.Property(m => m.NameAr).HasMaxLength(100);
+        builder.Property(m => m.NameEn).HasMaxLength(100);
+        builder.Property(m => m.NameTr).HasMaxLength(100);
+        builder.HasIndex(m => m.NameAr).IsUnique();
+        builder.HasIndex(m => m.NameEn).IsUnique();
+        builder.HasIndex(m => m.NameTr).IsUnique();
+    }
+}
+
+internal sealed class UserMarketConfiguration : IEntityTypeConfiguration<UserMarket>
+{
+    public void Configure(EntityTypeBuilder<UserMarket> builder)
+    {
+        builder.ToTable("user_markets");
+        builder.HasKey(m => new { m.UserId, m.MarketId });
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Market>().WithMany().HasForeignKey(m => m.MarketId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Applications;
 using Everest.Api.Auth;
 using Everest.Api.Common;
@@ -127,7 +128,7 @@ internal static class LeadEndpoints
             return problem;
         }
 
-        var (referrer, referrerProblem) = await ReferrerAsync(db, request.ReferrerStudentId);
+        var (referrer, referrerProblem) = await ReferrerAsync(db, http.User, request.ReferrerStudentId);
         if (referrerProblem is not null)
         {
             return referrerProblem;
@@ -156,7 +157,7 @@ internal static class LeadEndpoints
             : TypedResults.NotFound();
 
     private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        Guid id, SaveLeadRequest request, HttpContext http, EverestDbContext db)
+        Guid id, SaveLeadRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var lead = await Visible(db, http.User).SingleOrDefaultAsync(l => l.Id == id);
         if (lead is null)
@@ -172,10 +173,20 @@ internal static class LeadEndpoints
                 return problem;
             }
 
+            // The student that came of it goes with the inquiry, unless someone else was made responsible since.
+            var previous = lead.ConsultantId;
             lead.AssignTo(consultant);
+            if (lead.StudentId is { } studentId)
+            {
+                var student = await db.Students.Include(s => s.Responsibles).SingleAsync(s => s.Id == studentId);
+                if (student.ResponsibleId == previous)
+                {
+                    student.SetResponsible(consultant, http.User.UserId(), clock.Now);
+                }
+            }
         }
 
-        var (referrer, referrerProblem) = await ReferrerAsync(db, request.ReferrerStudentId);
+        var (referrer, referrerProblem) = await ReferrerAsync(db, http.User, request.ReferrerStudentId);
         if (referrerProblem is not null)
         {
             return referrerProblem;
@@ -224,6 +235,7 @@ internal static class LeadEndpoints
             }
 
             lead.ConvertTo(student, clock.Now);
+            GiveToConsultant(student, lead, http.User.UserId(), clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -236,6 +248,7 @@ internal static class LeadEndpoints
             db.Entry(student!).State = EntityState.Detached;
             student = await FindByPassportAsync(db, request.PassportNumber, request.PassportCountry);
             lead.ConvertTo(student!, clock.Now);
+            GiveToConsultant(student!, lead, http.User.UserId(), clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)
@@ -244,6 +257,15 @@ internal static class LeadEndpoints
         }
 
         return TypedResults.Ok(await DetailAsync(db, id, http.User));
+    }
+
+    /// <summary>A direct student is their consultant's; an agent's student, or one someone already has, stays where they are.</summary>
+    private static void GiveToConsultant(Student student, Lead lead, Guid byId, DateTimeOffset at)
+    {
+        if (student.AgentId is null && student.ResponsibleId is null)
+        {
+            student.SetResponsible(lead.ConsultantId, byId, at);
+        }
     }
 
     /// <summary>The offer: base and minimum from the program; below the minimum, cashback or an exception wait for approval.</summary>
@@ -382,14 +404,15 @@ internal static class LeadEndpoints
         return ok ? (requested.Value, null) : (me, Problems.Validation("consultantId", "Pick a sales consultant."));
     }
 
-    private static async Task<(Student? Student, ValidationProblem? Problem)> ReferrerAsync(EverestDbContext db, Guid? studentId)
+    private static async Task<(Student? Student, ValidationProblem? Problem)> ReferrerAsync(
+        EverestDbContext db, ClaimsPrincipal user, Guid? studentId)
     {
         if (studentId is not { } id)
         {
             return (null, null);
         }
 
-        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        var student = await MarketScope.For(user).Students(db.Students).SingleOrDefaultAsync(s => s.Id == id);
         return student is null ? (null, Problems.Validation("referrerStudentId", "Student not found.")) : (student, null);
     }
 
@@ -421,6 +444,10 @@ internal static class LeadEndpoints
             .AsSplitQuery()
             .SingleAsync(l => l.Id == id);
         var offer = lead.Offer;
+        // A student the inquiry led to may belong to someone else (an agent's, another consultant's): only the code shows.
+        var scope = MarketScope.For(user);
+        var linked = new[] { lead.StudentId, lead.ReferrerStudentId }.OfType<Guid>().ToList();
+        var seen = await scope.Students(db.Students).Where(s => linked.Contains(s.Id)).Select(s => s.Id).ToListAsync();
         var names = await NamesAsync(db, lead.Notes.Select(n => (Guid?)n.ById)
             .Append(lead.ConsultantId).Append(lead.CreatedById).Append(offer?.OfferedById).Append(offer?.DecidedById));
         var program = offer?.ProgramId is { } programId
@@ -439,10 +466,10 @@ internal static class LeadEndpoints
             new NamedRef(lead.ConsultantId, names.GetValueOrDefault(lead.ConsultantId) ?? "—"),
             lead.BroadcastRef,
             lead.ReferrerName,
-            lead.ReferrerStudent is { } r ? new NamedRef(r.Id, r.FullName) : null,
+            lead.ReferrerStudent is { } r && seen.Contains(r.Id) ? new NamedRef(r.Id, r.FullName) : null,
             lead.IsAttributed,
             lead.LostReason,
-            lead.Student is { } s ? new NamedRef(s.Id, s.FullName) : null,
+            lead.Student is { } s && seen.Contains(s.Id) ? new NamedRef(s.Id, s.FullName) : null,
             lead.Student?.Code,
             lead.ConvertedAt,
             lead.CreatedAt,

@@ -31,6 +31,7 @@ public class ObligationTests(ApiFactory factory)
             var db = services.GetRequiredService<EverestDbContext>();
             var suffix = Guid.NewGuid().ToString("N")[..8];
             var agent = new Agent($"وكيل {suffix}", "Turkey", "Istanbul", "+90 500 000 00 00");
+            agent.MoveTo(await db.ArabMarketAsync());
             var partner = Partner.Company($"Partner {suffix}", "Turkey");
             db.AddRange(agent, partner);
             await db.SaveChangesAsync();

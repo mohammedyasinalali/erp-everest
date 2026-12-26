@@ -112,4 +112,7 @@ public enum NotificationType
 
     /// <summary>To the person named: the CEO opened one secret document for them until a time (R10-02).</summary>
     DocumentShared,
+
+    /// <summary>To an employee: they are now responsible for a student.</summary>
+    StudentAssigned,
 }

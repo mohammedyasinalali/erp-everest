@@ -1,3 +1,4 @@
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
@@ -101,7 +102,8 @@ internal static class ObligationEndpoints
         return TypedResults.Ok(options);
     }
 
-    private static async Task<Results<Ok<ObligationView>, NotFound>> OneAsync(Guid id, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    private static async Task<Results<Ok<ObligationView>, NotFound>> OneAsync(
+        Guid id, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
     {
         var obligation = await db.Obligations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id);
         if (obligation is null)
@@ -167,7 +169,8 @@ internal static class ObligationEndpoints
 
         return TypedResults.Ok(new ObligationView(
             (await RowsAsync(db, clock, db.Obligations.AsNoTracking().Where(o => o.Id == id))).Single(),
-            rows, sources, counterparts, clock.Today, await books.ClosedThroughAsync()));
+            rows, sources, counterparts, clock.Today, await books.ClosedThroughAsync(),
+            obligation is { PartyKind: PartyKind.Agent, PartyId: { } agentId } && await MarketScope.OfAgent(db, MarketScope.For(http.User), agentId)));
     }
 
     internal static async Task<List<ObligationRow>> RowsAsync(EverestDbContext db, CompanyClock clock, IQueryable<Obligation> query)

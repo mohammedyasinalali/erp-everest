@@ -373,7 +373,7 @@ internal static class DocumentWrites
             return Problems.Validation("codes", $"Give between 1 and {MaxLinks} student codes.");
         }
 
-        var found = await db.Students.Where(s => codes.Contains(s.Code.ToUpper())).Select(s => new { s.Id, s.Code }).ToListAsync();
+        var found = await Agents.MarketScope.For(http.User).Students(db.Students).Where(s => codes.Contains(s.Code.ToUpper())).Select(s => new { s.Id, s.Code }).ToListAsync();
         var unknown = codes.Except(found.Select(f => f.Code.ToUpperInvariant())).ToList();
         if (unknown.Count > 0)
         {

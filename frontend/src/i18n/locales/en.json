@@ -326,16 +326,7 @@
       "owner": "Owner",
       "nobody": "No owner",
       "me": "Me",
-      "portfolio": "Portfolio",
-      "noPortfolio": "No portfolio",
-      "portfolios": {
-        "Arab": "Arab market",
-        "Iranian": "Iranian market",
-        "Founder": "Founder's portfolio",
-        "none": "No portfolio"
-      },
-      "portfolioError": "You can't put the agent in that portfolio.",
-      "otherMarket": "The other market's agent: name and owner only.",
+      "otherMarket": "Another market's agent: name and owner only.",
       "transfer": "Transfer account",
       "transferTitle": "Transfer {{name}}'s account",
       "transferHint": "The deputy reviews the request. Until then the current owner stays.",
@@ -686,7 +677,8 @@
       "generate": "Generate",
       "tempHint": "They change it the first time they sign in.",
       "position": "Position",
-      "agentAccount": "Agent account"
+      "agentAccount": "Agent account",
+      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents."
     },
     "temp": {
       "title": "Account ready",
@@ -705,7 +697,9 @@
       "emailTaken": "This email is already used by another account, or has symbols that are not accepted.",
       "agent": "This agent already has an account, or no longer exists.",
       "lastAdmin": "That didn't work: there must always be at least one active admin.",
-      "ceoOnly": "Only the CEO changes accounts of managers and management."
+      "ceoOnly": "Only the CEO changes accounts of managers and management.",
+      "markets": "Choose open markets, and at least one for a market manager.",
+      "marketNeeded": "Choose at least one market for a market manager."
     },
     "resetTwoFactor": "Reset two-step",
     "resetTwoFactorTitle": "Reset two-step sign-in for {{name}}?",
@@ -940,7 +934,8 @@
       "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early",
       "DepartureOpened": "{{employee}} is leaving on {{date}}: their account waits for the management's decision",
       "DocumentArchived": "{{by}} archived the document “{{title}}”: {{reason}}",
-      "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}"
+      "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}",
+      "StudentAssigned": "{{by}} made you responsible for {{student}}"
     }
   },
   "settings": {
@@ -1061,7 +1056,8 @@
         "passportTaken": "This passport is already registered."
       },
       "firstName": "First name",
-      "lastName": "Surname"
+      "lastName": "Surname",
+      "agentNeeded": "A market's students come through its agents. Direct students belong to sales."
     },
     "enrollment": {
       "addTitle": "Enroll at a university",
@@ -1123,7 +1119,17 @@
       "cannotUndo": "This can't be undone."
     },
     "noPlan": "No installments",
-    "legacyCode": "ID in the old Excel files"
+    "legacyCode": "ID in the old Excel files",
+    "responsible": {
+      "title": "Responsible employee",
+      "nobody": "Nobody is responsible",
+      "change": "Change",
+      "set": "Set",
+      "history": "Earlier employees",
+      "setBy": "set by {{name}}",
+      "hint": "The new one is notified and sees the student's file whatever their market. The current one stays on record.",
+      "employee": "Employee"
+    }
   },
   "programs": {
     "portalSubtitle": "Find and filter programs, then download the fees as a PDF with your logo and number to send to the student.",
@@ -1342,7 +1348,8 @@
     "FinanceOfficer": "Finance data entry",
     "Marketing": "Marketing",
     "Hospitality": "Hospitality",
-    "Employee": "Employee"
+    "Employee": "Employee",
+    "MarketManager": "Market manager"
   },
   "twoFactor": {
     "loginTitle": "Two-step sign-in",
@@ -1437,7 +1444,10 @@
       "DocumentVersion": "Document version",
       "AgentDocument": "Agent paper",
       "PublicHoliday": "Public holiday",
-      "WorkWeek": "Days off"
+      "WorkWeek": "Days off",
+      "Market": "Market",
+      "UserMarket": "Account's market",
+      "StudentResponsible": "Responsible employee"
     }
   },
   "applications": {
@@ -1580,7 +1590,8 @@
       "owner": "Responsible: {{owner}}.",
       "ownerDirect": "Came directly, without an agent.",
       "agent": "This student is already registered with Everest. Contact admissions.",
-      "open": "Open the file"
+      "open": "Open the file",
+      "hidden": "A student with this passport is already registered under code {{code}}. Ask your manager or admissions about them."
     },
     "route": {
       "title": "Route",
@@ -3264,7 +3275,9 @@
     "grants.value": "See grant values",
     "services.manage": "Manage student services",
     "funding.manage": "Manage installment funding",
-    "delegations.approve": "Approve delegations"
+    "delegations.approve": "Approve delegations",
+    "students.direct": "See direct students",
+    "students.assign": "Set who is responsible for a student"
   },
   "departure": {
     "title": "Leaving",
@@ -3324,6 +3337,11 @@
         "title": "Cancel the departure",
         "hint": "The employee stays. An account the decision stopped works again.",
         "submit": "Cancel the departure"
+      },
+      "students": {
+        "title": "Hand on students",
+        "hint": "Every student they are responsible for moves to the employee you choose.",
+        "submit": "Move the students"
       }
     },
     "checklist": {
@@ -3337,7 +3355,9 @@
       "cash_one": "{{count}} custody in their name",
       "cash_other": "{{count}} custodies in their name",
       "delegations_one": "{{count}} delegation they gave or hold ends when it closes.",
-      "delegations_other": "{{count}} delegations they gave or hold end when it closes."
+      "delegations_other": "{{count}} delegations they gave or hold end when it closes.",
+      "students_one": "{{count}} student in their name",
+      "students_other": "{{count}} students in their name"
     },
     "assets": {
       "title": "Held: devices, accounts and keys",
@@ -3376,7 +3396,8 @@
       "handoverUntil": "It must be in the future, within 30 days at most.",
       "permissions": "Their position's permissions changed. Refresh the page and choose again.",
       "toUserId": "Choose another employee with an active account."
-    }
+    },
+    "reassignStudents": "Hand on students"
   },
   "backups": {
     "title": "Backups",
@@ -3401,5 +3422,25 @@
     "locations": "Safe or account",
     "movements": "Already entered",
     "none": "There is no safe or account in {{currency}}. Add one in the treasury first."
+  },
+  "markets": {
+    "title": "Markets",
+    "one": "Market",
+    "none": "No market",
+    "notYours": "Choose one of your open markets.",
+    "subtitle": "Every agent has a market, and every employee sees the agents and students of their own markets only. An employee's markets are set on the users page.",
+    "add": "Add market",
+    "name": "Name",
+    "agents": "Agents",
+    "employees": "Employees",
+    "closed": "Closed",
+    "editNamed": "Edit {{name}}",
+    "editTitle": "Edit market",
+    "nameAr": "Name in Arabic",
+    "nameEn": "Name in English",
+    "nameTr": "Name in Turkish",
+    "open": "Open",
+    "closeHint": "A closed market takes no new agents. Its agents and students still show to its employees.",
+    "duplicate": "Another market has this name."
   }
 }

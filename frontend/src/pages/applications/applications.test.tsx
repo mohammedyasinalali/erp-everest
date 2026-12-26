@@ -1,6 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { duplicateMessage } from '../../applications/text'
 import type { ApplicationDetail, ApplicationRow, PortalStudentProfile } from '../../applications/types'
+import i18n from '../../i18n'
+import { ApiError } from '../../lib/api'
 import { agent, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 // The first visit to a lazy page compiles it, which can take a moment in the test runner.
@@ -173,6 +176,14 @@ const portalStudent: PortalStudentProfile = {
 
 describe('Agent portal applications', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it("tells a student's code only when the file is someone else's", () => {
+    const err = new ApiError(409, 'duplicate_passport', '', {}, { studentCode: 'ST-9' })
+    const { text, studentId } = duplicateMessage(err, i18n.t)!
+    expect(text).toContain('ST-9')
+    expect(text).not.toContain('undefined')
+    expect(studentId).toBeUndefined()
+  })
 
   it('shows the student file with its applications and papers', async () => {
     mockApi({ signedIn: agent, routes: [(url) => (url.endsWith('/api/portal/students/s1') ? json(portalStudent) : undefined)] })

@@ -41,6 +41,8 @@ public static class DemoDataSeeder
         var medipol = new University("Istanbul Medipol University", "Turkey", "Istanbul");
         var ozyegin = new University("Özyeğin University", "Turkey", "Istanbul");
         db.Universities.AddRange(bahcesehir, aydin, medipol, ozyegin);
+        var arab = await db.Markets.SingleAsync(m => m.Id == Market.ArabId);
+        var turkmen = await db.Markets.SingleAsync(m => m.Id == Market.TurkmenId);
 
         async Task<StoredFile> FileAsync(string name, string contentType = "application/pdf")
         {
@@ -53,7 +55,7 @@ public static class DemoDataSeeder
         // ── Ahmad: the agent shown in detail in the mockups ──────────────────────────
         var ahmad = new Agent("أحمد العلي", "تركيا", "إسطنبول", "+90 532 000 12 34", "ahmad@example.com");
         ahmad.SetContract(new DateOnly(2026, 7, 12), new DateOnly(2027, 6, 30));
-        ahmad.SetPortfolio(AgentPortfolio.Arab);
+        ahmad.MoveTo(arab);
         ahmad.SetFirstOwner(reviewer, reviewer, UploadedAt.AddDays(-150));
         db.Agents.Add(ahmad);
 
@@ -86,19 +88,18 @@ public static class DemoDataSeeder
             new AgentDocument(ahmad, AgentDocumentType.PayoutReceipt, "إيصال استلام #1042", await FileAsync("receipt-1042.pdf")));
 
         // ── The other agents in the list ─────────────────────────────────────────────
-        var rami = AddAgent(db, "رامي حداد", "تركيا", "غازي عنتاب", "+90 342 000 00 11");
+        var rami = AddAgent(db, arab, "رامي حداد", "تركيا", "غازي عنتاب", "+90 342 000 00 11");
         var ramiStudent = Enroll(db, new Student("سامر يوسف", rami), aydin, new DateOnly(2026, 9, 10));
         ramiStudent.AddInstallment(Usd(1600), new DateOnly(2026, 11, 10))
             .SubmitReceipt(new DateOnly(2026, 11, 9), Usd(1600), await FileAsync("decont-samer.pdf"), UploadedAt.AddHours(-3));
         ramiStudent.SetCommission(Usd(640));
 
-        var nour = AddAgent(db, "نور الخطيب", "الأردن", "عمّان", "+962 79 000 0000");
+        var nour = AddAgent(db, arab, "نور الخطيب", "الأردن", "عمّان", "+962 79 000 0000");
         var nourStudent = Enroll(db, new Student("هبة النجار", nour), medipol, new DateOnly(2026, 9, 20));
         nourStudent.AddInstallment(new Money(1800, Currency.EUR), new DateOnly(2026, 10, 20));
         nourStudent.SetCommission(new Money(980, Currency.EUR));
 
-        var murat = AddAgent(db, "مراد يلماز", "تركيا", "أنقرة", "+90 312 000 00 22");
-        murat.SetPortfolio(AgentPortfolio.Iranian);
+        var murat = AddAgent(db, turkmen, "مراد يلماز", "تركيا", "أنقرة", "+90 312 000 00 22");
         // Contract ending soon, so the dashboard's "contracts ending" reminder has something to show.
         murat.SetContract(new DateOnly(2025, 12, 1), services.GetRequiredService<Everest.Api.Common.CompanyClock>().Today.AddDays(14));
         var muratStudent = Enroll(db, new Student("Mehmet Kaya", murat), ozyegin, new DateOnly(2026, 10, 1));
@@ -106,14 +107,14 @@ public static class DemoDataSeeder
             .SubmitReceipt(new DateOnly(2026, 11, 3), new Money(65000, Currency.TRY), await FileAsync("dekont-mehmet.pdf"), UploadedAt.AddDays(-1));
         muratStudent.SetCommission(new Money(21500, Currency.TRY));
 
-        var salma = AddAgent(db, "سلمى ناصر", "لبنان", "بيروت", "+961 3 000 000");
+        var salma = AddAgent(db, arab, "سلمى ناصر", "لبنان", "بيروت", "+961 3 000 000");
         var salmaStudent = Enroll(db, new Student("كريم حداد", salma), bahcesehir, new DateOnly(2026, 9, 5));
         salmaStudent.AddInstallment(Usd(2100), new DateOnly(2026, 9, 5))
             .SubmitReceipt(new DateOnly(2026, 9, 4), Usd(2100), await FileAsync("decont-karim.pdf"), UploadedAt.AddDays(-72))
             .Confirm(reviewer, UploadedAt.AddDays(-71));
         salmaStudent.SetCommission(Usd(720));
 
-        var khaled = AddAgent(db, "خالد العمر", "العراق", "بغداد", "+964 770 000 0000");
+        var khaled = AddAgent(db, arab, "خالد العمر", "العراق", "بغداد", "+964 770 000 0000");
         khaled.Suspend();
         Enroll(db, new Student("علي حسن", khaled), aydin, new DateOnly(2026, 2, 1));
 
@@ -174,9 +175,10 @@ public static class DemoDataSeeder
 
     private static Money Usd(decimal amount) => new(amount, Currency.USD);
 
-    private static Agent AddAgent(EverestDbContext db, string name, string country, string city, string phone)
+    private static Agent AddAgent(EverestDbContext db, Market market, string name, string country, string city, string phone)
     {
         var agent = new Agent(name, country, city, phone);
+        agent.MoveTo(market);
         agent.SetContract(new DateOnly(2026, 1, 1), new DateOnly(2027, 12, 31));
         db.Agents.Add(agent);
         return agent;

@@ -149,7 +149,7 @@ export function GrantTable({ rows }: { rows: GrantRow[] }) {
               </td>
               <td>
                 <span className={statusPill[g.status]}>{t(`grants.statuses.${g.status}`)}</span>
-                {g.sale && <small className="muted"> {g.sale.buyerName}</small>}
+                {g.sale && <small className="muted"> {g.sale.buyerName || t(`grants.buyers.${g.sale.buyer}`)}</small>}
               </td>
             </tr>
           ))}

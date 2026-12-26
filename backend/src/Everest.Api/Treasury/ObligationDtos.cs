@@ -58,7 +58,9 @@ public record ObligationView(
     List<CashSource> CashSources,
     List<ObligationRow> Counterparts,
     DateOnly Today,
-    DateOnly? ClosedThrough);
+    DateOnly? ClosedThrough,
+    /// <summary>The viewer sees the page of the agent it's with.</summary>
+    bool CanOpenAgent = false);
 
 /// <summary>What's open, per direction, kind and currency, with how many are late.</summary>
 public record ObligationTotal(ObligationDirection Direction, ObligationKind Kind, Currency Currency, decimal Balance, int Count, int Overdue);

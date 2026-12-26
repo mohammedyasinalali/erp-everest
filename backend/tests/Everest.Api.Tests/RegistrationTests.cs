@@ -168,6 +168,7 @@ public class RegistrationTests(ApiFactory factory)
         var files = (await admissions.GetFromJsonAsync<StudentProfile>(url, Json))!.Files;
         var mistake = files.Single(f => f.Kind == StudentFileKind.Translation);
 
+        await factory.MakeResponsibleAsync(hospitality, student.Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await hospitality.DeleteAsync($"{url}/files/{mistake.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admissions.DeleteAsync($"{url}/files/{mistake.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admissions.GetAsync($"/api/files/{mistake.File.Id}")).StatusCode);
@@ -298,6 +299,7 @@ public class RegistrationTests(ApiFactory factory)
         var student = await StudentAsync(admissions);
         var url = $"/api/students/{student.Id}";
         await TestPapers.UploadAsync(admissions, url, "Passport");
+        await factory.MakeResponsibleAsync(employee, student.Id);
         await TestPapers.UploadAsync(employee, url, "Transcript");
 
         bool CanRemove(StudentProfile p, string kind) => p.Files.Single(f => f.Kind.ToString() == kind).CanRemove;
@@ -343,6 +345,7 @@ public class RegistrationTests(ApiFactory factory)
 
         // Not for a position that doesn't submit applications.
         var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        await factory.MakeResponsibleAsync(marketing, profile.Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await marketing.GetAsync($"{student}/papers.zip")).StatusCode);
     }
 
@@ -350,6 +353,7 @@ public class RegistrationTests(ApiFactory factory)
     {
         var created = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12],
             country = "Turkey",
             city = "Istanbul",

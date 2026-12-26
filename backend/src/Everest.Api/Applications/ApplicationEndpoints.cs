@@ -254,7 +254,8 @@ internal static class ApplicationEndpoints
         if (!application.IsRegistered && http.User.Position() != Positions.AdmissionsManager)
         {
             await notifier.ToPositionsAsync(
-                [Positions.AdmissionsManager], NotificationType.ApplicationChanged, Data(application), Link(application), http.User.UserId());
+                [Positions.AdmissionsManager], NotificationType.ApplicationChanged, Data(application), Link(application), http.User.UserId(),
+                application.StudentId);
         }
 
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));

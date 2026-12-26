@@ -133,7 +133,7 @@ internal static class PortalEndpoints
         }
 
         var agentName = await db.Agents.Where(a => a.Id == agentId).Select(a => a.FullName).SingleAsync();
-        await notifier.ToCompanyAsync(NotificationType.ReceiptUploaded, new()
+        await notifier.ToStudentTeamAsync(installment.Enrollment.StudentId, NotificationType.ReceiptUploaded, new()
         {
             ["agent"] = agentName,
             ["student"] = installment.Enrollment.Student.FullName,

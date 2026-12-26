@@ -89,7 +89,7 @@ export default function TaskFormDialog({
 
   const loaded =
     subject === 'agent'
-      ? (agents.data ?? []).map((a) => ({ id: a.id, name: a.fullName }))
+      ? (agents.data ?? []).filter((a) => !a.limited).map((a) => ({ id: a.id, name: a.fullName }))
       : (students.data ?? []).map((s) => ({ id: s.id, name: s.fullName }))
   const subjects = about && about.kind === subject && !loaded.some((s) => s.id === about.id) ? [about, ...loaded] : loaded
 

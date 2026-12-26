@@ -36,6 +36,7 @@ public class DashboardTests(DashboardApiFactory factory) : IClassFixture<Dashboa
         var ending = await factory.WithDbAsync(async db =>
         {
             var a = new Agent("مراد يلماز", "تركيا", "أنقرة", "+90");
+            a.MoveTo(await db.ArabMarketAsync());
             a.SetContract(new DateOnly(2025, 1, 1), new DateOnly(2026, 11, 26));
             db.Agents.Add(a);
             await db.SaveChangesAsync();

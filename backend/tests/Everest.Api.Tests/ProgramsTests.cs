@@ -205,6 +205,7 @@ public class ProgramsTests(ApiFactory factory)
         var program = await CreateAsync(staff, Body(universityId, notes: "internal only"));
         using var agentJson = JsonDocument.Parse(await (await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = "وكيل", country = "Turkey", city = "Istanbul", phone = "+90 500", email = (string?)null,
             contractStartsOn = (string?)null, contractEndsOn = (string?)null, notes = (string?)null,
         })).Content.ReadAsStringAsync());

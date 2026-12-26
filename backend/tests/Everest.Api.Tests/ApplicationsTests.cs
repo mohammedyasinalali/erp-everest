@@ -82,6 +82,7 @@ public class ApplicationsTests(ApiFactory factory)
     {
         var created = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12],
             country = "Turkey",
             city = "Istanbul",
@@ -283,6 +284,7 @@ public class ApplicationsTests(ApiFactory factory)
         var id = (await ReadAsync<ApplicationDetail>(
             await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created)).Application.Id;
 
+        await factory.MakeResponsibleAsync(employee, student.Id);
         object Change(Guid programId, decimal fee = 4800) => new { programId, intakeYear = 2027, intakeTerm = "Spring", fee };
 
         Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"/api/applications/{id}", Change(other.Id))).StatusCode);

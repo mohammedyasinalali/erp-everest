@@ -26,6 +26,7 @@ public class LogoTests(ApiFactory factory)
     {
         var created = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..14], country = "Turkey", city = "Istanbul", phone = "+90 500",
             email = (string?)null, contractStartsOn = (string?)null, contractEndsOn = (string?)null, notes = (string?)null,
         });

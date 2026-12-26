@@ -304,16 +304,7 @@
       "owner": "Sorumlu",
       "nobody": "Sorumlu yok",
       "me": "Ben",
-      "portfolio": "Portföy",
-      "noPortfolio": "Portföy yok",
-      "portfolios": {
-        "Arab": "Arap pazarı",
-        "Iranian": "İran pazarı",
-        "Founder": "Kurucu portföyü",
-        "none": "Portföy yok"
-      },
-      "portfolioError": "Acenteyi o portföye koyamazsınız.",
-      "otherMarket": "Diğer pazarın acentesi: yalnızca ad ve sorumlu.",
+      "otherMarket": "Başka bir pazarın acentesi: yalnızca ad ve sorumlu.",
       "transfer": "Hesabı devret",
       "transferTitle": "{{name}} hesabını devret",
       "transferHint": "Talebi yardımcı inceler. O zamana kadar mevcut sorumlu kalır.",
@@ -661,7 +652,8 @@
       "generate": "Oluştur",
       "tempHint": "İlk girişte değiştirecek.",
       "position": "Pozisyon",
-      "agentAccount": "Acente hesabı"
+      "agentAccount": "Acente hesabı",
+      "marketsHint": "Sorumlusu olduğu öğrencilerin yanında bu pazarların acentelerini ve öğrencilerini görür. Pazarı yoksa hiçbir pazarın acentesini görmez."
     },
     "temp": {
       "title": "Hesap hazır",
@@ -680,7 +672,9 @@
       "emailTaken": "Bu e-posta başka bir hesapta kullanılıyor veya kabul edilmeyen simgeler içeriyor.",
       "agent": "Bu acentenin zaten hesabı var veya acente mevcut değil.",
       "lastAdmin": "Olmadı: en az bir aktif yönetici kalmalı.",
-      "ceoOnly": "Müdür ve yönetim hesaplarını yalnızca Genel Müdür değiştirir."
+      "ceoOnly": "Müdür ve yönetim hesaplarını yalnızca Genel Müdür değiştirir.",
+      "markets": "Açık pazarları seçin; pazar müdürü için en az bir pazar gerekir.",
+      "marketNeeded": "Pazar müdürü için en az bir pazar seçin."
     },
     "resetTwoFactor": "İki adımlıyı sıfırla",
     "resetTwoFactorTitle": "{{name}} için iki adımlı giriş sıfırlansın mı?",
@@ -902,7 +896,8 @@
       "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı",
       "DepartureOpened": "{{employee}} {{date}} tarihinde ayrılıyor: hesabı yönetimin kararını bekliyor",
       "DocumentArchived": "{{by}} «{{title}}» belgesini arşivledi: {{reason}}",
-      "DocumentShared": "CEO, «{{title}}» gizli belgesini {{until}} tarihine kadar size açtı"
+      "DocumentShared": "CEO, «{{title}}» gizli belgesini {{until}} tarihine kadar size açtı",
+      "StudentAssigned": "{{by}} sizi {{student}} için sorumlu yaptı"
     }
   },
   "settings": {
@@ -1020,7 +1015,8 @@
         "passportTaken": "Bu pasaport zaten kayıtlı."
       },
       "firstName": "Ad",
-      "lastName": "Soyad"
+      "lastName": "Soyad",
+      "agentNeeded": "Pazarın öğrencileri acenteleri üzerinden gelir. Doğrudan gelen öğrenciler satış bölümünündür."
     },
     "enrollment": {
       "addTitle": "Üniversiteye kaydet",
@@ -1081,7 +1077,17 @@
       "cannotUndo": "Bu işlem geri alınamaz."
     },
     "noPlan": "Taksit yok",
-    "legacyCode": "Eski Excel dosyalarındaki numara"
+    "legacyCode": "Eski Excel dosyalarındaki numara",
+    "responsible": {
+      "title": "Sorumlu çalışan",
+      "nobody": "Sorumlu çalışan yok",
+      "change": "Değiştir",
+      "set": "Belirle",
+      "history": "Önceki sorumlular",
+      "setBy": "belirleyen: {{name}}",
+      "hint": "Yeni sorumluya bildirim gider ve pazarı ne olursa olsun öğrencinin dosyasını görür. Mevcut sorumlu kayıtta kalır.",
+      "employee": "Çalışan"
+    }
   },
   "programs": {
     "portalSubtitle": "Programları bulun ve filtreleyin, ücretleri logonuz ve numaranızla PDF olarak indirip öğrenciye gönderin.",
@@ -1298,7 +1304,8 @@
     "FinanceOfficer": "Mali Veri Girişi",
     "Marketing": "Pazarlama",
     "Hospitality": "Ağırlama",
-    "Employee": "Çalışan"
+    "Employee": "Çalışan",
+    "MarketManager": "Pazar Müdürü"
   },
   "twoFactor": {
     "loginTitle": "İki adımlı giriş",
@@ -1393,7 +1400,10 @@
       "DocumentVersion": "Belge sürümü",
       "AgentDocument": "Acente belgesi",
       "PublicHoliday": "Resmi tatil",
-      "WorkWeek": "Tatil günleri"
+      "WorkWeek": "Tatil günleri",
+      "Market": "Pazar",
+      "UserMarket": "Hesap pazarı",
+      "StudentResponsible": "Öğrenci sorumlusu"
     }
   },
   "applications": {
@@ -1536,7 +1546,8 @@
       "owner": "Sorumlu: {{owner}}.",
       "ownerDirect": "Doğrudan geldi, acentesiz.",
       "agent": "Bu öğrenci zaten Everest'te kayıtlı. Kabul birimiyle iletişime geçin.",
-      "open": "Dosyayı aç"
+      "open": "Dosyayı aç",
+      "hidden": "Bu pasaportla {{code}} kodlu bir öğrenci zaten kayıtlı. Yöneticinize veya kabul bölümüne sorun."
     },
     "route": {
       "title": "Başvuru yolu",
@@ -3218,7 +3229,9 @@
     "grants.value": "Burs değerlerini görme",
     "services.manage": "Öğrenci hizmetlerini yönetme",
     "funding.manage": "Taksit finansmanını yönetme",
-    "delegations.approve": "Yetki devirlerini onaylama"
+    "delegations.approve": "Yetki devirlerini onaylama",
+    "students.direct": "Doğrudan gelen öğrencileri görme",
+    "students.assign": "Öğrencinin sorumlusunu belirleme"
   },
   "departure": {
     "title": "İşten ayrılma",
@@ -3278,6 +3291,11 @@
         "title": "Ayrılmayı iptal et",
         "hint": "Çalışan kalıyor. Kararla durdurulan hesap yeniden çalışır.",
         "submit": "Ayrılmayı iptal et"
+      },
+      "students": {
+        "title": "Öğrencileri devret",
+        "hint": "Sorumlu olduğu tüm öğrenciler seçtiğiniz çalışana geçer.",
+        "submit": "Öğrencileri taşı"
       }
     },
     "checklist": {
@@ -3291,7 +3309,9 @@
       "cash_one": "Adına {{count}} kasa/zimmet var",
       "cash_other": "Adına {{count}} kasa/zimmet var",
       "delegations_one": "Verdiği veya aldığı {{count}} yetki devri kapanışta sona erer.",
-      "delegations_other": "Verdiği veya aldığı {{count}} yetki devri kapanışta sona erer."
+      "delegations_other": "Verdiği veya aldığı {{count}} yetki devri kapanışta sona erer.",
+      "students_one": "Adına kayıtlı {{count}} öğrenci",
+      "students_other": "Adına kayıtlı {{count}} öğrenci"
     },
     "assets": {
       "title": "Zimmet: cihazlar, hesaplar ve anahtarlar",
@@ -3330,7 +3350,8 @@
       "handoverUntil": "Gelecekte ve en fazla 30 gün içinde olmalı.",
       "permissions": "Pozisyonunun yetkileri değişti. Sayfayı yenileyip tekrar seçin.",
       "toUserId": "Hesabı etkin olan başka bir çalışan seçin."
-    }
+    },
+    "reassignStudents": "Öğrencileri devret"
   },
   "backups": {
     "title": "Yedekler",
@@ -3355,5 +3376,25 @@
     "locations": "Kasa veya hesap",
     "movements": "Önceden girilmiş hareket",
     "none": "{{currency}} kasası veya hesabı yok. Önce hazineden ekleyin."
+  },
+  "markets": {
+    "title": "Pazarlar",
+    "one": "Pazar",
+    "none": "Pazar yok",
+    "notYours": "Açık pazarlarınızdan birini seçin.",
+    "subtitle": "Her acentenin bir pazarı vardır ve her çalışan yalnızca kendi pazarlarının acentelerini ve öğrencilerini görür. Çalışanın pazarları kullanıcılar sayfasında belirlenir.",
+    "add": "Pazar ekle",
+    "name": "Ad",
+    "agents": "Acenteler",
+    "employees": "Çalışanlar",
+    "closed": "Kapalı",
+    "editNamed": "{{name}} düzenle",
+    "editTitle": "Pazarı düzenle",
+    "nameAr": "Arapça adı",
+    "nameEn": "İngilizce adı",
+    "nameTr": "Türkçe adı",
+    "open": "Açık",
+    "closeHint": "Kapalı pazara yeni acente eklenmez. Acenteleri ve öğrencileri çalışanlarına görünmeye devam eder.",
+    "duplicate": "Bu adda başka bir pazar var."
   }
 }

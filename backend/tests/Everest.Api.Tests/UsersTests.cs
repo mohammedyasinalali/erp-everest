@@ -45,6 +45,7 @@ public class UsersTests(ApiFactory factory)
         await factory.WithDbAsync(async db =>
         {
             var agent = new Agent(name, "Turkey", "Istanbul", "+90");
+            agent.MoveTo(await db.ArabMarketAsync());
             db.Agents.Add(agent);
             await db.SaveChangesAsync();
             return agent.Id;

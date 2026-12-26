@@ -108,7 +108,7 @@ function Obligation({ view }: { view: ObligationView }) {
         {o.isCommission && (
           <p className="muted">
             {t('treasury.obligations.commission')}{' '}
-            {o.partyId && <Link to={`/agents/${o.partyId}`}>{t('treasury.obligations.commissionLink')}</Link>}
+            {o.partyId && view.canOpenAgent && <Link to={`/agents/${o.partyId}`}>{t('treasury.obligations.commissionLink')}</Link>}
           </p>
         )}
         {o.cancelReason && <p className="notice">{t('treasury.obligations.cancelled', { reason: o.cancelReason })}</p>}

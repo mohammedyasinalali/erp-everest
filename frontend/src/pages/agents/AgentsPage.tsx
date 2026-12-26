@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
 import { useAgents, useAgentsSummary, usePendingTransfers } from '../../agents/api'
+import { marketName, useMarkets } from '../../agents/markets'
 import type { AgentListFilter, AgentListItem } from '../../agents/types'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
@@ -18,7 +19,10 @@ export default function AgentsPage() {
   const navigate = useNavigate()
   // R03-01: management, the market managers and the admissions manager add agents.
   const user = useAuth().state.user
-  const mayAdd = can(user, 'agents.create')
+  // Into their own markets: whoever has none has nowhere to add one.
+  const mayCreate = can(user, 'agents.create')
+  const markets = useMarkets({ enabled: mayCreate })
+  const mayAdd = mayCreate && (markets.data ?? []).some((m) => m.canAddAgents)
   const reviewer = can(user, 'agents.approve_transfer')
   const transfers = usePendingTransfers(reviewer)
   const [filter, setFilter] = useState<AgentListFilter>('All')
@@ -157,7 +161,7 @@ export default function AgentsPage() {
 
 function AgentRow({ agent, onOpen }: { agent: AgentListItem; onOpen: () => void }) {
   const { t, i18n } = useTranslation()
-  // The other market's agent: name and owner only (R03-02).
+  // Another market's agent: name and owner only (R03-02).
   if (agent.limited)
     return (
       <tr className="limited">
@@ -168,7 +172,7 @@ function AgentRow({ agent, onOpen }: { agent: AgentListItem; onOpen: () => void 
             </span>
             <div>
               <b>{agent.fullName}</b>
-              <small>{agent.portfolio && t(`agents.owner.portfolios.${agent.portfolio}`)}</small>
+              <small>{agent.market && marketName(agent.market, i18n.language)}</small>
             </div>
           </div>
         </td>
@@ -190,7 +194,9 @@ function AgentRow({ agent, onOpen }: { agent: AgentListItem; onOpen: () => void 
             <a href={`/agents/${agent.id}`} onClick={(e) => e.preventDefault()}>
               <b>{agent.fullName}</b>
             </a>
-            <small>{agent.city}</small>
+            <small>
+              {agent.city} · {agent.market ? marketName(agent.market, i18n.language) : t('markets.none')}
+            </small>
           </div>
           <ContactButtons phone={agent.phone} name={agent.fullName} />
         </div>

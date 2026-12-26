@@ -4,6 +4,11 @@ import { passwordProblems, generatePassword } from '../../lib/password'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 import type { UserRow } from '../../users/api'
 
+const arab = { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı' }
+const turkmen = { id: 'turkmen', nameAr: 'السوق التركماني', nameEn: 'Turkmen market', nameTr: 'Türkmen pazarı' }
+const founder = { id: 'founder', nameAr: 'محفظة المؤسس', nameEn: "Founder's portfolio", nameTr: 'Kurucu portföyü' }
+const market = (of: typeof arab, isFounder = false) => ({ ...of, isActive: true, isFounder, canAddAgents: true, agents: 1, employees: 1 })
+
 const base: Omit<UserRow, 'id' | 'fullName' | 'email' | 'role'> = {
   agentId: null,
   agentName: null,
@@ -15,6 +20,7 @@ const base: Omit<UserRow, 'id' | 'fullName' | 'email' | 'role'> = {
   lastSignInAt: '2026-11-17T10:00:00Z',
   position: null,
   twoFactorEnabled: false,
+  markets: null,
 }
 
 const users: UserRow[] = [
@@ -26,6 +32,7 @@ const users: UserRow[] = [
     email: 'sara@everest.local',
     role: 'Staff',
     position: 'AdmissionsOfficer',
+    markets: [arab],
     lockedUntil: '2026-11-18T12:00:00Z',
   },
   {
@@ -65,6 +72,7 @@ function routes(posts: Post[]): Route[] {
           ])
         : undefined,
     (url) => (url.endsWith('/api/users') ? json(users) : undefined),
+    (url) => (url.endsWith('/api/markets') ? json([market(arab), market(turkmen), market(founder, true)]) : undefined),
   ]
 }
 
@@ -138,10 +146,44 @@ describe('Users page', () => {
         position: 'Employee',
         agentId: null,
         preferredLanguage: 'ar',
+        marketIds: [],
       },
     })
     expect(await screen.findByText('الحساب جاهز')).toBeInTheDocument()
     expect(screen.getByTestId('temp-password')).toHaveTextContent(password)
+  })
+
+  it("sets an employee's markets, and a market manager needs one", async () => {
+    const posts: Post[] = []
+    mockApi({ signedIn: admin, routes: routes(posts) })
+    await renderApp('/users')
+    const sara = await row('سارة')
+    expect(within(sara).getByText('السوق العربي')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(sara).getByRole('button', { name: 'تعديل' })))
+
+    const dialog = await screen.findByRole('dialog')
+    const box = (name: string) => within(dialog).queryByRole('checkbox', { name }) as HTMLInputElement
+    const save = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await within(dialog).findByRole('checkbox', { name: 'السوق التركماني' })
+    expect(box('السوق العربي')).toBeChecked()
+    expect(box('محفظة المؤسس')).not.toBeChecked()
+
+    // The founder's book isn't a market manager's, and they work with one market at least.
+    const position = within(dialog).getByLabelText('المنصب')
+    fireEvent.change(position, { target: { value: 'MarketManager' } })
+    expect(box('محفظة المؤسس')).toBeNull()
+    fireEvent.click(box('السوق العربي'))
+    await save()
+    expect(within(dialog).getByText('اختار سوق واحد على الأقل لمدير السوق.')).toBeInTheDocument()
+    expect(posts).toHaveLength(0)
+
+    fireEvent.click(box('السوق التركماني'))
+    await save()
+    expect(posts[0]).toMatchObject({ url: '/api/users/s1', body: { position: 'MarketManager', marketIds: ['turkmen'] } })
+
+    // Management isn't limited by market.
+    fireEvent.change(position, { target: { value: 'Deputy' } })
+    expect(within(dialog).queryAllByRole('checkbox')).toHaveLength(0)
   })
 
   it('says under each field what is wrong with a new account', async () => {

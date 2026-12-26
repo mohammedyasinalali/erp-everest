@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -50,7 +52,7 @@ internal static class GrantEndpoints
         grants.MapPost("/sales/{id:guid}/cancel", CancelSaleAsync).RequireAuthorization(manage);
     }
 
-    private static async Task<Ok<GrantsView>> ListAsync(EverestDbContext db, CompanyClock clock, GrantStatus? status, Guid? universityId)
+    private static async Task<Ok<GrantsView>> ListAsync(HttpContext http, EverestDbContext db, CompanyClock clock, GrantStatus? status, Guid? universityId)
     {
         var query = db.Grants.AsNoTracking();
         query = status is { } s ? query.Where(g => g.Status == s) : query.Where(g => g.Status != GrantStatus.Replaced);
@@ -59,22 +61,22 @@ internal static class GrantEndpoints
             query = query.Where(g => g.UniversityId == u);
         }
 
-        var rows = await RowsAsync(db, clock, query.OrderByDescending(g => g.Number));
+        var rows = await RowsAsync(db, clock, http.User, query.OrderByDescending(g => g.Number));
         var stock = await StockAsync(db);
         return TypedResults.Ok(new GrantsView(rows, stock));
     }
 
-    private static async Task<Results<Ok<GrantDetail>, NotFound>> OneAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<GrantDetail>, NotFound>> OneAsync(Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var grant = await db.Grants.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id);
-        return grant is null ? TypedResults.NotFound() : TypedResults.Ok(await DetailAsync(db, clock, grant));
+        return grant is null ? TypedResults.NotFound() : TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
     }
 
-    private static async Task<GrantDetail> DetailAsync(EverestDbContext db, CompanyClock clock, Grant grant)
+    private static async Task<GrantDetail> DetailAsync(EverestDbContext db, CompanyClock clock, ClaimsPrincipal user, Grant grant)
     {
-        var row = (await RowsAsync(db, clock, db.Grants.AsNoTracking().Where(g => g.Id == grant.Id))).Single();
+        var row = (await RowsAsync(db, clock, user, db.Grants.AsNoTracking().Where(g => g.Id == grant.Id))).Single();
         // Every sale it carried, including those it took over from the grant it replaced.
-        var sales = await SaleRowsAsync(db,
+        var sales = await SaleRowsAsync(db, user,
             db.GrantSales.AsNoTracking().Where(s => s.GrantId == grant.Id || s.OriginalGrantId == grant.Id).OrderByDescending(s => s.RecordedAt));
         var userIds = new[] { grant.ValuedById, grant.LossApprovedById }.OfType<Guid>().ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
@@ -84,7 +86,7 @@ internal static class GrantEndpoints
             grant.ReplacesId, grant.ReplacedById, grant.WithdrawnFor, grant.WithdrawnOn, grant.CommissionCollectionId, sales);
     }
 
-    internal static async Task<List<GrantRow>> RowsAsync(EverestDbContext db, CompanyClock clock, IQueryable<Grant> query)
+    internal static async Task<List<GrantRow>> RowsAsync(EverestDbContext db, CompanyClock clock, ClaimsPrincipal user, IQueryable<Grant> query)
     {
         var grants = await query.ToListAsync();
         var ids = grants.Select(g => g.Id).ToList();
@@ -94,7 +96,7 @@ internal static class GrantEndpoints
         var partners = await db.Partners.Where(p => partnerIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name);
         var linked = grants.SelectMany(g => new[] { g.ReplacesId, g.ReplacedById }).OfType<Guid>().Distinct().ToList();
         var numbers = await db.Grants.Where(g => linked.Contains(g.Id)).ToDictionaryAsync(g => g.Id, g => g.Number);
-        var sales = (await SaleRowsAsync(db, db.GrantSales.AsNoTracking().Where(s => ids.Contains(s.GrantId) && s.Status == GrantSaleStatus.Active)))
+        var sales = (await SaleRowsAsync(db, user, db.GrantSales.AsNoTracking().Where(s => ids.Contains(s.GrantId) && s.Status == GrantSaleStatus.Active)))
             .ToDictionary(s => s.GrantId);
         var today = clock.Today;
         return grants.Select(g =>
@@ -110,22 +112,27 @@ internal static class GrantEndpoints
         }).ToList();
     }
 
-    private static async Task<List<GrantSaleRow>> SaleRowsAsync(EverestDbContext db, IQueryable<GrantSale> query)
+    private static async Task<List<GrantSaleRow>> SaleRowsAsync(EverestDbContext db, ClaimsPrincipal user, IQueryable<GrantSale> query)
     {
         var sales = await query.ToListAsync();
         var sellerIds = sales.Select(s => s.SellerId).Distinct().ToList();
         var sellers = await db.Users.Where(u => sellerIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
         var applicationIds = sales.Select(s => s.ApplicationId).OfType<Guid>().Distinct().ToList();
         var applications = await db.Applications.Where(a => applicationIds.Contains(a.Id))
-            .Select(a => new { a.Id, a.Code, Student = a.Student.FullName })
+            .Select(a => new { a.Id, a.Code, a.StudentId, Student = a.Student.FullName })
             .ToDictionaryAsync(a => a.Id);
+        // The stock is the company's; whose student bought from it shows to those who see the student.
+        var buyers = sales.Where(s => s.Buyer == GrantBuyer.Student).Select(s => s.BuyerId).OfType<Guid>()
+            .Concat(applications.Values.Select(a => a.StudentId)).Distinct().ToList();
+        var seen = (await MarketScope.For(user).Students(db.Students).Where(s => buyers.Contains(s.Id)).Select(s => s.Id).ToListAsync()).ToHashSet();
         var obligationIds = sales.Select(s => s.ObligationId).OfType<Guid>().ToList();
         var owed = await db.Obligations.Where(o => obligationIds.Contains(o.Id))
             .ToDictionaryAsync(o => o.Id, o => o.CancelledAt == null ? o.Amount - o.Settled : 0);
         return sales.Select(s =>
         {
-            var application = s.ApplicationId is { } a ? applications.GetValueOrDefault(a) : null;
-            return new GrantSaleRow(s.Id, s.GrantId, s.Kind, s.Buyer, s.BuyerId, s.BuyerName, sellers.GetValueOrDefault(s.SellerId, ""),
+            var application = s.ApplicationId is { } a && applications.GetValueOrDefault(a) is { } found && seen.Contains(found.StudentId) ? found : null;
+            var hidden = s.Buyer == GrantBuyer.Student && s.BuyerId is { } b && !seen.Contains(b);
+            return new GrantSaleRow(s.Id, s.GrantId, s.Kind, s.Buyer, hidden ? null : s.BuyerId, hidden ? "" : s.BuyerName, sellers.GetValueOrDefault(s.SellerId, ""),
                 s.Price, s.Capital, s.DirectCosts, s.Result, s.Currency, s.SoldOn, s.DocumentRef, application?.Code, application?.Student,
                 s.Issuance, s.DeliveredOn, s.LossApproved, s.Status, s.CancelledFor, s.CancelledOn, s.CancelReason, s.Refund, s.ObligationId,
                 s.ObligationId is { } o ? owed.GetValueOrDefault(o) : null);
@@ -230,26 +237,26 @@ internal static class GrantEndpoints
         }
 
         await tx.CommitAsync();
-        return TypedResults.Created($"/api/grants/{grant.Id}", await DetailAsync(db, clock, grant));
+        return TypedResults.Created($"/api/grants/{grant.Id}", await DetailAsync(db, clock, http.User, grant));
     }
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> TermsAsync(
-        Guid id, GrantTermsRequest request, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, clock, id, "grant", g =>
+        Guid id, GrantTermsRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
+        ChangeAsync(http, db, clock, id, "grant", g =>
             g.UpdateTerms(request.Faculties, request.Exceptions, request.Language, request.ValidUntil, request.SourceReference, request.Note));
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ValueAsync(
         Guid id, GrantValueRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, clock, id, "grant", g => g.Value(request.Valuation, http.User.UserId(), clock.Now));
+        ChangeAsync(http, db, clock, id, "grant", g => g.Value(request.Valuation, http.User.UserId(), clock.Now));
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> MarketAsync(
-        Guid id, GrantMarketRequest request, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, clock, id, "grant", g => g.SetMarketPrice(request.Price, request.On ?? clock.Today));
+        Guid id, GrantMarketRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
+        ChangeAsync(http, db, clock, id, "grant", g => g.SetMarketPrice(request.Price, request.On ?? clock.Today));
 
     private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ApproveLossAsync(
         Guid id, GrantLossApprovalRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
-        var result = await ChangeAsync(db, clock, id, "grant", g => g.ApproveLoss(request.Floor, request.Note, http.User.UserId(), clock.Now));
+        var result = await ChangeAsync(http, db, clock, id, "grant", g => g.ApproveLoss(request.Floor, request.Note, http.User.UserId(), clock.Now));
         if (result.Result is Ok<GrantDetail> ok)
         {
             var grant = ok.Value!.Grant;
@@ -313,7 +320,7 @@ internal static class GrantEndpoints
         }
 
         await tx.CommitAsync();
-        return TypedResults.Ok(await DetailAsync(db, clock, grant));
+        return TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
     }
 
     /// <summary>
@@ -330,12 +337,13 @@ internal static class GrantEndpoints
             return (IResult)(dateProblem);
         }
 
+        var scope = MarketScope.For(http.User);
         var buyerId = request.BuyerId;
         Guid? applicationId = null;
         if (!string.IsNullOrWhiteSpace(request.Application))
         {
             var code = request.Application.Trim().ToUpperInvariant();
-            var application = await db.Applications.Where(a => a.Code == code && a.UniversityId == grant.UniversityId)
+            var application = await scope.Applications(db.Applications, db).Where(a => a.Code == code && a.UniversityId == grant.UniversityId)
                 .Select(a => new { a.Id, a.StudentId }).SingleOrDefaultAsync();
             if (application is null)
             {
@@ -352,7 +360,8 @@ internal static class GrantEndpoints
         if (request.Buyer != GrantBuyer.Other)
         {
             var kind = request.Buyer == GrantBuyer.Agent ? PartyKind.Agent : PartyKind.Student;
-            name = buyerId is { } id ? await ObligationEndpoints.PartyNameAsync(db, kind, id) : null;
+            name = buyerId is { } id && (kind == PartyKind.Agent ? await MarketScope.OfAgent(db, scope, id) : await MarketScope.OfStudent(db, scope, id))
+                ? await ObligationEndpoints.PartyNameAsync(db, kind, id) : null;
             if (name is null)
             {
                 return (IResult)(Problems.Validation("buyerId", "Choose the buyer."));
@@ -493,21 +502,21 @@ internal static class GrantEndpoints
         }
 
         await tx.CommitAsync();
-        return TypedResults.Ok(await DetailAsync(db, clock, replacement));
+        return TypedResults.Ok(await DetailAsync(db, clock, http.User, replacement));
     }
 
     private static Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> WithdrawAsync(
-        Guid id, WithdrawGrantRequest request, EverestDbContext db, CompanyClock clock)
+        Guid id, WithdrawGrantRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var day = request.On ?? clock.Today;
         return day > clock.Today
             ? Task.FromResult<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>>(
                 Problems.Validation("on", "The date can't be in the future."))
-            : ChangeAsync(db, clock, id, "grant", g => g.Withdraw(request.Reason, day, request.Note));
+            : ChangeAsync(http, db, clock, id, "grant", g => g.Withdraw(request.Reason, day, request.Note));
     }
 
     private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> TrackAsync(
-        Guid id, TrackSaleRequest request, EverestDbContext db, CompanyClock clock)
+        Guid id, TrackSaleRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var sale = await db.GrantSales.SingleOrDefaultAsync(s => s.Id == id);
         if (sale is null)
@@ -520,7 +529,7 @@ internal static class GrantEndpoints
         if (!string.IsNullOrWhiteSpace(request.Application))
         {
             var code = request.Application.Trim().ToUpperInvariant();
-            applicationId = await db.Applications.Where(a => a.Code == code && a.UniversityId == grant.UniversityId)
+            applicationId = await MarketScope.For(http.User).Applications(db.Applications, db).Where(a => a.Code == code && a.UniversityId == grant.UniversityId)
                 .Select(a => (Guid?)a.Id).SingleOrDefaultAsync();
             if (applicationId is null)
             {
@@ -542,7 +551,7 @@ internal static class GrantEndpoints
             return Problems.Validation("sale", ex);
         }
 
-        return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, grant));
+        return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
     }
 
     /// <summary>
@@ -599,7 +608,7 @@ internal static class GrantEndpoints
         }
 
         await tx.CommitAsync();
-        return TypedResults.Ok(await DetailAsync(db, clock, grant));
+        return TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
     }
 
     /// <summary>Posted receipts in a currency with money not yet set against anything, newest first.</summary>
@@ -634,7 +643,7 @@ internal static class GrantEndpoints
     /// less capital and costs, by source, university and month, less the capital of grants withdrawn in that time.
     /// The stock is apart, at capital and market price, and never counted as realised (R06-05).
     /// </summary>
-    private static async Task<Ok<GrantResultsView>> ResultsAsync(EverestDbContext db, CompanyClock clock, DateOnly? from, DateOnly? to)
+    private static async Task<Ok<GrantResultsView>> ResultsAsync(HttpContext http, EverestDbContext db, CompanyClock clock, DateOnly? from, DateOnly? to)
     {
         var end = to ?? clock.Today;
         var start = from ?? new DateOnly(end.Year, 1, 1);
@@ -670,7 +679,7 @@ internal static class GrantEndpoints
             .OrderBy(g => g.Key.Currency).ThenBy(g => g.Key.Bucket)
             .Select(g => new GrantAgeLine(g.Key.Currency, g.Key.Bucket, g.Count(), g.Sum(x => x.Valuation ?? 0)))
             .ToList();
-        var soon = await RowsAsync(db, clock, db.Grants.AsNoTracking()
+        var soon = await RowsAsync(db, clock, http.User, db.Grants.AsNoTracking()
             .Where(g => g.Status == GrantStatus.InStock && g.ValidUntil != null && g.ValidUntil <= today.AddDays(ExpiresSoonDays))
             .OrderBy(g => g.ValidUntil));
 
@@ -692,7 +701,7 @@ internal static class GrantEndpoints
     };
 
     private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ChangeAsync(
-        EverestDbContext db, CompanyClock clock, Guid id, string field, Action<Grant> change)
+        HttpContext http, EverestDbContext db, CompanyClock clock, Guid id, string field, Action<Grant> change)
     {
         var grant = await db.Grants.SingleOrDefaultAsync(g => g.Id == id);
         if (grant is null)
@@ -709,7 +718,7 @@ internal static class GrantEndpoints
             return Problems.Validation(field, ex);
         }
 
-        return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, grant));
+        return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
     }
 
     private static async Task<ProblemHttpResult?> SaveAsync(EverestDbContext db)

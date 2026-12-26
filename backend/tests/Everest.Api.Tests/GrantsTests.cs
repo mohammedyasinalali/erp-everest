@@ -21,7 +21,7 @@ public class GrantsTests(ApiFactory factory)
 {
     private static async Task<Guid> AgentAsync(HttpClient client)
     {
-        var created = await client.PostAsJsonAsync("/api/agents", new { fullName = $"Agent {Guid.NewGuid():N}"[..20], country = "Turkey", city = "Istanbul", phone = "+90 1" });
+        var created = await client.PostAsJsonAsync("/api/agents", new { marketId = Everest.Domain.Agents.Market.ArabId, fullName = $"Agent {Guid.NewGuid():N}"[..20], country = "Turkey", city = "Istanbul", phone = "+90 1" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("id").GetGuid();

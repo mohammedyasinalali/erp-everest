@@ -72,8 +72,9 @@ internal static class DisputeEndpoints
     /// <summary>Open disputes the signed-in user may settle, oldest first.</summary>
     private static async Task<Ok<List<DisputeView>>> OpenListAsync(HttpContext http, EverestDbContext db)
     {
+        var applications = MarketScope.For(http.User).Applications(db.Applications, db).Select(a => a.Id);
         var open = await db.SourceDisputes.AsNoTracking().Include(d => d.Claims)
-            .Where(d => d.Status == DisputeStatus.Open).OrderBy(d => d.OpenedAt).ToListAsync();
+            .Where(d => d.Status == DisputeStatus.Open && applications.Contains(d.ApplicationId)).OrderBy(d => d.OpenedAt).ToListAsync();
         var views = await ViewsAsync(db, http.User, open);
         return TypedResults.Ok(views.Where(v => v.CanResolve).ToList());
     }
@@ -157,7 +158,7 @@ internal static class DisputeEndpoints
                 ["code"] = view.ApplicationCode,
                 ["student"] = view.Student.Name,
                 ["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "",
-            }, $"/applications/{id}", http.User.UserId());
+            }, $"/applications/{id}", http.User.UserId(), application.StudentId);
         }
 
         return TypedResults.Created($"/api/applications/{id}/disputes", view);
@@ -171,7 +172,7 @@ internal static class DisputeEndpoints
         Guid id, ResolveDisputeRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var dispute = await db.SourceDisputes.Include(d => d.Claims).SingleOrDefaultAsync(d => d.Id == id);
-        if (dispute is null)
+        if (dispute is null || !await MarketScope.OfApplication(db, MarketScope.For(http.User), dispute.ApplicationId))
         {
             return TypedResults.NotFound();
         }

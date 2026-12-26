@@ -73,7 +73,9 @@ public class AgentsTests(ApiFactory factory)
         var clean = await factory.WithDbAsync(async db =>
         {
             var a = new Agent($"نظيف {Guid.NewGuid():N}", "Jordan", "Amman", "+962 7");
+            a.MoveTo(await db.ArabMarketAsync());
             var s = new Agent($"موقوف {Guid.NewGuid():N}", "Iraq", "Baghdad", "+964 7");
+            s.MoveTo(await db.ArabMarketAsync());
             s.Suspend();
             db.Agents.AddRange(a, s);
             await db.SaveChangesAsync();
@@ -156,6 +158,7 @@ public class AgentsTests(ApiFactory factory)
         var admin = await factory.AdminAsync();
         var body = new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = "سلمى ناصر",
             country = "لبنان",
             city = "بيروت",

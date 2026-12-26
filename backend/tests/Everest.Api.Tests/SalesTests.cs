@@ -153,9 +153,10 @@ public class SalesTests(ApiFactory factory)
         var ceo = await factory.AdminAsync();
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var consultant = await ConsultantAsync();
-        var owner = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
         var agent = await ReadAsync<AgentProfile>(await owner.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12], country = "Turkey", city = "Istanbul", phone = "+90 500 000 00 00",
         }), HttpStatusCode.Created);
 

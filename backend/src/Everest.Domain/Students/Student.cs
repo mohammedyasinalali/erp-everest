@@ -6,6 +6,8 @@ namespace Everest.Domain.Students;
 
 public class Student : Entity
 {
+    private readonly List<StudentResponsible> _responsibles = [];
+
     /// <summary>The first name and the surname together, as lists and letters show it.</summary>
     public string FullName { get; private set; } = null!;
 
@@ -53,6 +55,15 @@ public class Student : Entity
     public Guid? AgentId { get; private set; }
 
     public Agent? Agent { get; private set; }
+
+    /// <summary>
+    /// The employee responsible for the student now, who sees them whatever their market: the sales consultant for one
+    /// who came directly, or whoever the managers chose. Null when nobody was named.
+    /// </summary>
+    public Guid? ResponsibleId { get; private set; }
+
+    /// <summary>Everyone who was responsible, with each one's time.</summary>
+    public IReadOnlyCollection<StudentResponsible> Responsibles => _responsibles;
 
     private Student()
     {
@@ -160,5 +171,29 @@ public class Student : Entity
     {
         Agent = agent;
         AgentId = agent?.Id;
+    }
+
+    /// <summary>
+    /// Gives the student to an employee, or to nobody. The caller loads <see cref="Responsibles"/> first, so that the
+    /// time of whoever had them is closed.
+    /// </summary>
+    public void SetResponsible(Guid? userId, Guid setById, DateTimeOffset at)
+    {
+        if (userId == ResponsibleId)
+        {
+            return;
+        }
+
+        foreach (var open in _responsibles.Where(r => r.EndedAt is null))
+        {
+            open.End(at);
+        }
+
+        if (userId is { } id)
+        {
+            _responsibles.Add(new StudentResponsible(Id, id, setById, at));
+        }
+
+        ResponsibleId = userId;
     }
 }

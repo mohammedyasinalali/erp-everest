@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOwnerOptions, useRequestTransfer, useReviewTransfer } from '../../agents/api'
+import { marketName } from '../../agents/markets'
 import type { AgentProfile } from '../../agents/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
@@ -33,7 +34,7 @@ export default function AgentOwnerCard({ agent }: { agent: AgentProfile }) {
       </div>
       <p>
         <b>{agent.owner?.name ?? t('agents.owner.nobody')}</b>
-        {agent.portfolio && <span className="pill muted"> {t(`agents.owner.portfolios.${agent.portfolio}`)}</span>}
+        <span className="pill muted"> {agent.market ? marketName(agent.market, lang) : t('markets.none')}</span>
       </p>
 
       {pending && (

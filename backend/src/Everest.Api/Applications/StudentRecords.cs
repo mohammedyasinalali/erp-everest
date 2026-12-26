@@ -46,9 +46,14 @@ internal static class StudentRecords
         var details = new Dictionary<string, object?>();
         if (user.IsStaff())
         {
-            details["studentId"] = match.Id;
+            // Someone else's student: the code alone, to ask about them; not who they are.
             details["studentCode"] = match.Code;
-            details["studentName"] = match.FullName;
+            if (await Agents.MarketScope.OfStudent(db, Agents.MarketScope.For(user), match.Id))
+            {
+                details["studentId"] = match.Id;
+                details["studentName"] = match.FullName;
+            }
+
             if (user.Can(Permissions.SeeStudentOwner))
             {
                 details["owner"] = match.Agent;

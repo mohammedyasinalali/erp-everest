@@ -10,182 +10,184 @@ using Microsoft.EntityFrameworkCore;
 namespace Everest.Api.Agents;
 
 /// <summary>
-/// What a market manager may see (R03-02, R11-04). Each market manager works only with their own
-/// market: its agents, those agents' students and applications. Of the other market they see the
-/// agents' names and owners only, and the founder's agents not at all. Everyone else is unaffected
-/// (admissions and finance need the whole picture for their work).
+/// Which agents and students an employee sees (R03-02, R11-04): those of their own markets and those they are
+/// responsible for themselves. Of the other markets they see the agents' names and owners only, and the founder's
+/// agents not at all. A student without an agent belongs to sales (<see cref="Permissions.SeeDirectStudents"/>).
+/// The CEO and the deputy see everything.
 /// </summary>
 internal sealed class MarketScope
 {
-    private MarketScope(AgentPortfolio? market) => Market = market;
+    private readonly Guid _me;
+    private readonly List<Guid> _markets;
+    private readonly bool _seesDirect;
 
-    /// <summary>The market manager's own market; null when the user isn't limited.</summary>
-    public AgentPortfolio? Market { get; }
-
-    public bool IsLimited => Market is not null;
-
-    /// <summary>The other market, whose agents a market manager sees by name and owner only.</summary>
-    public AgentPortfolio? OtherMarket => Market switch
+    private MarketScope(ClaimsPrincipal user)
     {
-        AgentPortfolio.Arab => AgentPortfolio.Iranian,
-        AgentPortfolio.Iranian => AgentPortfolio.Arab,
-        _ => null,
-    };
+        IsLimited = !user.IsInRole(Roles.Admin);
+        _me = user.UserId();
+        _markets = user.FindAll(EverestClaims.Market).Select(c => Guid.Parse(c.Value)).ToList();
+        _seesDirect = user.Can(Permissions.SeeDirectStudents);
+    }
 
-    public static MarketScope For(ClaimsPrincipal user) => new(user.Position() switch
-    {
-        Positions.ArabMarketManager => AgentPortfolio.Arab,
-        Positions.IranianMarketManager => AgentPortfolio.Iranian,
-        _ => null,
-    });
+    public static MarketScope For(ClaimsPrincipal user) => new(user);
 
-    public bool SeesFully(AgentPortfolio? portfolio) => !IsLimited || portfolio == Market;
+    /// <summary>False for the CEO and the deputy.</summary>
+    public bool IsLimited { get; }
+
+    public bool SeesDirectStudents => !IsLimited || _seesDirect;
+
+    public bool WorksIn(Guid marketId) => !IsLimited || _markets.Contains(marketId);
+
+    /// <summary>Whether the agent is shown in full, or (another market's) by name and owner only.</summary>
+    public bool SeesFully(Guid? marketId, Guid? ownerId) =>
+        !IsLimited || ownerId == _me || (marketId is { } m && _markets.Contains(m));
 
     /// <summary>Agents shown in full.</summary>
-    public IQueryable<Agent> Agents(IQueryable<Agent> agents)
-    {
-        var market = Market;
-        return market is null ? agents : agents.Where(a => a.Portfolio == market);
-    }
+    public IQueryable<Agent> Agents(IQueryable<Agent> agents) =>
+        !IsLimited ? agents : agents.Where(a => a.OwnerId == _me || (a.MarketId != null && _markets.Contains(a.MarketId.Value)));
 
-    /// <summary>Agents listed at all: in full, or (the other market) by name and owner only.</summary>
-    public IQueryable<Agent> Listed(IQueryable<Agent> agents)
-    {
-        var (market, other) = (Market, OtherMarket);
-        return market is null ? agents : agents.Where(a => a.Portfolio == market || a.Portfolio == other);
-    }
+    /// <summary>Agents listed at all: in full, or (the other markets') by name and owner only.</summary>
+    public IQueryable<Agent> Listed(IQueryable<Agent> agents) =>
+        !IsLimited
+            ? agents
+            : agents.Where(a => a.OwnerId == _me
+                || (a.MarketId != null && (!a.Market!.IsFounder || _markets.Contains(a.MarketId.Value))));
 
-    /// <summary>Students of agents in the user's market; direct students belong to no market.</summary>
-    public IQueryable<Student> Students(IQueryable<Student> students)
-    {
-        var market = Market;
-        return market is null ? students : students.Where(s => s.Agent != null && s.Agent.Portfolio == market);
-    }
+    public IQueryable<Student> Students(IQueryable<Student> students) =>
+        !IsLimited
+            ? students
+            : students.Where(s => s.ResponsibleId == _me
+                || (s.AgentId == null
+                    ? _seesDirect
+                    : s.Agent!.OwnerId == _me || (s.Agent.MarketId != null && _markets.Contains(s.Agent.MarketId.Value))));
 
+    /// <summary>
+    /// The applications of the students they see, and those that came through an agent they see (a source dispute can
+    /// give an application to another agent than the student's).
+    /// </summary>
     public IQueryable<StudentApplication> Applications(IQueryable<StudentApplication> applications, EverestDbContext db)
     {
-        var market = Market;
-        return market is null
-            ? applications
-            : applications.Where(a => db.Agents.Any(g => g.Id == a.AgentId && g.Portfolio == market));
+        if (!IsLimited)
+        {
+            return applications;
+        }
+
+        var students = Students(db.Students).Select(s => s.Id);
+        var agents = Agents(db.Agents).Select(a => (Guid?)a.Id);
+        return applications.Where(a => students.Contains(a.StudentId) || agents.Contains(a.AgentId));
     }
 
-    public IQueryable<Installment> Installments(IQueryable<Installment> installments)
+    public IQueryable<Installment> Installments(IQueryable<Installment> installments, EverestDbContext db)
     {
-        var market = Market;
-        return market is null
-            ? installments
-            : installments.Where(i => i.Enrollment.Student.Agent != null && i.Enrollment.Student.Agent.Portfolio == market);
+        if (!IsLimited)
+        {
+            return installments;
+        }
+
+        var students = Students(db.Students).Select(s => s.Id);
+        return installments.Where(i => students.Contains(i.Enrollment.StudentId));
     }
 
-    public IQueryable<PaymentReceipt> Receipts(IQueryable<PaymentReceipt> receipts)
+    public IQueryable<PaymentReceipt> Receipts(IQueryable<PaymentReceipt> receipts, EverestDbContext db)
     {
-        var market = Market;
-        return market is null
-            ? receipts
-            : receipts.Where(r => r.Installment.Enrollment.Student.Agent != null
-                                  && r.Installment.Enrollment.Student.Agent.Portfolio == market);
+        if (!IsLimited)
+        {
+            return receipts;
+        }
+
+        var students = Students(db.Students).Select(s => s.Id);
+        return receipts.Where(r => students.Contains(r.Installment.Enrollment.StudentId));
     }
 
-    public IQueryable<Commission> Commissions(IQueryable<Commission> commissions)
+    public IQueryable<Commission> Commissions(IQueryable<Commission> commissions, EverestDbContext db)
     {
-        var market = Market;
-        return market is null ? commissions : commissions.Where(c => c.Agent.Portfolio == market);
+        if (!IsLimited)
+        {
+            return commissions;
+        }
+
+        var agents = Agents(db.Agents).Select(a => a.Id);
+        return commissions.Where(c => agents.Contains(c.AgentId));
     }
 
     /// <summary>
-    /// Whether a stored file may be opened: a file that belongs to a student, an application, an agent's paper or a
-    /// payment receipt goes with that record's market, as the record itself does (R11-02). Files of nothing in a market
+    /// Whether a stored file may be opened: a file that belongs to a student, an application, an agent's paper, a payment
+    /// receipt or an advance goes with that record, as the record itself does (R11-02). Files of nothing in a market
     /// (treasury proofs, company documents) are left to their own rules.
     /// </summary>
     public async Task<bool> MayOpenFileAsync(EverestDbContext db, Guid fileId)
     {
-        var market = Market;
-        if (market is null)
+        if (!IsLimited)
         {
             return true;
         }
 
-        // Each query finds a record holding the file that sits outside the market; one is enough to refuse.
-        return !await db.StudentFiles.AnyAsync(f => f.FileId == fileId
-                                                    && (f.Student.Agent == null || f.Student.Agent.Portfolio != market))
-               && !await db.ApplicationFiles.AnyAsync(f => f.FileId == fileId
-                                                           && !db.Applications.Any(a => a.Id == f.ApplicationId
-                                                               && db.Agents.Any(g => g.Id == a.AgentId && g.Portfolio == market)))
-               && !await db.AgentDocuments.AnyAsync(d => d.FileId == fileId && d.Agent.Portfolio != market)
-               && !await db.PaymentReceipts.AnyAsync(r => r.FileId == fileId
-                                                          && (r.Installment.Enrollment.Student.Agent == null
-                                                              || r.Installment.Enrollment.Student.Agent.Portfolio != market));
+        var students = Students(db.Students).Select(s => s.Id);
+        var applications = Applications(db.Applications, db).Select(a => a.Id);
+        var agents = Agents(db.Agents).Select(a => a.Id);
+
+        // Each query finds a record holding the file that they don't see; one is enough to refuse.
+        return !await db.StudentFiles.AnyAsync(f => f.FileId == fileId && !students.Contains(f.StudentId))
+               && !await db.ApplicationFiles.AnyAsync(f => f.FileId == fileId && !applications.Contains(f.ApplicationId))
+               && !await db.AgentDocuments.AnyAsync(d => d.FileId == fileId && !agents.Contains(d.AgentId))
+               && !await db.PaymentReceipts.AnyAsync(r => r.FileId == fileId && !students.Contains(r.Installment.Enrollment.StudentId))
+               && !await db.InstallmentFundings.AnyAsync(f => f.AgreementFileId == fileId && !students.Contains(f.StudentId));
     }
 
     /// <summary>
-    /// Refuses a request about one record outside the user's market as if it didn't exist. Added to a
-    /// route group; <paramref name="portfolioOf"/> finds the portfolio behind the route's <c>id</c>
-    /// (<c>Missing</c> when there is no such record, which the endpoint then answers itself).
+    /// Refuses a request about a record the user doesn't see as if it didn't exist. Added to a route group;
+    /// <paramref name="sees"/> looks for the record behind the route's <c>id</c> among those they see.
     /// </summary>
     public static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> Filter(
-        Func<EverestDbContext, Guid, Task<Lookup>> portfolioOf) =>
+        Func<EverestDbContext, MarketScope, Guid, Task<bool>> sees) =>
         async (context, next) =>
         {
             var scope = For(context.HttpContext.User);
-            if (scope.IsLimited
-                && context.HttpContext.Request.RouteValues.TryGetValue("id", out var raw)
-                && Guid.TryParse(raw?.ToString(), out var id))
-            {
-                var db = context.HttpContext.RequestServices.GetRequiredService<EverestDbContext>();
-                var found = await portfolioOf(db, id);
-                if (found.Exists && !scope.SeesFully(found.Portfolio))
-                {
-                    return TypedResults.NotFound();
-                }
-            }
-
-            return await next(context);
+            return scope.IsLimited
+                   && context.HttpContext.Request.RouteValues.TryGetValue("id", out var raw)
+                   && Guid.TryParse(raw?.ToString(), out var id)
+                   && !await sees(context.HttpContext.RequestServices.GetRequiredService<EverestDbContext>(), scope, id)
+                ? TypedResults.NotFound()
+                : await next(context);
         };
 
-    internal readonly record struct Lookup(bool Exists, AgentPortfolio? Portfolio)
+    // ---- What the route groups are about ----
+
+    public static Task<bool> OfAgent(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Agents(db.Agents).AnyAsync(a => a.Id == id);
+
+    public static Task<bool> OfStudent(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Students(db.Students).AnyAsync(s => s.Id == id);
+
+    public static Task<bool> OfEnrollment(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Students(db.Students).AnyAsync(s => db.Enrollments.Any(e => e.Id == id && e.StudentId == s.Id));
+
+    public static Task<bool> OfInstallment(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Installments(db.Installments, db).AnyAsync(i => i.Id == id);
+
+    public static Task<bool> OfReceipt(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Receipts(db.PaymentReceipts, db).AnyAsync(r => r.Id == id);
+
+    public static Task<bool> OfApplication(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Applications(db.Applications, db).AnyAsync(a => a.Id == id);
+
+    /// <summary>Those of <paramref name="users"/> who see the student, by the same rules: for telling them about something.</summary>
+    public static async Task<IQueryable<ApplicationUser>> WhoSeeAsync(EverestDbContext db, IQueryable<ApplicationUser> users, Guid studentId)
     {
-        public static Lookup Of<T>(List<T> rows, Func<T, AgentPortfolio?> portfolio) =>
-            rows.Count == 0 ? new(false, null) : new(true, portfolio(rows[0]));
+        var student = await db.Students.Where(s => s.Id == studentId)
+            .Select(s => new
+            {
+                s.AgentId,
+                s.ResponsibleId,
+                Owner = s.Agent == null ? null : s.Agent.OwnerId,
+                Market = s.Agent == null ? null : s.Agent.MarketId,
+            })
+            .SingleAsync();
+        var management = Positions.All.Where(p => p.Role == Roles.Admin).Select(p => p.Name).ToArray();
+        var direct = student.AgentId is null ? Permissions.PositionsWith(Permissions.SeeDirectStudents) : [];
+        return users.Where(u => management.Contains(u.Position)
+            || u.Id == student.ResponsibleId || u.Id == student.Owner
+            || direct.Contains(u.Position)
+            || db.UserMarkets.Any(m => m.UserId == u.Id && m.MarketId == student.Market));
     }
-
-    // ---- Lookups for the route groups ----
-
-    public static async Task<Lookup> OfAgent(EverestDbContext db, Guid id) =>
-        Lookup.Of(await db.Agents.Where(a => a.Id == id).Select(a => new { a.Portfolio }).ToListAsync(), r => r.Portfolio);
-
-    public static async Task<Lookup> OfStudent(EverestDbContext db, Guid id) =>
-        Lookup.Of(
-            await db.Students.Where(s => s.Id == id).Select(s => new { Portfolio = s.Agent == null ? null : s.Agent.Portfolio }).ToListAsync(),
-            r => r.Portfolio);
-
-    public static async Task<Lookup> OfEnrollment(EverestDbContext db, Guid id) =>
-        Lookup.Of(
-            await db.Enrollments.Where(e => e.Id == id)
-                .Select(e => new { Portfolio = e.Student.Agent == null ? null : e.Student.Agent.Portfolio }).ToListAsync(),
-            r => r.Portfolio);
-
-    public static async Task<Lookup> OfInstallment(EverestDbContext db, Guid id) =>
-        Lookup.Of(
-            await db.Installments.Where(i => i.Id == id)
-                .Select(i => new { Portfolio = i.Enrollment.Student.Agent == null ? null : i.Enrollment.Student.Agent.Portfolio })
-                .ToListAsync(),
-            r => r.Portfolio);
-
-    public static async Task<Lookup> OfReceipt(EverestDbContext db, Guid id) =>
-        Lookup.Of(
-            await db.PaymentReceipts.Where(r => r.Id == id)
-                .Select(r => new
-                {
-                    Portfolio = r.Installment.Enrollment.Student.Agent == null ? null : r.Installment.Enrollment.Student.Agent.Portfolio,
-                })
-                .ToListAsync(),
-            r => r.Portfolio);
-
-    public static async Task<Lookup> OfApplication(EverestDbContext db, Guid id) =>
-        Lookup.Of(
-            await db.Applications.Where(a => a.Id == id)
-                .Select(a => new { Portfolio = db.Agents.Where(g => g.Id == a.AgentId).Select(g => g.Portfolio).FirstOrDefault() })
-                .ToListAsync(),
-            r => r.Portfolio);
 }

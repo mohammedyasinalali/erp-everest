@@ -44,7 +44,7 @@ export interface DepartureView {
   closedBy: NamedRef | null
   closedAt: string | null
   settlementNote: string | null
-  checklist: { assetsHeld: AssetRow[]; openTasks: NamedRef[]; cashLocations: NamedRef[]; delegations: number; settled: boolean }
+  checklist: { assetsHeld: AssetRow[]; openTasks: NamedRef[]; cashLocations: NamedRef[]; delegations: number; students: number; settled: boolean }
   positionPermissions: Permission[]
 }
 
@@ -61,6 +61,7 @@ function useRefresh(employeeId: string) {
       client.invalidateQueries({ queryKey: keys.assets(employeeId) }),
       client.invalidateQueries({ queryKey: keys.departure(employeeId) }),
       client.invalidateQueries({ queryKey: ['tasks'] }),
+      client.invalidateQueries({ queryKey: ['students'] }),
     ])
 }
 
@@ -113,7 +114,7 @@ export function useOpenDeparture(employeeId: string) {
 
 export type DepartureAction =
   | { action: 'decide'; decision: 'Stop' | 'Handover'; note: string | null; handoverUntil?: string; permissions?: string[] }
-  | { action: 'reassign-tasks'; toUserId: string }
+  | { action: 'reassign-tasks' | 'reassign-students'; toUserId: string }
   | { action: 'complete' | 'cancel'; note: string | null }
 
 export function useDepartureAction(employeeId: string, departureId: string) {

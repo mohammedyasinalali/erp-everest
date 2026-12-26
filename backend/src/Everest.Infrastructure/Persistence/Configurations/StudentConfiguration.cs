@@ -40,6 +40,23 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.Property(s => s.MotherName).HasMaxLength(200);
         builder.HasOne(s => s.Agent).WithMany().HasForeignKey(s => s.AgentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(s => s.FullName);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.ResponsibleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(s => s.Responsibles).WithOne().HasForeignKey(r => r.StudentId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(s => s.Responsibles).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class StudentResponsibleConfiguration : IEntityTypeConfiguration<StudentResponsible>
+{
+    public void Configure(EntityTypeBuilder<StudentResponsible> builder)
+    {
+        builder.ToTable("student_responsibles", t => t.HasCheckConstraint(
+            "ck_student_responsibles_dates", "ended_at IS NULL OR ended_at >= started_at"));
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.SetById).OnDelete(DeleteBehavior.Restrict);
+
+        // One employee responsible at a time.
+        builder.HasIndex(r => r.StudentId).IsUnique().HasFilter("ended_at IS NULL").HasDatabaseName("ux_student_responsibles_current");
     }
 }
 

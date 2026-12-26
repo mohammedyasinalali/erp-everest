@@ -14,7 +14,7 @@ const ahmad: AgentListItem = {
   missingReceipts: 2,
   pendingReview: 1,
   commissionsDue: [{ amount: 1150, currency: 'USD' }],
-  portfolio: 'Arab',
+  market: { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı' },
   owner: { id: 'owner-1', name: 'سمر المسؤولة' },
   limited: false,
 }
@@ -60,7 +60,7 @@ const profile: AgentProfile = {
   installmentCount: 3,
   documentCount: 1,
   commissionCount: 2,
-  portfolio: 'Arab',
+  market: { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı' },
   owner: { id: 'owner-1', name: 'سمر المسؤولة' },
   owners: [
     {
@@ -75,7 +75,7 @@ const profile: AgentProfile = {
   pendingTransfer: null,
   canTransfer: false,
   canApproveTransfer: false,
-  canChangePortfolio: true,
+  canChangeMarket: true,
 }
 
 const file = { id: 'f1', fileName: 'decont.pdf', contentType: 'application/pdf', sizeBytes: 100 }
@@ -143,6 +143,10 @@ function agentRoutes(posts: { url: string; body: unknown }[], overrides: Route[]
       posts.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
       return undefined
     },
+    (url) =>
+      url.endsWith('/api/markets')
+        ? json([{ ...ahmad.market!, isActive: true, isFounder: false, canAddAgents: true, agents: 1, employees: 1 }])
+        : undefined,
     (url) => (url.includes('/agents/summary') ? json(summary) : undefined),
     (url) => (/\/api\/agents\?/.test(url) ? json(url.includes('Suspended') ? [khaled] : [ahmad, khaled]) : undefined),
     (url) => (url.endsWith('/agents/ahmad') ? json(profile) : undefined),

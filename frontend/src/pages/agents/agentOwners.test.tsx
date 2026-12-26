@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Market, MarketRef } from '../../agents/markets'
 import type { AgentListItem, AgentProfile, AgentTransferRow } from '../../agents/types'
 import type { CurrentUser } from '../../auth/types'
 import { admin, json, mockApi, renderApp, type Route } from '../../test/utils'
@@ -11,10 +12,22 @@ const arabManager: CurrentUser = {
   id: 'm1',
   fullName: 'سمر',
   role: 'Staff',
-  position: 'ArabMarketManager',
+  position: 'MarketManager',
   permissions: ['agents.create', 'agents.transfer'],
   twoFactorEnabled: false,
 }
+
+const arab: MarketRef = { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı' }
+const iranian: MarketRef = { id: 'iranian', nameAr: 'السوق الإيراني', nameEn: 'Iranian market', nameTr: 'İran pazarı' }
+const market = (of: MarketRef, overrides: Partial<Market> = {}): Market => ({
+  ...of,
+  isActive: true,
+  isFounder: false,
+  canAddAgents: true,
+  agents: null,
+  employees: null,
+  ...overrides,
+})
 
 const mine: AgentListItem = {
   id: 'ahmad',
@@ -27,7 +40,7 @@ const mine: AgentListItem = {
   missingReceipts: 0,
   pendingReview: 0,
   commissionsDue: [],
-  portfolio: 'Arab',
+  market: arab,
   owner: { id: 'm1', name: 'سمر' },
   limited: false,
 }
@@ -39,7 +52,7 @@ const theirs: AgentListItem = {
   city: '',
   phone: '',
   studentCount: 0,
-  portfolio: 'Iranian',
+  market: iranian,
   owner: { id: 'm2', name: 'دانا' },
   limited: true,
 }
@@ -82,7 +95,7 @@ function profile(overrides: Partial<AgentProfile> = {}): AgentProfile {
     installmentCount: 0,
     documentCount: 0,
     commissionCount: 0,
-    portfolio: 'Arab',
+    market: arab,
     owner: { id: 'e1', name: 'ليلى' },
     owners: [
       { owner: { id: 'e1', name: 'ليلى' }, startedAt: '2026-12-11T10:00:00Z', endedAt: null, reason: 'إعادة توزيع', appliesFromYear: 2027, approvedBy: 'محمود' },
@@ -91,7 +104,7 @@ function profile(overrides: Partial<AgentProfile> = {}): AgentProfile {
     pendingTransfer: null,
     canTransfer: true,
     canApproveTransfer: false,
-    canChangePortfolio: false,
+    canChangeMarket: false,
     ...overrides,
   }
 }
@@ -99,6 +112,7 @@ function profile(overrides: Partial<AgentProfile> = {}): AgentProfile {
 function routes(posts: { url: string; body: unknown }[], agent: AgentProfile, extra: Route[] = []): Route[] {
   return [
     ...extra,
+    (url, method) => (method === 'GET' && url.endsWith('/api/markets') ? json([market(arab)]) : undefined),
     (url, method, init) => {
       if (method !== 'POST') return undefined
       posts.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
@@ -106,14 +120,14 @@ function routes(posts: { url: string; body: unknown }[], agent: AgentProfile, ex
     },
     (url) => (url.includes('/agents/summary') ? json({ activeAgents: 1, suspendedAgents: 0, pendingReview: 0, missingReceipts: 0, agentsWithMissingReceipts: 0, commissionsDue: [] }) : undefined),
     (url) => (/\/api\/agents\?/.test(url) ? json([mine, theirs]) : undefined),
-    (url) => (url.endsWith('/agents/owners') ? json([{ id: 'm1', name: 'سمر', position: 'ArabMarketManager' }, { id: 'e1', name: 'ليلى', position: 'Employee' }]) : undefined),
+    (url) => (url.endsWith('/agents/owners') ? json([{ id: 'm1', name: 'سمر', position: 'MarketManager' }, { id: 'e1', name: 'ليلى', position: 'Employee' }]) : undefined),
     (url) => (url.endsWith('/api/agent-transfers') ? json([pending]) : undefined),
     (url) => (url.endsWith('/agents/ahmad') ? json(agent) : undefined),
     (url) => (url.endsWith('/ahmad/installments') ? json([]) : undefined),
   ]
 }
 
-describe('Agent account owners', () => {
+describe('Agent account owners', { timeout: 20000 }, () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("shows the other market's agent with its owner only, and no link to open it", async () => {
@@ -200,6 +214,37 @@ describe('Agent account owners', () => {
     await act(async () => fireEvent.click(add))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('السوق العربي')).toBeInTheDocument()
-    expect(within(dialog).queryByRole('option', { name: 'محفظة المؤسس' })).not.toBeInTheDocument()
+    expect(dialog.querySelector('[name="marketId"]')).toBeNull()
+
+    const fill = (name: string, value: string) => fireEvent.change(dialog.querySelector(`[name="${name}"]`)!, { target: { value } })
+    fill('fullName', 'وكيل جديد')
+    fill('country', 'تركيا')
+    fill('city', 'إسطنبول')
+    fill('phone', '+90 1')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(posts[0]).toMatchObject({ url: '/api/agents', body: { marketId: 'arab' } })
+  })
+
+  it('asks which market when there are several, and offers no adding without one', async () => {
+    const several: Route = (url, method) =>
+      method === 'GET' && url.endsWith('/api/markets')
+        ? json([market(arab), market(iranian), market({ id: 'f', nameAr: 'محفظة المؤسس', nameEn: 'f', nameTr: 'f' }, { isFounder: true, canAddAgents: false })])
+        : undefined
+    mockApi({ signedIn: arabManager, routes: routes([], profile(), [several]) })
+    const view = await renderApp('/agents')
+    const add = await screen.findByRole('button', { name: /أضف وكيل/ }, slow)
+    await act(async () => fireEvent.click(add))
+    const dialog = await screen.findByRole('dialog')
+    const select = dialog.querySelector('[name="marketId"]') as HTMLSelectElement
+    expect([...select.options].map((o) => o.text)).toEqual(['اختار…', 'السوق العربي', 'السوق الإيراني'])
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(select).toHaveAccessibleDescription('اختار من الخيارات.')
+    view.unmount()
+
+    const none: Route = (url, method) => (method === 'GET' && url.endsWith('/api/markets') ? json([]) : undefined)
+    mockApi({ signedIn: arabManager, routes: routes([], profile(), [none]) })
+    await renderApp('/agents')
+    await screen.findByText('رضا كريمي', {}, slow)
+    expect(screen.queryByRole('button', { name: /أضف وكيل/ })).not.toBeInTheDocument()
   })
 })

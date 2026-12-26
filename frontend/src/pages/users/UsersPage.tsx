@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { marketName } from '../../agents/markets'
 import { useAuth } from '../../auth/context'
 import { can, managerPositions } from '../../auth/types'
 import Dialog from '../../components/Dialog'
@@ -157,6 +158,11 @@ export default function UsersPage() {
                             <span className={u.role === 'Admin' ? 'pill ok' : u.role === 'Staff' ? 'pill info' : 'pill muted'}>
                               {u.position ? t(`positions.${u.position}`) : t(`roles.${u.role}`)}
                             </span>
+                            {u.markets && (
+                              <small className="muted" style={{ display: 'block', marginTop: 4 }}>
+                                {u.markets.length > 0 ? u.markets.map((m) => marketName(m, lang)).join(' · ') : t('markets.none')}
+                              </small>
+                            )}
                             {u.agentName && (
                               <small className="muted" style={{ display: 'block', marginTop: 4 }}>
                                 {u.agentName}

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Students;
@@ -126,7 +127,8 @@ internal static class ApplicationViews
                     user.Can(Permissions.ManageAgreements) && g.Calculate(a.Fee) is { } expected ? MoneyDto.From(expected) : null)
                 : null,
             !a.IsClosed && user.Can(Permissions.ChooseRoute),
-            user.Can(Permissions.ManageCommissions) ? await CommissionAsync(db, a.Id) : null);
+            user.Can(Permissions.ManageCommissions) ? await CommissionAsync(db, a.Id) : null,
+            row.Agent is { } agent && await MarketScope.OfAgent(db, MarketScope.For(user), agent.Id));
     }
 
     private static async Task<Everest.Api.Commissions.ApplicationCommission?> CommissionAsync(EverestDbContext db, Guid applicationId)

@@ -43,19 +43,11 @@ internal static class StudentServiceEndpoints
         documents.MapPost("/{id:guid}/return", GiveBackAsync);
     }
 
-    private static async Task<MarketScope.Lookup> OfService(EverestDbContext db, Guid id) =>
-        MarketScope.Lookup.Of(
-            await db.StudentServices.Where(s => s.Id == id)
-                .Select(s => new { Portfolio = db.Students.Where(x => x.Id == s.StudentId).Select(x => x.Agent == null ? null : x.Agent.Portfolio).FirstOrDefault() })
-                .ToListAsync(),
-            r => r.Portfolio);
+    private static Task<bool> OfService(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Students(db.Students).AnyAsync(s => db.StudentServices.Any(x => x.Id == id && x.StudentId == s.Id));
 
-    private static async Task<MarketScope.Lookup> OfDocument(EverestDbContext db, Guid id) =>
-        MarketScope.Lookup.Of(
-            await db.DocumentCustody.Where(d => d.Id == id)
-                .Select(d => new { Portfolio = db.Students.Where(x => x.Id == d.StudentId).Select(x => x.Agent == null ? null : x.Agent.Portfolio).FirstOrDefault() })
-                .ToListAsync(),
-            r => r.Portfolio);
+    private static Task<bool> OfDocument(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Students(db.Students).AnyAsync(s => db.DocumentCustody.Any(d => d.Id == id && d.StudentId == s.Id));
 
     // ---- Reading ----
 

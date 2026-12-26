@@ -1,4 +1,5 @@
 import type { Currency, Money } from '../lib/format'
+import type { MarketRef } from './markets'
 
 export type AgentStatus = 'Active' | 'Suspended'
 export type AgentListFilter = 'All' | 'MissingReceipts' | 'Active' | 'Suspended'
@@ -16,9 +17,6 @@ export const commissionStatusPill: Record<CommissionStatus, string> = {
   PayoutRequested: 'info',
   Paid: 'ok',
 }
-/** Whose book an agent is in (R03-02). */
-export type AgentPortfolio = 'Arab' | 'Iranian' | 'Founder'
-export const portfolios: AgentPortfolio[] = ['Arab', 'Iranian', 'Founder']
 export type AgentTransferStatus = 'Pending' | 'Approved' | 'Rejected'
 
 export interface NamedRef {
@@ -60,9 +58,9 @@ export interface AgentListItem {
   missingReceipts: number
   pendingReview: number
   commissionsDue: Money[]
-  portfolio: AgentPortfolio | null
+  market: MarketRef | null
   owner: NamedRef | null
-  /** The other market's agent shown to a market manager: name and owner only, no profile. */
+  /** Another market's agent: name and owner only, no profile. */
   limited: boolean
 }
 
@@ -97,13 +95,13 @@ export interface AgentProfile {
   documentCount: number
   commissionCount: number
   hasLogo?: boolean
-  portfolio: AgentPortfolio | null
+  market: MarketRef | null
   owner: NamedRef | null
   owners: AgentOwnerRow[] | null
   pendingTransfer: AgentTransferRow | null
   canTransfer: boolean
   canApproveTransfer: boolean
-  canChangePortfolio: boolean
+  canChangeMarket: boolean
 }
 
 /** One owner's period on the account, newest first. */
@@ -147,7 +145,8 @@ export interface SaveAgentRequest {
   contractStartsOn: string | null
   contractEndsOn: string | null
   notes: string | null
-  portfolio?: AgentPortfolio | null
+  /** The agent's market; left out when it stays as it is. */
+  marketId?: string | null
   /** The first owner, when adding (the person adding it when empty). */
   ownerId?: string | null
 }

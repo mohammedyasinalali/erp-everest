@@ -93,7 +93,20 @@ public record StudentProfile(
     string FirstName = "",
     string? LastName = null,
     /// <summary>The signed-in user enters the agent's share when registering the student (the agent's account owner).</summary>
-    bool CanSetCommission = false);
+    bool CanSetCommission = false,
+    /// <summary>The employee responsible for the student now.</summary>
+    NamedRef? Responsible = null,
+    /// <summary>Everyone who was responsible, the current one first.</summary>
+    List<ResponsibleRow>? Responsibles = null,
+    bool CanAssign = false,
+    /// <summary>The signed-in user may open the agent's page (not another market's).</summary>
+    bool CanOpenAgent = false);
+
+/// <summary>One employee's time with a student. <see cref="SetBy"/> is null for those taken from the old inquiries.</summary>
+public record ResponsibleRow(NamedRef Employee, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string? SetBy);
+
+/// <summary>Null for nobody.</summary>
+public record SetResponsibleRequest(Guid? UserId);
 
 public record SaveStudentRequest(
     // Together with the space between them they fit the full name (200).

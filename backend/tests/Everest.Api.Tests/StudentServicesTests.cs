@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using Everest.Api.Agents;
+using Everest.Domain.Agents;
 using Everest.Api.Reports;
 using Everest.Api.Students;
 using Everest.Api.StudentServices;
@@ -14,7 +16,10 @@ public class StudentServicesTests(ApiFactory factory)
 {
     private static async Task<(StudentProfile Student, EnrollmentView Enrollment)> RegisteredAsync(HttpClient ceo, string on)
     {
-        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "خدمات" }), HttpStatusCode.Created);
+        var agent = await ReadAsync<AgentProfile>(await ceo.PostAsJsonAsync("/api/agents",
+            new { marketId = Market.ArabId, fullName = "وكيل خدمات", country = "Turkey", city = "Istanbul", phone = "+90 1" }), HttpStatusCode.Created);
+        var student = await ReadAsync<StudentProfile>(
+            await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "خدمات", agentId = agent.Id }), HttpStatusCode.Created);
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var enrollment = await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments",
             new { universityId, enrolledOn = on, program = "Medicine", installments = Array.Empty<object>() }), HttpStatusCode.Created);

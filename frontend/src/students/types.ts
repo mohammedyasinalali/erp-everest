@@ -84,6 +84,22 @@ export interface StudentProfile {
   /** The student's ID in the old Excel files, when they came from an import. */
   legacyCode?: string | null
   applicant: ApplicantDetails
+  /** The employee the student is with, and everyone who had them, newest first. */
+  responsible?: NamedRef | null
+  responsibles?: ResponsibleRow[] | null
+  /** The viewer gives the student to someone else. */
+  canAssign?: boolean
+  /** The viewer sees the agent's page too, not only this student of theirs. */
+  canOpenAgent?: boolean
+}
+
+/** One employee's time with the student. */
+export interface ResponsibleRow {
+  employee: NamedRef
+  startedAt: string
+  endedAt: string | null
+  /** Who gave them the student; null when it came with the inquiry. */
+  setBy: string | null
 }
 
 export interface SaveStudentRequest {

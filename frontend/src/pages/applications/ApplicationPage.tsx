@@ -89,7 +89,7 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
             </span>
             {a.agent ? (
               <span>
-                {t('students.viaAgent')} <Link to={`/agents/${a.agent.id}`}>{a.agent.name}</Link>
+                {t('students.viaAgent')} {d.canOpenAgent ? <Link to={`/agents/${a.agent.id}`}>{a.agent.name}</Link> : a.agent.name}
               </span>
             ) : (
               <span className="pill muted">{t('students.direct')}</span>

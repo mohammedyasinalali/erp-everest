@@ -12,6 +12,7 @@ using Everest.Domain.Students;
 using Everest.Domain.Universities;
 using Everest.Infrastructure.Files;
 using Everest.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Everest.Api.Tests;
@@ -32,11 +33,11 @@ public class PermissionHolesTests(ApiFactory factory)
 
     /// <summary>One agent of a market with everything that carries a file: a student's passport, an application's
     /// letter, the agent's contract and a payment receipt. Also a registration made from the application.</summary>
-    private sealed record Market(
+    private sealed record Book(
         Guid AgentId, Guid StudentId, Guid StudentFile, Guid ApplicationFile, Guid AgentPaperId, Guid AgentPaperFile,
         Guid ReceiptFile, Guid EnrollmentId, Guid InstallmentId, Guid RegisteredEnrollmentId);
 
-    private Task<Market> MarketAsync(AgentPortfolio? portfolio) =>
+    private Task<Book> MarketAsync(Guid marketId) =>
         factory.WithServicesAsync(async services =>
         {
             var db = services.GetRequiredService<EverestDbContext>();
@@ -52,7 +53,7 @@ public class PermissionHolesTests(ApiFactory factory)
 
             var suffix = Guid.NewGuid().ToString("N")[..8];
             var agent = new Agent($"وكيل {suffix}", "Turkey", "Istanbul", "+90 500 000 00 00");
-            agent.SetPortfolio(portfolio);
+            agent.MoveTo(await db.Markets.SingleAsync(m => m.Id == marketId));
             var university = new University($"Holes University {suffix}", "Turkey");
             var program = new UniversityProgram(university, "Medicine", Degree.Bachelor, StudyLanguage.English,
                 new ProgramFees(Currency.USD, 5000, null, null, null, null));
@@ -73,17 +74,17 @@ public class PermissionHolesTests(ApiFactory factory)
 
             db.AddRange(agent, university, program, student, studentFile, paper, application, enrollment);
             await db.SaveChangesAsync();
-            return new Market(agent.Id, student.Id, studentFile.FileId, letter.FileId, paper.Id, paper.FileId,
+            return new Book(agent.Id, student.Id, studentFile.FileId, letter.FileId, paper.Id, paper.FileId,
                 receipt.FileId, enrollment.Id, installment.Id, registered.Id);
         });
 
     [Fact]
     public async Task A_market_manager_opens_only_their_own_markets_files()
     {
-        var arab = await MarketAsync(AgentPortfolio.Arab);
-        var iranian = await MarketAsync(AgentPortfolio.Iranian);
-        var founder = await MarketAsync(AgentPortfolio.Founder);
-        var manager = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var arab = await MarketAsync(Market.ArabId);
+        var iranian = await MarketAsync(Market.IranianId);
+        var founder = await MarketAsync(Market.FounderId);
+        var manager = await factory.NewUserAsync("Staff", position: "MarketManager");
 
         foreach (var file in new[] { arab.StudentFile, arab.ApplicationFile, arab.AgentPaperFile, arab.ReceiptFile })
         {
@@ -99,7 +100,7 @@ public class PermissionHolesTests(ApiFactory factory)
             }
         }
 
-        // Nobody else is limited by market.
+        // The CEO sees every market.
         var ceo = await factory.AdminAsync();
         Assert.Equal(HttpStatusCode.OK, (await ceo.GetAsync($"/api/files/{founder.StudentFile}")).StatusCode);
     }
@@ -107,10 +108,10 @@ public class PermissionHolesTests(ApiFactory factory)
     [Fact]
     public async Task Agent_papers_stay_in_their_market()
     {
-        var arab = await MarketAsync(AgentPortfolio.Arab);
-        var iranian = await MarketAsync(AgentPortfolio.Iranian);
-        var founder = await MarketAsync(AgentPortfolio.Founder);
-        var manager = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var arab = await MarketAsync(Market.ArabId);
+        var iranian = await MarketAsync(Market.IranianId);
+        var founder = await MarketAsync(Market.FounderId);
+        var manager = await factory.NewUserAsync("Staff", position: "MarketManager");
 
         Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync($"/api/documents/agent/{arab.AgentPaperId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/documents/agent/{iranian.AgentPaperId}")).StatusCode);
@@ -131,7 +132,7 @@ public class PermissionHolesTests(ApiFactory factory)
     [Fact]
     public async Task Registrations_and_installments_are_changed_only_by_those_allowed()
     {
-        var market = await MarketAsync(AgentPortfolio.Arab);
+        var market = await MarketAsync(Market.ArabId);
         var hospitality = await factory.NewUserAsync("Staff", position: "Hospitality");
         var enrollment = new { universityId = Guid.NewGuid(), enrolledOn = "2026-11-01", program = "x" };
         var installment = new { amount = 10m, currency = "USD", dueOn = "2027-01-01" };
@@ -149,7 +150,7 @@ public class PermissionHolesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await hospitality.DeleteAsync($"/api/students/{market.StudentId}")).StatusCode);
 
         // The market manager runs the installment plan, but changing the registration itself is the deputy's (R01-04).
-        var manager = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var manager = await factory.NewUserAsync("Staff", position: "MarketManager");
         Assert.Equal(HttpStatusCode.Created,
             (await manager.PostAsJsonAsync($"/api/enrollments/{market.EnrollmentId}/installments", installment)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.PutAsJsonAsync($"/api/enrollments/{market.EnrollmentId}", enrollment)).StatusCode);
@@ -159,7 +160,7 @@ public class PermissionHolesTests(ApiFactory factory)
     [Fact]
     public async Task A_registration_made_from_an_application_is_cancelled_on_the_application()
     {
-        var market = await MarketAsync(AgentPortfolio.Arab);
+        var market = await MarketAsync(Market.ArabId);
         var ceo = await factory.AdminAsync();
 
         var response = await ceo.DeleteAsync($"/api/enrollments/{market.RegisteredEnrollmentId}");
@@ -173,7 +174,7 @@ public class PermissionHolesTests(ApiFactory factory)
     [Fact]
     public async Task Only_those_who_add_agents_change_or_suspend_them()
     {
-        var market = await MarketAsync(AgentPortfolio.Arab);
+        var market = await MarketAsync(Market.ArabId);
         var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
 
         Assert.Equal(HttpStatusCode.Forbidden,
@@ -181,7 +182,7 @@ public class PermissionHolesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await marketing.PostAsync($"/api/agents/{market.AgentId}/suspend", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await marketing.PostAsync($"/api/agents/{market.AgentId}/activate", null)).StatusCode);
 
-        var manager = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var manager = await factory.NewUserAsync("Staff", position: "MarketManager");
         Assert.True((await manager.PostAsync($"/api/agents/{market.AgentId}/suspend", null)).IsSuccessStatusCode);
         Assert.True((await manager.PostAsync($"/api/agents/{market.AgentId}/activate", null)).IsSuccessStatusCode);
     }
