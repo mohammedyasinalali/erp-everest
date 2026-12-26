@@ -2,6 +2,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can, type Permission } from '../../auth/types'
 import QueryState from '../../components/QueryState'
 import { api } from '../../lib/api'
 
@@ -25,6 +27,7 @@ const actions = [
   'view',
   'download',
   'export',
+  'print',
   'sign_in',
   'sign_in_failed',
   'sign_out',
@@ -35,11 +38,22 @@ const actions = [
 ] as const
 
 /** Records with their own page in the app, so a log line can link to what it's about. */
-const pages: Record<string, string> = {
-  Agent: '/agents/',
-  Student: '/students/',
-  Employee: '/employees/',
-  Document: '/documents/',
+const pages: Record<string, { path: string; permission?: Permission }> = {
+  Agent: { path: '/agents/' },
+  Student: { path: '/students/' },
+  Employee: { path: '/employees/' },
+  Document: { path: '/documents/' },
+  AgentDocument: { path: '/documents/agent/' },
+  Application: { path: '/applications/' },
+  StudentApplication: { path: '/applications/' },
+  Partner: { path: '/partners/', permission: 'agreements.manage' },
+  PartnerCommission: { path: '/commissions/', permission: 'commissions.manage' },
+  Grant: { path: '/grants/', permission: 'grants.view' },
+  Lead: { path: '/sales/', permission: 'leads.manage' },
+  Obligation: { path: '/treasury/obligations/', permission: 'treasury.view' },
+  CashLocation: { path: '/treasury/locations/', permission: 'treasury.view' },
+  Payslip: { path: '/payroll/payslips/', permission: 'payroll.manage' },
+  ManagementReport: { path: '/management/', permission: 'reports.view' },
 }
 
 /** For a change: the fields that changed, before → after. For the rest: the fields it mentions. */
@@ -57,6 +71,11 @@ function describe(entry: AuditEntry): string {
 /** The activity log (CEO and deputy): who added, changed, opened or downloaded what, and who signed in. */
 export default function AuditPage() {
   const { t, i18n } = useTranslation()
+  const user = useAuth().state.user
+  const opens = (type: string | null) => {
+    const page = type ? pages[type] : undefined
+    return page && (!page.permission || can(user, page.permission)) ? page.path : null
+  }
   const [action, setAction] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -144,10 +163,10 @@ export default function AuditPage() {
                           <td>{t(`audit.actions.${e.action}`, { defaultValue: e.action })}</td>
                           <td>
                             {e.entityType && t(`audit.types.${e.entityType}`, { defaultValue: e.entityType })}
-                            {e.entityType && e.entityId && pages[e.entityType] && e.action !== 'delete' && (
+                            {e.entityId && opens(e.entityType) && e.action !== 'delete' && (
                               <>
                                 {' '}
-                                <Link to={pages[e.entityType] + e.entityId}>{t('audit.open')}</Link>
+                                <Link to={opens(e.entityType)! + e.entityId}>{t('audit.open')}</Link>
                               </>
                             )}
                           </td>

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Everest.Api.Agents;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -40,7 +41,7 @@ internal static class GrantEndpoints
         grants.MapGet("/origins", OriginsAsync).RequireAuthorization(manage);
         grants.MapGet("/receipts", ReceiptsAsync).RequireAuthorization(sell);
         grants.MapGet("/offsets", OffsetsAsync).RequireAuthorization(sell);
-        grants.MapGet("/{id:guid}", OneAsync).RequireAuthorization(view);
+        grants.MapGet("/{id:guid}", OneAsync).RequireAuthorization(view).AuditView("Grant");
         grants.MapPost("/", CreateAsync).RequireAuthorization(manage);
         grants.MapPut("/{id:guid}/terms", TermsAsync).RequireAuthorization(manage);
         grants.MapPost("/{id:guid}/value", ValueAsync).RequireAuthorization(Policies.For(Permissions.ValueGrants));

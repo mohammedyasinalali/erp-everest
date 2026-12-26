@@ -30,7 +30,7 @@ internal static class PayrollEndpoints
         var manage = Policies.For(Permissions.ManagePayroll);
         var approve = Policies.For(Permissions.ApprovePayroll);
 
-        payroll.MapGet("/months/{month}", MonthAsync).RequireAuthorization(manage);
+        payroll.MapGet("/months/{month}", MonthAsync).RequireAuthorization(manage).AuditView("PayrollMonth", key: "month");
         payroll.MapPost("/months/{month}/close", CloseAsync).RequireAuthorization(manage);
         payroll.MapGet("/employees/{id:guid}", EmployeeAsync).RequireAuthorization(manage);
         payroll.MapGet("/employees/{id:guid}/contracts", ContractsAsync).RequireAuthorization(manage).AuditView("PayContract");

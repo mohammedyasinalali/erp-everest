@@ -1,4 +1,5 @@
 using Everest.Api.Applications;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Students;
@@ -25,7 +26,7 @@ internal static class PartnerEndpoints
         partners.MapGet("/", ListAsync);
         partners.MapPost("/", CreateAsync);
         partners.MapGet("/faculties", FacultiesAsync);
-        partners.MapGet("/{id:guid}", GetAsync);
+        partners.MapGet("/{id:guid}", GetAsync).AuditView("Partner");
         partners.MapPut("/{id:guid}", UpdateAsync);
         partners.MapPost("/{id:guid}/agreements", NewDraftAsync);
 

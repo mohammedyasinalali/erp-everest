@@ -17,6 +17,7 @@ export type Metric =
   | 'shares'
   | 'payouts'
   | 'netAssets'
+  | 'liquidity'
 
 export const metrics: Metric[] = [
   'applications',
@@ -30,6 +31,7 @@ export const metrics: Metric[] = [
   'shares',
   'payouts',
   'netAssets',
+  'liquidity',
 ]
 
 export interface PeriodFilter {
@@ -37,7 +39,13 @@ export interface PeriodFilter {
   season?: string
   from?: string
   to?: string
+  /** A market's id, or `noMarket`. */
+  market?: string
+  currency?: Currency
 }
+
+/** The students and agents of no market, such as the direct students. */
+export const noMarket = 'none'
 
 export interface SeasonRow {
   id: string
@@ -241,5 +249,20 @@ export function filterQuery(f: PeriodFilter): string {
     if (f.from) params.set('from', f.from)
     if (f.to) params.set('to', f.to)
   }
+  if (f.market) params.set('market', f.market)
+  if (f.currency) params.set('currency', f.currency)
   return params.toString()
+}
+
+/** The filters in the page's address, the reverse of `filterQuery`. */
+export function readFilter(params: URLSearchParams): PeriodFilter {
+  const get = (key: string) => params.get(key) ?? undefined
+  return {
+    period: get('period') as Period | undefined,
+    season: get('season'),
+    from: get('from'),
+    to: get('to'),
+    market: get('market'),
+    currency: get('currency') as Currency | undefined,
+  }
 }

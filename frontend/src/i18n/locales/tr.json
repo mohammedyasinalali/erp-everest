@@ -1237,7 +1237,8 @@
         "too_many_rows": "Dosyada 5000'den fazla satır var. İkiye bölün."
       },
       "nothing": "Bu dosyada eklenecek veya güncellenecek bir şey yok. Düzeltin veya başka bir dosya seçin."
-    }
+    },
+    "inUse": "Bu programa başvuran öğrenciler var, silinemez."
   },
   "logo": {
     "label": "Logo",
@@ -1382,7 +1383,7 @@
   },
   "audit": {
     "title": "Etkinlik kaydı",
-    "subtitle": "Kim neyi ekledi, değiştirdi, açtı veya indirdi ve kim giriş yaptı. Kayıt kimse tarafından değiştirilemez veya silinemez.",
+    "subtitle": "Kim neyi ekledi, değiştirdi, açtı, indirdi veya yazdırdı ve kim giriş yaptı. Kaydı kimse değiştiremez veya silemez.",
     "action": "İşlem",
     "allActions": "Tüm işlemler",
     "from": "Başlangıç",
@@ -1412,7 +1413,8 @@
       "two_factor_enabled": "İki adımlı girişi açtı",
       "two_factor_disabled": "İki adımlı girişi kapattı",
       "two_factor_reset": "İki adımlı giriş sıfırlandı",
-      "recovery_codes_renewed": "Yeni kurtarma kodları"
+      "recovery_codes_renewed": "Yeni kurtarma kodları",
+      "print": "Yazdırma"
     },
     "types": {
       "Agent": "Acente",
@@ -1455,7 +1457,51 @@
       "GrantSale": "Burs satışı",
       "GrantAttempt": "Burs kullanım denemesi",
       "FounderEntry": "Kurucu hesabı kaydı",
-      "CompanyAsset": "Varlık"
+      "CompanyAsset": "Varlık",
+      "AgentOwnerPeriod": "Temsilci sorumlusu dönemi",
+      "AgentTransfer": "Temsilci devri",
+      "ApplicationFile": "Başvuru dosyası",
+      "ApplicationStageChange": "Başvuru aşaması",
+      "SourceClaim": "Kaynak iddiası",
+      "SourceDispute": "Kaynak anlaşmazlığı",
+      "StudentApplication": "Başvuru",
+      "DocumentGrant": "Belge izni",
+      "DocumentLink": "Belge bağlantısı",
+      "DocumentCustody": "Asıl belge zimmeti",
+      "Departure": "İşten ayrılış",
+      "EmployeeAsset": "Çalışan zimmeti",
+      "ImportBatch": "İçe aktarma",
+      "ImportReviewRow": "İçe aktarma satırı",
+      "BackupRun": "Yedekleme",
+      "CompanyProfile": "Şirket bilgileri",
+      "PayAdjustment": "Maaş düzeltmesi",
+      "PayContract": "Maaş sözleşmesi",
+      "PayItem": "Maaş kalemi",
+      "PayrollMonth": "Bordro ayı",
+      "Payslip": "Maaş bordrosu",
+      "AlertPolicy": "Uyarı ayarları",
+      "DailyReport": "Günlük rapor",
+      "Season": "Sezon",
+      "Lead": "Talep",
+      "LeadNote": "Talep notu",
+      "Offer": "Teklif",
+      "InstallmentFunding": "Taksit finansmanı",
+      "StudentFile": "Öğrenci dosyası",
+      "StudentService": "Öğrenci hizmeti",
+      "Allocation": "Mahsup",
+      "Budget": "Bütçe",
+      "BudgetOverrun": "Bütçe aşımı",
+      "CashCount": "Kasa sayımı",
+      "CashLocation": "Kasa/hesap",
+      "CashMovement": "Kasa hareketi",
+      "CostCentre": "Masraf merkezi",
+      "Obligation": "Borç",
+      "SpendingPolicy": "Onaylı aylık gider",
+      "TreasuryClose": "Kasa kapanışı",
+      "ManagementReport": "Yönetim panosu",
+      "Treasury": "Kasa",
+      "FounderAccount": "Kurucu hesabı",
+      "Attendance": "Çalışan devamı"
     }
   },
   "applications": {
@@ -2232,7 +2278,8 @@
       "commitments": "Acentelere borç",
       "shares": "Onay bekleyen paylar",
       "payouts": "Onay bekleyen ödemeler",
-      "netAssets": "Net varlıklar (kurucu hesabından önce)"
+      "netAssets": "Net varlıklar (kurucu hesabından önce)",
+      "liquidity": "Likidite"
     },
     "target": {
       "title": "Hedef {{target}} · {{season}}",
@@ -2254,19 +2301,25 @@
         "Season": "Sezon"
       },
       "against": "karşısında {{range}}",
-      "change": "önceki {{previous}} · {{percent}}",
-      "difference": "önceki {{previous}} · fark {{difference}}",
+      "difference": "fark",
       "unavailable": {
         "noData": "Mevcut değil: o dönemde kayıt yok",
         "noPreviousSeason": "Mevcut değil: önceki sezon yok",
         "notStarted": "Sezon henüz başlamadı"
-      }
+      },
+      "was": "önceki"
     },
     "filters": {
       "season": "Sezon",
       "period": "Dönem",
       "from": "Başlangıç",
-      "to": "Bitiş"
+      "to": "Bitiş",
+      "market": "Pazar",
+      "allMarkets": "Tüm pazarlar",
+      "noMarket": "Pazarsız (doğrudan öğrenciler)",
+      "currency": "Para birimi",
+      "allCurrencies": "Tüm para birimleri",
+      "companyWide": "Likidite, net varlıklar ve onaylar tüm şirkete aittir. Hedef yalnızca tüm pazarlarla gösterilir."
     },
     "periods": {
       "day": "Bugün",

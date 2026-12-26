@@ -29,7 +29,7 @@ export default function DailyReportPage() {
                 <p>{t('reports.daily.frozen')}</p>
               </div>
             </div>
-            <ManagementView summary={view.content} query={null} />
+            <ManagementView summary={view.content} filter={null} />
           </>
         )}
       </QueryState>

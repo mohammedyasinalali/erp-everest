@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Calendar;
 using Everest.Api.Common;
@@ -26,7 +27,7 @@ internal static class AttendanceEndpoints
     {
         var attendance = api.MapGroup("/attendance").WithTags("Attendance").RequireAuthorization(Policies.Staff);
         attendance.MapGet("/team", TeamAsync);
-        attendance.MapGet("/employees/{id:guid}", EmployeeAsync);
+        attendance.MapGet("/employees/{id:guid}", EmployeeAsync).AuditView("Attendance");
         attendance.MapPost("/employees/{id:guid}/schedules", SaveScheduleAsync);
         attendance.MapPut("/employees/{id:guid}/days/{day}", EnterAsync);
         attendance.MapPost("/employees/{id:guid}/days/{day}/decide", DecideAsync);

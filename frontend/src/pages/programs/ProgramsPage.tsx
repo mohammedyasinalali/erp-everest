@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
+import { ApiError } from '../../lib/api'
 import { useDeleteProgram } from '../../programs/api'
 import ProgramsCatalog from '../../programs/ProgramsCatalog'
 import type { ProgramRow } from '../../programs/types'
@@ -82,7 +83,7 @@ export default function ProgramsPage() {
           if (!deleting) return
           setDeleteProblem(null)
           // Keep the dialog open on failure so the error is seen and the delete can be retried.
-          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: () => setDeleteProblem({ text: t('common.saveError') }) })
+          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: (e) => setDeleteProblem({ text: t(e instanceof ApiError && e.code === 'in_use' ? 'programs.inUse' : 'common.saveError') }) })
         }}
       />
     </>

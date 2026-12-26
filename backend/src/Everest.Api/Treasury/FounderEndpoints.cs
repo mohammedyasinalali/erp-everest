@@ -1,3 +1,4 @@
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
@@ -34,7 +35,7 @@ internal static class FounderEndpoints
     public static void MapFounderEndpoints(this IEndpointRouteBuilder api)
     {
         var founder = api.MapGroup("/treasury/founder").WithTags("Treasury").RequireAuthorization(Policies.For(Permissions.FounderAccount));
-        founder.MapGet("/", ViewAsync);
+        founder.MapGet("/", ViewAsync).AuditView("FounderAccount");
         founder.MapPost("/entries", AddAsync).DisableAntiforgery();
         founder.MapPost("/entries/{id:guid}/cancel", CancelAsync);
     }
