@@ -32,25 +32,73 @@ internal static class AgentEndpoints
         agents.MapPost("/{id:guid}/activate", (Guid id, EverestDbContext db, UserManager<ApplicationUser> users) =>
             SetStatusAsync(id, AgentStatus.Active, db, users)).RequireAuthorization(Policies.For(Permissions.ManageAgents));
 
+        // The people who work for an agent (R03-01), under its own route so the market rules above cover them.
+        agents.MapPost("/{id:guid}/contacts", AddContactAsync).RequireAuthorization(Policies.For(Permissions.ManageAgents));
+        agents.MapPut("/{id:guid}/contacts/{contactId:guid}", UpdateContactAsync).RequireAuthorization(Policies.For(Permissions.ManageAgents));
+        agents.MapDelete("/{id:guid}/contacts/{contactId:guid}", RemoveContactAsync).RequireAuthorization(Policies.For(Permissions.ManageAgents));
+
         return agents;
     }
 
-    private static async Task<Ok<List<AgentListItem>>> ListAsync(
-        HttpContext http, EverestDbContext db, CompanyClock clock, AgentListFilter filter = AgentListFilter.All, string? search = null)
+    private static async Task<Results<NoContent, NotFound>> AddContactAsync(Guid id, SaveAgentContactRequest request, EverestDbContext db)
     {
-        var today = clock.Today;
-        var missing = AgentQueries.MissingReceipt(today);
-        var scope = MarketScope.For(http.User);
+        if (!await db.Agents.AnyAsync(a => a.Id == id))
+        {
+            return TypedResults.NotFound();
+        }
 
+        db.AgentContacts.Add(new AgentContact(id, request.FullName, request.JobTitle, request.Phone, request.Email));
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, NotFound>> UpdateContactAsync(
+        Guid id, Guid contactId, SaveAgentContactRequest request, EverestDbContext db)
+    {
+        if (await db.AgentContacts.SingleOrDefaultAsync(c => c.Id == contactId && c.AgentId == id) is not { } contact)
+        {
+            return TypedResults.NotFound();
+        }
+
+        contact.Update(request.FullName, request.JobTitle, request.Phone, request.Email);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, NotFound>> RemoveContactAsync(Guid id, Guid contactId, EverestDbContext db)
+    {
+        if (await db.AgentContacts.SingleOrDefaultAsync(c => c.Id == contactId && c.AgentId == id) is not { } contact)
+        {
+            return TypedResults.NotFound();
+        }
+
+        db.AgentContacts.Remove(contact);
+        await db.SaveChangesAsync();
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Ok<List<AgentListItem>>> ListAsync(
+        HttpContext http, EverestDbContext db, CompanyClock clock, AgentListFilter filter = AgentListFilter.All, string? search = null) =>
+        TypedResults.Ok(await RowsAsync(db, MarketScope.For(http.User), clock.Today, filter, search));
+
+    /// <summary>The agents this user sees, filtered: the list on screen and its export.</summary>
+    public static async Task<List<AgentListItem>> RowsAsync(
+        EverestDbContext db, MarketScope scope, DateOnly today, AgentListFilter filter, string? search)
+    {
+        var missing = AgentQueries.MissingReceipt(today);
         var query = scope.Listed(db.Agents);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = $"%{search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-            query = query.Where(a =>
-                EF.Functions.ILike(a.FullName, pattern)
-                || EF.Functions.ILike(a.City, pattern)
-                || EF.Functions.ILike(a.Country, pattern)
-                || EF.Functions.ILike(a.Phone, pattern));
+            // Another market's agent is found by name only: a match on the phone would give it away (R03-02).
+            var found = scope.Agents(db.Agents)
+                .Where(a => EF.Functions.ILike(a.City, pattern)
+                    || EF.Functions.ILike(a.Country, pattern)
+                    || EF.Functions.ILike(a.Phone, pattern)
+                    || db.AgentContacts.Any(c => c.AgentId == a.Id
+                        && (EF.Functions.ILike(c.FullName, pattern) || EF.Functions.ILike(c.Phone, pattern))))
+                .Select(a => a.Id);
+            query = query.Where(a => EF.Functions.ILike(a.FullName, pattern) || found.Contains(a.Id));
         }
 
         query = filter switch
@@ -74,6 +122,7 @@ internal static class AgentEndpoints
                 a.Status,
                 a.Market,
                 a.OwnerId,
+                a.ParentId,
                 Students = db.Students.Count(s => s.AgentId == a.Id),
                 Missing = db.Installments.Where(i => i.Enrollment.Student.AgentId == a.Id).Count(missing),
                 Pending = db.PaymentReceipts.Count(r =>
@@ -84,8 +133,10 @@ internal static class AgentEndpoints
         var ids = rows.Select(r => r.Id).ToList();
         var due = await DueCommissionsByAgentAsync(db, ids);
         var owners = await OwnerNamesAsync(db, rows.Select(r => r.OwnerId));
+        var parentIds = rows.Select(r => r.ParentId).OfType<Guid>().Distinct().ToList();
+        var parents = await scope.Agents(db.Agents).Where(a => parentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName);
 
-        return TypedResults.Ok(rows.Select(r =>
+        return rows.Select(r =>
         {
             var owner = r.OwnerId is { } o && owners.TryGetValue(o, out var name) ? new NamedRef(o, name) : null;
 
@@ -95,9 +146,10 @@ internal static class AgentEndpoints
             return scope.SeesFully(r.Market?.Id, r.OwnerId)
                 ? new AgentListItem(
                     r.Id, r.FullName, r.City, r.Country, r.Phone, r.Status, r.Students, r.Missing, r.Pending,
-                    due.GetValueOrDefault(r.Id) ?? [], market, owner)
+                    due.GetValueOrDefault(r.Id) ?? [], market, owner,
+                    Parent: r.ParentId is { } p && parents.TryGetValue(p, out var parent) ? new NamedRef(p, parent) : null)
                 : new AgentListItem(r.Id, r.FullName, "", "", "", r.Status, 0, 0, 0, [], market, owner, Limited: true);
-        }).ToList());
+        }).ToList();
     }
 
     private static async Task<Ok<AgentsSummary>> SummaryAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
@@ -153,6 +205,14 @@ internal static class AgentEndpoints
         var scope = MarketScope.For(user);
         return profile with
         {
+            Logins = await db.Users.Where(u => u.AgentId == agent.Id).OrderBy(u => u.CreatedAt).ThenBy(u => u.Id)
+                .Select(u => new AgentLoginRow(u.Id, u.FullName, u.Email!, u.IsActive)).ToListAsync(),
+            Contacts = await db.AgentContacts.Where(c => c.AgentId == agent.Id).OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
+                .Select(c => new AgentContactRow(c.Id, c.FullName, c.JobTitle, c.Phone, c.Email)).ToListAsync(),
+            Parent = await scope.Agents(db.Agents).Where(a => a.Id == agent.ParentId)
+                .Select(a => new NamedRef(a.Id, a.FullName)).SingleOrDefaultAsync(),
+            SubAgents = await scope.Agents(db.Agents).Where(a => a.ParentId == agent.Id).OrderBy(a => a.FullName)
+                .Select(a => new SubAgentRow(a.Id, a.FullName, a.Status, db.Students.Count(s => s.AgentId == a.Id))).ToListAsync(),
             Market = agent.Market is null ? null : MarketRef.Of(agent.Market),
             Owner = Ref(agent.OwnerId),
             Owners = agent.Owners.OrderByDescending(o => o.StartedAt)
@@ -202,7 +262,6 @@ internal static class AgentEndpoints
             agent.ContractStartsOn,
             agent.ContractEndsOn,
             agent.Notes,
-            await db.Users.Where(u => u.AgentId == agent.Id).Select(u => u.Email).SingleOrDefaultAsync(),
             await db.Students.CountAsync(s => s.AgentId == agent.Id),
             await db.Enrollments.CountAsync(e => e.Student.AgentId == agent.Id && e.EnrolledOn >= monthStart),
             await installments.CountAsync(AgentQueries.MissingReceipt(today)),
@@ -240,6 +299,11 @@ internal static class AgentEndpoints
             Apply(agent, request);
             agent.MoveTo(market);
             agent.SetFirstOwner(ownerId, http.User.UserId(), clock.Now);
+            if (!await SetParentAsync(agent, request.ParentId, http.User, db))
+            {
+                return UnknownParent;
+            }
+
             db.Agents.Add(agent);
             await db.SaveChangesAsync();
             return TypedResults.Created($"/api/agents/{agent.Id}", await StaffProfileAsync(agent, db, clock.Today, http.User));
@@ -267,6 +331,10 @@ internal static class AgentEndpoints
         {
             agent.UpdateContact(request.FullName, request.Country, request.City, request.Phone, request.Email);
             Apply(agent, request);
+            if (!await SetParentAsync(agent, request.ParentId, http.User, db))
+            {
+                return UnknownParent;
+            }
         }
         catch (DomainException ex)
         {
@@ -291,6 +359,39 @@ internal static class AgentEndpoints
 
         await db.SaveChangesAsync();
         return TypedResults.Ok(await StaffProfileAsync(agent, db, clock.Today, http.User));
+    }
+
+    private static ValidationProblem UnknownParent => Problems.Validation("parentId", "Choose an agent you work with.");
+
+    /// <summary>
+    /// Puts the agent under a main agent the user sees, or under none. A main agent they don't see isn't shown to them,
+    /// so it stays when they choose none. False when they chose one they don't see.
+    /// </summary>
+    private static async Task<bool> SetParentAsync(Agent agent, Guid? parentId, ClaimsPrincipal user, EverestDbContext db)
+    {
+        if (parentId == agent.ParentId)
+        {
+            return true;
+        }
+
+        var seen = MarketScope.For(user).Agents(db.Agents);
+        if (parentId is null)
+        {
+            if (await seen.AnyAsync(a => a.Id == agent.ParentId))
+            {
+                agent.WorkUnder(null, false);
+            }
+
+            return true;
+        }
+
+        if (await seen.SingleOrDefaultAsync(a => a.Id == parentId) is not { } parent)
+        {
+            return false;
+        }
+
+        agent.WorkUnder(parent, await db.Agents.AnyAsync(a => a.ParentId == agent.Id));
+        return true;
     }
 
     private static void Apply(Agent agent, SaveAgentRequest request)
@@ -320,10 +421,12 @@ internal static class AgentEndpoints
         await db.SaveChangesAsync();
 
         // A suspended agent's open sessions must end too, not just future sign-ins.
-        if (status == AgentStatus.Suspended
-            && await db.Users.SingleOrDefaultAsync(u => u.AgentId == id) is { } login)
+        if (status == AgentStatus.Suspended)
         {
-            await users.UpdateSecurityStampAsync(login);
+            foreach (var login in await db.Users.Where(u => u.AgentId == id).ToListAsync())
+            {
+                await users.UpdateSecurityStampAsync(login);
+            }
         }
 
         return TypedResults.NoContent();

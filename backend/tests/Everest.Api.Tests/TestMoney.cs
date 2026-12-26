@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Everest.Api.Commissions;
 using Everest.Api.Treasury;
 using static Everest.Api.Tests.PartnersTests;
 
@@ -54,6 +55,22 @@ internal static class TestMoney
         finance.PostAsync($"{commissionUrl}/collections", Form(
             ("kind", kind), ("amount", amount), ("locationId", safe), ("movementId", receipt), ("note", note),
             ("exceptionReason", safe is null ? null : "Bank slip to follow")));
+
+    /// <summary>Proves the agreement's conditions, each by a reference; returns the commission after the last.</summary>
+    public static async Task<CommissionDetail> ProveAsync(HttpClient finance, string commissionUrl, params string[] conditions)
+    {
+        CommissionDetail? after = null;
+        foreach (var condition in conditions)
+        {
+            after = await ReadAsync<CommissionDetail>(await finance.PostAsync($"{commissionUrl}/evidence", Form(
+                ("condition", condition), ("provenOn", "2026-11-10"), ("reference", $"REF {condition}"))));
+        }
+
+        return after!;
+    }
+
+    public static async Task<CommissionDetail> ClaimAsync(HttpClient finance, string commissionUrl, string reason, string details) =>
+        await ReadAsync<CommissionDetail>(await finance.PostAsync($"{commissionUrl}/claims", Form(("reason", reason), ("details", details))));
 
     /// <summary>The body of a payout paid from safes that hold enough for it.</summary>
     public static async Task<object> PayoutAsync(ApiFactory factory, decimal usd = 100_000, decimal eur = 0)

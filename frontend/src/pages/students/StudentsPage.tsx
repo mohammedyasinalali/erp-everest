@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
+import ExportButton from '../../components/ExportButton'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { formatDate } from '../../lib/format'
@@ -26,6 +27,7 @@ export default function StudentsPage() {
           <p>{t('students.subtitle')}</p>
         </div>
         <div className="actions">
+          <ExportButton table="students" params={{ filter, search }} />
           <Link to="/students/new" className="btn primary">
             + {t('students.add')}
           </Link>

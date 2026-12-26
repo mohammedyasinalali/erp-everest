@@ -15,6 +15,7 @@ import { formatDate, formatMoneyList } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
 import AgentFormDialog from './AgentFormDialog'
 import AgentOwnerCard from './AgentOwnerCard'
+import AgentPeopleCard from './AgentPeopleCard'
 import { mayGiveTasks } from '../../tasks/types'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 import CommissionsTab from './tabs/CommissionsTab'
@@ -109,20 +110,19 @@ function Profile({ agent }: { agent: AgentProfile }) {
               {agent.contractEndsOn && (
                 <span>{t('agents.contractUntil', { date: formatDate(agent.contractEndsOn, lang, { withYear: true }) })}</span>
               )}
-              {agent.loginEmail ? (
+              {agent.parent && (
                 <span>
-                  {t('agents.login')}: <span dir="ltr">{agent.loginEmail}</span>
+                  {t('agents.sub.under')} <Link to={`/agents/${agent.parent.id}`}>{agent.parent.name}</Link>
                 </span>
-              ) : (
-                <span>{t('agents.noLogin')}</span>
               )}
+              {agent.logins.length === 0 && <span>{t('agents.noLogin')}</span>}
             </p>
           </div>
         </div>
         <div className="actions">
-          {isAdmin && !agent.loginEmail && (
+          {isAdmin && (
             <button type="button" className="btn" onClick={() => void navigate(`/users?newAgent=${agent.id}`)}>
-              {t('agents.createLogin')}
+              {agent.logins.length === 0 ? t('agents.createLogin') : t('agents.addLogin')}
             </button>
           )}
           {mayGiveTasks(state.user) && (
@@ -193,6 +193,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
       </div>
 
       <AgentOwnerCard agent={agent} />
+      <AgentPeopleCard agent={agent} mayManage={mayManage} />
 
       <section className="card">
         <div className="tabs" role="tablist">

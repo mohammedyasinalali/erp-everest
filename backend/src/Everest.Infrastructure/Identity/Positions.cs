@@ -255,10 +255,9 @@ public static class Permissions
 
     /// <summary>
     /// What this position can give an employee on top of their own: a manager gives what their position holds.
-    /// Exporting tables isn't built yet, so there's nothing to give there.
     /// </summary>
     public static IReadOnlyList<string> GrantableBy(string? position) =>
-        Positions.IsManager(position) ? For(position).Where(p => p != Export).ToList() : [];
+        Positions.IsManager(position) ? For(position) : [];
 
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {

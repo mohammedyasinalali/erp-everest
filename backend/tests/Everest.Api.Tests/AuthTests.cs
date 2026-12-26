@@ -126,7 +126,7 @@ public class AuthTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Agent_accounts_need_a_valid_unused_agent()
+    public async Task Agent_accounts_need_a_valid_agent()
     {
         var admin = await AdminAsync();
         var agentId = await CreateAgentAsync();
@@ -146,7 +146,8 @@ public class AuthTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, unknownAgent.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, staffWithAgent.StatusCode);
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+        // Another of the agent's staff.
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
     }
 
     [Fact]

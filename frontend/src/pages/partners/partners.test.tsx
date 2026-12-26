@@ -19,6 +19,8 @@ const active: AgreementView = {
   base: 'TuitionFee',
   rateKind: 'Percent',
   rate: 15,
+  rules: [],
+  exclusive: false,
   discounts: [{ label: 'خصم مبكر', kind: 'Percent', value: 10 }],
   conditions: ['PaymentProof', 'EnrollmentConfirmed'],
   collection: 'Cash',
@@ -58,6 +60,7 @@ function partnerRoutes(calls: Call[], current: { detail: PartnerDetail }): Route
       if (!url.includes('/api/partners') && !url.includes('/api/agreements')) return undefined
       calls.push({ url, method, body: body(init) })
       if (url.includes('/calculate?fee=10000')) return json({ commission: { amount: 1350, currency: 'USD' } })
+      if (url.includes('/api/partners/faculties')) return json(['Engineering', 'Medicine'])
       if (url.endsWith('/api/partners') && method === 'GET') return json(rows)
       if (url.endsWith('/api/partners') && method === 'POST') return json(partner, 201)
       if (url.endsWith('/api/partners/pa1/agreements')) {
@@ -122,22 +125,22 @@ const application: ApplicationDetail = {
 }
 
 const options: RouteOption[] = [
-  { agreementId: 'c1', partnerId: 'pa2', partnerName: 'شركة النور', kind: 'Company', version: 1, expectedCommission: { amount: 1000, currency: 'USD' } },
-  { agreementId: 'v1', partnerId: 'pa1', partnerName: 'Bahçeşehir University', kind: 'University', version: 1, expectedCommission: { amount: 1350, currency: 'USD' } },
+  { agreementId: 'c1', partnerId: 'pa2', partnerName: 'شركة النور', kind: 'Company', version: 1, expectedCommission: { amount: 1000, currency: 'USD' }, fits: true, exclusive: false },
+  { agreementId: 'v1', partnerId: 'pa1', partnerName: 'Bahçeşehir University', kind: 'University', version: 1, expectedCommission: { amount: 1350, currency: 'USD' }, fits: true, exclusive: false },
 ]
 
-function applicationRoutes(calls: Call[]): Route[] {
+function applicationRoutes(calls: Call[], detail = application, choices = options): Route[] {
   return [
     (url, method, init) => {
       if (!url.includes('/api/applications/p1')) return undefined
       if (url.endsWith('/disputes')) return json([])
       calls.push({ url, method, body: body(init) })
-      if (url.endsWith('/routes')) return json(options)
+      if (url.endsWith('/routes')) return json(choices)
       if (url.endsWith('/route') && method === 'PUT') {
-        const chosen = options.find((o) => o.agreementId === body(init).agreementId)!
-        return json({ ...application, route: { ...application.route!, ...chosen, note: body(init).note } })
+        const chosen = choices.find((o) => o.agreementId === body(init).agreementId)!
+        return json({ ...detail, route: { ...application.route!, ...chosen, note: body(init).note } })
       }
-      return json(application)
+      return json(detail)
     },
   ]
 }
@@ -240,6 +243,61 @@ describe('partners and agreements', () => {
     await act(async () => fireEvent.change(reason, { target: { value: 'طلب الجامعة' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ agreementId: 'v1', note: 'طلب الجامعة' }))
+  })
+
+  it('writes the commission by nationality, degree and faculty, in order', { timeout: 15000 }, async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: partnerRoutes(calls, { detail: { ...partner, versions: [draft, active] } }) })
+    await renderApp('/partners/pa1')
+    const v2 = await screen.findByRole('region', { name: 'الإصدار 2' }, slow)
+    await act(async () => fireEvent.click(within(v2).getByRole('radio', { name: /حسب الطالب/ })))
+    await act(async () => fireEvent.click(within(v2).getByRole('button', { name: /أضف قاعدة/ })))
+    const [one, two] = [1, 2].map((n) => within(v2).getByRole('group', { name: `القاعدة ${n}` }))
+    await within(one).findByRole('option', { name: 'Medicine' })
+    const pick = (group: HTMLElement, label: string, value: string) =>
+      act(async () => fireEvent.change(within(group).getByLabelText(label), { target: { value } }))
+    await pick(one, 'النسبة %', '10')
+    await pick(two, 'النسبة %', '30')
+    await pick(two, 'الجنسية (بلد الجواز)', 'SY')
+    await pick(two, 'الجنسية (بلد الجواز)', 'IQ')
+    await pick(two, 'الدرجة', 'Master')
+    await pick(two, 'الكلية', 'Medicine')
+    await act(async () => fireEvent.click(within(two).getByRole('button', { name: /شيل العراق/ })))
+    // The general rule must come last, or it takes everyone.
+    await act(async () => fireEvent.click(within(two).getByRole('button', { name: 'قدّمها بالترتيب' })))
+    await act(async () => fireEvent.click(within(v2).getByRole('checkbox', { name: /ما بينقدّموا إلا عن طريق/ })))
+    await act(async () => fireEvent.click(within(v2).getByRole('button', { name: 'احفظ المسودة' })))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    const any = { nationalities: [], degrees: [], faculties: [], languages: [], terms: [], rateKind: 'Percent' }
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({
+      rate: 0,
+      exclusive: true,
+      rules: [
+        { ...any, nationalities: ['SY'], degrees: ['Master'], faculties: ['Medicine'], rate: 30 },
+        { ...any, rate: 10 },
+      ],
+    })
+  })
+
+  it('going around a partner with exclusivity needs its reason', async () => {
+    const calls: Call[] = []
+    const choices = [{ ...options[0], fits: false, expectedCommission: null }, { ...options[1], exclusive: true }]
+    const unpaid: ApplicationDetail = { ...application, route: null, application: { ...application.application, stage: 'Submitted' } }
+    mockApi({ signedIn: admin, routes: applicationRoutes(calls, unpaid, choices) })
+    await renderApp('/applications/p1')
+    const choose = await screen.findByRole('button', { name: 'اختر المسار' }, slow)
+    await act(async () => fireEvent.click(choose))
+    const dialog = screen.getByRole('dialog')
+    const company = await within(dialog).findByRole('radio', { name: /شركة النور.*العمولة يدوي/ }, slow)
+    await act(async () => fireEvent.click(company))
+    expect(within(dialog).getByText(/Bahçeşehir University عندها حصرية/)).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(within(dialog).getByRole('textbox')).toBeInvalid()
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: /Bahçeşehir University/ })))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ agreementId: 'v1' }))
   })
 
   it('is in the menu only for whoever sees agreements', async () => {

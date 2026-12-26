@@ -62,12 +62,22 @@ export function useDeleteDraft() {
   return useMutation({ mutationFn: (id: string) => api.delete<void>(`/agreements/${id}`), onSuccess: refresh })
 }
 
-/** A worked example: what the version gives on a fee. */
-export function useCalculation(id: string, fee: number | null) {
+/** A worked example: what the version, or one of its rules, gives on a fee. */
+export function useCalculation(id: string, fee: number | null, rule: number) {
   return useQuery({
-    queryKey: ['partners', 'calculate', id, fee],
-    queryFn: ({ signal }) => api.get<{ commission: Money | null }>(`/agreements/${id}/calculate?fee=${fee}`, { signal }),
+    queryKey: ['partners', 'calculate', id, fee, rule],
+    queryFn: ({ signal }) => api.get<{ commission: Money | null }>(`/agreements/${id}/calculate?fee=${fee}&rule=${rule}`, { signal }),
     enabled: fee !== null && fee > 0,
+  })
+}
+
+/** The faculties taught at the universities an agreement covers. */
+export function useFaculties(universityIds: string[]) {
+  const query = universityIds.map((id) => `universityIds=${id}`).join('&')
+  return useQuery({
+    queryKey: ['partners', 'faculties', query],
+    queryFn: ({ signal }) => api.get<string[]>(`/partners/faculties?${query}`, { signal }),
+    enabled: universityIds.length > 0,
   })
 }
 
