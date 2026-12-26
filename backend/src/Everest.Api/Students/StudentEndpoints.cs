@@ -69,11 +69,15 @@ internal static class StudentEndpoints
         CompanyClock clock,
         StudentListFilter filter = StudentListFilter.All,
         string? search = null,
-        Guid? agentId = null)
+        Guid? agentId = null) =>
+        TypedResults.Ok(await RowsAsync(db, MarketScope.For(http.User), clock.Today, filter, search, agentId));
+
+    /// <summary>The students this user sees, filtered: the list on screen and its export.</summary>
+    public static async Task<List<StudentListItem>> RowsAsync(
+        EverestDbContext db, MarketScope scope, DateOnly today, StudentListFilter filter, string? search, Guid? agentId = null)
     {
-        var today = clock.Today;
         var missing = AgentQueries.MissingReceipt(today);
-        var query = MarketScope.For(http.User).Students(db.Students);
+        var query = scope.Students(db.Students);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -130,7 +134,7 @@ internal static class StudentEndpoints
         var items = rows.Select(r => new StudentListItem(
             r.Id, r.Code, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue,
             r.Degree is { } degree ? StudentPapers.Missing(degree, r.Papers).Count : 0));
-        return TypedResults.Ok((filter == StudentListFilter.MissingPapers ? items.Where(i => i.MissingPapers > 0) : items).ToList());
+        return (filter == StudentListFilter.MissingPapers ? items.Where(i => i.MissingPapers > 0) : items).ToList();
     }
 
     private static async Task<Ok<StudentsSummary>> SummaryAsync(HttpContext http, EverestDbContext db, CompanyClock clock)

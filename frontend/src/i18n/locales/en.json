@@ -59,7 +59,9 @@
     "breadcrumb": "Breadcrumb",
     "delete": "Delete",
     "language": "Language",
-    "back": "Back"
+    "back": "Back",
+    "exportExcel": "Export to Excel",
+    "exportFailed": "The file couldn't be prepared. Try again."
   },
   "form": {
     "correct": "Correct these fields: {{fields}}.",
@@ -1456,7 +1458,8 @@
       "ExtraPermission": "Extra permission",
       "WorkSchedule": "Work schedule",
       "AttendanceDay": "Attendance day",
-      "AttendanceRequest": "Attendance request"
+      "AttendanceRequest": "Attendance request",
+      "Application": "Application"
     }
   },
   "applications": {

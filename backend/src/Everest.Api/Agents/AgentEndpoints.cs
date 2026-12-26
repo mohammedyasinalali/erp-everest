@@ -36,12 +36,14 @@ internal static class AgentEndpoints
     }
 
     private static async Task<Ok<List<AgentListItem>>> ListAsync(
-        HttpContext http, EverestDbContext db, CompanyClock clock, AgentListFilter filter = AgentListFilter.All, string? search = null)
-    {
-        var today = clock.Today;
-        var missing = AgentQueries.MissingReceipt(today);
-        var scope = MarketScope.For(http.User);
+        HttpContext http, EverestDbContext db, CompanyClock clock, AgentListFilter filter = AgentListFilter.All, string? search = null) =>
+        TypedResults.Ok(await RowsAsync(db, MarketScope.For(http.User), clock.Today, filter, search));
 
+    /// <summary>The agents this user sees, filtered: the list on screen and its export.</summary>
+    public static async Task<List<AgentListItem>> RowsAsync(
+        EverestDbContext db, MarketScope scope, DateOnly today, AgentListFilter filter, string? search)
+    {
+        var missing = AgentQueries.MissingReceipt(today);
         var query = scope.Listed(db.Agents);
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -85,7 +87,7 @@ internal static class AgentEndpoints
         var due = await DueCommissionsByAgentAsync(db, ids);
         var owners = await OwnerNamesAsync(db, rows.Select(r => r.OwnerId));
 
-        return TypedResults.Ok(rows.Select(r =>
+        return rows.Select(r =>
         {
             var owner = r.OwnerId is { } o && owners.TryGetValue(o, out var name) ? new NamedRef(o, name) : null;
 
@@ -97,7 +99,7 @@ internal static class AgentEndpoints
                     r.Id, r.FullName, r.City, r.Country, r.Phone, r.Status, r.Students, r.Missing, r.Pending,
                     due.GetValueOrDefault(r.Id) ?? [], market, owner)
                 : new AgentListItem(r.Id, r.FullName, "", "", "", r.Status, 0, 0, 0, [], market, owner, Limited: true);
-        }).ToList());
+        }).ToList();
     }
 
     private static async Task<Ok<AgentsSummary>> SummaryAsync(HttpContext http, EverestDbContext db, CompanyClock clock)

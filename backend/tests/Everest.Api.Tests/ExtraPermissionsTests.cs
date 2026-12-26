@@ -95,7 +95,7 @@ public class ExtraPermissionsTests(ApiFactory factory)
         await GiveAsync(deputy, manager, "treasury.view");
         Assert.Equal(HttpStatusCode.BadRequest, (await TryGiveAsync(manager, hospitality, "treasury.view")).StatusCode);
         var options = await ReadAsync<GrantOptions>(await manager.GetAsync($"{Url}/options"));
-        Assert.DoesNotContain(options.Permissions, p => p.Permission is "treasury.view" or "data.export");
+        Assert.DoesNotContain(options.Permissions, p => p.Permission == "treasury.view");
         Assert.Contains(options.Permissions, p => p is { Permission: "grants.sell", Needs: "grants.view" });
         Assert.DoesNotContain(options.People, p => p.Id == MeAsync(manager).GetAwaiter().GetResult().Id);
         var agent = (await AgentScenario.CreateAsync(factory)).AgentId;

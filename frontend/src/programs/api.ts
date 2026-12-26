@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { saveBlob } from '../lib/download'
 import { todayIso } from '../lib/format'
 import type { ProgramFilter, ProgramFilterOptions, ProgramPage, ProgramRow, SaveProgram, Tri } from './types'
 
@@ -57,16 +58,8 @@ export function pdfPath(filter: ProgramFilter, lang: string): string {
 
 /** Fetches the PDF and hands it to the browser as a download. Throws ApiError (e.g. too_many_rows). */
 export async function downloadPdf(filter: ProgramFilter, lang: string): Promise<void> {
-  const blob = await api.blob(pdfPath(filter, lang))
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
   // Istanbul's date, not UTC's (a day behind between midnight and 03:00 there).
-  link.download = `everest-programs-${todayIso()}.pdf`
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  saveBlob(await api.blob(pdfPath(filter, lang)), `everest-programs-${todayIso()}.pdf`)
 }
 
 function useRefresh() {

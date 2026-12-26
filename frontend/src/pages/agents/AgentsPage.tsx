@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
+import ExportButton from '../../components/ExportButton'
 import { useAgents, useAgentsSummary, usePendingTransfers } from '../../agents/api'
 import { marketName, useMarkets } from '../../agents/markets'
 import type { AgentListFilter, AgentListItem } from '../../agents/types'
@@ -39,13 +40,14 @@ export default function AgentsPage() {
           <h1>{t('agents.title')}</h1>
           <p>{t('agents.subtitle')}</p>
         </div>
-        {mayAdd && (
-          <div className="actions">
+        <div className="actions">
+          <ExportButton table="agents" params={{ filter, search }} />
+          {mayAdd && (
             <button type="button" className="btn primary" onClick={() => setAdding(true)}>
               + {t('agents.add')}
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* R03-04: account transfers waiting for the deputy. */}

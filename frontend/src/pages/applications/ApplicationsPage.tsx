@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useApplications } from '../../applications/api'
 import { stages, type ApplicationStage } from '../../applications/types'
 import { ApplicationsTable } from '../../applications/ui'
+import ExportButton from '../../components/ExportButton'
 import QueryState from '../../components/QueryState'
 
 type View = ApplicationStage | 'open'
@@ -33,6 +34,9 @@ export default function ApplicationsPage() {
         <div>
           <h1>{t('applications.title')}</h1>
           <p>{t('applications.subtitle')}</p>
+        </div>
+        <div className="actions">
+          <ExportButton table="applications" params={{ stage: view === 'open' ? undefined : view, search }} />
         </div>
       </div>
       <section className="card">

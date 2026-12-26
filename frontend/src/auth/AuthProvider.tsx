@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyPreferredLanguage } from '../i18n'
 import { api, ApiError } from '../lib/api'
 import { AuthContext } from './context'
@@ -62,9 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.post('/auth/logout')
     } finally {
       setState({ status: 'anonymous', user: null })
-      queryClient.clear()
     }
-  }, [queryClient])
+  }, [])
+
+  // Signed out, by the button or an ended session: forget everything loaded. Only once the pages are gone, since one
+  // still on screen would load its data again.
+  const wasSignedIn = useRef(false)
+  useEffect(() => {
+    if (wasSignedIn.current && state.status === 'anonymous') queryClient.clear()
+    wasSignedIn.current = state.status === 'authenticated'
+  }, [state.status, queryClient])
 
   // A request made with an expired or ended session (401) signs the user out here too, so the app goes to the
   // login page instead of showing load errors. A 403 password_change_required sends them to change it.
@@ -74,7 +81,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!(error instanceof ApiError)) return
       if (error.status === 401) {
         setState({ status: 'anonymous', user: null })
-        queryClient.clear()
       } else if (error.status === 403 && error.code === 'password_change_required') {
         setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustChangePassword: true } } : s))
       } else if (error.status === 403 && error.code === 'two_factor_setup_required') {
