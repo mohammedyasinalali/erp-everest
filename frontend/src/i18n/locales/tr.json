@@ -19,7 +19,8 @@
       "review": "{{count}} dekont incelenecek",
       "missing": "{{count}} öğrencinin dekontu eksik",
       "leave": "{{count}} izin talebi bekliyor",
-      "tasks": "Size açık {{count}} görev"
+      "tasks": "Size açık {{count}} görev",
+      "attendance": "{{count}} mesai talebi bekliyor"
     },
     "menu": "Menü",
     "audit": "Etkinlik kaydı",
@@ -35,7 +36,9 @@
     "grants": "Burslar",
     "services": "Hizmet takibi",
     "disputes": "Kaynak anlaşmazlıkları",
-    "extraPermissions": "Ek yetkiler"
+    "extraPermissions": "Ek yetkiler",
+    "myAttendance": "Mesaim",
+    "attendance": "Çalışan mesaisi"
   },
   "common": {
     "notFound": "Sayfa bulunamadı",
@@ -896,7 +899,9 @@
       "DocumentShared": "CEO, «{{title}}» gizli belgesini {{until}} tarihine kadar size açtı",
       "StudentAssigned": "{{by}} sizi {{student}} için sorumlu yaptı",
       "PermissionsGranted": "{{by}} size ek yetkiler verdi: {{permissions}}",
-      "PermissionsRevoked": "{{by}} şu yetkilerinizi geri aldı: {{permissions}}"
+      "PermissionsRevoked": "{{by}} şu yetkilerinizi geri aldı: {{permissions}}",
+      "AttendanceRequested": "{{employee}} mesai talebi gönderdi: {{matter}} ({{day}})",
+      "AttendanceDecided": "{{matter}}, {{day}}: {{decision}}"
     }
   },
   "settings": {
@@ -1403,7 +1408,10 @@
       "Market": "Pazar",
       "UserMarket": "Hesap pazarı",
       "StudentResponsible": "Öğrenci sorumlusu",
-      "ExtraPermission": "Ek yetki"
+      "ExtraPermission": "Ek yetki",
+      "WorkSchedule": "Mesai planı",
+      "AttendanceDay": "Mesai günü",
+      "AttendanceRequest": "Mesai talebi"
     }
   },
   "applications": {
@@ -3373,6 +3381,121 @@
       "permissions": "Pozisyonunuzdaki yetkilerden en az birini seçin.",
       "already_held": "Çalışan bu yetkilere zaten sahip. Sayfayı yenileyin.",
       "gone": "Bu yetki zaten geri alınmış."
+    }
+  },
+  "attendance": {
+    "mine": "Mesaim",
+    "team": "Çalışan mesaisi",
+    "trial": "Mesai kaydı şimdilik deneme aşamasında, maaşı etkilemez.",
+    "teamHint": "Yöneticisi olduğunuz çalışanlar. Gecikmeyi kabul veya reddetmek maaşı kendiliğinden değiştirmez.",
+    "noRecord": "Hesabınız henüz bir çalışan kaydına bağlı değil. Yönetimden bağlamasını isteyin.",
+    "noTeam": "Yöneticisi olduğunuz çalışan yok.",
+    "noDays": "Bu ay kayıtlı gün yok.",
+    "today": "Bugün",
+    "month": "Ay",
+    "review": "Kararınızı bekleyenler",
+    "nothingToReview": "Kararınızı bekleyen bir şey yok.",
+    "minutes": "{{count}} dk",
+    "hours": "{{count}} sa",
+    "hoursMinutes": "{{hours}} {{minutes}}",
+    "steps": {
+      "CheckIn": "Henüz giriş yapmadınız",
+      "Working": "Mesaidesiniz",
+      "OnBreak": "Moladasınız",
+      "Done": "Bugünkü mesainiz bitti"
+    },
+    "buttons": {
+      "check-in": "Giriş yap",
+      "check-out": "Çıkış yap",
+      "break/start": "Molaya çık",
+      "break/end": "Moladan döndüm"
+    },
+    "shift": "Vardiyanız {{time}}",
+    "inAt": "Giriş {{time}}",
+    "outAt": "Çıkış {{time}}",
+    "breakSince": "Mola başlangıcı {{time}}",
+    "cols": {
+      "employee": "Çalışan",
+      "day": "Gün",
+      "shift": "Vardiya",
+      "in": "Giriş",
+      "out": "Çıkış",
+      "times": "Giriş ve çıkış",
+      "break": "Mola",
+      "worked": "Çalışma süresi",
+      "notes": "Notlar",
+      "decide": "Karar"
+    },
+    "states": {
+      "Off": "Vardiya yok",
+      "Holiday": "Resmi tatil",
+      "Expected": "Henüz gelmedi"
+    },
+    "matters": {
+      "Late": "Gecikme",
+      "EarlyLeave": "Erken çıkış",
+      "Absence": "Devamsızlık",
+      "Overtime": "Fazla mesai",
+      "Correction": "Saat düzeltme"
+    },
+    "statuses": {
+      "Pending": "Bekliyor",
+      "Approved": "Kabul edildi",
+      "Rejected": "Reddedildi"
+    },
+    "explain": {
+      "Late": "Gecikmeyi açıkla",
+      "EarlyLeave": "Erken çıkışı açıkla",
+      "Absence": "Devamsızlığı açıkla"
+    },
+    "claimOvertime": "Fazla mesai talep et",
+    "missingCheckOut": "Çıkış yapılmamış",
+    "enteredBy": "{{name}} girdi",
+    "noExcuse": "Neden yazılmadı.",
+    "correct": "Düzelt",
+    "correctDay": "{{day}} gününü düzelt",
+    "correctTitle": "Saat düzeltme talebi",
+    "correctHint": "Saatler yöneticiniz kabul edince değişir.",
+    "send": "Gönder",
+    "reason": "Neden",
+    "breakMinutes": "Mola (dakika)",
+    "accept": "Kabul et",
+    "refuse": "Reddet",
+    "refuseTitle": "Reddet",
+    "enter": "Saatleri gir",
+    "enterDay": "{{day}} saatlerini düzenle",
+    "edit": "Düzenle",
+    "enterTitle": "{{name}} için saatleri gir",
+    "enterHint": "Unutan veya giriş yapamayanlar için elle kayıt.",
+    "schedule": {
+      "heading": "Mesai planı",
+      "mine": "Mesai planım",
+      "none": "Yöneticiniz mesai planınızı henüz belirlemedi.",
+      "missing": "Mesai planı yok",
+      "noShifts": "Çalışma günü yok.",
+      "next": "{{date}} itibarıyla",
+      "since": "{{date}} itibarıyla",
+      "current": "geçerli",
+      "break": "Mola {{time}}",
+      "set": "+ Mesai belirle",
+      "change": "Mesaiyi değiştir",
+      "title": "{{name}} mesaisi",
+      "hint": "Bu tarihten önceki günler eski vardiyasında kalır.",
+      "from": "Başlangıç tarihi",
+      "days": "Çalışma günleri",
+      "startOf": "{{day}} başlangıcı",
+      "endOf": "{{day}} bitişi"
+    },
+    "errors": {
+      "checkedInAt": "Giriş o gün olmalı ve gelecekte olmamalı.",
+      "checkedOutAt": "Çıkış girişten sonra olmalı ve gelecekte olmamalı.",
+      "breakMinutes": "Mola çalışma süresinden uzun.",
+      "breakShift": "Mola her vardiyadan kısa olmalı.",
+      "effectiveFrom": "Tarih bugün veya sonrası olmalı.",
+      "days": "Saatleri kontrol edin: vardiya başladığı saatte bitemez.",
+      "alreadyDecided": "Bu zaten gönderildi veya karara bağlandı. Sayfayı yenileyin.",
+      "changed": "Biri planı az önce değiştirdi. Tekrar deneyin.",
+      "pressed": "Mesai durumunuz başka yerden değişti. Şu anki durum bu."
     }
   }
 }
