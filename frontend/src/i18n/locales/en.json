@@ -55,7 +55,9 @@
     "breadcrumb": "Breadcrumb",
     "delete": "Delete",
     "language": "Language",
-    "back": "Back"
+    "back": "Back",
+    "exportExcel": "Export to Excel",
+    "exportFailed": "The file couldn't be prepared. Try again."
   },
   "form": {
     "correct": "Correct these fields: {{fields}}.",
@@ -1447,7 +1449,8 @@
       "Market": "Market",
       "UserMarket": "Account's market",
       "StudentResponsible": "Responsible employee",
-      "ExtraPermission": "Extra permission"
+      "ExtraPermission": "Extra permission",
+      "Application": "Application"
     }
   },
   "applications": {
