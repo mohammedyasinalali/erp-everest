@@ -111,7 +111,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/auth/me` | signed in | Current user |
 | `POST /api/auth/change-password` | signed in | Change own password |
 | `GET /api/users` | Admin | List accounts (role, linked agent, active, locked, must change password) |
-| `GET /api/users/available-agents` | Admin | Agents that don't have a login yet |
+| `GET /api/users/available-agents` | Admin | The agents and how many logins each has: one for each of its staff who uses the portal |
 | `POST /api/users` | Admin | Create an account with a temporary password (agent accounts need `agentId`) |
 | `PUT /api/users/{id}` | Admin | Edit name, email, language; switch Admin ↔ Staff |
 | `POST /api/users/{id}/reset-password` | Admin | Set a new temporary password (ends sessions, clears lockout) |
@@ -126,6 +126,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/agents/summary` | Numbers for the cards above the list |
 | `GET /api/agents/{id}` · `POST /api/agents` · `PUT /api/agents/{id}` | Profile, add, edit |
 | `POST /api/agents/{id}/suspend` · `/activate` | Suspending blocks sign-in and ends the agent's open session |
+| `POST /api/agents/{id}/contacts` · `PUT\|DELETE …/contacts/{contactId}` | The people who work for the agent (R03-01). The account, its students and its statement stay the agent's; a sub-agent (`parentId`) has its own |
 | `GET /api/agents/{id}/installments` | Installments with receipt status, most urgent first |
 | `POST /api/receipts/{id}/confirm` · `/reject` `{reason}` | Review a receipt (409 if it was already reviewed) |
 | `GET /api/agents/{id}/documents` · `POST` (multipart) | Papers and missing required ones; upload PDF/images ≤ 10 MB |
@@ -154,7 +155,8 @@ Notifications: task given to you, finished and waiting for your approval, finish
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/search?q=` | Up to 5 students (name, passport, phone, email), agents, programs, universities and, for admins, employees. Fewer than 2 letters returns nothing. Opened with Ctrl+K / ⌘K. |
-| `GET /api/nav/counts` | Numbers next to the menu: receipts to review, students missing a receipt, pending leave requests (admins only, else null) |
+| `GET /api/exports/students.xlsx` · `/agents.xlsx` · `/applications.xlsx` `?filter=&stage=&search=&lang=` | The list on screen as an Excel file, for `data.export` only: the rows the user sees, stamped with who, when and the filter, without phones or passports, and written to the activity log |
+| `GET /api/nav/counts` | Numbers next to the menu: receipts to review, students missing a receipt, pending leave requests (admins only, else null), attendance requests (null for whoever manages no employee) |
 
 ## Fees catalog API
 
@@ -204,6 +206,18 @@ Installments are numbered by due date and renumbered after every change. A stude
 
 Leave is counted in working days, using the company's **work calendar**: weekly days off (Saturday and Sunday by default) and public holidays. Each request keeps the day count it got when it was made, so changing the calendar later doesn't move past balances. Annual leave comes out of a yearly allowance (14 days by default, per employee). Two pending or approved leaves for the same person can't overlap; a PostgreSQL exclusion constraint enforces this too. Employee records also hold an optional monthly salary (admins only).
 
+### Attendance (on trial)
+
+| Endpoint | Who | What |
+| --- | --- | --- |
+| `GET /api/me/attendance?month=` · `POST …/check-in` · `/check-out` · `/break/start` · `/break/end` | Admin, Staff | Your own day and month |
+| `POST /api/me/attendance/{day}/excuse` · `/correction` | Admin, Staff | Explain lateness, leaving early, an absence or overtime; ask to correct the times (up to 31 days back) |
+| `GET /api/attendance/team` · `GET /api/attendance/employees/{id}?month=` | The employee's manager, the deputy, the CEO | Today, what waits for a decision, and one employee's month |
+| `POST /api/attendance/employees/{id}/schedules` | Same | Shifts from a day on, today or later |
+| `PUT /api/attendance/employees/{id}/days/{day}` · `POST …/decide` | Same | Times entered by hand with a reason; accept or refuse |
+
+A schedule applies from its date, and each attendance day keeps the shift it was recorded against, so changing the shift never changes the past. Lateness, absence and leaving early only show for review until the manager decides, and nothing here changes pay.
+
 | Endpoint | Who | Purpose |
 |---|---|---|
 | `GET /api/calendar` | Admin, Staff | Weekly days off, public holidays (from last year on), and whether you may edit |
@@ -211,6 +225,25 @@ Leave is counted in working days, using the company's **work calendar**: weekly 
 | `POST /api/calendar/holidays` · `DELETE /api/calendar/holidays/{id}` | Admin, HR | Add a holiday (one day or a few) / remove it |
 
 **HR** means admins plus staff whose login is linked to an active employee record in the *Human Resources* department. There's no separate role: moving someone into or out of HR in their employee record changes what they can do.
+
+## Agreements and Everest's commissions API
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/partners/faculties?universityIds=` | Agreements | The faculties an agreement's rules can name |
+| `PUT /api/agreements/{id}` | Agreements | A draft's terms: one commission for everyone, or ordered rules by passport country, degree, faculty, language and semester (the first that fits decides; none means by hand); exclusivity |
+| `PUT /api/applications/{id}/route` | CEO | The agreement an application goes by. Going around an exclusive partner needs a note |
+| `POST /api/commissions/{id}/evidence` · `DELETE …/evidence/{condition}` | Finance | Prove a condition with its date and a file or a reference / take the proof off. No money is recorded |
+| `POST /api/commissions/{id}/claims` · `POST /api/commissions/claims/{id}/files` | Finance | Open a review claim / attach a paper to it |
+| `POST /api/commissions/claims/{id}/decide` · `GET /api/commissions/claims` | Deputy, CEO | Decide a claim, with the loss and what the agent gives back (a debt in the treasury) / the log of every claim |
+
+## Grants API
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/grants/origins?universityId=` | Grant entry | Partners a grant could come from, with their agreements that cover the university |
+| `POST /api/grants` · `PUT /api/grants/{id}/terms` | Grant entry | Enter a grant with its agreement / correct its origin, coverage, validity and attempts allowed. The capital isn't touched |
+| `POST /api/grants/{id}/attempts` · `POST …/attempts/{id}/answer` · `DELETE …/attempts/{id}` | Grant entry | Try a sold grant for a student, within what the agreement allows / the university's answer (accepted issues the grant) / take back one entered by mistake |
 
 ## Dashboard and notifications API
 

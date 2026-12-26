@@ -49,7 +49,7 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
     /// <summary>
     /// How much of each movement is already spoken for: allocated to an obligation, or the amount of an obligation it
     /// opened (an advance paid out, money taken in ahead, an employee's own money), or the partner's commission it
-    /// collected. Reversed and cancelled ones don't count.
+    /// collected, or the founder's account. Reversed and cancelled ones don't count.
     /// </summary>
     public async Task<Dictionary<Guid, decimal>> UsedAsync(IReadOnlyCollection<Guid> movementIds)
     {
@@ -68,7 +68,11 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
             .GroupBy(c => c.MovementId!.Value)
             .Select(g => new { Id = g.Key, Sum = g.Sum(c => c.Amount) })
             .ToListAsync();
-        return allocated.Concat(opened).Concat(collected).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Sum));
+        var founder = await db.FounderEntries.AsNoTracking()
+            .Where(e => e.MovementId != null && movementIds.Contains(e.MovementId.Value))
+            .Select(e => new { Id = e.MovementId!.Value, Sum = e.Amount })
+            .ToListAsync();
+        return allocated.Concat(opened).Concat(collected).Concat(founder).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Sum));
     }
 
     public async Task<DateOnly?> ClosedThroughAsync() =>

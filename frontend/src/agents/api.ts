@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type {
   ApprovePayout,
+  AgentContact,
   AgentDocumentRow,
   AgentDocuments,
   AgentListFilter,
@@ -107,6 +108,24 @@ export function useSaveAgent(id?: string) {
   return useMutation({
     mutationFn: (body: SaveAgentRequest) =>
       id ? api.put<AgentProfile>(`/agents/${id}`, body) : api.post<AgentProfile>('/agents', body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Adds someone who works for the agent, or edits them when they have an id. */
+export function useSaveContact(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: ({ id, ...body }: Omit<AgentContact, 'id'> & { id?: string }) =>
+      id ? api.put<void>(`/agents/${agentId}/contacts/${id}`, body) : api.post<void>(`/agents/${agentId}/contacts`, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRemoveContact(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/agents/${agentId}/contacts/${id}`),
     onSuccess: invalidate,
   })
 }

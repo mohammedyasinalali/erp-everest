@@ -30,6 +30,8 @@ export interface AvailableAgent {
   fullName: string
   city: string
   status: AgentStatus
+  /** Accounts the agent has already. */
+  logins: number
 }
 
 export interface CreateUser {
@@ -72,7 +74,7 @@ function useRefresh() {
   const client = useQueryClient()
   return () => {
     void client.invalidateQueries({ queryKey: keys.all })
-    // An agent's profile shows its login email, and the settings how many employees each market has.
+    // An agent's profile shows its sign-ins, and the settings how many employees each market has.
     void client.invalidateQueries({ queryKey: ['agents'] })
     void client.invalidateQueries({ queryKey: ['markets'] })
   }

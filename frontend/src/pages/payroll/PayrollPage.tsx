@@ -13,6 +13,7 @@ import { refused } from '../../lib/refusal'
 import { useAddItem, useCloseMonth, useDispute, usePayrollMonth, useSettleDispute } from '../../payroll/api'
 import { previousMonth, type ItemRow, type MonthView, type PayItemKind } from '../../payroll/types'
 import Decide, { ApprovalPill } from './Decide'
+import { ShareWorking } from './ShareNotes'
 
 /**
  * A payroll month (R09-02): what each employee earns on the month's actual days from their approved contract, the
@@ -234,6 +235,7 @@ function Items({ items, closed }: { items: ItemRow[]; closed: boolean }) {
                 <td>
                   {t(`payroll.itemKinds.${i.kind}`)}
                   <div><small className="muted">{i.note}{i.createdBy && ` · ${i.createdBy}`}</small></div>
+                  {i.calculation && <ShareWorking calculation={i.calculation} currency={i.currency} />}
                   {i.disputeNote && i.disputed && <div><small className="muted">{t('payroll.items.contested', { note: i.disputeNote })}</small></div>}
                   {i.decisionNote && <div><small className="muted">{i.decisionNote}</small></div>}
                 </td>
@@ -291,17 +293,35 @@ function ItemDialog({ view, month, onClose }: { view: MonthView; month: string; 
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const currency = employees.find((e) => e.employeeId === employeeId)?.currency
+  // A share is worked out from the contract and a closed period's profit, never typed.
+  const share = kind === 'Share'
+  const last = previousMonth(`${month}-01`)
+  const [profit, setProfit] = useState('')
+  const [from, setFrom] = useState(last)
+  const [to, setTo] = useState(last)
 
   function submit() {
     setProblem(null)
     add.mutate(
-      { employeeId, month: `${month}-01`, kind, amount: parseAmount(amount)!, note: note.trim() },
+      {
+        employeeId,
+        month: `${month}-01`,
+        kind,
+        amount: share ? 0 : parseAmount(amount)!,
+        note: note.trim(),
+        ...(share && { profit: Number(profit), shareFrom: `${from}-01`, shareTo: `${to}-01` }),
+      },
       {
         onSuccess: onClose,
         onError: (e) => {
           const code = e instanceof ApiError ? e.code : undefined
           if (code === 'no_contract') return setProblem({ fields: { employeeId: t('payroll.errors.no_contract') } })
-          setProblem(code === 'month_closed' ? { text: t('payroll.errors.month_closed') } : refused(e, t))
+          if (code === 'share_open' || code === 'share_taken') return setProblem({ fields: { shareTo: t(`payroll.errors.${code}`) } })
+          setProblem(
+            code === 'month_closed'
+              ? { text: t('payroll.errors.month_closed') }
+              : refused(e, t, share ? { employeeId: t('payroll.errors.noShare'), profit: t('payroll.errors.share_covered'), shareTo: t('payroll.errors.shareTo') } : {}),
+          )
         },
       },
     )
@@ -315,7 +335,11 @@ function ItemDialog({ view, month, onClose }: { view: MonthView; month: string; 
       submitting={add.isPending}
       onClose={onClose}
       onSubmit={submit}
-      check={() => ({ amount: parseAmount(amount) === null && t('form.amount') })}
+      check={() => ({
+        amount: !share && parseAmount(amount) === null && t('form.amount'),
+        profit: share && !/^\s*-?\d+(\.\d{1,2})?\s*$/.test(profit) && t('payroll.share.badProfit'),
+        shareTo: share && to < from && t('payroll.share.badRange'),
+      })}
       problem={problem}
     >
       <label className="field">
@@ -331,17 +355,37 @@ function ItemDialog({ view, month, onClose }: { view: MonthView; month: string; 
       <label className="field">
         <span>{t('payroll.items.kind')}</span>
         <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as PayItemKind)}>
-          {(['Overtime', 'Incentive', 'Deduction'] as const).map((k) => (
+          {(['Overtime', 'Incentive', 'Deduction', 'Share'] as const).map((k) => (
             <option key={k} value={k}>
               {t(`payroll.itemKinds.${k}`)}
             </option>
           ))}
         </select>
       </label>
-      <label className="field">
-        <span>{t('payroll.items.amountIn', { currency: currency ?? '' })}</span>
-        <input name="amount" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-      </label>
+      {share ? (
+        <>
+          <p className="muted">{t('payroll.share.itemHint')}</p>
+          <div className="field-row">
+            <label className="field">
+              <span>{t('payroll.share.from')}</span>
+              <input name="shareFrom" type="month" required max={last} value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('payroll.share.to')}</span>
+              <input name="shareTo" type="month" required max={last} value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          </div>
+          <label className="field">
+            <span>{t('payroll.share.profitIn', { currency: currency ?? '' })}</span>
+            <input name="profit" required inputMode="decimal" dir="ltr" value={profit} onChange={(e) => setProfit(e.target.value)} />
+          </label>
+        </>
+      ) : (
+        <label className="field">
+          <span>{t('payroll.items.amountIn', { currency: currency ?? '' })}</span>
+          <input name="amount" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+      )}
       <label className="field">
         <span>{t('payroll.items.note')}</span>
         <input name="note" required value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />

@@ -9,11 +9,13 @@ public record PayrollEmployee(Guid Id, string FullName, string JobTitle, Departm
 
 public record ContractRow(
     Guid Id, DateOnly EffectiveFrom, decimal MonthlyAmount, Currency Currency, int PayDelayDays, string? Note, PayApproval Approval,
-    string? CreatedBy, string? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionNote, bool CanDecide);
+    string? CreatedBy, string? DecidedBy, DateTimeOffset? DecidedAt, string? DecisionNote, bool CanDecide, decimal MonthlyDrawing,
+    decimal? SharePercent, string? ShareBasis, decimal? Guarantee);
 
 public record ItemRow(
     Guid Id, Guid EmployeeId, string Employee, DateOnly Month, PayItemKind Kind, decimal Amount, Currency Currency, string Note,
-    PayApproval Approval, bool Disputed, string? DisputeNote, string? CreatedBy, string? DecisionNote, Guid? PayslipId, bool CanDecide);
+    PayApproval Approval, bool Disputed, string? DisputeNote, string? CreatedBy, string? DecisionNote, Guid? PayslipId, bool CanDecide,
+    ShareCalculation? Calculation);
 
 public record AdjustmentRow(
     Guid Id, Guid PayslipId, string Employee, DateOnly Month, decimal Amount, Currency Currency, string Reason, PayApproval Approval,
@@ -71,9 +73,15 @@ public record ApprovalsView(List<PendingContract> Contracts, List<ItemRow> Items
 
 public record PendingContract(Guid EmployeeId, string Employee, ContractRow Contract);
 
-public record SaveContractRequest(DateOnly EffectiveFrom, decimal MonthlyAmount, Currency Currency, int PayDelayDays, string? Note);
+public record SaveContractRequest(DateOnly EffectiveFrom, decimal MonthlyAmount, Currency Currency, int PayDelayDays, string? Note,
+    decimal MonthlyDrawing = 0, decimal? SharePercent = null, string? ShareBasis = null, decimal? Guarantee = null);
 
-public record SaveItemRequest(Guid EmployeeId, DateOnly Month, PayItemKind Kind, decimal Amount, string? Note);
+/// <param name="Amount">Ignored for a share: it's worked out from <paramref name="Profit"/> and the contract.</param>
+/// <param name="ShareFrom">The first month the share is for.</param>
+/// <param name="ShareTo">The last one.</param>
+public record SaveItemRequest(
+    Guid EmployeeId, DateOnly Month, PayItemKind Kind, decimal Amount, string? Note, decimal? Profit = null, DateOnly? ShareFrom = null,
+    DateOnly? ShareTo = null);
 
 public record DecideRequest(bool Approve, string? Note);
 

@@ -26,6 +26,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<AgentDocument> AgentDocuments => Set<AgentDocument>();
 
+    public DbSet<AgentContact> AgentContacts => Set<AgentContact>();
+
     public DbSet<AgentOwnerPeriod> AgentOwnerPeriods => Set<AgentOwnerPeriod>();
 
     public DbSet<AgentTransfer> AgentTransfers => Set<AgentTransfer>();
@@ -47,6 +49,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
     public DbSet<PartnerCommission> PartnerCommissions => Set<PartnerCommission>();
 
     public DbSet<CommissionClaim> CommissionClaims => Set<CommissionClaim>();
+
+    public DbSet<CommissionClaimFile> CommissionClaimFiles => Set<CommissionClaimFile>();
+
+    public DbSet<CommissionEvidence> CommissionEvidence => Set<CommissionEvidence>();
 
     public DbSet<Everest.Domain.Sales.Lead> Leads => Set<Everest.Domain.Sales.Lead>();
 
@@ -82,6 +88,12 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
+
+    public DbSet<AttendanceDay> AttendanceDays => Set<AttendanceDay>();
+
+    public DbSet<AttendanceRequest> AttendanceRequests => Set<AttendanceRequest>();
+
     public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<Everest.Domain.Reports.Season> Seasons => Set<Everest.Domain.Reports.Season>();
@@ -114,7 +126,13 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Grants.Grant> Grants => Set<Everest.Domain.Grants.Grant>();
 
+    public DbSet<Everest.Domain.Treasury.FounderEntry> FounderEntries => Set<Everest.Domain.Treasury.FounderEntry>();
+
+    public DbSet<Everest.Domain.Treasury.CompanyAsset> CompanyAssets => Set<Everest.Domain.Treasury.CompanyAsset>();
+
     public DbSet<Everest.Domain.Grants.GrantSale> GrantSales => Set<Everest.Domain.Grants.GrantSale>();
+
+    public DbSet<Everest.Domain.Grants.GrantAttempt> GrantAttempts => Set<Everest.Domain.Grants.GrantAttempt>();
 
     public DbSet<StudentService> StudentServices => Set<StudentService>();
 

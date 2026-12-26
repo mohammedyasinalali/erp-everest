@@ -1,3 +1,4 @@
+using Everest.Domain.Applications;
 using Everest.Domain.Common;
 using Everest.Domain.Partners;
 using Everest.Domain.Universities;
@@ -11,11 +12,58 @@ public class AgreementTests
 
     private static Agreement Terms(Agreement a, decimal rate = 15, RateKind kind = RateKind.Percent,
         CommissionBase basis = CommissionBase.TuitionFee, IEnumerable<AgreementDiscount>? discounts = null,
-        IEnumerable<Guid>? universities = null, DateOnly? from = null)
+        IEnumerable<Guid>? universities = null, DateOnly? from = null, IEnumerable<AgreementRule>? rules = null)
     {
         a.SetTerms(from ?? a.EffectiveFrom, EffectiveBasis.ApplicationDate, null, Currency.USD, basis, kind, rate,
-            discounts ?? [], [EligibilityCondition.PaymentProof], CollectionType.Cash, universities ?? [], null, null);
+            rules ?? [], false, discounts ?? [], [EligibilityCondition.PaymentProof], CollectionType.Cash, universities ?? [], null, null);
         return a;
+    }
+
+    private static readonly AgreementSubject Syrian = new("SY", Degree.Bachelor, "Engineering", StudyLanguage.English, IntakeTerm.Fall);
+
+    private static AgreementRule Rule(decimal rate, string[]? nationalities = null, Degree[]? degrees = null, string[]? faculties = null,
+        StudyLanguage[]? languages = null, IntakeTerm[]? terms = null, RateKind kind = RateKind.Percent) =>
+        new([.. nationalities ?? []], [.. degrees ?? []], [.. faculties ?? []], [.. languages ?? []], [.. terms ?? []], kind, rate);
+
+    [Fact]
+    public void The_first_rule_that_fits_the_student_decides_and_without_one_nothing_is_worked_out()
+    {
+        var partner = Partner.ForUniversity(new University("جامعة", "Turkey"));
+        var fee = new Money(6000, Currency.USD);
+        var a = Terms(partner.NewDraft(Currency.USD, Jan1), 15, rules:
+        [
+            Rule(900, nationalities: ["sy ", "IQ"], degrees: [Degree.Master], kind: RateKind.FixedAmount),
+            Rule(20, faculties: ["engineering"], languages: [StudyLanguage.English], terms: [IntakeTerm.Fall]),
+            Rule(10, degrees: [Degree.Bachelor]),
+        ]);
+
+        Assert.Equal(["SY", "IQ"], a.Rules[0].Nationalities);
+        Assert.Equal(0, a.Rate); // the rules alone decide
+        Assert.Equal(1200, a.Calculate(fee, null, Syrian)!.Amount);
+        Assert.Equal(900, a.Calculate(fee, null, Syrian with { Degree = Degree.Master })!.Amount);
+        Assert.Equal(600, a.Calculate(fee, null, Syrian with { Term = IntakeTerm.Spring })!.Amount);
+        Assert.Equal(600, a.Calculate(fee, null, Syrian with { Faculty = null })!.Amount);
+
+        // R04-02: no rule fits, so nothing is automatic.
+        var other = new AgreementSubject(null, Degree.PhD, "Law", StudyLanguage.Turkish, IntakeTerm.Fall);
+        Assert.False(a.Fits(other));
+        Assert.Null(a.Calculate(fee, null, other));
+        Assert.Equal((900m, 1200m), (a.Example(fee)!.Amount, a.Example(fee, 1)!.Amount));
+    }
+
+    [Fact]
+    public void Every_rule_needs_its_commission_before_the_version_is_in_force()
+    {
+        var partner = Partner.ForUniversity(new University("جامعة", "Turkey"));
+        var draft = partner.NewDraft(Currency.USD, Jan1);
+        Terms(draft, 0, rules: [Rule(10), Rule(0, degrees: [Degree.PhD])]);
+        Assert.Equal("rules[1].rate", Assert.Throws<DomainException>(() => partner.Activate(draft, Guid.NewGuid(), Now)).Field);
+        Assert.Equal("rules[0].rate", Assert.Throws<DomainException>(() => Terms(draft, 0, rules: [Rule(101)])).Field);
+        Assert.Equal("rules[0].nationalities", Assert.Throws<DomainException>(() => Terms(draft, 0, rules: [Rule(10, ["Syria"])])).Field);
+
+        Terms(draft, 0, rules: [Rule(10)]);
+        partner.Activate(draft, Guid.NewGuid(), Now);
+        Assert.Equal(10, partner.NewDraft(Currency.USD, new DateOnly(2027, 9, 1)).Rules.Single().Rate); // copied with the rest
     }
 
     [Fact]
@@ -29,8 +77,8 @@ public class AgreementTests
         ]);
 
         // 10000 − 10% = 9000, − 500 = 8500, × 15% = 1275.
-        Assert.Equal(new Money(1275, Currency.USD), a.Calculate(new Money(10000, Currency.USD)));
-        Assert.Null(a.Calculate(new Money(10000, Currency.EUR)));
+        Assert.Equal(new Money(1275, Currency.USD), a.Calculate(new Money(10000, Currency.USD), null, Syrian));
+        Assert.Null(a.Calculate(new Money(10000, Currency.EUR), null, Syrian));
     }
 
     [Fact]
@@ -38,12 +86,12 @@ public class AgreementTests
     {
         var partner = Partner.ForUniversity(new University("جامعة", "Turkey"));
         var fixedRate = Terms(partner.NewDraft(Currency.USD, Jan1), 1200, RateKind.FixedAmount);
-        Assert.Equal(new Money(1200, Currency.USD), fixedRate.Calculate(new Money(9000, Currency.USD)));
+        Assert.Equal(new Money(1200, Currency.USD), fixedRate.Calculate(new Money(9000, Currency.USD), null, Syrian));
 
         var other = Partner.ForUniversity(new University("جامعة 2", "Turkey"));
         var onPaid = Terms(other.NewDraft(Currency.USD, Jan1), 20, basis: CommissionBase.AmountPaid);
-        Assert.Null(onPaid.Calculate(new Money(9000, Currency.USD)));
-        Assert.Equal(new Money(600, Currency.USD), onPaid.Calculate(new Money(9000, Currency.USD), new Money(3000, Currency.USD)));
+        Assert.Null(onPaid.Calculate(new Money(9000, Currency.USD), null, Syrian));
+        Assert.Equal(new Money(600, Currency.USD), onPaid.Calculate(new Money(9000, Currency.USD), new Money(3000, Currency.USD), Syrian));
     }
 
     [Fact]

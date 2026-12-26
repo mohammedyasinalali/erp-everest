@@ -92,6 +92,12 @@ public enum NotificationType
     /// </summary>
     SourceDisputeOpened,
 
+    /// <summary>To those who decide claims: a partner refused or disputes a commission, or its application closed after payment (R05-04).</summary>
+    CommissionClaimOpened,
+
+    /// <summary>To whoever opened a claim: it was decided.</summary>
+    CommissionClaimDecided,
+
     /// <summary>To whoever opened it and the consultants who claimed: a source dispute was settled.</summary>
     SourceDisputeResolved,
 
@@ -112,4 +118,10 @@ public enum NotificationType
 
     /// <summary>To an employee: they are now responsible for a student.</summary>
     StudentAssigned,
+
+    /// <summary>To an employee's manager: an excuse, overtime or a correction of a day's times waits for them (R09-01).</summary>
+    AttendanceRequested,
+
+    /// <summary>To the employee: their manager decided on something about their attendance.</summary>
+    AttendanceDecided,
 }
