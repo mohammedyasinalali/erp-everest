@@ -44,8 +44,9 @@ export function sumByCurrency(list: Money[]): Money[] {
 }
 
 /** "2026-11-05" → "5 تشرين الثاني" (year added when it isn't the current one or when asked). */
+/** A day, or a timestamp's day in the company's time zone. */
 export function formatDate(iso: string, lang: string, options: { withYear?: boolean } = {}): string {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  const [y, m, d] = (iso.includes('T') ? companyDay(iso) : iso).split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d))
   const showYear = options.withYear || y !== new Date().getFullYear()
   return new Intl.DateTimeFormat(dateLocale(lang), {

@@ -28,7 +28,10 @@ public record AgreementView(
     Currency Currency,
     CommissionBase Base,
     RateKind RateKind,
+    /// <summary>0 when the rules decide.</summary>
     decimal Rate,
+    List<AgreementRule> Rules,
+    bool Exclusive,
     List<AgreementDiscount> Discounts,
     List<EligibilityCondition> Conditions,
     CollectionType Collection,
@@ -82,7 +85,10 @@ public record SaveTermsRequest(
     CollectionType Collection,
     List<Guid>? UniversityIds,
     [MaxLength(2000)] string? Exceptions,
-    [MaxLength(2000)] string? Notes);
+    [MaxLength(2000)] string? Notes,
+    /// <summary>The commission by nationality, degree, faculty, language and semester; none when every student gets <c>Rate</c>.</summary>
+    List<AgreementRule>? Rules = null,
+    bool Exclusive = false);
 
 /// <summary>Null when it can't be worked out here (another currency).</summary>
 public record CalculationResult(MoneyDto? Commission);
@@ -90,7 +96,11 @@ public record CalculationResult(MoneyDto? Commission);
 public record EndAgreementRequest(DateOnly LastDay);
 
 /// <summary>An agreement version an application could go through, with what it would give.</summary>
-public record RouteOption(Guid AgreementId, Guid PartnerId, string PartnerName, PartnerKind Kind, int Version, MoneyDto? ExpectedCommission);
+public record RouteOption(Guid AgreementId, Guid PartnerId, string PartnerName, PartnerKind Kind, int Version, MoneyDto? ExpectedCommission,
+    /// <summary>False when none of its rules fits the student: the commission would be entered by hand.</summary>
+    bool Fits,
+    /// <summary>This partner alone brings such a student to the university: another route needs its reason.</summary>
+    bool Exclusive);
 
 public record RouteRequest(Guid AgreementId, [MaxLength(1000)] string? Note);
 

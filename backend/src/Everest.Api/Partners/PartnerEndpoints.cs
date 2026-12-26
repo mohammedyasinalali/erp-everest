@@ -24,6 +24,7 @@ internal static class PartnerEndpoints
         var partners = api.MapGroup("/partners").WithTags("Partners").RequireAuthorization(manage);
         partners.MapGet("/", ListAsync);
         partners.MapPost("/", CreateAsync);
+        partners.MapGet("/faculties", FacultiesAsync);
         partners.MapGet("/{id:guid}", GetAsync);
         partners.MapPut("/{id:guid}", UpdateAsync);
         partners.MapPost("/{id:guid}/agreements", NewDraftAsync);
@@ -178,7 +179,7 @@ internal static class PartnerEndpoints
         {
             agreement.SetTerms(
                 request.EffectiveFrom, request.EffectiveBasis, request.EndsOn, request.Currency, request.Base, request.RateKind,
-                request.Rate, request.Discounts ?? [], request.Conditions ?? [], request.Collection, universityIds,
+                request.Rate, request.Rules ?? [], request.Exclusive, request.Discounts ?? [], request.Conditions ?? [], request.Collection, universityIds,
                 request.Exceptions, request.Notes);
         }
         catch (DomainException ex)
@@ -256,9 +257,14 @@ internal static class PartnerEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>What a version gives on a given fee: a worked example next to the terms.</summary>
+    /// <summary>The faculties taught at these universities, to write an agreement's rules with.</summary>
+    private static async Task<Ok<List<string>>> FacultiesAsync(Guid[] universityIds, EverestDbContext db) =>
+        TypedResults.Ok(await db.Programs.Where(p => universityIds.Contains(p.UniversityId) && p.Faculty != null)
+            .Select(p => p.Faculty!).Distinct().OrderBy(f => f).ToListAsync());
+
+    /// <summary>What a version gives on a given fee, by one of its rules when it has any: a worked example next to the terms.</summary>
     private static async Task<Results<Ok<CalculationResult>, NotFound, ValidationProblem>> CalculateAsync(
-        Guid id, decimal fee, EverestDbContext db)
+        Guid id, decimal fee, EverestDbContext db, int rule = 0)
     {
         var agreement = await db.Agreements.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id);
         if (agreement is null)
@@ -271,31 +277,33 @@ internal static class PartnerEndpoints
             return Problems.Validation("fee", "Enter a fee greater than zero.");
         }
 
-        var amount = new Money(fee, agreement.Currency);
-        var result = agreement.Calculate(amount, amount);
+        var result = agreement.Example(new Money(fee, agreement.Currency), rule);
         return TypedResults.Ok(new CalculationResult(result is null ? null : MoneyDto.From(result)));
     }
 
     /// <summary>The versions in force that cover the application's university, each with what it would give.</summary>
     private static async Task<Results<Ok<List<RouteOption>>, NotFound>> RoutesAsync(Guid id, EverestDbContext db)
     {
-        var application = await db.Applications.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id);
+        var application = await db.Applications.AsNoTracking().Include(a => a.Student).Include(a => a.Program)
+            .SingleOrDefaultAsync(a => a.Id == id);
         if (application is null)
         {
             return TypedResults.NotFound();
         }
 
-        var active = await db.Agreements.AsNoTracking().Include(a => a.Partner)
-            .Where(a => a.Status == AgreementStatus.Active)
-            .ToListAsync();
-        return TypedResults.Ok(active
-            .Where(a => a.Partner.Covers(a, application.UniversityId))
+        var subject = AgreementSubject.Of(application);
+        return TypedResults.Ok((await CoveringAsync(db, application.UniversityId))
             .OrderBy(a => a.Partner.Kind).ThenBy(a => a.Partner.Name)
             .Select(a => new RouteOption(
                 a.Id, a.PartnerId, a.Partner.Name, a.Partner.Kind, a.Version,
-                a.Calculate(application.Fee) is { } m ? MoneyDto.From(m) : null))
+                a.Calculate(application.Fee, null, subject) is { } m ? MoneyDto.From(m) : null,
+                a.Fits(subject), a.Exclusive && a.Fits(subject)))
             .ToList());
     }
+
+    private static async Task<List<Agreement>> CoveringAsync(EverestDbContext db, Guid universityId) =>
+        (await db.Agreements.AsNoTracking().Include(a => a.Partner).Where(a => a.Status == AgreementStatus.Active).ToListAsync())
+        .Where(a => a.Partner.Covers(a, universityId)).ToList();
 
     private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SetRouteAsync(
         Guid id, RouteRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
@@ -310,6 +318,14 @@ internal static class PartnerEndpoints
         if (agreement is null)
         {
             return Problems.Validation("agreementId", "Choose an agreement.");
+        }
+
+        // Someone else alone brings such students to this university (R04-02): going around them is an exception, with its reason.
+        var subject = AgreementSubject.Of(application);
+        if (application.AgreementId != agreement.Id && string.IsNullOrWhiteSpace(request.Note) && !(agreement.Exclusive && agreement.Fits(subject))
+            && (await CoveringAsync(db, application.UniversityId)).Find(a => a.Exclusive && a.Fits(subject)) is { } exclusive)
+        {
+            return Problems.Validation("note", $"{exclusive.Partner.Name} has these students exclusively. Write why this one goes another way.");
         }
 
         try
@@ -390,7 +406,7 @@ internal static class PartnerEndpoints
             partner.Contact,
             partner.Notes,
             partner.Agreements.OrderByDescending(a => a.Version).Select(a => new AgreementView(
-                a.Id, a.Version, a.Status, a.EffectiveFrom, a.EffectiveBasis, a.EndsOn, a.Currency, a.Base, a.RateKind, a.Rate,
+                a.Id, a.Version, a.Status, a.EffectiveFrom, a.EffectiveBasis, a.EndsOn, a.Currency, a.Base, a.RateKind, a.Rate, a.Rules, a.Exclusive,
                 a.Discounts, a.Conditions, a.Collection,
                 a.UniversityIds.Where(universities.ContainsKey).Select(x => new NamedRef(x, universities[x])).ToList(),
                 a.Exceptions, a.Notes,

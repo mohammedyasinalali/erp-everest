@@ -1,10 +1,12 @@
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
+using Everest.Api.Notifications;
 using Everest.Api.Students;
 using Everest.Api.Treasury;
 using Everest.Domain.Applications;
 using Everest.Domain.Common;
+using Everest.Domain.Notifications;
 using Everest.Domain.Partners;
 using Everest.Domain.Students;
 using Everest.Domain.Treasury;
@@ -37,11 +39,14 @@ internal static class CommissionEndpoints
         commissions.MapGet("/cash", CashAsync);
         commissions.MapGet("/{id:guid}", GetAsync);
         commissions.MapPut("/{id:guid}", SaveAmountsAsync);
-        commissions.MapPut("/{id:guid}/conditions", SetConditionsAsync);
+        commissions.MapPost("/{id:guid}/evidence", ProveAsync).DisableAntiforgery();
+        commissions.MapDelete("/{id:guid}/evidence/{condition}", WithdrawAsync);
         commissions.MapPost("/{id:guid}/confirm", ConfirmAsync).RequireAuthorization(review);
         commissions.MapPost("/{id:guid}/invoice", InvoiceAsync);
         commissions.MapPost("/{id:guid}/collections", CollectAsync).DisableAntiforgery();
-        commissions.MapPost("/{id:guid}/claims", OpenClaimAsync);
+        commissions.MapGet("/claims", ClaimsAsync).RequireAuthorization(review);
+        commissions.MapPost("/{id:guid}/claims", OpenClaimAsync).DisableAntiforgery();
+        commissions.MapPost("/claims/{id:guid}/files", AttachAsync).DisableAntiforgery();
         commissions.MapPost("/claims/{id:guid}/decide", DecideAsync).RequireAuthorization(review);
     }
 
@@ -128,9 +133,76 @@ internal static class CommissionEndpoints
         ChangeAsync(db, http, id, c => c.SetAmounts(
             request.Gross, request.Tax, request.Bonus, request.ExpectedOn, request.Reason, http.User.UserId(), clock.Now, clock.Today));
 
-    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SetConditionsAsync(
-        Guid id, SetConditionsRequest request, HttpContext http, EverestDbContext db) =>
-        ChangeAsync(db, http, id, c => c.SetConditions(request.Met ?? []));
+    /// <summary>
+    /// Records what proves a condition and its date (R04-03): a file sent now, one already on the application, or a written
+    /// reference. It moves no money.
+    /// </summary>
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ProveAsync(
+        Guid id,
+        [FromForm] EligibilityCondition condition,
+        [FromForm] DateOnly provenOn,
+        [FromForm] string? reference,
+        [FromForm] Guid? fileId,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        IFileStorage storage,
+        CompanyClock clock)
+    {
+        if (file is null && fileId is { } picked
+            && !await db.PartnerCommissions.AnyAsync(c => c.Id == id
+                && (c.Evidence.Any(e => e.FileId == picked) || c.Application.Files.Any(f => f.FileId == picked))))
+        {
+            return Problems.Validation("fileId", "That paper isn't on this application.");
+        }
+
+        return await WithFileAsync(db, storage, file, (c, stored) =>
+        {
+            var evidence = c.Prove(condition, provenOn, reference, stored?.Id ?? fileId, http.User.UserId(), clock.Now, clock.Today);
+            if (db.Entry(evidence).State == EntityState.Detached)
+            {
+                db.Add(evidence);
+            }
+        }, change => ChangeAsync(db, http, id, change));
+    }
+
+    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> WithdrawAsync(
+        Guid id, EligibilityCondition condition, HttpContext http, EverestDbContext db) =>
+        ChangeAsync(db, http, id, c => c.Withdraw(condition));
+
+    /// <summary>Stores the file, if one came, and makes the change with it; when the change is refused, the file goes too.</summary>
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> WithFileAsync(
+        EverestDbContext db, IFileStorage storage, IFormFile? file, Action<PartnerCommission, Domain.Files.StoredFile?> change,
+        Func<Action<PartnerCommission>, Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>>> make)
+    {
+        Domain.Files.StoredFile? stored = null;
+        if (file is not null)
+        {
+            var saved = await FileUploads.SaveAsync(file, "commissions", storage);
+            if (saved.Error is { } error)
+            {
+                return Problems.Validation("file", error);
+            }
+
+            stored = saved.File!;
+            db.StoredFiles.Add(stored);
+        }
+
+        var made = false;
+        try
+        {
+            var result = await make(c => change(c, stored));
+            made = result.Result is Ok<CommissionDetail>;
+            return result;
+        }
+        finally
+        {
+            if (!made && stored is not null)
+            {
+                await storage.DeleteAsync(stored.StorageKey);
+            }
+        }
+    }
 
     private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ConfirmAsync(
         Guid id, ConfirmRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
@@ -271,26 +343,174 @@ internal static class CommissionEndpoints
         return result;
     }
 
-    private static Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> OpenClaimAsync(
-        Guid id, OpenClaimRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(db, http, id, c =>
-        {
-            var claim = c.OpenReview(request.Reason, request.Details, http.User.UserId(), clock.Now);
-            db.Add(claim);
-        });
-
-    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> DecideAsync(
-        Guid id, DecideClaimRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> OpenClaimAsync(
+        Guid id,
+        [FromForm] ClaimReason reason,
+        [FromForm] string? details,
+        IFormFile? file,
+        HttpContext http,
+        EverestDbContext db,
+        IFileStorage storage,
+        CompanyClock clock,
+        Notifier notifier)
     {
+        PartnerCommission? about = null;
+        var result = await WithFileAsync(db, storage, file, (c, stored) =>
+        {
+            about = c;
+            var claim = c.OpenReview(reason, details ?? "", http.User.UserId(), clock.Now);
+            db.Add(claim);
+            if (stored is not null)
+            {
+                db.Add(claim.Attach(stored, http.User.UserId(), clock.Now));
+            }
+        }, change => ChangeAsync(db, http, id, change));
+        if (result.Result is Ok<CommissionDetail>)
+        {
+            await ClaimNotices.OpenedAsync(notifier, about!, http.User.UserId());
+        }
+
+        return result;
+    }
+
+    /// <summary>Adds a paper to a claim: the partner's letter, their statement. After the decision too.</summary>
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> AttachAsync(
+        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock)
+    {
+        if (file is null)
+        {
+            return Problems.Validation("file", "A file is required.");
+        }
+
         var commissionId = await db.CommissionClaims.Where(c => c.Id == id).Select(c => (Guid?)c.CommissionId).SingleOrDefaultAsync();
-        if (commissionId is null)
+        return commissionId is not { } of
+            ? TypedResults.NotFound()
+            : await WithFileAsync(db, storage, file,
+                (c, stored) => db.Add(c.Claims.Single(x => x.Id == id).Attach(stored!, http.User.UserId(), clock.Now)),
+                change => ChangeAsync(db, http, of, change));
+    }
+
+    /// <summary>
+    /// Decides a claim. What the agent gives back of the loss becomes what they owe in the treasury: finance settles it
+    /// there, by a receipt or against what the agent is owed. Nothing is taken off by itself.
+    /// </summary>
+    private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> DecideAsync(
+        Guid id, DecideClaimRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var about = await db.PartnerCommissions.Where(c => c.Claims.Any(x => x.Id == id))
+            .Select(c => new
+            {
+                c.Id,
+                c.Application.Code,
+                Agent = db.Agents.Where(a => a.Id == c.Application.AgentId).Select(a => new NamedRef(a.Id, a.FullName)).FirstOrDefault(),
+            })
+            .SingleOrDefaultAsync();
+        if (about is null)
         {
             return TypedResults.NotFound();
         }
 
-        return await ChangeAsync(db, http, commissionId.Value, c => c.Decide(
-            c.Claims.Single(claim => claim.Id == id), request.Decision, request.ApprovedLoss, request.RecoverFromAgent,
-            request.Note, http.User.UserId(), clock.Now));
+        CommissionClaim? claim = null;
+        var result = await ChangeAsync(db, http, about.Id, c =>
+        {
+            claim = c.Claims.Single(x => x.Id == id);
+            c.Decide(claim, request.Decision, request.ApprovedLoss, request.RecoverFromAgent, request.Note, http.User.UserId(), clock.Now, clock.Today);
+            if (claim.RecoverFromAgent is { } back)
+            {
+                var owed = new Obligation(ObligationKind.Debt, ObligationDirection.OwedToUs, PartyKind.Agent, about.Agent!.Id, about.Agent.Name,
+                    back, c.Currency, clock.Today, null, $"Commission loss {about.Code}", http.User.UserId());
+                db.Obligations.Add(owed);
+                claim.RecoverThrough(owed.Id);
+            }
+        });
+        if (result.Result is Ok<CommissionDetail> && claim!.OpenedById is { } opener && opener != http.User.UserId())
+        {
+            await notifier.ToUsersAsync([opener], NotificationType.CommissionClaimDecided,
+                new Dictionary<string, string> { ["code"] = about.Code, ["claimDecision"] = claim.Decision.ToString()! }, $"/commissions/{about.Id}");
+        }
+
+        return result;
+    }
+
+    /// <summary>The log of every claim (R05-04), open ones first: for those who decide them.</summary>
+    private static async Task<Ok<ClaimLog>> ClaimsAsync(EverestDbContext db, bool? open = null, string? search = null, int page = 1)
+    {
+        page = Math.Clamp(page, 1, 10_000);
+        var query = db.PartnerCommissions.AsNoTracking()
+            .SelectMany(c => c.Claims, (c, claim) => new { Commission = c, Claim = claim });
+        if (open is { } wanted)
+        {
+            query = query.Where(x => (x.Claim.Decision == null) == wanted);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = StudentViews.LikePattern(search);
+            query = query.Where(x => EF.Functions.ILike(x.Commission.Application.Code, pattern)
+                                     || EF.Functions.ILike(x.Commission.Application.Student.FullName, pattern)
+                                     || EF.Functions.ILike(x.Commission.Agreement.Partner.Name, pattern));
+        }
+
+        var found = await query
+            .OrderBy(x => x.Claim.Decision != null).ThenByDescending(x => x.Claim.OpenedAt).ThenBy(x => x.Claim.Id)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize + 1)
+            .Select(x => new
+            {
+                x.Claim.Id,
+                x.Claim.CommissionId,
+                x.Commission.Application.Code,
+                x.Commission.Application.StudentId,
+                Student = x.Commission.Application.Student.FullName,
+                Partner = x.Commission.Agreement.Partner.Name,
+                x.Commission.Currency,
+            })
+            .ToListAsync();
+        var shown = found.Take(PageSize).ToList();
+        var ids = shown.Select(x => x.Id).ToList();
+        var claims = await db.CommissionClaims.AsNoTracking().Include(c => c.Files).ThenInclude(f => f.File)
+            .Where(c => ids.Contains(c.Id)).ToListAsync();
+        var rows = (await ClaimRowsAsync(db, claims, await NamesAsync(db, claims))).ToDictionary(c => c.Id);
+
+        var totals = await (
+            from c in db.PartnerCommissions
+            from claim in c.Claims
+            where claim.ApprovedLoss != null
+            join o in db.Obligations on claim.RecoveryId equals o.Id into owed
+            from o in owed.DefaultIfEmpty()
+            select new { c.Currency, claim.ApprovedLoss, claim.RecoverFromAgent, Recovered = (decimal?)o.Settled, Cancelled = o.CancelledAt != null }).ToListAsync();
+        return TypedResults.Ok(new ClaimLog(
+            shown.Select(x => new ClaimLogRow(x.CommissionId, x.Code, new NamedRef(x.StudentId, x.Student), x.Partner, x.Currency, rows[x.Id])).ToList(),
+            found.Count > PageSize,
+            await db.CommissionClaims.CountAsync(c => c.Decision == null),
+            totals.GroupBy(x => x.Currency).OrderBy(g => g.Key)
+                .Select(g => new ClaimTotal(g.Key, g.Sum(x => x.ApprovedLoss ?? 0),
+                    g.Sum(x => x.Cancelled ? x.Recovered ?? 0 : x.RecoverFromAgent ?? 0), g.Sum(x => x.Recovered ?? 0)))
+                .ToList()));
+    }
+
+    private static async Task<List<ClaimRow>> ClaimRowsAsync(
+        EverestDbContext db, IReadOnlyCollection<CommissionClaim> claims, Dictionary<Guid, string> names)
+    {
+        var owedIds = claims.Select(c => c.RecoveryId).OfType<Guid>().ToList();
+        var owed = await db.Obligations.AsNoTracking().Where(o => owedIds.Contains(o.Id))
+            .ToDictionaryAsync(o => o.Id, o => new { o.Settled, Cancelled = o.CancelledAt != null });
+        string? Name(Guid? id) => id is { } g ? names.GetValueOrDefault(g) : null;
+        return claims.OrderByDescending(x => x.OpenedAt).Select(x =>
+        {
+            var debt = x.RecoveryId is { } r ? owed.GetValueOrDefault(r) : null;
+            return new ClaimRow(x.Id, x.Reason, x.Details, x.StatusBefore, Name(x.OpenedById), x.OpenedAt, x.Decision, x.ApprovedLoss,
+                x.RecoverFromAgent is { } back ? new ClaimRecovery(back, debt?.Settled ?? 0, x.RecoveryId, debt?.Cancelled ?? false) : null,
+                x.DecisionNote, Name(x.DecidedById), x.DecidedAt,
+                x.Files.OrderBy(f => f.AddedAt).Select(f => new ClaimPaper(f.FileId, f.File.FileName, Name(f.AddedById), f.AddedAt)).ToList());
+        }).ToList();
+    }
+
+    private static async Task<Dictionary<Guid, string>> NamesAsync(EverestDbContext db, IEnumerable<CommissionClaim> claims, params IEnumerable<Guid?> others)
+    {
+        var ids = claims.SelectMany(x => x.Files.Select(f => (Guid?)f.AddedById).Append(x.OpenedById).Append(x.DecidedById))
+            .Concat(others).OfType<Guid>().Distinct().ToList();
+        return await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
     }
 
     private static async Task<Results<Ok<CommissionDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ChangeAsync(
@@ -331,19 +551,22 @@ internal static class CommissionEndpoints
         db.PartnerCommissions
             .Include(c => c.Application).ThenInclude(a => a.Student)
             .Include(c => c.Application).ThenInclude(a => a.University)
+            .Include(c => c.Application).ThenInclude(a => a.Program)
             .Include(c => c.Agreement).ThenInclude(a => a.Partner)
             .Include(c => c.Collections)
-            .Include(c => c.Claims)
+            .Include(c => c.Claims).ThenInclude(x => x.Files).ThenInclude(f => f.File)
             .AsSplitQuery()
             .SingleOrDefaultAsync(c => c.Id == id);
 
     private static async Task<CommissionDetail> DetailAsync(EverestDbContext db, PartnerCommission c, HttpContext http)
     {
-        var userIds = new[] { c.EnteredById, c.ConfirmedById }
-            .Concat(c.Collections.Select(x => (Guid?)x.RecordedById))
-            .Concat(c.Claims.SelectMany(x => new[] { x.OpenedById, x.DecidedById }))
-            .OfType<Guid>().Distinct().ToList();
-        var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        var names = await NamesAsync(db, c.Claims, [c.EnteredById, c.ConfirmedById,
+            .. c.Collections.Select(x => (Guid?)x.RecordedById), .. c.Evidence.Select(e => e.RecordedById)]);
+        var papers = await db.ApplicationFiles.AsNoTracking().Where(f => f.ApplicationId == c.ApplicationId).OrderBy(f => f.CreatedAt)
+            .Select(f => new ApplicationPaper(f.FileId, f.Kind, f.File.FileName)).ToListAsync();
+        var proofIds = c.Evidence.Select(e => e.FileId).OfType<Guid>().ToList();
+        var proofs = await db.StoredFiles.Where(f => proofIds.Contains(f.Id)).ToDictionaryAsync(f => f.Id, f => f.FileName);
+        var agent = await db.Agents.Where(a => a.Id == c.Application.AgentId).Select(a => a.FullName).SingleOrDefaultAsync();
         string? Name(Guid? id) => id is { } g && names.TryGetValue(g, out var n) ? n : null;
 
         return new CommissionDetail(
@@ -370,7 +593,10 @@ internal static class CommissionEndpoints
             c.EnteredAt,
             c.ExpectedOn,
             c.Required,
-            c.MetConditions,
+            c.Evidence.Where(e => c.Required.Contains(e.Condition))
+                .Select(e => new EvidenceRow(e.Condition, e.ProvenOn, e.Reference,
+                    e.FileId is { } f ? new Paper(f, proofs[f]) : null, Name(e.RecordedById), e.RecordedAt)).ToList(),
+            papers,
             c.ConfirmedAmount,
             c.ConfirmNote,
             Name(c.ConfirmedById),
@@ -386,13 +612,28 @@ internal static class CommissionEndpoints
             c.ReducedOn,
             c.Collections.OrderBy(x => x.ReceivedOn).ThenBy(x => x.RecordedAt)
                 .Select(x => new CollectionRow(x.Id, x.Kind, x.Amount, x.ReceivedOn, x.Note, Name(x.RecordedById), x.RecordedAt, x.MovementId, x.ReversedAt)).ToList(),
-            c.Claims.OrderByDescending(x => x.OpenedAt)
-                .Select(x => new ClaimRow(x.Id, x.Reason, x.Details, x.StatusBefore, Name(x.OpenedById), x.OpenedAt, x.Decision,
-                    x.ApprovedLoss, x.RecoverFromAgent, x.DecisionNote, Name(x.DecidedById), x.DecidedAt)).ToList(),
+            await ClaimRowsAsync(db, c.Claims, names),
             http.User.Can(Permissions.ReviewCommissions),
             c.Agreement.Base,
-            c.NeedsReconfirmation);
+            c.NeedsReconfirmation,
+            !c.IsConfirmed && !c.Agreement.Fits(AgreementSubject.Of(c.Application)),
+            agent);
     }
+}
+
+/// <summary>Tells those who decide claims that one is waiting (R05-04).</summary>
+internal static class ClaimNotices
+{
+    /// <summary>The commission's partner and application must be loaded, and its claim saved.</summary>
+    public static Task OpenedAsync(Notifier notifier, PartnerCommission commission, Guid? by) =>
+        commission.OpenClaim is not { } claim
+            ? Task.CompletedTask
+            : notifier.ToHoldersAsync(Permissions.ReviewCommissions, NotificationType.CommissionClaimOpened, new Dictionary<string, string>
+            {
+                ["code"] = commission.Application.Code,
+                ["partner"] = commission.Agreement.Partner.Name,
+                ["claimReason"] = claim.Reason.ToString(),
+            }, $"/commissions/{commission.Id}", by);
 }
 
 /// <summary>Keeps Everest's commission in step with its application.</summary>
@@ -409,7 +650,7 @@ internal static class CommissionHooks
         }
         else
         {
-            commission.Reroute(agreement, application.Fee, await PaidAsync(db, application.EnrollmentId), today);
+            commission.Reroute(agreement, application.Fee, await PaidAsync(db, application.EnrollmentId), AgreementSubject.Of(application), today);
         }
     }
 
@@ -442,44 +683,72 @@ internal static class CommissionHooks
     {
         var commission = await db.PartnerCommissions
             .Include(c => c.Application).ThenInclude(a => a.Student)
+            .Include(c => c.Application).ThenInclude(a => a.Program)
             .Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections)
             .SingleOrDefaultAsync(c => c.Application.EnrollmentId == enrollmentId && c.Agreement.Base == CommissionBase.AmountPaid);
-        commission?.Reprice(commission.Application.Fee, await PaidAsync(db, enrollmentId), today);
+        commission?.Reprice(commission.Application.Fee, await PaidAsync(db, enrollmentId), AgreementSubject.Of(commission.Application), today);
     }
 
-    /// <summary>The fee changed: an unconfirmed commission follows it.</summary>
-    public static async Task FeeChangedAsync(EverestDbContext db, StudentApplication application, DateOnly today)
+    /// <summary>
+    /// The student's passport country was written or corrected: the agreement's rules may fit differently now (R04-02).
+    /// </summary>
+    public static async Task NationalityChangedAsync(EverestDbContext db, Student student, DateOnly today)
+    {
+        var country = db.Entry(student).Property(s => s.PassportCountry);
+        if (country.CurrentValue == country.OriginalValue)
+        {
+            return;
+        }
+
+        var commissions = await db.PartnerCommissions
+            .Include(c => c.Application).ThenInclude(a => a.Student)
+            .Include(c => c.Application).ThenInclude(a => a.Program)
+            .Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections).AsSplitQuery()
+            .Where(c => c.Application.StudentId == student.Id && c.ConfirmedAmount == null)
+            .ToListAsync();
+        foreach (var c in commissions.Where(c => c.Agreement.Rules.Count > 0))
+        {
+            c.Reprice(c.Application.Fee, await PaidAsync(db, c.Application.EnrollmentId), AgreementSubject.Of(c.Application), today);
+        }
+    }
+
+    /// <summary>The program, semester or fee changed: an unconfirmed commission follows it.</summary>
+    public static async Task ApplicationChangedAsync(EverestDbContext db, StudentApplication application, DateOnly today)
     {
         var commission = await db.PartnerCommissions.Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections)
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
-        commission?.Reprice(application.Fee, await PaidAsync(db, application.EnrollmentId), today);
+        commission?.Reprice(application.Fee, await PaidAsync(db, application.EnrollmentId), AgreementSubject.Of(application), today);
     }
 
     /// <summary>
     /// The application was rejected or cancelled. If the student had paid, or the commission was confirmed, a review
     /// claim is opened for the deputy (R05-04: never settled automatically). Otherwise it was only a forecast and goes.
     /// </summary>
-    public static async Task ApplicationClosedAsync(EverestDbContext db, StudentApplication application, bool wasPaid, string? why, DateTimeOffset now)
+    /// <returns>The commission a claim was opened on, to tell those who decide once it's saved.</returns>
+    public static async Task<PartnerCommission?> ApplicationClosedAsync(
+        EverestDbContext db, StudentApplication application, bool wasPaid, string? why, DateTimeOffset now)
     {
         var commission = await db.PartnerCommissions.Include(c => c.Claims).Include(c => c.Collections)
+            .Include(c => c.Agreement).ThenInclude(a => a.Partner)
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
         if (commission is null || commission.OpenClaim is not null || commission.Status is PartnerCommissionStatus.Closed)
         {
-            return;
+            return null;
         }
 
         if (!wasPaid && !commission.IsConfirmed && commission.Collections.Count == 0 && commission.Claims.Count == 0)
         {
             db.PartnerCommissions.Remove(commission);
-            return;
+            return null;
         }
 
         if (commission.Status is PartnerCommissionStatus.Collected)
         {
-            return;
+            return null;
         }
 
         var details = $"{application.Stage}: {why}".Trim().TrimEnd(':');
         db.Add(commission.OpenReview(ClaimReason.ApplicationClosed, details.Length > 2000 ? details[..2000] : details, null, now));
+        return commission;
     }
 }

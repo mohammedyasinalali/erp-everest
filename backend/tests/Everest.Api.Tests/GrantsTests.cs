@@ -262,7 +262,7 @@ public class GrantsTests(ApiFactory factory)
         var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!
             .Items.Single();
         var url = $"/api/commissions/{row.Id}";
-        await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await TestMoney.ProveAsync(finance, $"{url}", "PaymentProof", "EnrollmentConfirmed");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
         await ReadAsync<CommissionDetail>(await finance.PostAsync($"{url}/collections", TestMoney.Form(
             ("kind", "Scholarships"), ("amount", 700), ("note", "منحة 50%"), ("grantNominalValue", 2500), ("grantValidUntil", "2027-08-31"))));

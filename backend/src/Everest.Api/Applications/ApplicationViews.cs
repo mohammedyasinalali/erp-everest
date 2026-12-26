@@ -124,7 +124,7 @@ internal static class ApplicationViews
             a.Agreement is { } g
                 ? new Everest.Api.Partners.ApplicationRoute(
                     g.PartnerId, g.Partner.Name, g.Partner.Kind, g.Id, g.Version, g.Status, a.RouteNote, a.RouteSetAt,
-                    user.Can(Permissions.ManageAgreements) && g.Calculate(a.Fee) is { } expected ? MoneyDto.From(expected) : null)
+                    user.Can(Permissions.ManageAgreements) && g.Calculate(a.Fee, null, Everest.Domain.Partners.AgreementSubject.Of(a)) is { } expected ? MoneyDto.From(expected) : null)
                 : null,
             !a.IsClosed && user.Can(Permissions.ChooseRoute),
             user.Can(Permissions.ManageCommissions) ? await CommissionAsync(db, a.Id) : null,

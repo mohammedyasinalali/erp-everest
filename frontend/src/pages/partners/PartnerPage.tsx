@@ -17,6 +17,7 @@ import {
   usePartner,
   useSaveTerms,
 } from '../../partners/api'
+import { rateText, ruleDraft, ruleText, toRule, type RuleDraft } from '../../partners/rules'
 import {
   collectionTypes,
   commissionBases,
@@ -30,6 +31,7 @@ import {
 } from '../../partners/types'
 import { useUniversities } from '../../students/api'
 import NotFoundPage from '../NotFoundPage'
+import RulesEditor from './RulesEditor'
 
 const currencies: Currency[] = ['USD', 'EUR', 'TRY']
 const statusPill = { Draft: 'warn', Active: 'ok', Ended: 'muted' } as const
@@ -113,10 +115,6 @@ function VersionHeading({ version: v }: { version: AgreementView }) {
   )
 }
 
-function rateText(v: { rateKind: string; rate: number; currency: Currency }, lang: string) {
-  return v.rateKind === 'Percent' ? `${v.rate}%` : formatMoney({ amount: v.rate, currency: v.currency }, lang)
-}
-
 /** A version that was or is in force: read-only, with how it works out and what can still be done with it. */
 function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; version: AgreementView }) {
   const { t, i18n } = useTranslation()
@@ -130,9 +128,20 @@ function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; versi
         <div>
           <dt>{t('partners.terms.commission')}</dt>
           <dd>
-            <b dir="ltr">{rateText(v, lang)}</b> {t(`partners.bases.${v.base}`)}
+            {v.rules.length === 0 && <b dir="ltr">{rateText(v, lang)}</b>} {t(`partners.bases.${v.base}`)}
+            {v.rules.map((r, i) => (
+              <div key={i}>
+                {i + 1}. {ruleText(r, t, lang)}: <b dir="ltr">{rateText({ ...r, currency: v.currency }, lang)}</b>
+              </div>
+            ))}
           </dd>
         </div>
+        {v.exclusive && (
+          <div>
+            <dt>{t('partners.exclusive.title')}</dt>
+            <dd>{t('partners.exclusive.yes')}</dd>
+          </div>
+        )}
         {v.discounts.length > 0 && (
           <div>
             <dt>{t('partners.terms.discounts')}</dt>
@@ -173,7 +182,7 @@ function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; versi
           <div>
             <dt>{t('partners.activatedBy')}</dt>
             <dd>
-              {v.activatedBy} · {formatDate(v.activatedAt!.slice(0, 10), lang, { withYear: true })}
+              {v.activatedBy} · {formatDate(v.activatedAt!, lang, { withYear: true })}
             </dd>
           </div>
         )}
@@ -199,10 +208,23 @@ function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; versi
 function Example({ version: v }: { version: AgreementView }) {
   const { t, i18n } = useTranslation()
   const [fee, setFee] = useState('')
+  const [rule, setRule] = useState(0)
   const amount = parseAmount(fee)
-  const result = useCalculation(v.id, amount)
+  const result = useCalculation(v.id, amount, rule)
   return (
     <div className="field-row" style={{ alignItems: 'end' }}>
+      {v.rules.length > 1 && (
+        <label className="field" style={{ margin: 0 }}>
+          <span>{t('partners.rules.exampleOf')}</span>
+          <select value={rule} onChange={(e) => setRule(Number(e.target.value))}>
+            {v.rules.map((r, i) => (
+              <option key={i} value={i}>
+                {i + 1}. {ruleText(r, t, i18n.language)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="field" style={{ margin: 0 }}>
         <span>{t('partners.example', { currency: v.currency })}</span>
         <input dir="ltr" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="10000" />
@@ -227,6 +249,8 @@ function toTerms(v: AgreementView): SaveTerms {
     base: v.base,
     rateKind: v.rateKind,
     rate: v.rate,
+    rules: v.rules,
+    exclusive: v.exclusive,
     discounts: v.discounts,
     conditions: v.conditions,
     collection: v.collection,
@@ -252,6 +276,8 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
   const universities = useUniversities()
   const [terms, setTerms] = useState<SaveTerms>(() => toTerms(v))
   const [rate, setRate] = useState(String(v.rate || ''))
+  const [rules, setRules] = useState<RuleDraft[]>(() => v.rules.map(ruleDraft))
+  const byRules = rules.length > 0
   const [discounts, setDiscounts] = useState<DiscountDraft[]>(() => v.discounts.map((d) => ({ ...d, value: String(d.value) })))
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const [saved, setSaved] = useState(false)
@@ -272,7 +298,9 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
 
   function check() {
     return {
-      rate: rateProblem(rate, terms.rateKind),
+      ...(byRules
+        ? Object.fromEntries(rules.map((r, i) => [`rules[${i}].rate`, rateProblem(r.rate, r.rateKind)]))
+        : { rate: rateProblem(rate, terms.rateKind) }),
       // A row left wholly empty isn't a discount.
       ...Object.fromEntries(
         discounts.flatMap((d, i) =>
@@ -294,7 +322,8 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
   function submit() {
     const body = {
       ...terms,
-      rate: parseAmount(rate) ?? 0,
+      rate: byRules ? 0 : (parseAmount(rate) ?? 0),
+      rules: rules.map(toRule),
       discounts: discounts.filter((d) => d.label.trim()).map((d) => ({ ...d, value: parseAmount(d.value) ?? 0 })),
     }
     const onError = (e: unknown) => setProblem(agreementProblem(e, t))
@@ -336,21 +365,47 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
           </label>
         </div>
 
+        <fieldset className="field">
+          <legend>{t('partners.terms.commission')}</legend>
+          <div className="checks">
+            <label>
+              <input type="radio" name="byRules" checked={!byRules} onChange={() => setRules([])} />
+              {t('partners.rules.same')}
+            </label>
+            <label>
+              <input type="radio" name="byRules" checked={byRules} onChange={() => setRules([ruleDraft()])} />
+              {t('partners.rules.byStudent')}
+            </label>
+          </div>
+        </fieldset>
+        {byRules && (
+          <div className="field">
+            <RulesEditor
+              rules={rules}
+              onChange={setRules}
+              universityIds={p.kind === 'Company' ? terms.universityIds : p.university ? [p.university.id] : []}
+            />
+          </div>
+        )}
         <div className="field-row">
-          <label className="field">
-            <span>{t('partners.terms.rateKind')}</span>
-            <select name="rateKind" value={terms.rateKind} onChange={(e) => set({ rateKind: e.target.value as SaveTerms['rateKind'] })}>
-              {rateKinds.map((k) => (
-                <option key={k} value={k}>
-                  {t(`partners.rateKinds.${k}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>{terms.rateKind === 'Percent' ? t('partners.terms.percent') : t('partners.terms.amount')}</span>
-            <input name="rate" required dir="ltr" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
-          </label>
+          {!byRules && (
+            <>
+              <label className="field">
+                <span>{t('partners.terms.rateKind')}</span>
+                <select name="rateKind" value={terms.rateKind} onChange={(e) => set({ rateKind: e.target.value as SaveTerms['rateKind'] })}>
+                  {rateKinds.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`partners.rateKinds.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>{terms.rateKind === 'Percent' ? t('partners.terms.percent') : t('partners.terms.amount')}</span>
+                <input name="rate" required dir="ltr" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+              </label>
+            </>
+          )}
           <label className="field">
             <span>{t('partners.terms.currency')}</span>
             <select name="currency" value={terms.currency} onChange={(e) => set({ currency: e.target.value as Currency })}>
@@ -461,6 +516,16 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
             </div>
           </fieldset>
         )}
+
+        <fieldset className="field">
+          <legend>{t('partners.exclusive.title')}</legend>
+          <div className="checks">
+            <label>
+              <input type="checkbox" name="exclusive" checked={terms.exclusive} onChange={(e) => set({ exclusive: e.target.checked })} />{' '}
+              {t('partners.exclusive.label')}
+            </label>
+          </div>
+        </fieldset>
 
         <div className="field-row">
           <label className="field">

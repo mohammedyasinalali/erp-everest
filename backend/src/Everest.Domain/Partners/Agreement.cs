@@ -91,6 +91,19 @@ public class Agreement : Entity
     /// <summary>The percent (e.g. 15 for 15%) or the fixed amount per student, in <see cref="Currency"/>.</summary>
     public decimal Rate { get; private set; }
 
+    /// <summary>
+    /// The commission by nationality, degree, faculty, language and semester (R04-02). With any rule, the rules alone
+    /// decide and <see cref="Rate"/> is 0: a student none of them fits is worked out by hand. Without, every student
+    /// gets <see cref="Rate"/>.
+    /// </summary>
+    public List<AgreementRule> Rules { get; private set; } = [];
+
+    /// <summary>
+    /// The partner alone brings the students it covers to the university (الحصرية): sending one another way is an
+    /// exception that needs its reason.
+    /// </summary>
+    public bool Exclusive { get; private set; }
+
     public List<AgreementDiscount> Discounts { get; private set; } = [];
 
     public List<EligibilityCondition> Conditions { get; private set; } = [];
@@ -129,6 +142,8 @@ public class Agreement : Entity
             Base = Base,
             RateKind = RateKind,
             Rate = Rate,
+            Rules = [.. Rules],
+            Exclusive = Exclusive,
             Discounts = [.. Discounts],
             Conditions = [.. Conditions],
             Collection = Collection,
@@ -146,6 +161,8 @@ public class Agreement : Entity
         CommissionBase commissionBase,
         RateKind rateKind,
         decimal rate,
+        IEnumerable<AgreementRule> rules,
+        bool exclusive,
         IEnumerable<AgreementDiscount> discounts,
         IEnumerable<EligibilityCondition> conditions,
         CollectionType collection,
@@ -164,6 +181,12 @@ public class Agreement : Entity
         }
 
         CheckRate(rateKind, rate, "The commission", "rate");
+        var checkedRules = rules.Select((r, i) => r.Checked(i)).ToList();
+        for (var i = 0; i < checkedRules.Count; i++)
+        {
+            CheckRate(checkedRules[i].RateKind, checkedRules[i].Rate, $"The commission of rule {i + 1}", $"rules[{i}].rate");
+        }
+
         var list = discounts.Select((d, i) => d with { Label = Guard.Required(d.Label, "Discount", $"discounts[{i}].label") }).ToList();
         for (var i = 0; i < list.Count; i++)
         {
@@ -176,7 +199,9 @@ public class Agreement : Entity
         Currency = currency;
         Base = commissionBase;
         RateKind = rateKind;
-        Rate = rate;
+        Rate = checkedRules.Count == 0 ? rate : 0;
+        Rules = checkedRules;
+        Exclusive = exclusive;
         Discounts = list;
         Conditions = conditions.Distinct().ToList();
         Collection = collection;
@@ -188,12 +213,28 @@ public class Agreement : Entity
     /// <summary>Whether it applies on <paramref name="day"/>.</summary>
     public bool AppliesOn(DateOnly day) => day >= EffectiveFrom && (EndsOn is null || day <= EndsOn);
 
+    /// <summary>Whether these terms say what this student gives: always without rules, else when one of them fits.</summary>
+    public bool Fits(AgreementSubject subject) => Rules.Count == 0 || RuleFor(subject) is not null;
+
     /// <summary>
     /// The commission these terms give: the discounts are taken off the base in order, then the rate applies.
-    /// Null when the amount is in another currency (to be worked out by hand) or, for a commission on what was
-    /// paid, nothing was paid yet.
+    /// Null when it's to be worked out by hand (no rule fits the student, or the amount is in another currency) or, for
+    /// a commission on what was paid, nothing was paid yet.
     /// </summary>
-    public Money? Calculate(Money fee, Money? paid = null)
+    public Money? Calculate(Money fee, Money? paid, AgreementSubject subject) =>
+        Rules.Count == 0 ? Calculate(fee, paid, RateKind, Rate)
+        : RuleFor(subject) is { } rule ? Calculate(fee, paid, rule.RateKind, rule.Rate)
+        : null;
+
+    /// <summary>What <paramref name="amount"/> gives, by one of the rules when there are any: a worked example.</summary>
+    public Money? Example(Money amount, int rule = 0) =>
+        Rules.Count == 0 ? Calculate(amount, amount, RateKind, Rate)
+        : rule >= 0 && rule < Rules.Count ? Calculate(amount, amount, Rules[rule].RateKind, Rules[rule].Rate)
+        : null;
+
+    private AgreementRule? RuleFor(AgreementSubject subject) => Rules.FirstOrDefault(r => r.Fits(subject));
+
+    private Money? Calculate(Money fee, Money? paid, RateKind rateKind, decimal rate)
     {
         var basis = Base == CommissionBase.TuitionFee ? fee : paid;
         if (basis is null || basis.Currency != Currency)
@@ -201,9 +242,9 @@ public class Agreement : Entity
             return null;
         }
 
-        if (RateKind == RateKind.FixedAmount)
+        if (rateKind == RateKind.FixedAmount)
         {
-            return new Money(Rate, Currency);
+            return new Money(rate, Currency);
         }
 
         var net = basis.Amount;
@@ -213,14 +254,19 @@ public class Agreement : Entity
         }
 
         net = Math.Max(net, 0);
-        return new Money(decimal.Round(net * Rate / 100, 2, MidpointRounding.AwayFromZero), Currency);
+        return new Money(decimal.Round(net * rate / 100, 2, MidpointRounding.AwayFromZero), Currency);
     }
 
     internal void CheckComplete(PartnerKind kind)
     {
-        if (Rate <= 0)
+        if (Rules.Count == 0 && Rate <= 0)
         {
             throw new DomainException("Set the commission before putting the version in force.", "rate");
+        }
+
+        if (Rules.FindIndex(r => r.Rate <= 0) is >= 0 and var empty)
+        {
+            throw new DomainException("Set the commission of every rule before putting the version in force.", $"rules[{empty}].rate");
         }
 
         if (kind == PartnerKind.Company && UniversityIds.Count == 0)

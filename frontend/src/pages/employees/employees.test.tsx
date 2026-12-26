@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { EmployeeListItem, EmployeeProfile, MyLeave, PendingLeave } from '../../employees/types'
 import { workingDaysBetween } from '../../calendar/api'
@@ -193,7 +193,7 @@ describe('Employees (admin)', () => {
     const { router } = await renderApp('/employees')
     expect(await screen.findByRole('link', { name: 'إجازاتي' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'الموظفين' })).not.toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 })
 

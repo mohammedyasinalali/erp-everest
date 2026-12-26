@@ -254,7 +254,7 @@ function Overruns({ rows }: { rows: OverrunRow[] }) {
                   {o.decisionNote && <small className="muted"> · {o.decisionNote}</small>}
                 </td>
                 <td>
-                  {o.requestedBy ?? '—'} <small className="muted">{formatDate(o.requestedAt.slice(0, 10), i18n.language)}</small>
+                  {o.requestedBy ?? '—'} <small className="muted">{formatDate(o.requestedAt, i18n.language)}</small>
                 </td>
                 <td>
                   <span className={pill[o.status]}>{t(`budgets.overruns.statuses.${o.status}`)}</span>

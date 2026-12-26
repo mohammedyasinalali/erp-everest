@@ -92,6 +92,12 @@ public enum NotificationType
     /// </summary>
     SourceDisputeOpened,
 
+    /// <summary>To those who decide claims: a partner refused or disputes a commission, or its application closed after payment (R05-04).</summary>
+    CommissionClaimOpened,
+
+    /// <summary>To whoever opened a claim: it was decided.</summary>
+    CommissionClaimDecided,
+
     /// <summary>To whoever opened it and the consultants who claimed: a source dispute was settled.</summary>
     SourceDisputeResolved,
 

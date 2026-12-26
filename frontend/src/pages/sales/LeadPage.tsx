@@ -113,7 +113,7 @@ function Lead({ lead }: { lead: LeadDetail }) {
           <small className="muted" dir="ltr">
             {lead.studentCode}
           </small>
-          {lead.convertedAt && <small className="muted"> · {formatDate(lead.convertedAt.slice(0, 10), lang, { withYear: true })}</small>}
+          {lead.convertedAt && <small className="muted"> · {formatDate(lead.convertedAt, lang, { withYear: true })}</small>}
         </p>
       )}
 
@@ -175,7 +175,7 @@ function Lead({ lead }: { lead: LeadDetail }) {
               <Fact label={t('sales.offer.base')}>{money(offer.basePrice)}</Fact>
               <Fact label={t('sales.offer.minimum')}>{money(offer.minimumPrice)}</Fact>
               <Fact label={t('sales.offer.first')}>
-                {money(offer.firstPrice)} <small className="muted">· {formatDate(offer.firstOfferedAt.slice(0, 10), lang)}</small>
+                {money(offer.firstPrice)} <small className="muted">· {formatDate(offer.firstOfferedAt, lang)}</small>
               </Fact>
               <Fact label={t('sales.offer.final')}>
                 <b>{money(offer.finalPrice)}</b>

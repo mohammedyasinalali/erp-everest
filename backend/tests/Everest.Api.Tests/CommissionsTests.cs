@@ -56,8 +56,7 @@ public class CommissionsTests(ApiFactory factory)
         Assert.NotNull(entered.EnteredBy);
         Assert.False(entered.CanReview);
 
-        var met = await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{url}/conditions",
-            new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        var met = await TestMoney.ProveAsync(finance, $"{url}", "PaymentProof", "EnrollmentConfirmed");
         Assert.Equal(PartnerCommissionStatus.Met, met.Status);
 
         // Finance never confirms: that's the deputy's review (or the CEO's).
@@ -76,16 +75,15 @@ public class CommissionsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, tooMuch.StatusCode);
 
         // R05-04: the partner refuses the rest. Finance opens the claim; only the deputy or the CEO decides it.
-        var claimed = await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/claims",
-            new { reason = "PartnerRejected", details = "الجامعة رفضت الباقي" }));
+        var claimed = await TestMoney.ClaimAsync(finance, $"{url}", "PartnerRejected", "الجامعة رفضت الباقي");
         Assert.Equal(PartnerCommissionStatus.UnderReview, claimed.Status);
         var claimId = claimed.Claims[0].Id;
         Assert.Equal(HttpStatusCode.Forbidden, (await finance.PostAsJsonAsync($"/api/commissions/claims/{claimId}/decide",
             new { decision = "LossApproved", approvedLoss = 200, note = "x" })).StatusCode);
         var closed = await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"/api/commissions/claims/{claimId}/decide",
-            new { decision = "LossApproved", approvedLoss = 200, recoverFromAgent = true, note = "خسارة معتمدة" }));
+            new { decision = "LossApproved", approvedLoss = 200, note = "خسارة معتمدة" }));
         Assert.Equal((PartnerCommissionStatus.Closed, 200m, 0m), (closed.Status, closed.Losses, closed.Outstanding));
-        Assert.True(closed.Claims[0].RecoverFromAgent);
+        Assert.Null(closed.Claims[0].Recovery);
 
         // A settled commission leaves the default (open) list.
         var open = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?search={application.Application.Code}", Json))!;
@@ -146,8 +144,7 @@ public class CommissionsTests(ApiFactory factory)
         var detail = await ReadAsync<CommissionDetail>(await ceo.GetAsync($"/api/commissions/{row.Id}"));
         Assert.Equal((company.Name, 1500m), (detail.Partner, detail.ReducedFrom));
 
-        await ReadAsync<CommissionDetail>(await ceo.PutAsJsonAsync($"/api/commissions/{row.Id}/conditions",
-            new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await TestMoney.ProveAsync(ceo, $"/api/commissions/{row.Id}", "PaymentProof", "EnrollmentConfirmed");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"/api/commissions/{row.Id}/confirm", new { }));
         var refused = await ceo.PutAsJsonAsync($"/api/applications/{appId}/route", new { agreementId = direct.Versions[0].Id });
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);

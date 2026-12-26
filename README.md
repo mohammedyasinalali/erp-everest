@@ -226,6 +226,17 @@ A schedule applies from its date, and each attendance day keeps the shift it was
 
 **HR** means admins plus staff whose login is linked to an active employee record in the *Human Resources* department. There's no separate role: moving someone into or out of HR in their employee record changes what they can do.
 
+## Agreements and Everest's commissions API
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/partners/faculties?universityIds=` | Agreements | The faculties an agreement's rules can name |
+| `PUT /api/agreements/{id}` | Agreements | A draft's terms: one commission for everyone, or ordered rules by passport country, degree, faculty, language and semester (the first that fits decides; none means by hand); exclusivity |
+| `PUT /api/applications/{id}/route` | CEO | The agreement an application goes by. Going around an exclusive partner needs a note |
+| `POST /api/commissions/{id}/evidence` · `DELETE …/evidence/{condition}` | Finance | Prove a condition with its date and a file or a reference / take the proof off. No money is recorded |
+| `POST /api/commissions/{id}/claims` · `POST /api/commissions/claims/{id}/files` | Finance | Open a review claim / attach a paper to it |
+| `POST /api/commissions/claims/{id}/decide` · `GET /api/commissions/claims` | Deputy, CEO | Decide a claim, with the loss and what the agent gives back (a debt in the treasury) / the log of every claim |
+
 ## Dashboard and notifications API
 
 | Endpoint | Who | Purpose |

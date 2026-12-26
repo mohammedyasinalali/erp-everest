@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { fileUrl } from '../../agents/api'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import CashSource from '../../components/CashSource'
@@ -12,15 +13,17 @@ import QueryState from '../../components/QueryState'
 import {
   useCollect,
   useCollectionCash,
+  useAttachToClaim,
   useCommission,
   useConfirm,
   useDecideClaim,
   useInvoice,
   useOpenClaim,
   useSaveAmounts,
-  useSetConditions,
+  useProve,
+  useWithdrawProof,
 } from '../../commissions/api'
-import { beforeConfirmation, commissionPill, type ClaimDecision, type ClaimReason, type ClaimRow, type CommissionDetail } from '../../commissions/types'
+import { beforeConfirmation, commissionPill, type ClaimDecision, type ClaimReason, type ClaimRow, type CommissionDetail, type EvidenceRow } from '../../commissions/types'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, parseAmount, todayIso } from '../../lib/format'
 import { refused } from '../../lib/refusal'
@@ -111,7 +114,7 @@ function Commission({ c }: { c: CommissionDetail }) {
             <bdi>{formatMoney(c.fee, lang)}</bdi>
           </Fact>
           <Fact label={t('partnerCommissions.amount.calculated')}>
-            {c.calculated !== null ? money(c.calculated) : t(`partnerCommissions.amount.${c.base === 'AmountPaid' ? 'waitsForPayment' : 'manual'}`)}
+            {c.calculated !== null ? money(c.calculated) : t(`partnerCommissions.amount.${c.noRule ? 'noRule' : c.base === 'AmountPaid' ? 'waitsForPayment' : 'manual'}`)}
             {c.base === 'AmountPaid' && c.calculated !== null && <small className="muted"> · {t('partnerCommissions.amount.onPaid')}</small>}
           </Fact>
           <Fact label={t('partnerCommissions.amount.gross')}>{money(c.gross)}</Fact>
@@ -279,15 +282,16 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** The agreement's eligibility conditions: ticking them moves the commission from expected to met. */
+/** The agreement's eligibility conditions: proving each moves the commission from expected to met (R04-03). */
 function Conditions({ c, editable }: { c: CommissionDetail; editable: boolean }) {
-  const { t } = useTranslation()
-  const save = useSetConditions(c.id)
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const withdraw = useWithdrawProof(c.id)
+  const [proving, setProving] = useState<EligibilityCondition | null>(null)
   const [error, setError] = useState<ReactNode>(null)
-  const toggle = (condition: EligibilityCondition, on: boolean) => {
+  const remove = (condition: EligibilityCondition) => {
     setError(null)
-    const met = on ? [...c.met, condition] : c.met.filter((m) => m !== condition)
-    save.mutate(met, {
+    withdraw.mutate(condition, {
       onError: (e) => {
         const { text, fields } = commissionProblem(e, t)
         setError(text ?? Object.values(fields ?? {}).join(' '))
@@ -300,17 +304,68 @@ function Conditions({ c, editable }: { c: CommissionDetail; editable: boolean })
       {c.required.length === 0 ? (
         <p className="muted">{t('partnerCommissions.conditions.none')}</p>
       ) : (
-        <fieldset className="field" disabled={!editable || save.isPending}>
-          <legend>{t('partnerCommissions.conditions.hint')}</legend>
-          <div className="checks">
-            {c.required.map((condition) => (
-              <label key={condition}>
-                <input type="checkbox" checked={c.met.includes(condition)} onChange={(e) => toggle(condition, e.target.checked)} />
-                {t(`partners.conditions.${condition}`)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <dl className="app-facts">
+          {c.required.map((condition) => {
+            const e = c.evidence.find((x) => x.condition === condition)
+            return (
+              <Fact key={condition} label={t(`partners.conditions.${condition}`)}>
+                {e ? (
+                  <>
+                    <span className="pill ok">{t('partnerCommissions.conditions.proven')}</span> {formatDate(e.provenOn, lang, { withYear: true })}
+                    {e.reference && (
+                      <div>
+                        <bdi>{e.reference}</bdi>
+                      </div>
+                    )}
+                    {e.file && (
+                      <div>
+                        <PaperLink fileId={e.file.fileId} name={e.file.name} />
+                      </div>
+                    )}
+                    <div>
+                      <small className="muted">
+                        {e.recordedBy
+                          ? `${e.recordedBy} · ${formatDateTime(e.recordedAt, lang)}`
+                          : !e.reference && !e.file && t('partnerCommissions.conditions.noProof')}
+                      </small>
+                    </div>
+                  </>
+                ) : (
+                  <span className="pill warn">{t('partnerCommissions.conditions.missing')}</span>
+                )}
+                {editable && (
+                  <div>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      aria-label={`${t(e ? 'common.edit' : 'partnerCommissions.conditions.prove')}: ${t(`partners.conditions.${condition}`)}`}
+                      onClick={() => setProving(condition)}
+                    >
+                      {t(e ? 'common.edit' : 'partnerCommissions.conditions.prove')}
+                    </button>
+                    {e && (
+                      <>
+                        {' · '}
+                        <button
+                          type="button"
+                          className="link-btn"
+                          disabled={withdraw.isPending}
+                          aria-label={`${t('partnerCommissions.conditions.withdraw')}: ${t(`partners.conditions.${condition}`)}`}
+                          onClick={() => remove(condition)}
+                        >
+                          {t('partnerCommissions.conditions.withdraw')}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </Fact>
+            )
+          })}
+        </dl>
+      )}
+      {proving && (
+        <ProofDialog c={c} condition={proving} proof={c.evidence.find((x) => x.condition === proving)} onClose={() => setProving(null)} />
       )}
       {error && (
         <p className="notice" role="alert">
@@ -321,8 +376,105 @@ function Conditions({ c, editable }: { c: CommissionDetail; editable: boolean })
   )
 }
 
+function PaperLink({ fileId, name }: { fileId: string; name: string }) {
+  return (
+    <a href={fileUrl(fileId)} target="_blank" rel="noreferrer" dir="auto">
+      {name}
+    </a>
+  )
+}
+
+/** What proves a condition: its date, with a new file, one already on the application, or a written reference. */
+function ProofDialog({
+  c,
+  condition,
+  proof,
+  onClose,
+}: {
+  c: CommissionDetail
+  condition: EligibilityCondition
+  proof?: EvidenceRow
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const prove = useProve(c.id)
+  const [on, setOn] = useState(proof?.provenOn ?? todayIso())
+  const [reference, setReference] = useState(proof?.reference ?? '')
+  const [fileId, setFileId] = useState(proof?.file?.fileId ?? '')
+  const [file, setFile] = useState<File | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  // The file it was proven with stays a choice, beside the application's.
+  const papers = [
+    ...(proof?.file && !c.applicationPapers.some((p) => p.fileId === proof.file!.fileId) ? [{ fileId: proof.file.fileId, label: proof.file.name }] : []),
+    ...c.applicationPapers.map((p) => ({ fileId: p.fileId, label: `${t(`applications.fileKinds.${p.kind}`)} · ${p.name}` })),
+  ]
+
+  const submit = () => {
+    const form = new FormData()
+    form.append('condition', condition)
+    form.append('provenOn', on)
+    if (reference.trim()) form.append('reference', reference.trim())
+    if (file) form.append('file', file)
+    else if (fileId) form.append('fileId', fileId)
+    prove.mutate(form, {
+      onSuccess: onClose,
+      onError: (e) =>
+        setProblem(
+          commissionProblem(e, t, {
+            provenOn: t('partnerCommissions.conditions.futureDate'),
+            reference: t('partnerCommissions.conditions.needsProof'),
+            file: t('partnerCommissions.errors.file'),
+          }),
+        ),
+    })
+  }
+
+  return (
+    <Dialog
+      open
+      title={t(`partners.conditions.${condition}`)}
+      subtitle={t('partnerCommissions.conditions.hint')}
+      submitLabel={t('common.save')}
+      submitting={prove.isPending}
+      check={() => ({ reference: !reference.trim() && !file && !fileId && t('partnerCommissions.conditions.needsProof') })}
+      problem={problem}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <label className="field">
+        <span>{t('partnerCommissions.conditions.provenOn')}</span>
+        <input name="provenOn" type="date" required max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>{t(condition === 'AcceptanceCode' ? 'partnerCommissions.conditions.code' : 'partnerCommissions.conditions.reference')}</span>
+        <input name="reference" dir="auto" maxLength={500} value={reference} onChange={(e) => setReference(e.target.value)} />
+      </label>
+      {papers.length > 0 && !file && (
+        <label className="field">
+          <span>{t('partnerCommissions.conditions.paper')}</span>
+          <select name="fileId" value={fileId} onChange={(e) => setFileId(e.target.value)}>
+            <option value="">{t('partnerCommissions.conditions.noPaper')}</option>
+            {papers.map((p) => (
+              <option key={p.fileId} value={p.fileId}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="field">
+        <span>{t('partnerCommissions.conditions.newFile')}</span>
+        <FileDrop file={file} onChange={setFile} />
+      </div>
+    </Dialog>
+  )
+}
+
 function Claim({ c, claim: x }: { c: CommissionDetail; claim: ClaimRow }) {
   const { t, i18n } = useTranslation()
+  const { state } = useAuth()
+  const [attaching, setAttaching] = useState(false)
+  const money = (amount: number) => <bdi>{formatMoney({ amount, currency: c.currency }, i18n.language)}</bdi>
   const lang = i18n.language
   return (
     <dl className="app-facts" aria-label={t(`partnerCommissions.claims.reasons.${x.reason}`)}>
@@ -346,7 +498,18 @@ function Claim({ c, claim: x }: { c: CommissionDetail; claim: ClaimRow }) {
                 <bdi>{formatMoney({ amount: x.approvedLoss, currency: c.currency }, lang)}</bdi>
               </>
             )}
-            {x.recoverFromAgent && <small className="muted"> · {t('partnerCommissions.claims.recover')}</small>}
+            {x.recovery && (
+              <div>
+                {t('partnerCommissions.claims.recovered')} {money(x.recovery.recovered)} {t('partnerCommissions.claims.outOf')} {money(x.recovery.amount)}
+                {x.recovery.cancelled && <small className="muted"> · {t('partnerCommissions.claims.recoveryCancelled')}</small>}
+                {x.recovery.obligationId && can(state.user, 'treasury.view') && (
+                  <>
+                    {' · '}
+                    <Link to={`/treasury/obligations/${x.recovery.obligationId}`}>{t('partnerCommissions.claims.openDebt')}</Link>
+                  </>
+                )}
+              </div>
+            )}
             {x.decisionNote && <div dir="auto">{x.decisionNote}</div>}
             <div>
               <small className="muted">
@@ -356,7 +519,52 @@ function Claim({ c, claim: x }: { c: CommissionDetail; claim: ClaimRow }) {
           </>
         )}
       </Fact>
+      <Fact label={t('partnerCommissions.claims.files')}>
+        {x.files.map((f) => (
+          <div key={f.fileId}>
+            <PaperLink fileId={f.fileId} name={f.name} />
+            <small className="muted">
+              {' '}
+              · {f.addedBy} · {formatDateTime(f.addedAt, lang)}
+            </small>
+          </div>
+        ))}
+        <button type="button" className="link-btn" onClick={() => setAttaching(true)}>
+          {t('partnerCommissions.claims.attach')}
+        </button>
+        {attaching && <AttachDialog c={c} claimId={x.id} onClose={() => setAttaching(false)} />}
+      </Fact>
     </dl>
+  )
+}
+
+function AttachDialog({ c, claimId, onClose }: { c: CommissionDetail; claimId: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  const attach = useAttachToClaim(c.id)
+  const [file, setFile] = useState<File | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  return (
+    <Dialog
+      open
+      title={t('partnerCommissions.claims.attach')}
+      subtitle={t('partnerCommissions.claims.attachHint')}
+      submitLabel={t('common.save')}
+      submitting={attach.isPending}
+      check={() => ({ file: !file && t('form.required') })}
+      problem={problem}
+      onSubmit={() =>
+        file &&
+        attach.mutate(
+          { claimId, file },
+          { onSuccess: onClose, onError: (e) => setProblem(commissionProblem(e, t, { file: t('partnerCommissions.errors.file') })) },
+        )
+      }
+      onClose={onClose}
+    >
+      <div className="field">
+        <FileDrop file={file} onChange={setFile} />
+      </div>
+    </Dialog>
   )
 }
 
@@ -680,6 +888,7 @@ function ClaimDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void 
   const open = useOpenClaim(c.id)
   const [reason, setReason] = useState<ClaimReason>('PartnerRejected')
   const [details, setDetails] = useState('')
+  const [file, setFile] = useState<File | null>(null)
   const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
     <Dialog
@@ -689,9 +898,16 @@ function ClaimDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void 
       subtitle={t('partnerCommissions.claims.hint')}
       submitting={open.isPending}
       problem={problem}
-      onSubmit={() =>
-        open.mutate({ reason, details: details.trim() }, { onSuccess: onClose, onError: (e) => setProblem(commissionProblem(e, t)) })
-      }
+      onSubmit={() => {
+        const form = new FormData()
+        form.append('reason', reason)
+        form.append('details', details.trim())
+        if (file) form.append('file', file)
+        open.mutate(form, {
+          onSuccess: onClose,
+          onError: (e) => setProblem(commissionProblem(e, t, { file: t('partnerCommissions.errors.file') })),
+        })
+      }}
       onClose={onClose}
     >
       <fieldset className="field">
@@ -709,6 +925,10 @@ function ClaimDialog({ c, onClose }: { c: CommissionDetail; onClose: () => void 
         <span>{t('partnerCommissions.claims.details')}</span>
         <textarea name="details" required rows={3} maxLength={2000} value={details} onChange={(e) => setDetails(e.target.value)} />
       </label>
+      <div className="field">
+        <span>{t('partnerCommissions.claims.file')}</span>
+        <FileDrop file={file} onChange={setFile} />
+      </div>
     </Dialog>
   )
 }
@@ -721,17 +941,20 @@ function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: Claim
   const [decision, setDecision] = useState<ClaimDecision>('Restored')
   const [loss, setLoss] = useState(String(c.outstanding))
   const [recover, setRecover] = useState(false)
+  const [back, setBack] = useState('')
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
 
   const value = decision === 'LossApproved' ? parseAmount(loss) : null
+  const recovering = decision === 'LossApproved' && recover
+  const backValue = recovering ? parseAmount(back) : null
 
   const submit = () => {
     decide.mutate(
-      { claimId: claim.id, decision, approvedLoss: value, recoverFromAgent: decision === 'LossApproved' && recover, note: note.trim() },
+      { claimId: claim.id, decision, approvedLoss: value, recoverFromAgent: backValue, note: note.trim() },
       {
         onSuccess: onClose,
-        onError: (e) => setProblem(commissionProblem(e, t, { approvedLoss: t('partnerCommissions.errors.loss') })),
+        onError: (e) => setProblem(commissionProblem(e, t, { approvedLoss: t('partnerCommissions.errors.loss'), recoverFromAgent: t('partnerCommissions.errors.recovery') })),
       },
     )
   }
@@ -745,6 +968,7 @@ function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: Claim
       submitting={decide.isPending}
       check={() => ({
         approvedLoss: decision === 'LossApproved' && (value === null || value > c.outstanding) && t('partnerCommissions.errors.loss'),
+        recoverFromAgent: recovering && (backValue === null || (value !== null && backValue > value)) && t('partnerCommissions.errors.recovery'),
       })}
       problem={problem}
       onSubmit={submit}
@@ -767,12 +991,33 @@ function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: Claim
           <p className="muted">
             {t('partnerCommissions.collect.outstanding')}: <bdi>{formatMoney({ amount: c.outstanding, currency: c.currency }, i18n.language)}</bdi>
           </p>
-          <div className="field checks">
-            <label>
-              <input type="checkbox" name="recoverFromAgent" checked={recover} onChange={(e) => setRecover(e.target.checked)} />
-              {t('partnerCommissions.claims.recover')}
-            </label>
-          </div>
+          {c.agent && (
+            <fieldset className="field">
+              <legend>{t('partnerCommissions.claims.recovery')}</legend>
+              <div className="checks">
+                <label>
+                  <input
+                    type="checkbox"
+                    name="recover"
+                    checked={recover}
+                    onChange={(e) => {
+                      setRecover(e.target.checked)
+                      setBack(loss)
+                    }}
+                  />
+                  <span>
+                    {t('partnerCommissions.claims.recover')} <bdi>{c.agent}</bdi>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          )}
+          {recovering && (
+            <>
+              <AmountField name="recoverFromAgent" label={t('partnerCommissions.claims.recoverAmount')} value={back} onChange={setBack} required />
+              <p className="muted">{t('partnerCommissions.claims.recoverHint')}</p>
+            </>
+          )}
         </>
       )}
       <label className="field">

@@ -125,7 +125,7 @@ public class MoneyLinksTests(ApiFactory factory)
         var paid = await ReadAsync<CommissionDetail>(await ceo.GetAsync(url));
         Assert.Equal((900m, 900m), (paid.Calculated!.Value, paid.Entitlement));
 
-        await ReadAsync<CommissionDetail>(await ceo.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof" } }));
+        await TestMoney.ProveAsync(ceo, $"{url}", "PaymentProof");
         var confirmed = await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
         Assert.Equal(900m, confirmed.ConfirmedAmount);
 
@@ -147,7 +147,7 @@ public class MoneyLinksTests(ApiFactory factory)
     {
         var (application, _) = await RegisteredAsync(ceo, fee, Terms("TuitionFee", rate));
         var url = await CommissionUrlAsync(ceo, application);
-        await ReadAsync<CommissionDetail>(await ceo.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof" } }));
+        await TestMoney.ProveAsync(ceo, $"{url}", "PaymentProof");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
         return url;
     }

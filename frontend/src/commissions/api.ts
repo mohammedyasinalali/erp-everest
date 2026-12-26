@@ -3,7 +3,7 @@ import { applicationKeys } from '../applications/api'
 import { api } from '../lib/api'
 import type { Currency } from '../lib/format'
 import type { EligibilityCondition } from '../partners/types'
-import type { ClaimDecision, ClaimReason, CollectionCash, CommissionDetail, CommissionsPage, CommissionStatus, SaveAmounts } from './types'
+import type { ClaimDecision, ClaimLog, CollectionCash, CommissionDetail, CommissionsPage, CommissionStatus, SaveAmounts } from './types'
 
 export const commissionKeys = {
   all: ['commissions'] as const,
@@ -53,8 +53,11 @@ function useChange<T>(id: string, send: (body: T) => Promise<CommissionDetail>) 
 export const useSaveAmounts = (id: string) =>
   useChange(id, (body: SaveAmounts) => api.put<CommissionDetail>(`/commissions/${id}`, body))
 
-export const useSetConditions = (id: string) =>
-  useChange(id, (met: EligibilityCondition[]) => api.put<CommissionDetail>(`/commissions/${id}/conditions`, { met }))
+export const useProve = (id: string) =>
+  useChange(id, (form: FormData) => api.upload<CommissionDetail>(`/commissions/${id}/evidence`, form))
+
+export const useWithdrawProof = (id: string) =>
+  useChange(id, (condition: EligibilityCondition) => api.delete<CommissionDetail>(`/commissions/${id}/evidence/${condition}`))
 
 export const useConfirm = (id: string) =>
   useChange(id, (body: { amount: number | null; note: string | null }) => api.post<CommissionDetail>(`/commissions/${id}/confirm`, body))
@@ -74,11 +77,35 @@ export function useCollectionCash(currency: Currency, enabled: boolean) {
 }
 
 export const useOpenClaim = (id: string) =>
-  useChange(id, (body: { reason: ClaimReason; details: string }) => api.post<CommissionDetail>(`/commissions/${id}/claims`, body))
+  useChange(id, (form: FormData) => api.upload<CommissionDetail>(`/commissions/${id}/claims`, form))
+
+export const useAttachToClaim = (id: string) =>
+  useChange(id, ({ claimId, file }: { claimId: string; file: File }) => {
+    const form = new FormData()
+    form.append('file', file)
+    return api.upload<CommissionDetail>(`/commissions/claims/${claimId}/files`, form)
+  })
+
+export interface ClaimFilter {
+  state: 'open' | 'decided' | 'all'
+  search: string
+  page: number
+}
+
+export function useClaims(filter: ClaimFilter) {
+  const params = new URLSearchParams({ page: String(filter.page) })
+  if (filter.state !== 'all') params.set('open', String(filter.state === 'open'))
+  if (filter.search.trim()) params.set('search', filter.search.trim())
+  return useQuery({
+    queryKey: ['commissions', 'list', 'claims', filter],
+    queryFn: ({ signal }) => api.get<ClaimLog>(`/commissions/claims?${params}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+}
 
 export const useDecideClaim = (id: string) =>
   useChange(
     id,
-    ({ claimId, ...body }: { claimId: string; decision: ClaimDecision; approvedLoss: number | null; recoverFromAgent: boolean; note: string }) =>
+    ({ claimId, ...body }: { claimId: string; decision: ClaimDecision; approvedLoss: number | null; recoverFromAgent: number | null; note: string }) =>
       api.post<CommissionDetail>(`/commissions/claims/${claimId}/decide`, body),
   )

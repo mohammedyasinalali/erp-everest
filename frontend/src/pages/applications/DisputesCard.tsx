@@ -63,7 +63,7 @@ export default function DisputesCard({ applicationId }: { applicationId: string 
                   <p>
                     {t('disputes.decidedBy', {
                       name: d.resolvedBy?.name ?? '',
-                      date: d.resolvedAt ? formatDate(d.resolvedAt.slice(0, 10), i18n.language, { withYear: true }) : '',
+                      date: d.resolvedAt ? formatDate(d.resolvedAt, i18n.language, { withYear: true }) : '',
                     })}{' '}
                     <span dir="auto">{d.decision}</span>
                   </p>
