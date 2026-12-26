@@ -5,14 +5,17 @@
 set -eu
 cd "$(dirname "$0")"
 
-BASE="${BASE:-https://localhost}"
+# HTTP_PORT and HTTPS_PORT are the ports the stack was started on, when they aren't 80 and 443.
+BASE="${BASE:-https://localhost${HTTPS_PORT:+:$HTTPS_PORT}}"
+HOST="${BASE#https://}"
+HTTP_BASE="http://${HOST%%:*}${HTTP_PORT:+:$HTTP_PORT}"
 JAR="$(mktemp)"
 trap 'rm -f "$JAR"' EXIT
 curl_() { curl -sS --insecure --noproxy '*' "$@"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok   $*"; }
 
-code=$(curl_ -o /dev/null -w '%{http_code}' "http://${BASE#https://}/")
+code=$(curl_ -o /dev/null -w '%{http_code}' "$HTTP_BASE/")
 [ "$code" = "308" ] || fail "http should redirect to https (got $code)"; ok "http → https redirect"
 
 curl_ -D - -o /dev/null "$BASE/" | grep -i '^strict-transport-security' > /dev/null || fail "missing HSTS header"; ok "security headers"

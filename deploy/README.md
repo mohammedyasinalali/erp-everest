@@ -157,4 +157,4 @@ It asks for confirmation, stops the app, replaces the database (and the uploaded
 
 ## Tested
 
-The CI job `production-stack` builds these images from the real Dockerfiles, starts the full stack with `DOMAIN=localhost`, and runs `smoke-test.sh`. That covers the HTTPS redirect and security headers, the app and API health, admin sign-in with a Secure cookie, the forced password change, no demo data, and a restorable backup.
+The CI job `production-stack` builds these images from the real Dockerfiles, starts the full stack with `DOMAIN=localhost` on ports 8080 and 8443 (`HTTP_PORT`, `HTTPS_PORT`; the runner uses 443 itself), and runs `smoke-test.sh`. That covers the HTTPS redirect and security headers, the app and API health, admin sign-in with a Secure cookie, the forced password change, no demo data, and a restorable backup.
