@@ -61,7 +61,9 @@
     "language": "Language",
     "back": "Back",
     "exportExcel": "Export to Excel",
-    "exportFailed": "The file couldn't be prepared. Try again."
+    "exportFailed": "The file couldn't be prepared. Try again.",
+    "addAnother": "Add another…",
+    "remove": "Remove {{name}}"
   },
   "form": {
     "correct": "Correct these fields: {{fields}}.",
@@ -966,7 +968,9 @@
       "PermissionsGranted": "{{by}} gave you extra permissions: {{permissions}}",
       "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}",
       "AttendanceRequested": "{{employee}} sent an attendance request: {{matter}} ({{day}})",
-      "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}"
+      "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}",
+      "CommissionClaimOpened": "Review claim on the commission of {{code}} ({{partner}}): {{claimReason}}",
+      "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}"
     }
   },
   "settings": {
@@ -1484,7 +1488,14 @@
       "AttendanceDay": "Attendance day",
       "AttendanceRequest": "Attendance request",
       "Application": "Application",
-      "AgentContact": "Agent's staff"
+      "AgentContact": "Agent's staff",
+      "Partner": "Partner",
+      "Agreement": "Agreement",
+      "PartnerCommission": "Everest commission",
+      "CommissionCollection": "Commission collection",
+      "CommissionClaim": "Review claim",
+      "CommissionClaimFile": "Claim attachment",
+      "CommissionEvidence": "Proof of a condition"
     }
   },
   "applications": {
@@ -1643,7 +1654,10 @@
       "note": "Note (optional)",
       "reasonRequired": "The student has paid, so write why the route changes.",
       "notCovered": "That agreement doesn't cover this university or is no longer in force.",
-      "commissionFixed": "This application's commission is confirmed or has an open claim, so its route can't change."
+      "commissionFixed": "This application's commission is confirmed or has an open claim, so its route can't change.",
+      "noRule": "no rule fits the student: commission by hand",
+      "exclusiveHint": "{{partner}} has these students exclusively. Write why this one goes another way.",
+      "exclusiveReason": "Another partner has this student exclusively: write the reason for going another way."
     },
     "papersList": {
       "missing": "Missing",
@@ -1879,6 +1893,28 @@
       "startsAfterEarlier": "It must start after the earlier versions.",
       "endBeforeStart": "It can't be before the start date.",
       "universities": "Choose the universities this company's agreement covers."
+    },
+    "rules": {
+      "same": "The same commission for every student",
+      "byStudent": "By student (rules)",
+      "everyone": "Every student",
+      "all": "All",
+      "hint": "The first rule that fits the student decides, in this order. If none fits, nothing is worked out by itself and finance enters the commission by hand.",
+      "rule": "Rule {{n}}",
+      "nationality": "Nationality (passport country)",
+      "degree": "Degree",
+      "faculty": "Faculty",
+      "language": "Study language",
+      "term": "Semester",
+      "add": "+ Add a rule",
+      "up": "Move up",
+      "remove": "Delete the rule",
+      "exampleOf": "Example of"
+    },
+    "exclusive": {
+      "title": "Exclusive",
+      "yes": "The students it covers apply through this partner only",
+      "label": "The students this agreement covers apply through this partner only"
     }
   },
   "partnerCommissions": {
@@ -1921,12 +1957,26 @@
       "hint": "The commission before tax, then tax and additions. Anything different from the agreement needs a reason.",
       "agreementGives": "The agreement gives",
       "waitsForPayment": "Waits for the student's first confirmed payment",
-      "onPaid": "on the amount paid"
+      "onPaid": "on the amount paid",
+      "noRule": "No rule of the agreement fits the student: entered by hand"
     },
     "conditions": {
       "title": "Eligibility conditions",
-      "hint": "Tick the conditions that are met",
-      "none": "The agreement has no conditions: the commission is met."
+      "hint": "Attach the proof or write its reference, with its date. No money is recorded.",
+      "none": "The agreement has no conditions: the commission is met.",
+      "proven": "Proven",
+      "missing": "Missing",
+      "prove": "Record the proof",
+      "withdraw": "Take the proof off",
+      "noProof": "Ticked before proofs were kept",
+      "provenOn": "Date of the proof",
+      "code": "Acceptance code",
+      "reference": "Reference or number",
+      "paper": "A paper on the application",
+      "noPaper": "None",
+      "newFile": "Or upload a new file",
+      "needsProof": "Attach the proof or write its reference.",
+      "futureDate": "The date can't be in the future."
     },
     "review": {
       "title": "Deputy’s review",
@@ -1969,7 +2019,7 @@
       "decision": "Decision",
       "decisionNote": "Explain the decision",
       "loss": "Approved loss",
-      "recover": "Recover from the agent per their agreement",
+      "recover": "Part of the loss comes back from the agent",
       "pending": "Waiting for a decision",
       "system": "System",
       "reasons": {
@@ -1980,7 +2030,18 @@
       "decisions": {
         "Restored": "The commission stands",
         "LossApproved": "Loss approved"
-      }
+      },
+      "recovery": "Recovered from the agent",
+      "recoverAmount": "Amount to recover from the agent",
+      "recoverHint": "It's recorded as a debt of the agent in the treasury, for finance to collect or offset. Nothing is deducted by itself.",
+      "recovered": "Back from the agent",
+      "outOf": "of",
+      "recoveryCancelled": "the debt was cancelled in the treasury",
+      "openDebt": "Open the debt",
+      "files": "Attachments",
+      "attach": "Add an attachment",
+      "attachHint": "The partner's letter, their statement, or any paper about the claim.",
+      "file": "Attachment (optional)"
     },
     "errors": {
       "stale": "Someone changed this commission at the same time. Reload and try again.",
@@ -1996,7 +2057,8 @@
       "moved": "The commission can't take this step now: it may be confirmed, closed or have an open claim. Reload the page.",
       "taxTooMuch": "The tax can't be more than the commission with its additions.",
       "belowCollected": "The amount can't be less than what was collected and the approved losses.",
-      "receiptGone": "This movement no longer fits: it may be reversed or in another currency. Choose another."
+      "receiptGone": "This movement no longer fits: it may be reversed or in another currency. Choose another.",
+      "recovery": "The amount to recover must be above zero and within the loss."
     },
     "status": {
       "Expected": "Expected",
@@ -2008,6 +2070,23 @@
       "Collected": "Collected",
       "UnderReview": "Under review",
       "Closed": "Closed with a loss"
+    },
+    "log": {
+      "title": "Claims log",
+      "subtitle": "Every refusal or dispute over Everest's commissions: its reason, decision, loss and what came back from the agent.",
+      "waiting": "Waiting for a decision",
+      "losses": "Approved losses",
+      "toRecover": "To recover from agents",
+      "recovered": "Recovered from agents",
+      "searchHint": "Search by application code, student or partner",
+      "none": "No claims here.",
+      "files_one": "one attachment",
+      "files_other": "{{count}} attachments",
+      "states": {
+        "open": "Waiting for a decision",
+        "decided": "Decided",
+        "all": "All"
+      }
     }
   },
   "sales": {

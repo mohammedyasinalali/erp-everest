@@ -56,7 +56,9 @@
     "language": "Dil",
     "back": "Geri",
     "exportExcel": "Excel'e aktar",
-    "exportFailed": "Dosya hazırlanamadı. Tekrar deneyin."
+    "exportFailed": "Dosya hazırlanamadı. Tekrar deneyin.",
+    "addAnother": "Bir tane daha ekle…",
+    "remove": "{{name}} kaldır"
   },
   "form": {
     "correct": "Şu alanları düzeltin: {{fields}}.",
@@ -927,7 +929,9 @@
       "PermissionsGranted": "{{by}} size ek yetkiler verdi: {{permissions}}",
       "PermissionsRevoked": "{{by}} şu yetkilerinizi geri aldı: {{permissions}}",
       "AttendanceRequested": "{{employee}} mesai talebi gönderdi: {{matter}} ({{day}})",
-      "AttendanceDecided": "{{matter}}, {{day}}: {{decision}}"
+      "AttendanceDecided": "{{matter}}, {{day}}: {{decision}}",
+      "CommissionClaimOpened": "{{code}} komisyonunda inceleme talebi ({{partner}}): {{claimReason}}",
+      "CommissionClaimDecided": "{{code}} komisyonundaki talep karara bağlandı: {{claimDecision}}"
     }
   },
   "settings": {
@@ -1439,7 +1443,14 @@
       "AttendanceDay": "Mesai günü",
       "AttendanceRequest": "Mesai talebi",
       "Application": "Başvuru",
-      "AgentContact": "Acente çalışanı"
+      "AgentContact": "Acente çalışanı",
+      "Partner": "Kurum",
+      "Agreement": "Anlaşma",
+      "PartnerCommission": "Everest komisyonu",
+      "CommissionCollection": "Komisyon tahsilatı",
+      "CommissionClaim": "İnceleme talebi",
+      "CommissionClaimFile": "Talep eki",
+      "CommissionEvidence": "Koşul kanıtı"
     }
   },
   "applications": {
@@ -1598,7 +1609,10 @@
       "note": "Not (isteğe bağlı)",
       "reasonRequired": "Öğrenci ödeme yaptı, yolun neden değiştiğini yazın.",
       "notCovered": "Bu anlaşma bu üniversiteyi kapsamıyor veya artık yürürlükte değil.",
-      "commissionFixed": "Bu başvurunun komisyonu onaylanmış veya açık bir talebi var; rotası değiştirilemez."
+      "commissionFixed": "Bu başvurunun komisyonu onaylanmış veya açık bir talebi var; rotası değiştirilemez.",
+      "noRule": "öğrenciye uyan kural yok: komisyon elle girilir",
+      "exclusiveHint": "Bu öğrenciler {{partner}} için münhasır. Neden başka yoldan gittiğini yazın.",
+      "exclusiveReason": "Bu öğrenci başka bir kurum için münhasır: başka yolun nedenini yazın."
     },
     "papersList": {
       "missing": "Eksik",
@@ -1832,6 +1846,28 @@
       "startsAfterEarlier": "Önceki sürümlerden sonra başlamalı.",
       "endBeforeStart": "Başlangıç tarihinden önce olamaz.",
       "universities": "Bu şirketin anlaşmasının kapsadığı üniversiteleri seçin."
+    },
+    "rules": {
+      "same": "Her öğrenci için aynı komisyon",
+      "byStudent": "Öğrenciye göre (kurallar)",
+      "everyone": "Tüm öğrenciler",
+      "all": "Tümü",
+      "hint": "Öğrenciye uyan ilk kural, bu sırayla geçerli olur. Hiçbiri uymazsa otomatik hesaplama yapılmaz, komisyonu finans elle girer.",
+      "rule": "Kural {{n}}",
+      "nationality": "Uyruk (pasaport ülkesi)",
+      "degree": "Derece",
+      "faculty": "Fakülte",
+      "language": "Eğitim dili",
+      "term": "Dönem",
+      "add": "+ Kural ekle",
+      "up": "Yukarı taşı",
+      "remove": "Kuralı sil",
+      "exampleOf": "Örnek"
+    },
+    "exclusive": {
+      "title": "Münhasır",
+      "yes": "Kapsadığı öğrenciler yalnızca bu kurum üzerinden başvurur",
+      "label": "Anlaşmanın kapsadığı öğrenciler yalnızca bu kurum üzerinden başvurur"
     }
   },
   "partnerCommissions": {
@@ -1874,12 +1910,26 @@
       "hint": "Vergiden önceki komisyon, sonra vergi ve ekler. Anlaşmadan farklı her tutar bir neden ister.",
       "agreementGives": "Anlaşmaya göre",
       "waitsForPayment": "Öğrencinin onaylanan ilk ödemesi bekleniyor",
-      "onPaid": "ödenen tutar üzerinden"
+      "onPaid": "ödenen tutar üzerinden",
+      "noRule": "Anlaşmada öğrenciye uyan kural yok: elle girilir"
     },
     "conditions": {
       "title": "Hak ediş koşulları",
-      "hint": "Sağlanan koşulları işaretleyin",
-      "none": "Anlaşmada koşul yok: komisyon hak edildi."
+      "hint": "Kanıtı ekleyin ya da referansını tarihiyle yazın. Tahsilat kaydedilmez.",
+      "none": "Anlaşmada koşul yok: komisyon hak edildi.",
+      "proven": "Kanıtlandı",
+      "missing": "Eksik",
+      "prove": "Kanıtı kaydet",
+      "withdraw": "Kanıtı kaldır",
+      "noProof": "Kanıtlar saklanmadan önce işaretlendi",
+      "provenOn": "Kanıt tarihi",
+      "code": "Kabul kodu",
+      "reference": "Referans veya numara",
+      "paper": "Başvurudaki bir belge",
+      "noPaper": "Yok",
+      "newFile": "Ya da yeni dosya yükleyin",
+      "needsProof": "Kanıtı ekleyin ya da referansını yazın.",
+      "futureDate": "Tarih gelecekte olamaz."
     },
     "review": {
       "title": "Müdür yardımcısı incelemesi",
@@ -1922,7 +1972,7 @@
       "decision": "Karar",
       "decisionNote": "Kararı açıklayın",
       "loss": "Onaylanan zarar",
-      "recover": "Anlaşmasına göre acenteden geri alınacak",
+      "recover": "Zararın bir kısmı acenteden geri alınır",
       "pending": "Karar bekleniyor",
       "system": "Sistem",
       "reasons": {
@@ -1933,7 +1983,18 @@
       "decisions": {
         "Restored": "Komisyon geçerli",
         "LossApproved": "Zarar onaylandı"
-      }
+      },
+      "recovery": "Acenteden geri alınan",
+      "recoverAmount": "Acenteden geri alınacak tutar",
+      "recoverHint": "Kasada acentenin borcu olarak kaydedilir; finans tahsil eder ya da mahsup eder. Kendiliğinden kesinti yapılmaz.",
+      "recovered": "Acenteden dönen",
+      "outOf": "/",
+      "recoveryCancelled": "borç kasada iptal edildi",
+      "openDebt": "Borcu aç",
+      "files": "Ekler",
+      "attach": "Ek ekle",
+      "attachHint": "Kurumun yazısı, ekstresi ya da taleple ilgili herhangi bir belge.",
+      "file": "Ek (isteğe bağlı)"
     },
     "errors": {
       "stale": "Bu komisyon aynı anda değiştirildi. Sayfayı yenileyip tekrar deneyin.",
@@ -1949,7 +2010,8 @@
       "moved": "Komisyon şu anda bu adımı kabul etmiyor: onaylanmış, kapanmış veya açık bir talebi olabilir. Sayfayı yenileyin.",
       "taxTooMuch": "Vergi, eklerle birlikte komisyonu aşamaz.",
       "belowCollected": "Tutar, tahsil edilen ile onaylı zararların toplamından az olamaz.",
-      "receiptGone": "Bu hareket artık uygun değil: ters kaydedilmiş veya başka para biriminde olabilir. Başka birini seçin."
+      "receiptGone": "Bu hareket artık uygun değil: ters kaydedilmiş veya başka para biriminde olabilir. Başka birini seçin.",
+      "recovery": "Geri alınacak tutar sıfırdan büyük olmalı ve zararı aşmamalı."
     },
     "status": {
       "Expected": "Beklenen",
@@ -1961,6 +2023,23 @@
       "Collected": "Tahsil edildi",
       "UnderReview": "İncelemede",
       "Closed": "Zararla kapatıldı"
+    },
+    "log": {
+      "title": "Talep kaydı",
+      "subtitle": "Everest komisyonlarına yapılan her ret ve itiraz: nedeni, kararı, zararı ve acenteden dönen tutar.",
+      "waiting": "Karar bekliyor",
+      "losses": "Onaylanan zararlar",
+      "toRecover": "Acentelerden alınacak",
+      "recovered": "Acentelerden dönen",
+      "searchHint": "Başvuru kodu, öğrenci veya kurum ara",
+      "none": "Burada talep yok.",
+      "files_one": "bir ek",
+      "files_other": "{{count}} ek",
+      "states": {
+        "open": "Karar bekliyor",
+        "decided": "Karara bağlandı",
+        "all": "Tümü"
+      }
     }
   },
   "sales": {

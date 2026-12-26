@@ -512,7 +512,10 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
   const [wasOpen, setWasOpen] = useState(false)
   const paid = a.stage === 'PaymentUnderReview' || a.stage === 'FinalAcceptance' || a.stage === 'Completed'
   const moving = detail.route !== null && detail.route !== undefined && agreementId !== detail.route.agreementId
-  const needsReason = paid && moving
+  // Another partner has such students alone: going around them is an exception too (R04-02).
+  const chosen = options.data?.find((o) => o.agreementId === agreementId)
+  const around = chosen && !chosen.exclusive && agreementId !== detail.route?.agreementId ? options.data?.find((o) => o.exclusive) : undefined
+  const needsReason = (paid && moving) || !!around
 
   if (open !== wasOpen) {
     setWasOpen(open)
@@ -533,7 +536,7 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
             err instanceof ApiError && err.code === 'stale'
               ? { text: t('applications.errors.changed') }
               : refused(err, t, {
-                  note: t('applications.route.reasonRequired'),
+                  note: t(around ? 'applications.route.exclusiveReason' : 'applications.route.reasonRequired'),
                   agreementId: t('applications.route.notCovered'),
                   commission: t('applications.route.commissionFixed'),
                 }),
@@ -576,12 +579,15 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
                     · <bdi>{formatMoney(o.expectedCommission, i18n.language)}</bdi>
                   </small>
                 )}
+                {!o.fits && <small className="muted"> · {t('applications.route.noRule')}</small>}
+                {o.exclusive && <span className="pill info">{t('partners.exclusive.title')}</span>}
               </label>
             ))}
           </div>
         </fieldset>
       )}
-      {needsReason && <p className="notice">{t('applications.route.paidHint')}</p>}
+      {paid && moving && <p className="notice">{t('applications.route.paidHint')}</p>}
+      {around && <p className="notice">{t('applications.route.exclusiveHint', { partner: around.partnerName })}</p>}
       <label className="field">
         <span>{needsReason ? t('applications.route.reason') : t('applications.route.note')}</span>
         <textarea name="note" required={needsReason} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />

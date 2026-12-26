@@ -259,6 +259,7 @@ internal static class StudentEndpoints
             student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
             student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
+            await Commissions.CommissionHooks.NationalityChangedAsync(db, student, clock.Today);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)

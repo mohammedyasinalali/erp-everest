@@ -52,6 +52,10 @@ export const routes: RouteObject[] = [
             ],
           },
           {
+            element: <RequirePermission permission="commissions.review" />,
+            children: [{ path: 'commissions/claims', lazy: page(() => import('./pages/commissions/ClaimsPage')) }],
+          },
+          {
             element: <RequirePermission permission="grants.view" />,
             children: [
             { path: 'grants', lazy: page(() => import('./pages/grants/GrantsPage')) },

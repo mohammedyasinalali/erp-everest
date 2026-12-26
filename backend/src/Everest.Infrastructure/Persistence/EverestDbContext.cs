@@ -50,6 +50,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<CommissionClaim> CommissionClaims => Set<CommissionClaim>();
 
+    public DbSet<CommissionClaimFile> CommissionClaimFiles => Set<CommissionClaimFile>();
+
+    public DbSet<CommissionEvidence> CommissionEvidence => Set<CommissionEvidence>();
+
     public DbSet<Everest.Domain.Sales.Lead> Leads => Set<Everest.Domain.Sales.Lead>();
 
     public DbSet<Everest.Domain.Sales.Offer> Offers => Set<Everest.Domain.Sales.Offer>();

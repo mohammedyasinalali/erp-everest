@@ -21,11 +21,16 @@
   font-size: 16px;
 }
 
+/* Buttons side by side. */
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .page-head .actions {
   margin-inline-start: auto;
-  display: flex;
   gap: 10px;
-  flex-wrap: wrap;
 }
 
 .crumbs {
@@ -210,6 +215,17 @@ form .toolbar > .field + .btn {
   font-size: 15px;
   color: var(--text);
   background: var(--white);
+}
+
+/* A filter beside the search box. */
+.toolbar > select {
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--white);
+  max-width: 100%;
 }
 
 .search:focus {
@@ -722,12 +738,6 @@ dialog.modal footer {
   font-size: 14px;
 }
 
-.enrollment-head .actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .enrollment-facts {
   display: flex;
   gap: 10px 22px;
@@ -904,12 +914,6 @@ dialog.modal footer {
   }
 }
 
-.toolbar .actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .program-actions {
   display: flex;
   gap: 6px;
@@ -946,6 +950,13 @@ fieldset.field > legend {
   font-weight: 500;
   margin-bottom: 6px;
   padding: 0;
+}
+
+/* One rule of several inside a form. */
+fieldset.rule {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px 14px 12px;
 }
 
 .field .checks {
@@ -1249,8 +1260,6 @@ button.task-check:hover {
 }
 
 .people .actions {
-  display: flex;
-  gap: 8px;
   margin-inline-start: auto;
 }
 

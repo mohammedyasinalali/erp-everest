@@ -247,7 +247,7 @@ internal static class ApplicationEndpoints
         try
         {
             application.Change(program, request.IntakeYear, request.IntakeTerm, new Money(request.Fee, program.Currency));
-            await Commissions.CommissionHooks.FeeChangedAsync(db, application, clock.Today);
+            await Commissions.CommissionHooks.ApplicationChangedAsync(db, application, clock.Today);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -311,6 +311,7 @@ internal static class ApplicationEndpoints
         }
 
         var wasPaid = application.IsPaid;
+        Everest.Domain.Partners.PartnerCommission? claimed = null;
         var stored = default(Everest.Domain.Files.StoredFile);
         if (file is not null && StudentApplication.RequiredFile(stage) is { } kind)
         {
@@ -336,7 +337,7 @@ internal static class ApplicationEndpoints
 
             if (application.IsClosed)
             {
-                await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
+                claimed = await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
             }
 
             // The student certificate is in: the agent's approved share is owed now.
@@ -364,6 +365,11 @@ internal static class ApplicationEndpoints
             }
 
             throw;
+        }
+
+        if (claimed is not null)
+        {
+            await Commissions.ClaimNotices.OpenedAsync(notifier, claimed, http.User.UserId());
         }
 
         if (application.AgentId is { } agentId)
@@ -450,11 +456,12 @@ internal static class ApplicationEndpoints
             return refused;
         }
 
+        Everest.Domain.Partners.PartnerCommission? claimed;
         try
         {
             var wasPaid = application.IsPaid;
             application.Cancel(request.Reason, request.Notes, http.User.UserId(), clock.Now);
-            await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, request.Reason, clock.Now);
+            claimed = await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, request.Reason, clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -464,6 +471,11 @@ internal static class ApplicationEndpoints
         catch (DbUpdateConcurrencyException)
         {
             return Changed();
+        }
+
+        if (claimed is not null)
+        {
+            await Commissions.ClaimNotices.OpenedAsync(notifier, claimed, http.User.UserId());
         }
 
         if (application.AgentId is { } agentId)

@@ -41,7 +41,7 @@ public class ReportsTests(ApiFactory factory)
             $"/api/applications/{application.Application.Id}/route", new { agreementId = partner.Versions[0].Id }));
         var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!.Items.Single();
         var url = $"/api/commissions/{row.Id}";
-        await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{url}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await TestMoney.ProveAsync(finance, $"{url}", "PaymentProof", "EnrollmentConfirmed");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
         await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/invoice", new { number = $"INV-{row.Id:N}"[..20] }));
         return url;
