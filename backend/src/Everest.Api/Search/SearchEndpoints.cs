@@ -1,4 +1,5 @@
 using Everest.Api.Agents;
+using Everest.Api.Attendance;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Students;
@@ -25,7 +26,8 @@ public record SearchResults(
 
 /// <summary>Numbers shown next to the staff menu items. <see cref="LeaveRequests"/> is null for non-admins.</summary>
 /// <param name="MyTasks">Open tasks given to me, plus finished ones waiting for my approval.</param>
-public record NavCounts(int ReceiptsToReview, int StudentsMissingReceipts, int? LeaveRequests, int MyTasks = 0);
+/// <param name="AttendanceRequests">Attendance requests waiting for me; null for whoever manages no employee.</param>
+public record NavCounts(int ReceiptsToReview, int StudentsMissingReceipts, int? LeaveRequests, int MyTasks = 0, int? AttendanceRequests = null);
 
 internal static class SearchEndpoints
 {
@@ -93,10 +95,14 @@ internal static class SearchEndpoints
             (t.AssigneeId == me && t.Status == Domain.Tasks.WorkTaskStatus.Open)
             || (t.CreatedById == me && t.Status == Domain.Tasks.WorkTaskStatus.AwaitingApproval));
         var installments = MarketScope.For(http.User).Installments(db.Installments, db);
+        var team = db.TeamOf(http.User).Where(e => e.Status == EmployeeStatus.Active);
         return TypedResults.Ok(new NavCounts(
             await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending),
             await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
             http.User.IsInRole(Roles.Admin) ? await db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.Pending) : null,
-            myTasks));
+            myTasks,
+            await team.AnyAsync()
+                ? await db.AttendanceRequests.CountAsync(r => r.Status == AttendanceDecision.Pending && team.Any(e => e.Id == r.EmployeeId))
+                : null));
     }
 }

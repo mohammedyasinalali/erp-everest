@@ -65,6 +65,10 @@ export const routes: RouteObject[] = [
             { path: 'services', lazy: page(() => import('./pages/services/ServicesPage')) },
             ],
           },
+          { path: 'attendance', lazy: page(() => import('./pages/attendance/MyAttendancePage')) },
+          // Any account can be an employee's manager; the API answers with that person's employees only.
+          { path: 'attendance/team', lazy: page(() => import('./pages/attendance/TeamAttendancePage')) },
+          { path: 'attendance/employees/:id', lazy: page(() => import('./pages/attendance/EmployeeAttendancePage')) },
           { path: 'disputes', lazy: page(() => import('./pages/disputes/DisputesPage')) },
           {
             element: <RequireManager />,
