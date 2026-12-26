@@ -15,7 +15,14 @@ export default function AppLayout() {
   const counts = useQuery({
     queryKey: ['nav-counts'],
     queryFn: ({ signal }) =>
-      api.get<{ receiptsToReview: number; studentsMissingReceipts: number; leaveRequests: number | null; myTasks: number }>('/nav/counts', { signal }),
+      api.get<{
+        receiptsToReview: number
+        studentsMissingReceipts: number
+        leaveRequests: number | null
+        myTasks: number
+        /** null: manages no employee. */
+        attendanceRequests: number | null
+      }>('/nav/counts', { signal }),
     refetchInterval: 60_000,
   })
   const c = counts.data
@@ -23,6 +30,7 @@ export default function AppLayout() {
   const workLinks = [
     { to: '/', key: 'nav.home', end: true },
     { to: '/tasks', key: 'nav.tasks', badge: c?.myTasks, badgeLabel: t('nav.badges.tasks', { count: c?.myTasks ?? 0 }) },
+    { to: '/attendance', key: 'nav.myAttendance', end: true },
     { to: '/my-leave', key: 'nav.myLeave' },
     { to: '/payroll/mine', key: 'nav.myPayslips' },
   ]
@@ -65,6 +73,17 @@ export default function AppLayout() {
             key: 'nav.employees',
             badge: c?.leaveRequests ?? undefined,
             badgeLabel: t('nav.badges.leave', { count: c?.leaveRequests ?? 0 }),
+          },
+        ]
+      : []),
+    // Whoever manages an employee, whatever their position.
+    ...(typeof c?.attendanceRequests === 'number'
+      ? [
+          {
+            to: '/attendance/team',
+            key: 'nav.attendance',
+            badge: c.attendanceRequests,
+            badgeLabel: t('nav.badges.attendance', { count: c.attendanceRequests }),
           },
         ]
       : []),

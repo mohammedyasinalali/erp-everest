@@ -82,6 +82,12 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
+
+    public DbSet<AttendanceDay> AttendanceDays => Set<AttendanceDay>();
+
+    public DbSet<AttendanceRequest> AttendanceRequests => Set<AttendanceRequest>();
+
     public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<Everest.Domain.Reports.Season> Seasons => Set<Everest.Domain.Reports.Season>();
