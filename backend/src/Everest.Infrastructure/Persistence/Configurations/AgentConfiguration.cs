@@ -10,9 +10,13 @@ internal sealed class AgentConfiguration : IEntityTypeConfiguration<Agent>
 {
     public void Configure(EntityTypeBuilder<Agent> builder)
     {
-        builder.ToTable("agents", t => t.HasCheckConstraint(
-            "ck_agents_contract_dates",
-            "contract_ends_on IS NULL OR contract_starts_on IS NULL OR contract_ends_on >= contract_starts_on"));
+        builder.ToTable("agents", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_agents_contract_dates",
+                "contract_ends_on IS NULL OR contract_starts_on IS NULL OR contract_ends_on >= contract_starts_on");
+            t.HasCheckConstraint("ck_agents_parent", "parent_id <> id");
+        });
         builder.Property(a => a.FullName).HasMaxLength(200);
         builder.Property(a => a.Country).HasMaxLength(100);
         builder.Property(a => a.City).HasMaxLength(100);
@@ -26,6 +30,7 @@ internal sealed class AgentConfiguration : IEntityTypeConfiguration<Agent>
         builder.HasOne(a => a.Market).WithMany().HasForeignKey(a => a.MarketId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.OwnerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(a => a.OwnerId);
+        builder.HasOne(a => a.Parent).WithMany().HasForeignKey(a => a.ParentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(a => a.Owners).WithOne().HasForeignKey(o => o.AgentId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(a => a.Owners).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -89,6 +94,19 @@ internal sealed class AgentTransferConfiguration : IEntityTypeConfiguration<Agen
         // One open request per agent at a time.
         builder.HasIndex(t => t.AgentId).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ux_agent_transfers_one_pending");
         builder.Property<uint>("Version").IsRowVersion();
+    }
+}
+
+internal sealed class AgentContactConfiguration : IEntityTypeConfiguration<AgentContact>
+{
+    public void Configure(EntityTypeBuilder<AgentContact> builder)
+    {
+        builder.ToTable("agent_contacts");
+        builder.Property(c => c.FullName).HasMaxLength(200);
+        builder.Property(c => c.JobTitle).HasMaxLength(100);
+        builder.Property(c => c.Phone).HasMaxLength(40);
+        builder.Property(c => c.Email).HasMaxLength(254);
+        builder.HasOne<Agent>().WithMany().HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

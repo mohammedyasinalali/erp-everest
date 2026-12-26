@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Everest.Infrastructure.Identity;
 
-/// <summary>A login account. Agent accounts are linked to exactly one <see cref="Agent"/>.</summary>
+/// <summary>A login account. Agent accounts are linked to exactly one <see cref="Agent"/>, which can have one for each of its staff.</summary>
 public class ApplicationUser : IdentityUser<Guid>
 {
     public ApplicationUser()

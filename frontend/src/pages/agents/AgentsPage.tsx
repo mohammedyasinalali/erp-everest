@@ -198,6 +198,7 @@ function AgentRow({ agent, onOpen }: { agent: AgentListItem; onOpen: () => void 
             </a>
             <small>
               {agent.city} · {agent.market ? marketName(agent.market, i18n.language) : t('markets.none')}
+              {agent.parent && ` · ${t('agents.sub.under')} ${agent.parent.name}`}
             </small>
           </div>
           <ContactButtons phone={agent.phone} name={agent.fullName} />

@@ -72,7 +72,7 @@ public class UsersTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Agent_picker_offers_only_agents_without_an_account()
+    public async Task Agent_picker_says_how_many_accounts_each_agent_has()
     {
         var admin = await factory.AdminAsync();
         var free = await NewAgentAsync();
@@ -80,8 +80,8 @@ public class UsersTests(ApiFactory factory)
         await CreateAsync(admin, "Agent", taken);
 
         var available = (await admin.GetFromJsonAsync<List<AvailableAgent>>("/api/users/available-agents", Json))!;
-        Assert.Contains(available, a => a.Id == free);
-        Assert.DoesNotContain(available, a => a.Id == taken);
+        Assert.Equal(0, available.Single(a => a.Id == free).Logins);
+        Assert.Equal(1, available.Single(a => a.Id == taken).Logins);
     }
 
     [Fact]

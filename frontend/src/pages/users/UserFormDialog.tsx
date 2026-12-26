@@ -74,9 +74,9 @@ export default function UserFormDialog({
     }
   }
 
-  // An agent account takes the agent's name, unless the admin typed a different one.
+  // An agent's first account takes the agent's name, unless the admin typed a different one; the next are its staff's.
   const selectedAgent = agents.data?.find((a) => a.id === agentId)
-  if (creating && role === 'Agent' && nameFromAgent && selectedAgent && fullName !== selectedAgent.fullName) {
+  if (creating && role === 'Agent' && nameFromAgent && selectedAgent?.logins === 0 && fullName !== selectedAgent.fullName) {
     setFullName(selectedAgent.fullName)
   }
 
@@ -198,6 +198,7 @@ export default function UserFormDialog({
             ))}
           </select>
           {agents.data?.length === 0 && <small className="muted">{t('users.form.noAgents')}</small>}
+          {!!selectedAgent?.logins && <small className="muted">{t('users.form.agentHasLogins', { count: selectedAgent.logins })}</small>}
         </label>
       )}
 

@@ -56,7 +56,8 @@ public record UserSummary(
     bool TwoFactorEnabled = false,
     List<Everest.Api.Agents.MarketRef>? Markets = null);
 
-public record AvailableAgent(Guid Id, string FullName, string City, AgentStatus Status);
+/// <param name="Logins">How many accounts the agent has already: one for each of its staff who uses the portal.</param>
+public record AvailableAgent(Guid Id, string FullName, string City, AgentStatus Status, int Logins);
 
 /// <summary>
 /// Account management: the CEO and the deputy (R11-01). Accounts of managers and management, and
@@ -143,12 +144,11 @@ internal static class UserEndpoints
     private static async Task<Ok<List<UserSummary>>> ListAsync(EverestDbContext db, CompanyClock clock) =>
         TypedResults.Ok(await SummariesAsync(db, clock.Now));
 
-    /// <summary>Agents that don't have a login yet, for the "new agent account" picker.</summary>
+    /// <summary>The agents, for the "new agent account" picker.</summary>
     private static async Task<Ok<List<AvailableAgent>>> AvailableAgentsAsync(EverestDbContext db) =>
         TypedResults.Ok(await db.Agents
-            .Where(a => !db.Users.Any(u => u.AgentId == a.Id))
             .OrderBy(a => a.FullName)
-            .Select(a => new AvailableAgent(a.Id, a.FullName, a.City, a.Status))
+            .Select(a => new AvailableAgent(a.Id, a.FullName, a.City, a.Status, db.Users.Count(u => u.AgentId == a.Id)))
             .ToListAsync());
 
     private static async Task<Results<Created<UserSummary>, ValidationProblem, ProblemHttpResult>> CreateAsync(
@@ -172,10 +172,6 @@ internal static class UserEndpoints
             if (request.AgentId is not { } agentId || !await db.Agents.AnyAsync(a => a.Id == agentId))
             {
                 errors["agentId"] = ["An agent account must be linked to an existing agent."];
-            }
-            else if (await db.Users.AnyAsync(u => u.AgentId == agentId))
-            {
-                errors["agentId"] = ["This agent already has an account."];
             }
         }
         else if (request.AgentId is not null)

@@ -111,7 +111,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/auth/me` | signed in | Current user |
 | `POST /api/auth/change-password` | signed in | Change own password |
 | `GET /api/users` | Admin | List accounts (role, linked agent, active, locked, must change password) |
-| `GET /api/users/available-agents` | Admin | Agents that don't have a login yet |
+| `GET /api/users/available-agents` | Admin | The agents and how many logins each has: one for each of its staff who uses the portal |
 | `POST /api/users` | Admin | Create an account with a temporary password (agent accounts need `agentId`) |
 | `PUT /api/users/{id}` | Admin | Edit name, email, language; switch Admin ↔ Staff |
 | `POST /api/users/{id}/reset-password` | Admin | Set a new temporary password (ends sessions, clears lockout) |
@@ -126,6 +126,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/agents/summary` | Numbers for the cards above the list |
 | `GET /api/agents/{id}` · `POST /api/agents` · `PUT /api/agents/{id}` | Profile, add, edit |
 | `POST /api/agents/{id}/suspend` · `/activate` | Suspending blocks sign-in and ends the agent's open session |
+| `POST /api/agents/{id}/contacts` · `PUT\|DELETE …/contacts/{contactId}` | The people who work for the agent (R03-01). The account, its students and its statement stay the agent's; a sub-agent (`parentId`) has its own |
 | `GET /api/agents/{id}/installments` | Installments with receipt status, most urgent first |
 | `POST /api/receipts/{id}/confirm` · `/reject` `{reason}` | Review a receipt (409 if it was already reviewed) |
 | `GET /api/agents/{id}/documents` · `POST` (multipart) | Papers and missing required ones; upload PDF/images ≤ 10 MB |

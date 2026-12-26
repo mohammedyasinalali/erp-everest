@@ -144,6 +144,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -175,13 +179,67 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_agents_owner_id");
 
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_agents_parent_id");
+
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_agents_status");
 
                     b.ToTable("agents", null, t =>
                         {
                             t.HasCheckConstraint("ck_agents_contract_dates", "contract_ends_on IS NULL OR contract_starts_on IS NULL OR contract_ends_on >= contract_starts_on");
+
+                            t.HasCheckConstraint("ck_agents_parent", "parent_id <> id");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Agents.AgentContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("full_name");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("job_title");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_contacts");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_agent_contacts_agent_id");
+
+                    b.ToTable("agent_contacts", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.AgentDocument", b =>
@@ -6429,7 +6487,6 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasName("pk_users");
 
                     b.HasIndex("AgentId")
-                        .IsUnique()
                         .HasDatabaseName("ix_users_agent_id");
 
                     b.HasIndex("NormalizedEmail")
@@ -6726,7 +6783,25 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_agents_asp_net_users_owner_id");
 
+                    b.HasOne("Everest.Domain.Agents.Agent", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agents_agents_parent_id");
+
                     b.Navigation("Market");
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Agents.AgentContact", b =>
+                {
+                    b.HasOne("Everest.Domain.Agents.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_contacts_agents_agent_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.AgentDocument", b =>

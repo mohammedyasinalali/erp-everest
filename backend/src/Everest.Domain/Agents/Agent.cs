@@ -36,6 +36,26 @@ public class Agent : Entity
 
     public Market? Market { get; private set; }
 
+    /// <summary>
+    /// The agent this one works under (وكيل فرعي), or null. It stays an account of its own: its students, commissions and
+    /// statement are never added to the main agent's (R03-01).
+    /// </summary>
+    public Guid? ParentId { get; private set; }
+
+    public Agent? Parent { get; private set; }
+
+    /// <param name="hasSubAgents">Whether other agents work under this one.</param>
+    public void WorkUnder(Agent? parent, bool hasSubAgents)
+    {
+        if (parent is not null && (parent.Id == Id || parent.ParentId is not null || hasSubAgents))
+        {
+            throw new DomainException("A sub-agent works under a main agent, one level only.", "parentId");
+        }
+
+        Parent = parent;
+        ParentId = parent?.Id;
+    }
+
     /// <summary>The employee responsible for the account now (مسؤول الحساب); null if none yet.</summary>
     public Guid? OwnerId { get; private set; }
 

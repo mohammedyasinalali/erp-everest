@@ -15,8 +15,6 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
         builder.Property(u => u.PreferredLanguage).HasMaxLength(2);
         builder.Property(u => u.Position).HasMaxLength(40);
         builder.HasOne(u => u.Agent).WithMany().HasForeignKey(u => u.AgentId).OnDelete(DeleteBehavior.Restrict);
-        // One login per agent.
-        builder.HasIndex(u => u.AgentId).IsUnique();
     }
 }
 

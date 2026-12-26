@@ -62,6 +62,8 @@ export interface AgentListItem {
   owner: NamedRef | null
   /** Another market's agent: name and owner only, no profile. */
   limited: boolean
+  /** The main agent this one works under. */
+  parent?: NamedRef | null
 }
 
 export interface AgentsSummary {
@@ -84,7 +86,6 @@ export interface AgentProfile {
   contractStartsOn: string | null
   contractEndsOn: string | null
   notes: string | null
-  loginEmail: string | null
   studentCount: number
   newStudentsThisMonth: number
   missingReceipts: number
@@ -102,6 +103,20 @@ export interface AgentProfile {
   canTransfer: boolean
   canApproveTransfer: boolean
   canChangeMarket: boolean
+  /** One sign-in for each of the agent's staff who uses the portal. */
+  logins: { id: string; fullName: string; email: string; isActive: boolean }[]
+  contacts: AgentContact[]
+  parent: NamedRef | null
+  subAgents: { id: string; fullName: string; status: AgentStatus; studentCount: number }[]
+}
+
+/** Someone who works for the agent; the account stays the agent's. */
+export interface AgentContact {
+  id: string
+  fullName: string
+  jobTitle: string | null
+  phone: string
+  email: string | null
 }
 
 /** One owner's period on the account, newest first. */
@@ -147,6 +162,8 @@ export interface SaveAgentRequest {
   notes: string | null
   /** The agent's market; left out when it stays as it is. */
   marketId?: string | null
+  /** The main agent this one works under; null for none. */
+  parentId: string | null
   /** The first owner, when adding (the person adding it when empty). */
   ownerId?: string | null
 }

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { agentKeys, useOwnerOptions, useSaveAgent } from '../../agents/api'
+import { agentKeys, useAgents, useOwnerOptions, useSaveAgent } from '../../agents/api'
 import { marketName, useMarkets } from '../../agents/markets'
 import type { AgentProfile, SaveAgentRequest } from '../../agents/types'
 import { useAuth } from '../../auth/context'
@@ -15,6 +15,7 @@ function emptyForm(agent?: AgentProfile): Record<keyof SaveAgentRequest, string>
   return {
     marketId: agent?.market?.id ?? '',
     ownerId: '',
+    parentId: agent?.parent?.id ?? '',
     fullName: agent?.fullName ?? '',
     country: agent?.country ?? '',
     city: agent?.city ?? '',
@@ -55,6 +56,10 @@ export default function AgentFormDialog({
   const only = !agent && choices.length === 1 ? choices[0] : null
   const shownMarket = only ?? agent?.market
   const owners = useOwnerOptions(open && !agent)
+  // An agent with sub-agents stays a main one: it goes one level only.
+  const hasSubAgents = (agent?.subAgents.length ?? 0) > 0
+  const agents = useAgents('All', '', { enabled: open && !hasSubAgents })
+  const parents = (agents.data ?? []).filter((a) => !a.limited && !a.parent && a.id !== agent?.id)
 
   // Reset the form each time the dialog opens.
   if (open !== wasOpen) {
@@ -83,6 +88,7 @@ export default function AgentFormDialog({
         notes: orNull(form.notes),
         marketId: !editsMarket ? undefined : (only?.id ?? (form.marketId || null)),
         ownerId: agent ? undefined : form.ownerId || null,
+        parentId: form.parentId || null,
       },
       {
         // The logo needs the agent's id, so it's saved once the agent is.
@@ -105,6 +111,7 @@ export default function AgentFormDialog({
               contractEndsOn: t('agents.form.contractDatesError'),
               marketId: t('markets.notYours'),
               ownerId: t('agents.owner.inactive'),
+              parentId: t('agents.sub.refused'),
             }),
           ),
       },
@@ -193,6 +200,23 @@ export default function AgentFormDialog({
           </label>
         )}
       </div>
+      {!hasSubAgents && (
+        <label className="field">
+          <span>{t('agents.sub.under')}</span>
+          <select name="parentId" value={form.parentId} onChange={set('parentId')}>
+            <option value="">{t('agents.sub.main')}</option>
+            {agent?.parent && !parents.some((a) => a.id === agent.parent?.id) && (
+              <option value={agent.parent.id}>{agent.parent.name}</option>
+            )}
+            {parents.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.fullName}
+              </option>
+            ))}
+          </select>
+          <small className="muted">{t('agents.sub.hint')}</small>
+        </label>
+      )}
       <LogoField currentUrl={agent?.hasLogo ? `/api/agents/${agent.id}/logo` : null} change={logo} onChange={setLogo} />
       <label className="field">
         <span>{t('agents.form.notes')}</span>
