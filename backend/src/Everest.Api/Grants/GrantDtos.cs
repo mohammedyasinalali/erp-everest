@@ -62,10 +62,30 @@ public record GrantSaleRow(
     Guid? ObligationId,
     decimal? Owed);
 
-/// <summary>A grant with everything that happened to it.</summary>
+/// <summary>One attempt to use a grant at its university (R06-03). The student shows to those who see them.</summary>
+public record GrantAttemptRow(
+    Guid Id,
+    DateOnly On,
+    string? ApplicationCode,
+    string? Student,
+    GrantAttemptOutcome Outcome,
+    DateOnly? AnsweredOn,
+    string? Note,
+    string? RecordedBy);
+
+/// <summary>The agreement a grant came under.</summary>
+public record GrantAgreement(Guid Id, int Version, DateOnly EffectiveFrom, DateOnly? EndsOn);
+
+/// <summary>Who a grant could have come from, with the agreements that cover its university.</summary>
+public record GrantOrigin(Guid Id, string Name, List<GrantAgreement> Agreements);
+
+/// <summary>A grant with everything that happened to it. <c>AttemptsUsed</c> counts against <c>AllowedAttempts</c>.</summary>
 public record GrantDetail(
     GrantRow Grant,
-    Guid? AgreementId,
+    GrantAgreement? Agreement,
+    int? AllowedAttempts,
+    int AttemptsUsed,
+    List<GrantAttemptRow> Attempts,
     string? SourceReference,
     string? Exceptions,
     string? Note,
@@ -100,9 +120,13 @@ public record SaveGrantRequest(
     [MaxLength(500)] string? Exceptions,
     [MaxLength(500)] string? Language,
     [MaxLength(1000)] string? Note,
-    SellGrantRequest? Sale);
+    SellGrantRequest? Sale,
+    int? AllowedAttempts = null);
 
 public record GrantTermsRequest(
+    Guid? PartnerId,
+    Guid? AgreementId,
+    int? AllowedAttempts,
     [MaxLength(500)] string? Faculties,
     [MaxLength(500)] string? Exceptions,
     [MaxLength(500)] string? Language,
@@ -139,6 +163,10 @@ public record SellGrantRequest(
 
 public record TrackSaleRequest([MaxLength(40)] string? Application, GrantIssuance Issuance, DateOnly? DeliveredOn);
 
+public record GrantAttemptRequest([MaxLength(40)] string? Application, DateOnly? On, [MaxLength(1000)] string? Note);
+
+public record GrantAnswerRequest(bool Accepted, DateOnly? On, [MaxLength(1000)] string? Note);
+
 public record CancelSaleRequest(GrantSaleCancellation Reason, decimal? Refund, [MaxLength(1000)] string? Note, DateOnly? On);
 
 public record SwapGrantRequest(
@@ -149,7 +177,8 @@ public record SwapGrantRequest(
     [MaxLength(500)] string? Faculties,
     [MaxLength(500)] string? Exceptions,
     [MaxLength(500)] string? Language,
-    [MaxLength(1000)] string? Note);
+    [MaxLength(1000)] string? Note,
+    int? AllowedAttempts = null);
 
 public record WithdrawGrantRequest(WithdrawalReason Reason, DateOnly? On, [MaxLength(1000)] string? Note);
 

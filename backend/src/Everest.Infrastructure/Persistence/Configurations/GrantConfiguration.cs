@@ -52,6 +52,23 @@ internal sealed class GrantConfiguration : IEntityTypeConfiguration<Grant>
     }
 }
 
+internal sealed class GrantAttemptConfiguration : IEntityTypeConfiguration<GrantAttempt>
+{
+    public void Configure(EntityTypeBuilder<GrantAttempt> builder)
+    {
+        builder.ToTable("grant_attempts");
+        builder.Property(a => a.Outcome).HasEnumAsString();
+        builder.Property(a => a.Note).HasMaxLength(Grant.MaxNoteLength);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        // One waits at a time, whatever two people do at once.
+        builder.HasIndex(a => a.GrantId).IsUnique().HasFilter("outcome = 'Waiting'");
+        builder.HasOne<Grant>().WithMany().HasForeignKey(a => a.GrantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<GrantSale>().WithMany().HasForeignKey(a => a.SaleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<StudentApplication>().WithMany().HasForeignKey(a => a.ApplicationId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.RecordedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class GrantSaleConfiguration : IEntityTypeConfiguration<GrantSale>
 {
     public void Configure(EntityTypeBuilder<GrantSale> builder)

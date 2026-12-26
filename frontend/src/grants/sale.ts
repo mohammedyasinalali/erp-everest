@@ -88,6 +88,9 @@ const refusedFields = [
   'source',
   'universityId',
   'partnerId',
+  'agreementId',
+  'allowedAttempts',
+  'attempt',
   'validUntil',
 ] as const
 

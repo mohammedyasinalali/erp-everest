@@ -24,6 +24,37 @@ public class GrantTests
         grant.Sell(kind, GrantBuyer.Agent, Agent, "Agent", price, Day, Seller, At, kind == GrantSaleKind.Deferred ? "Letter 7" : null);
 
     [Fact]
+    public void A_sold_grant_is_tried_as_often_as_its_agreement_allows_and_accepted_it_is_issued()
+    {
+        var grant = new Grant(1, GrantSource.Target, University, Currency.USD, 4000, Day, Ceo, allowedAttempts: 2);
+        grant.Value(1600, Ceo, At);
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var tried = new List<GrantAttempt>();
+        GrantAttempt Try(GrantSale s, Guid application) => grant.Attempt(s, tried, application, Day, null, Ceo, At);
+        var sale = SellToAgent(grant, 1900);
+
+        tried.Add(Try(sale, first));
+        // The first still waits.
+        Assert.Throws<DomainException>(() => Try(sale, second));
+        Assert.Equal("note", Assert.Throws<DomainException>(() => tried[0].Answer(false, sale, Day, " ")).Field);
+        tried[0].Answer(false, sale, Day.AddDays(3), "Not admitted");
+        Assert.Equal(GrantIssuance.NotIssued, sale.Issuance);
+
+        tried.Add(Try(sale, second));
+        tried[1].Drop(Day);
+        Assert.Equal(1, Grant.Used(tried));
+        tried.Add(Try(sale, second));
+        tried[2].Answer(true, sale, Day.AddDays(5), null);
+        Assert.Equal((GrantIssuance.Issued, (Guid?)second), (sale.Issuance, sale.ApplicationId));
+        Assert.Throws<DomainException>(() => Try(sale, first));
+
+        // The student withdrew and it's sold again: the agreement still allows only two.
+        sale.Cancel(grant, GrantSaleCancellation.StudentWithdrew, null, "Withdrew", Day);
+        Assert.Throws<DomainException>(() => Try(sale, first));
+        Assert.Throws<DomainException>(() => Try(SellToAgent(grant, 1900), first));
+    }
+
+    [Fact]
     public void Selling_above_the_capital_gives_only_the_difference()
     {
         // R06-04: valued at 1600, sold at 1900, the grant result rises by 300 only.

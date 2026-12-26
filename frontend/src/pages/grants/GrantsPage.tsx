@@ -9,10 +9,11 @@ import QueryState from '../../components/QueryState'
 import { useCreateGrant, useGrants } from '../../grants/api'
 import { enteredSources, grantStatuses, type GrantRow, type GrantSource, type GrantStatus, type GrantStockTotal } from '../../grants/types'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
-import { usePartners } from '../../partners/api'
 import { useUniversities } from '../../students/api'
 import { emptySale, saleBody, saleCheck, saleProblem, type SaleDraft } from '../../grants/sale'
+import { emptyTerms, termsBody, termsCheck } from '../../grants/terms'
 import { SaleFields } from './SaleFields'
+import TermsFields from './TermsFields'
 
 const statusPill: Record<GrantStatus, string> = {
   InStock: 'pill info',
@@ -165,20 +166,13 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
   const { state } = useAuth()
   const create = useCreateGrant()
   const universities = useUniversities()
-  const partners = usePartners()
   const [source, setSource] = useState<GrantSource>('Target')
   const [universityId, setUniversityId] = useState('')
-  const [partnerId, setPartnerId] = useState('')
+  const [terms, setTerms] = useState(emptyTerms)
   const [currency, setCurrency] = useState<Currency>('USD')
   const [nominal, setNominal] = useState('')
   const [cost, setCost] = useState('')
   const [receivedOn, setReceivedOn] = useState(todayIso())
-  const [validUntil, setValidUntil] = useState('')
-  const [faculties, setFaculties] = useState('')
-  const [exceptions, setExceptions] = useState('')
-  const [language, setLanguage] = useState('')
-  const [reference, setReference] = useState('')
-  const [note, setNote] = useState('')
   const [sale, setSale] = useState<SaleDraft>(emptySale)
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const purchase = source === 'Purchased'
@@ -186,6 +180,7 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
 
   const check = () => ({
     nominalValue: parseAmount(nominal) === null && t('form.amount'),
+    ...termsCheck(terms, t),
     ...(purchase && { cashCost: parseAmount(cost) === null && t('form.amount'), ...saleCheck(sale, t) }),
   })
 
@@ -194,23 +189,15 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
     const cashCost = purchase ? parseAmount(cost) : 0
     const saleRequest = purchase ? saleBody(sale) : null
     if (face === null || cashCost === null || (purchase && !saleRequest)) return
-    const text = (s: string) => s.trim() || null
     create.mutate(
       {
+        ...termsBody(terms),
         source,
         universityId,
         currency,
         nominalValue: face,
         receivedOn,
-        partnerId: partnerId || null,
-        agreementId: null,
-        sourceReference: text(reference),
         cashCost,
-        validUntil: validUntil || null,
-        faculties: text(faculties),
-        exceptions: text(exceptions),
-        language: text(language),
-        note: text(note),
         sale: saleRequest,
       },
       {
@@ -247,7 +234,11 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
         </label>
         <label className="field">
           <span>{t('grants.fields.university')}</span>
-          <select name="universityId" required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
+          <select name="universityId" required value={universityId} onChange={(e) => {
+            // The agreement covers the university.
+            setUniversityId(e.target.value)
+            setTerms({ ...terms, agreementId: '' })
+          }}>
             <option value="">—</option>
             {(universities.data ?? []).map((u) => (
               <option key={u.id} value={u.id}>
@@ -257,15 +248,8 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
           </select>
         </label>
         <label className="field">
-          <span>{t('grants.fields.partner')}</span>
-          <select name="partnerId" required={purchase} value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
-            <option value="">—</option>
-            {(partners.data ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <span>{t('grants.fields.receivedOn')}</span>
+          <input name="receivedOn" type="date" required max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
         </label>
       </div>
       {purchase && <p className="muted">{t('grants.purchaseNote')}</p>}
@@ -289,36 +273,7 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
           </label>
         )}
       </div>
-      <div className="toolbar">
-        <label className="field">
-          <span>{t('grants.fields.receivedOn')}</span>
-          <input name="receivedOn" type="date" required max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t('grants.fields.validUntil')}</span>
-          <input name="validUntil" type="date" min={receivedOn} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t('grants.fields.language')}</span>
-          <input name="language" maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
-        </label>
-      </div>
-      <label className="field">
-        <span>{t('grants.fields.faculties')}</span>
-        <input name="faculties" maxLength={500} value={faculties} onChange={(e) => setFaculties(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>{t('grants.fields.exceptions')}</span>
-        <input name="exceptions" maxLength={500} value={exceptions} onChange={(e) => setExceptions(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>{t('grants.fields.reference')}</span>
-        <input name="sourceReference" maxLength={500} value={reference} onChange={(e) => setReference(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>{t('grants.fields.note')}</span>
-        <input name="note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <TermsFields draft={terms} onChange={setTerms} universityId={universityId} receivedOn={receivedOn} partnerRequired={purchase} />
       {purchase && (
         <fieldset className="field">
           <legend>{t('grants.sell.title')}</legend>

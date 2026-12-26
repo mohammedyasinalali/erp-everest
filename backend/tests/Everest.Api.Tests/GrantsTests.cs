@@ -327,6 +327,76 @@ public class GrantsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_grant_names_its_agreement_its_terms_are_corrected_and_its_attempts_are_tracked()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
+        var other = await InForceAsync(ceo, new { kind = "University", universityId = await ProgramsTests.UniversityAsync(ceo) }, Terms(15));
+        var agreementId = partner.Versions[0].Id;
+
+        // R06-01: the agreements offered are those that cover the university.
+        var origins = (await finance.GetFromJsonAsync<List<GrantOrigin>>($"/api/grants/origins?universityId={universityId}", Json))!;
+        Assert.Equal(agreementId, Assert.Single(origins.Single(o => o.Id == partner.Id).Agreements).Id);
+        Assert.Empty(origins.Single(o => o.Id == other.Id).Agreements);
+        object New(Guid partnerId, Guid agreement) => new
+        {
+            source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0, partnerId, agreementId = agreement, allowedAttempts = 1,
+        };
+        foreach (var wrong in new[] { New(partner.Id, other.Versions[0].Id), New(other.Id, other.Versions[0].Id) })
+        {
+            var refused = await finance.PostAsJsonAsync("/api/grants", wrong);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("\"agreementId\"", await refused.Content.ReadAsStringAsync());
+        }
+
+        var grant = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants", New(partner.Id, agreementId)), HttpStatusCode.Created);
+        Assert.Equal((agreementId, 1), (grant.Agreement!.Id, grant.AllowedAttempts!.Value));
+        var url = $"/api/grants/{grant.Grant.Id}";
+
+        // R06-03: tried only once sold, one at a time, and no more than the agreement allows.
+        var application = (await ApplicationAsync(ceo, universityId)).Application.Code;
+        var attempt = new { application };
+        Assert.Contains("\"attempt\"", await (await finance.PostAsJsonAsync($"{url}/attempts", attempt)).Content.ReadAsStringAsync());
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"{url}/value", new { valuation = 1600 }));
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"{url}/sell", new
+        {
+            kind = "Deferred", buyer = "Agent", buyerId = await AgentAsync(ceo), price = 1900, directCosts = 0, documentRef = "تعهد 3",
+        }));
+        Assert.Contains("\"application\"", await (await finance.PostAsJsonAsync($"{url}/attempts", new { application = "EVER-0" })).Content.ReadAsStringAsync());
+        var tried = Assert.Single((await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"{url}/attempts", attempt))).Attempts);
+        Assert.Equal((GrantAttemptOutcome.Waiting, application), (tried.Outcome, tried.ApplicationCode));
+        Assert.Contains("\"note\"", await (await finance.PostAsJsonAsync($"/api/grants/attempts/{tried.Id}/answer", new { accepted = false })).Content.ReadAsStringAsync());
+        var answered = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/attempts/{tried.Id}/answer", new { accepted = false, note = "العدد كامل" }));
+        Assert.Equal((1, GrantIssuance.NotIssued), (answered.AttemptsUsed, answered.Grant.Sale!.Issuance));
+        Assert.Equal(HttpStatusCode.Conflict, (await finance.DeleteAsync($"/api/grants/attempts/{tried.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await finance.PostAsJsonAsync($"{url}/attempts", attempt)).StatusCode);
+
+        // The university allows two after all, and the reference and the language were missing.
+        object NewTerms(Guid partnerId, int allowed) => new
+        {
+            partnerId, agreementId, allowedAttempts = allowed, faculties = "Engineering", exceptions = "Medicine", language = "English", validUntil = "2027-08-01", sourceReference = "كتاب 12",
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, (await finance.PutAsJsonAsync($"{url}/terms", NewTerms(other.Id, 2))).StatusCode);
+        Assert.Contains("\"allowedAttempts\"", await (await finance.PutAsJsonAsync($"{url}/terms", NewTerms(partner.Id, 0))).Content.ReadAsStringAsync());
+        var corrected = await ReadAsync<GrantDetail>(await finance.PutAsJsonAsync($"{url}/terms", NewTerms(partner.Id, 2)));
+        Assert.Equal((2, "كتاب 12", "Medicine"), (corrected.AllowedAttempts!.Value, corrected.SourceReference, corrected.Exceptions));
+
+        var second = (await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"{url}/attempts", attempt))).Attempts[0];
+        var issued = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/attempts/{second.Id}/answer", new { accepted = true }));
+        Assert.Equal((GrantIssuance.Issued, application), (issued.Grant.Sale!.Issuance, issued.Grant.Sale.ApplicationCode));
+
+        // Selling doesn't include any of it.
+        var seller = await factory.NewUserAsync("Staff", position: "SalesManager");
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.GetAsync("/api/grants/origins")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.PutAsJsonAsync($"{url}/terms", NewTerms(partner.Id, 2))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsJsonAsync($"{url}/attempts", attempt)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsJsonAsync($"/api/grants/attempts/{second.Id}/answer", new { accepted = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.DeleteAsync($"/api/grants/attempts/{second.Id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Others_see_no_grants()
     {
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");

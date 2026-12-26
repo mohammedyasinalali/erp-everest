@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CurrentUser } from '../../auth/types'
 import { emptySale, saleBody } from '../../grants/sale'
-import type { GrantDetail, GrantRow, GrantsView } from '../../grants/types'
+import type { GrantDetail, GrantRow, GrantSaleRow, GrantsView } from '../../grants/types'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 const slow = { timeout: 5000 }
@@ -46,7 +46,10 @@ const list: GrantsView = {
 
 const detail = (g: GrantRow): GrantDetail => ({
   grant: g,
-  agreementId: null,
+  agreement: null,
+  allowedAttempts: null,
+  attemptsUsed: 0,
+  attempts: [],
   sourceReference: null,
   exceptions: null,
   note: null,
@@ -67,7 +70,13 @@ function body(init?: RequestInit) {
   return init?.body ? JSON.parse(String(init.body)) : undefined
 }
 
-function routes(calls: Call[], sell?: () => Response): Route[] {
+const sale: GrantSaleRow = {
+  id: 's1', grantId: 'g1', kind: 'Deferred', buyer: 'Agent', buyerId: 'a1', buyerName: 'وكيل الشمال', seller: 'سارة', price: 1900, capital: 1600,
+  directCosts: 0, result: 300, currency: 'USD', soldOn: '2026-11-20', documentRef: 'تعهد 3', applicationCode: null, student: null, issuance: 'NotIssued',
+  deliveredOn: null, lossApproved: false, status: 'Active', cancelledFor: null, cancelledOn: null, cancelReason: null, refund: null, obligationId: null, owed: null,
+}
+
+function routes(calls: Call[], sell?: () => Response, one: GrantDetail = detail(grant({}))): Route[] {
   return [
     (url, method, init) => {
       if (url.includes('/api/agents')) return json([{ id: 'a1', fullName: 'وكيل الشمال', city: 'Halab', country: 'Syria', phone: '+963' }])
@@ -77,12 +86,23 @@ function routes(calls: Call[], sell?: () => Response): Route[] {
       if (url.includes('/receipts')) return json([])
       if (url.endsWith('/sell')) return sell?.() ?? json(detail(grant({ status: 'Sold' })))
       if (url.endsWith('/loss-approval')) return json(detail(grant({ lossFloor: 1500 })))
-      if (url.endsWith('/api/grants/g1')) return json(detail(grant({})))
+      if (url.includes('/origins')) {
+        const covers = url.includes('universityId=u1')
+        return json([
+          { id: 'p1', name: 'شركة النور', agreements: covers ? [{ id: 'v2', version: 2, effectiveFrom: '2026-09-01', endsOn: null }] : [] },
+          { id: 'p2', name: 'شركة الأمل', agreements: [] },
+        ])
+      }
+      if (url.endsWith('/api/grants/g1') || url.includes('/g1/') || url.includes('/attempts/')) return json(one)
+      if (url.endsWith('/api/grants') && method === 'POST') return json(one, 201)
       if (url.endsWith('/api/grants') || url.includes('/api/grants?')) return json(list)
       return undefined
     },
   ]
 }
+
+const universities: Route = (url) =>
+  url.endsWith('/api/universities') ? json([{ id: 'u1', name: 'Medipol', country: 'Turkey', city: null, students: 0 }]) : undefined
 
 const finance: CurrentUser = { ...staff, position: 'FinanceOfficer', permissions: ['grants.view', 'grants.manage'] }
 const seller: CurrentUser = { ...staff, position: 'SalesManager', permissions: ['grants.view', 'grants.sell'] }
@@ -166,6 +186,106 @@ describe('Grants', { timeout: 20000 }, () => {
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'بيع' })))
     await waitFor(() => expect(box('رمز طلب الطالب (إذا معروف)')).toHaveAccessibleDescription('ما في طلب بهالرمز بجامعة المنحة.'))
     expect(within(dialog).getByRole('alert')).toHaveTextContent('المنحة ما بتنباع')
+  })
+
+  it('a new grant names the agreement it came under, among those that cover its university', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: finance, routes: [universities, ...routes(calls)] })
+    await renderApp('/grants')
+    const add = await screen.findByRole('button', { name: 'أضف منحة' }, slow)
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog')
+    const change = (label: string, value: string) => act(async () => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } }))
+    await within(dialog).findByRole('option', { name: 'Medipol' }, slow)
+    await within(dialog).findByRole('option', { name: 'شركة النور' }, slow)
+    expect(within(dialog).queryByLabelText('الاتفاقية')).not.toBeInTheDocument()
+    await change('الجهة', 'p1')
+    await change('الجامعة', 'u1')
+    await within(dialog).findByRole('option', { name: /الإصدار 2/ }, slow)
+    await change('الاتفاقية', 'v2')
+    await change('القيمة الاسمية', '4000')
+    const allowed = within(dialog).getByLabelText(/عدد المحاولات/)
+    await act(async () => fireEvent.change(allowed, { target: { value: '0' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(allowed).toHaveAccessibleDescription(/من 1 لـ 100/)
+    await act(async () => fireEvent.change(allowed, { target: { value: '3' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ source: 'Target', universityId: 'u1', partnerId: 'p1', agreementId: 'v2', allowedAttempts: 3 }),
+    )
+  })
+
+  it('finance corrects the terms, and tracks attempts only on a sold grant', async () => {
+    const calls: Call[] = []
+    const sold: GrantDetail = {
+      ...detail(grant({ status: 'Sold', partnerId: 'p1', partner: 'شركة النور', sale, validUntil: '2027-08-01' })),
+      agreement: { id: 'v2', version: 2, effectiveFrom: '2026-09-01', endsOn: null },
+      allowedAttempts: 2,
+      attemptsUsed: 1,
+      attempts: [{ id: 't1', on: '2026-11-25', applicationCode: 'EVER-7', student: 'رنا', outcome: 'Refused', answeredOn: '2026-11-28', note: 'العدد كامل', recordedBy: 'سارة' }],
+    }
+    mockApi({ signedIn: finance, routes: [universities, ...routes(calls, undefined, sold)] })
+    const { unmount } = await renderApp('/grants/g1')
+    const card = await screen.findByRole('region', { name: 'محاولات الاستخدام' }, slow)
+    expect(card).toHaveTextContent('انعمل 1 من 2')
+    expect(card).toHaveTextContent('العدد كامل')
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'عدّل الشروط' })))
+    let dialog = screen.getByRole('dialog')
+    await within(dialog).findByRole('option', { name: /الإصدار 2/ }, slow)
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('الاستثناءات'), { target: { value: 'الطب' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/terms'))?.body).toEqual({
+        partnerId: 'p1', agreementId: 'v2', allowedAttempts: 2, faculties: 'Engineering', exceptions: 'الطب', language: 'English',
+        validUntil: '2027-08-01', sourceReference: null, note: null,
+      }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'سجّل محاولة' })))
+    dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('رمز طلب الطالب'), { target: { value: 'EVER-8' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.find((c) => c.url.endsWith('/attempts'))?.body).toEqual({ application: 'EVER-8', on: '2026-12-10', note: null }))
+    unmount()
+    vi.unstubAllGlobals()
+
+    // Nothing left to try, and a seller changes none of it.
+    const used: GrantDetail = { ...sold, attemptsUsed: 2 }
+    mockApi({ signedIn: { ...finance, permissions: ['grants.view', 'grants.manage', 'grants.sell'] }, routes: routes([], undefined, used) })
+    const again = await renderApp('/grants/g1')
+    expect(await screen.findByText(/خلصت المحاولات/, {}, slow)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'سجّل محاولة' })).not.toBeInTheDocument()
+    again.unmount()
+    vi.unstubAllGlobals()
+
+    mockApi({ signedIn: seller, routes: routes([], undefined, sold) })
+    await renderApp('/grants/g1')
+    await screen.findByRole('region', { name: 'محاولات الاستخدام' }, slow)
+    expect(screen.queryByRole('button', { name: 'عدّل الشروط' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'سجّل محاولة' })).not.toBeInTheDocument()
+  })
+
+  it('a waiting attempt gets its answer, with the reason when it is refused', async () => {
+    const calls: Call[] = []
+    const waiting: GrantDetail = {
+      ...detail(grant({ status: 'Sold', sale, validUntil: null })),
+      attemptsUsed: 1,
+      attempts: [{ id: 't1', on: '2026-11-25', applicationCode: 'EVER-7', student: 'رنا', outcome: 'Waiting', answeredOn: null, note: null, recordedBy: 'سارة' }],
+    }
+    mockApi({ signedIn: finance, routes: routes(calls, undefined, waiting) })
+    await renderApp('/grants/g1')
+    const record = await screen.findByRole('button', { name: 'سجّل الجواب' }, slow)
+    expect(screen.queryByRole('button', { name: 'سجّل محاولة' })).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(record))
+    const dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'انرفضت' })))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(within(dialog).getByRole('textbox', { name: 'سبب الرفض' })).toBeInvalid()
+    await act(async () => fireEvent.change(within(dialog).getByRole('textbox', { name: 'سبب الرفض' }), { target: { value: 'العدد كامل' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.find((c) => c.url.endsWith('/t1/answer'))?.body).toEqual({ accepted: false, on: '2026-12-10', note: 'العدد كامل' }))
   })
 
   it('the CEO approves a sale under capital in writing', async () => {

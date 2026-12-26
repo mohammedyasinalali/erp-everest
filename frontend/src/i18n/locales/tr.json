@@ -1450,7 +1450,10 @@
       "CommissionCollection": "Komisyon tahsilatı",
       "CommissionClaim": "İnceleme talebi",
       "CommissionClaimFile": "Talep eki",
-      "CommissionEvidence": "Koşul kanıtı"
+      "CommissionEvidence": "Koşul kanıtı",
+      "Grant": "Burs",
+      "GrantSale": "Burs satışı",
+      "GrantAttempt": "Burs kullanım denemesi"
     }
   },
   "applications": {
@@ -2938,7 +2941,9 @@
       "note": "Not",
       "market": "Piyasa fiyatı",
       "age": "Stokta",
-      "lossFloor": "Onaylanan alt sınır"
+      "lossFloor": "Onaylanan alt sınır",
+      "agreement": "Anlaşma",
+      "allowedAttempts": "İzin verilen deneme (boş = sınırsız)"
     },
     "statuses": {
       "InStock": "Stokta",
@@ -2997,7 +3002,8 @@
       "withdraw": "Stoktan çıkar",
       "sell": "Sat",
       "track": "Öğrenci ve düzenleme",
-      "cancelSale": "Satışı iptal et"
+      "cancelSale": "Satışı iptal et",
+      "terms": "Koşulları düzenle"
     },
     "sell": {
       "title": "Bursu sat",
@@ -3036,12 +3042,17 @@
         "universityId": "Üniversiteyi seçin.",
         "partnerId": "Nereden geldiğini seçin.",
         "soldOn": "Bursun süresi bu tarihte dolmuş. Bitişinden önce bir gün seçin.",
-        "validUntil": "Alındığı gün veya sonrası olmalı."
+        "validUntil": "Alındığı gün veya sonrası olmalı.",
+        "agreementId": "Bu anlaşma bu kurumla değil ya da bu üniversiteyi kapsamıyor.",
+        "allowedAttempts": "1 ile 100 arasında bir sayı ya da boş.",
+        "attempt": "Burs şu an yeniden denenemez. Sayfayı yenileyin."
       },
       "aboveCapital": "Sermayenin üzerindeki fiyat onay gerektirmez. Sermayede veya altında bir fiyat yazın.",
       "refund": "İade satış fiyatını aşamaz.",
       "nameStudent": "Düzenlendi olarak işaretlemeden önce öğrencinin başvuru kodunu yazın.",
-      "saleCancelled": "Bu satış zaten iptal edilmiş. Sayfayı yenileyin."
+      "saleCancelled": "Bu satış zaten iptal edilmiş. Sayfayı yenileyin.",
+      "attemptDate": "Tarih satıştan sonra ve burs sona ermeden önce olmalı.",
+      "answerDate": "Yanıt denemeden önce olamaz."
     },
     "results": {
       "title": "Burs sonuçları",
@@ -3065,6 +3076,32 @@
       "age": "Yaş",
       "count": "Burs",
       "bucket": "{{range}} gün"
+    },
+    "agreementVersion": "Sürüm {{version}}",
+    "noAgreement": "Bu üniversiteyi kapsayan anlaşma yok",
+    "termsNote": "Bursun kaynağı, kapsamı ve geçerliliği. Sermaye buradan değişmez; her değişiklik işlem kaydında tutulur.",
+    "attempts": {
+      "title": "Kullanım denemeleri",
+      "used": "Anlaşmanın izin verdiği {{allowed}} denemeden {{used}} tanesi kullanıldı.",
+      "noLimit": "Deneme sınırı kayıtlı değil. Anlaşma belirliyorsa \"Koşulları düzenle\" bölümünden girin.",
+      "none": "Henüz denenmedi.",
+      "on": "Deneme tarihi",
+      "student": "Öğrenci",
+      "answer": "Üniversitenin yanıtı",
+      "record": "Yanıtı kaydet",
+      "remove": "Sil",
+      "add": "Deneme kaydet",
+      "noneLeft": "Anlaşmanın izin verdiği denemeler bitti. Bursu değiştirin ya da satışı iptal edin.",
+      "addNote": "Burs üniversiteden bu öğrenci adına istendi. Aynı anda yalnızca bir deneme yanıt bekler.",
+      "recordNote": "Kabul edilirse burs öğrenci adına düzenlenmiş olarak kaydedilir.",
+      "answeredOn": "Yanıt tarihi",
+      "why": "Ret nedeni",
+      "outcomes": {
+        "Waiting": "Yanıt bekliyor",
+        "Accepted": "Kabul edildi",
+        "Refused": "Reddedildi",
+        "Dropped": "Durduruldu"
+      }
     }
   },
   "services": {

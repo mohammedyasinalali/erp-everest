@@ -128,6 +128,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Grants.GrantSale> GrantSales => Set<Everest.Domain.Grants.GrantSale>();
 
+    public DbSet<Everest.Domain.Grants.GrantAttempt> GrantAttempts => Set<Everest.Domain.Grants.GrantAttempt>();
+
     public DbSet<StudentService> StudentServices => Set<StudentService>();
 
     public DbSet<DocumentCustody> DocumentCustody => Set<DocumentCustody>();

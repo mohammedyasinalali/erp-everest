@@ -11,6 +11,7 @@ import {
   useCancelSale,
   useGrant,
   useGrantMarket,
+  useGrantTerms,
   useRequestGrantLoss,
   useSellGrant,
   useSwapGrant,
@@ -32,9 +33,12 @@ import {
 import { formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
 import { useUniversities } from '../../students/api'
 import { emptySale, grantProblem, saleBody, saleCheck, saleProblem, type SaleDraft } from '../../grants/sale'
+import { termsBody, termsCheck, termsDraft } from '../../grants/terms'
+import AttemptsCard from './AttemptsCard'
 import { SaleFields } from './SaleFields'
+import TermsFields from './TermsFields'
 
-type Action = 'value' | 'market' | 'approve' | 'request' | 'sell' | 'swap' | 'withdraw'
+type Action = 'terms' | 'value' | 'market' | 'approve' | 'request' | 'sell' | 'swap' | 'withdraw'
 
 /** One grant (record SCH): what it covers, its capital, its sale and everything that happened to it (R06). */
 export default function GrantPage() {
@@ -81,6 +85,11 @@ function GrantView({ d }: { d: GrantDetail }) {
           </p>
         </div>
         <div className="actions">
+          {(inStock || g.status === 'Sold') && can(user, 'grants.manage') && (
+            <button type="button" className="btn" onClick={() => setAction('terms')}>
+              {t('grants.actions.terms')}
+            </button>
+          )}
           {inStock && ownCapital && can(user, 'grants.value') && (
             <button type="button" className="btn" onClick={() => setAction('value')}>
               {t('grants.actions.value')}
@@ -137,6 +146,17 @@ function GrantView({ d }: { d: GrantDetail }) {
       <section className="card" aria-labelledby="g-terms">
         <h2 id="g-terms">{t('grants.terms')}</h2>
         <dl className="facts">
+          {d.agreement && (
+            <Fact
+              label={t('grants.fields.agreement')}
+              value={
+                <>
+                  {can(user, 'agreements.manage') ? <Link to={`/partners/${g.partnerId}`}>{g.partner}</Link> : g.partner} ·{' '}
+                  {t('grants.agreementVersion', { version: d.agreement.version })}
+                </>
+              }
+            />
+          )}
           <Fact label={t('grants.fields.faculties')} value={g.faculties} />
           <Fact label={t('grants.fields.exceptions')} value={d.exceptions} />
           <Fact label={t('grants.fields.language')} value={g.language} />
@@ -181,6 +201,8 @@ function GrantView({ d }: { d: GrantDetail }) {
         {d.sales.length === 0 ? <p className="empty">{t('grants.noSales')}</p> : <SalesTable sales={d.sales} currency={g.currency} />}
         <p className="muted">{t('grants.resultNote')}</p>
       </section>
+      <AttemptsCard d={d} />
+      {action === 'terms' && <TermsDialog d={d} onClose={() => setAction(null)} />}
       {action === 'value' && (
         <AmountDialog
           title={t('grants.actions.value')}
@@ -429,6 +451,34 @@ function AmountDialog<TVars>({
   )
 }
 
+function TermsDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
+  const { t } = useTranslation()
+  const save = useGrantTerms(d.grant.id)
+  const [draft, setDraft] = useState(() => termsDraft(d))
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  return (
+    <Dialog
+      open
+      title={t('grants.actions.terms')}
+      subtitle={t('grants.termsNote')}
+      submitLabel={t('common.save')}
+      submitting={save.isPending}
+      check={() => termsCheck(draft, t)}
+      problem={problem}
+      onSubmit={() => save.mutate(termsBody(draft), { onSuccess: onClose, onError: (e) => setProblem(grantProblem(e, t)) })}
+      onClose={onClose}
+    >
+      <TermsFields
+        draft={draft}
+        onChange={setDraft}
+        universityId={d.grant.universityId}
+        receivedOn={d.grant.receivedOn}
+        partnerFixed={d.grant.source === 'Purchased' || d.grant.source === 'CommissionInKind'}
+      />
+    </Dialog>
+  )
+}
+
 function SellDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const sell = useSellGrant(d.grant.id)
@@ -468,6 +518,8 @@ function SwapDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
   const [on, setOn] = useState(todayIso())
   const [validUntil, setValidUntil] = useState('')
   const [faculties, setFaculties] = useState('')
+  const [exceptions, setExceptions] = useState('')
+  const [allowed, setAllowed] = useState('')
   const [language, setLanguage] = useState(d.grant.language ?? '')
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
@@ -482,9 +534,10 @@ function SwapDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
         on,
         validUntil: validUntil || null,
         faculties: faculties.trim() || null,
-        exceptions: null,
+        exceptions: exceptions.trim() || null,
         language: language.trim() || null,
         note: note.trim(),
+        allowedAttempts: allowed.trim() ? Number(allowed) : null,
       },
       { onSuccess: (r) => navigate(`/grants/${r.grant.id}`), onError: (e) => setProblem(grantProblem(e, t)) },
     )
@@ -497,7 +550,7 @@ function SwapDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
       subtitle={t('grants.swapNote')}
       submitLabel={t('common.save')}
       submitting={swap.isPending}
-      check={() => ({ nominalValue: parseAmount(nominal) === null && t('form.amount') })}
+      check={() => ({ nominalValue: parseAmount(nominal) === null && t('form.amount'), ...termsCheck({ allowedAttempts: allowed }, t) })}
       problem={problem}
       onSubmit={submit}
       onClose={onClose}
@@ -531,9 +584,19 @@ function SwapDialog({ d, onClose }: { d: GrantDetail; onClose: () => void }) {
         <input name="faculties" maxLength={500} value={faculties} onChange={(e) => setFaculties(e.target.value)} />
       </label>
       <label className="field">
-        <span>{t('grants.fields.language')}</span>
-        <input name="language" maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
+        <span>{t('grants.fields.exceptions')}</span>
+        <input name="exceptions" maxLength={500} value={exceptions} onChange={(e) => setExceptions(e.target.value)} />
       </label>
+      <div className="field-row">
+        <label className="field">
+          <span>{t('grants.fields.language')}</span>
+          <input name="language" maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{t('grants.fields.allowedAttempts')}</span>
+          <input name="allowedAttempts" inputMode="numeric" dir="ltr" maxLength={3} value={allowed} onChange={(e) => setAllowed(e.target.value)} />
+        </label>
+      </div>
       <label className="field">
         <span>{t('grants.swapEvidence')}</span>
         <input name="note" required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
