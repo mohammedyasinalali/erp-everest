@@ -154,6 +154,7 @@ Notifications: task given to you, finished and waiting for your approval, finish
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/search?q=` | Up to 5 students (name, passport, phone, email), agents, programs, universities and, for admins, employees. Fewer than 2 letters returns nothing. Opened with Ctrl+K / ⌘K. |
+| `GET /api/exports/students.xlsx` · `/agents.xlsx` · `/applications.xlsx` `?filter=&stage=&search=&lang=` | The list on screen as an Excel file, for `data.export` only: the rows the user sees, stamped with who, when and the filter, without phones or passports, and written to the activity log |
 | `GET /api/nav/counts` | Numbers next to the menu: receipts to review, students missing a receipt, pending leave requests (admins only, else null), attendance requests (null for whoever manages no employee) |
 
 ## Fees catalog API
