@@ -8,9 +8,13 @@ public enum PayLineKind
     Overtime,
     Incentive,
     Deduction,
+
+    /// <summary>On account of the contract's share (السحب).</summary>
+    Drawing,
+    Share,
 }
 
-/// <summary>One line of a payslip. A salary line covers the days one contract version paid.</summary>
+/// <summary>One line of a payslip. A salary or drawing line covers the days one contract version paid.</summary>
 public sealed record PayLine(
     PayLineKind Kind, decimal Amount, int? Days = null, DateOnly? From = null, DateOnly? To = null, decimal? MonthlyAmount = null,
     Guid? ItemId = null, string? Note = null);
@@ -81,20 +85,22 @@ public static class PayCalculator
 
         var lines = paid
             .GroupBy(p => p.Contract.Id)
-            .Select(g =>
+            .SelectMany(g =>
             {
                 var contract = g.First().Contract;
-                var days = g.Count();
-                return new PayLine(
-                    PayLineKind.Salary, decimal.Round(contract.MonthlyAmount * days / daysInMonth, 2, MidpointRounding.AwayFromZero), days,
-                    g.Min(p => p.Day), g.Max(p => p.Day), contract.MonthlyAmount);
+                PayLine Line(PayLineKind kind, decimal monthly) => new(
+                    kind, decimal.Round(monthly * g.Count() / daysInMonth, 2, MidpointRounding.AwayFromZero), g.Count(),
+                    g.Min(p => p.Day), g.Max(p => p.Day), monthly);
+                return new[] { Line(PayLineKind.Salary, contract.MonthlyAmount), Line(PayLineKind.Drawing, contract.MonthlyDrawing) };
             })
+            .Where(l => l.MonthlyAmount > 0)
             .ToList();
         lines.AddRange(counting.OrderBy(i => i.Kind).Select(i => new PayLine(
             i.Kind switch
             {
                 PayItemKind.Overtime => PayLineKind.Overtime,
                 PayItemKind.Incentive => PayLineKind.Incentive,
+                PayItemKind.Share => PayLineKind.Share,
                 _ => PayLineKind.Deduction,
             },
             i.Effect, ItemId: i.Id, Note: i.Note)));

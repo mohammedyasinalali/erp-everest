@@ -281,7 +281,7 @@ describe('Installment funding', () => {
     const advance = within(dialog).getByLabelText(/^سلفة إيفرست/)
     fireEvent.change(share, { target: { value: '1000' } })
     fireEvent.change(advance, { target: { value: '600' } })
-    expect(within(dialog).getByText(/الباقي للجامعة: ⁨-\$100⁩/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/الباقي للجامعة: ⁨\u200e-\$100⁩/)).toBeInTheDocument()
     fireEvent.change(advance, { target: { value: '300' } })
     fireEvent.change(within(dialog).getByLabelText('موعد سداد السلفة'), { target: { value: '2027-02-01' } })
     expect(within(dialog).getByText(/الباقي للجامعة: ⁨\$200⁩/)).toBeInTheDocument()

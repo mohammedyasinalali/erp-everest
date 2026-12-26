@@ -22,6 +22,7 @@ const item = (over: Partial<ItemRow>): ItemRow => ({
   decisionNote: null,
   payslipId: null,
   canDecide: (over.approval ?? 'Pending') === 'Pending',
+  calculation: null,
   ...over,
 })
 
@@ -122,6 +123,29 @@ describe('Payroll', { timeout: 20000 }, () => {
     fireEvent.change(note, { target: { value: 'ساعات' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
     await waitFor(() => expect(employee).toHaveAccessibleDescription('ما في عقد معتمد لهالشهر.'))
+  })
+
+  it('writes a management contract with its share, and asks the profit instead of an amount for the share', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/payroll/employees/e1')
+    fireEvent.click(await screen.findByRole('button', { name: 'نسخة عقد جديدة' }))
+    const contract = screen.getByRole('dialog')
+    const type = (name: string | RegExp, value: string) => fireEvent.change(within(contract).getByRole('textbox', { name }), { target: { value } })
+    type(/الراتب الشهري/, '3000')
+    fireEvent.click(within(contract).getByRole('checkbox', { name: /حصة من الربح/ }))
+    type('الحصة %', '120')
+    type(/من أي ربح/, 'ربح الموسم')
+    type(/سحب شهري/, '500')
+    fireEvent.click(within(contract).getByRole('button', { name: 'حفظ' }))
+    expect(await within(contract).findByText(/اكتب نسبة أكبر من صفر/)).toBeInTheDocument()
+    type('الحصة %', '10')
+    fireEvent.click(within(contract).getByRole('button', { name: 'حفظ' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+        monthlyAmount: 3000, monthlyDrawing: 500, sharePercent: 10, shareBasis: 'ربح الموسم', guarantee: null,
+      }),
+    )
   })
 
   it('opens contracts from payroll alone, and the HR file only for an admin', async () => {

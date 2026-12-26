@@ -17,7 +17,8 @@ function dateLocale(lang: string): string {
 /** Money shows as "$1,150" / "€980" / "₺21,500" in Arabic and English, and the Turkish way in Turkish. */
 export function formatMoney(money: Money, lang: string): string {
   const whole = Number.isInteger(money.amount)
-  return new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
+  // Among Arabic text a leading minus would jump to the other side of its number: the mark keeps it in front.
+  return (money.amount < 0 && lang === 'ar' ? '\u200e' : '') + new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
     style: 'currency',
     currency: money.currency,
     currencyDisplay: 'narrowSymbol',

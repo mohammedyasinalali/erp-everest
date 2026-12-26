@@ -297,7 +297,8 @@ internal static class PayrollEndpoints
         var users = await UsersAsync(db, list.SelectMany(c => new[] { c.CreatedById, c.DecidedById ?? Guid.Empty }));
         return list.Select(c => new ContractRow(c.Id, c.EffectiveFrom, c.MonthlyAmount, c.Currency, c.PayDelayDays, c.Note, c.Approval,
             users.GetValueOrDefault(c.CreatedById), c.DecidedById is { } d ? users.GetValueOrDefault(d) : null, c.DecidedAt, c.DecisionNote,
-            c.Approval == PayApproval.Pending && may(c.CreatedById, c.EmployeeId))).ToList();
+            c.Approval == PayApproval.Pending && may(c.CreatedById, c.EmployeeId), c.MonthlyDrawing, c.SharePercent, c.ShareBasis,
+            c.Guarantee)).ToList();
     }
 
     private static async Task<Dictionary<Guid, string>> UsersAsync(EverestDbContext db, IEnumerable<Guid> ids)
@@ -333,7 +334,7 @@ internal static class PayrollEndpoints
         try
         {
             contract = new PayContract(id, request.EffectiveFrom, request.MonthlyAmount, request.Currency, request.PayDelayDays, request.Note,
-                http.User.UserId());
+                http.User.UserId(), request.MonthlyDrawing, request.SharePercent, request.ShareBasis, request.Guarantee);
         }
         catch (DomainException ex)
         {
@@ -459,7 +460,7 @@ internal static class PayrollEndpoints
         var users = await UsersAsync(db, items.Select(i => i.CreatedById));
         return items.Select(i => new ItemRow(i.Id, i.EmployeeId, employees.GetValueOrDefault(i.EmployeeId) ?? "", i.Month, i.Kind, i.Amount, i.Currency,
             i.Note, i.Approval, i.Disputed, i.DisputeNote, users.GetValueOrDefault(i.CreatedById), i.DecisionNote, i.PayslipId,
-            i.Approval == PayApproval.Pending && may(i.CreatedById, i.EmployeeId))).ToList();
+            i.Approval == PayApproval.Pending && may(i.CreatedById, i.EmployeeId), i.Calculation)).ToList();
     }
 
     private static async Task<Results<Created<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> AddItemAsync(
@@ -489,7 +490,21 @@ internal static class PayrollEndpoints
         PayItem item;
         try
         {
-            item = new PayItem(employee.Id, month, request.Kind, request.Amount, contract.Currency, request.Note, http.User.UserId());
+            if (request.Kind == PayItemKind.Share)
+            {
+                var (share, problem) = await ShareAsync(db, employee.Id, month, request, contract.Currency, http.User.UserId());
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
+                item = share!;
+            }
+            else
+            {
+                item = new PayItem(employee.Id, month, request.Kind, request.Amount, contract.Currency, request.Note, http.User.UserId());
+            }
+
             if (http.User.ApprovesOwn(Permissions.ApprovePayroll))
             {
                 item.Decide(true, http.User.UserId(), clock.Now, null);
@@ -508,6 +523,56 @@ internal static class PayrollEndpoints
         }
 
         return TypedResults.Created($"/api/payroll/items/{item.Id}", (await ItemRowsAsync(db, http.User, [item])).Single());
+    }
+
+    /// <summary>
+    /// The contract's share of a period's profit (R09-03): by the approved version in force at its end, less the drawings on
+    /// its closed payslips. Each month's profit is shared once.
+    /// </summary>
+    private static async Task<(PayItem? Item, ProblemHttpResult? Problem)> ShareAsync(
+        EverestDbContext db, Guid employeeId, DateOnly month, SaveItemRequest request, Currency currency, Guid by)
+    {
+        if (request.Profit is not { } profit)
+        {
+            throw new DomainException("Give the profit the share is of.", "profit");
+        }
+
+        if (request.ShareFrom is not { } start || request.ShareTo is not { } finish)
+        {
+            throw new DomainException("Give the first and the last month.", "shareFrom");
+        }
+
+        var from = new DateOnly(start.Year, start.Month, 1);
+        var to = new DateOnly(finish.Year, finish.Month, 1);
+        if (await db.PayrollMonths.MaxAsync(p => (DateOnly?)p.Month) is not { } last || last < to)
+        {
+            return (null, Problems.Conflict("share_open", "Close the payroll of the period's months first: the drawings come from their payslips."));
+        }
+
+        var contract = await db.PayContracts.AsNoTracking()
+            .Where(c => c.EmployeeId == employeeId && c.Approval == PayApproval.Approved && c.EffectiveFrom <= End(to))
+            .OrderByDescending(c => c.EffectiveFrom).FirstOrDefaultAsync();
+        if (contract?.SharePercent is null)
+        {
+            throw new DomainException("There's no approved contract with a share for that period.", "employeeId");
+        }
+
+        if (contract.Currency != currency)
+        {
+            throw new DomainException("The contract's currency changed since: the share is paid by an adjustment.", "shareTo");
+        }
+
+        var shared = await db.PayItems.AsNoTracking()
+            .Where(i => i.EmployeeId == employeeId && i.Kind == PayItemKind.Share && i.Approval != PayApproval.Rejected).ToListAsync();
+        if (shared.Any(i => i.Calculation is { } c && c.From <= to && c.To >= from))
+        {
+            return (null, Problems.Conflict("share_taken", "A share was already worked out for some of these months."));
+        }
+
+        var drawn = (await db.Payslips.AsNoTracking().Where(p => p.EmployeeId == employeeId && p.Month >= from && p.Month <= to).ToListAsync())
+            .Where(p => p.Currency == currency)
+            .Sum(p => p.Lines.Where(l => l.Kind == PayLineKind.Drawing).Sum(l => l.Amount));
+        return (PayItem.ShareOf(contract, month, contract.ShareOf(profit, from, to, drawn), request.Note, by), null);
     }
 
     private static async Task<Results<Ok<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> DecideItemAsync(

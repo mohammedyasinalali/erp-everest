@@ -6,7 +6,10 @@ import { useDetails } from '../../reports/api'
 import { metrics, type Metric, type Period } from '../../reports/types'
 import NotFoundPage from '../NotFoundPage'
 
-const moneyMetrics: Metric[] = ['collections', 'profit', 'receivables', 'commitments', 'shares', 'payouts']
+const moneyMetrics: Metric[] = ['collections', 'profit', 'receivables', 'commitments', 'shares', 'payouts', 'netAssets']
+
+/** As it stands now, whatever the period. */
+const nowMetrics: Metric[] = ['receivables', 'commitments', 'shares', 'payouts', 'netAssets']
 
 /** The rows behind one figure on the dashboard: with the same filters, they add up to it (R12-01). */
 export default function MetricPage() {
@@ -46,7 +49,7 @@ function Details({ metric, filter, back }: { metric: Metric; filter: Parameters<
               <div>
                 <h1>{t(`reports.metrics.${metric}`)}</h1>
                 <p>
-                  {['receivables', 'commitments', 'shares', 'payouts'].includes(metric)
+                  {nowMetrics.includes(metric)
                     ? t('reports.details.now')
                     : t('reports.details.range', { from: formatDate(page.from, lang, { withYear: true }), to: formatDate(page.to, lang, { withYear: true }) })}
                 </p>
@@ -67,9 +70,11 @@ function Details({ metric, filter, back }: { metric: Metric; filter: Parameters<
                         <tr key={`${r.link}-${i}`}>
                           <td>
                             <Link to={r.link}>{r.title}</Link>
-                            {r.subtitle && (
+                            {(r.subtitle || r.part) && (
                               <div>
-                                <small className="muted">{r.subtitle}</small>
+                                <small className="muted">
+                                  {[r.part && t(`reports.netParts.${r.part}`), r.subtitle].filter(Boolean).join(' · ')}
+                                </small>
                               </div>
                             )}
                           </td>

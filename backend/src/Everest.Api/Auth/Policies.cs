@@ -30,6 +30,7 @@ public static class Policies
         Permissions.ApprovePayouts, Permissions.ManageLeads, Permissions.SeeAllLeads, Permissions.ApproveOffers,
         Permissions.ViewReports, Permissions.ManageReports,
         Permissions.ViewTreasury, Permissions.RecordCash, Permissions.SuperviseTreasury, Permissions.GovernTreasury,
+        Permissions.FounderAccount,
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
         Permissions.ManageServices, Permissions.ManageFunding, Permissions.AssignTasks,

@@ -30,6 +30,18 @@ public record CollectionLine(Currency Currency, decimal Cash, decimal Restricted
 /// </summary>
 public record ProfitLine(Currency Currency, decimal Partner, decimal Confirmed, decimal AgentShares, decimal Cashback, decimal Services, decimal Profit);
 
+/// <summary>
+/// What the company owns less what it owes, per currency (R08-03), before the founder's own account: money held for others
+/// isn't in it, and neither is a commission not confirmed yet.
+/// </summary>
+/// <param name="Cash">In its safes, custodies and banks, with what is on its way to them.</param>
+/// <param name="OwedToUs">Debts and advances still open.</param>
+/// <param name="Commissions">Confirmed by the partners and not collected.</param>
+/// <param name="Grants">In stock, at their capital.</param>
+/// <param name="OwedByUs">What it owes, agents and salaries included.</param>
+public record NetAssetsLine(
+    Currency Currency, decimal Cash, decimal OwedToUs, decimal Commissions, decimal Grants, decimal Assets, decimal OwedByUs, decimal Total);
+
 /// <param name="Applicants">Distinct students behind the applications.</param>
 /// <param name="RegisteredPeople">Distinct students behind the registrations.</param>
 public record CountsView(int Applications, int Applicants, int Registrations, int RegisteredPeople);
@@ -59,6 +71,7 @@ public record ManagementSummary(
     List<SeasonRow> Seasons,
     DateOnly? DataSince,
     LiquidityView Liquidity,
+    List<NetAssetsLine> NetAssets,
     List<CommitmentLine> Commitments,
     List<ApprovalItem> Approvals,
     ReceivablesView Receivables,
@@ -68,7 +81,8 @@ public record ManagementSummary(
     TargetView? Target,
     List<ComparisonView> Comparisons);
 
-public record DetailRow(string Title, string? Subtitle, DateOnly? Date, MoneyDto? Amount, string Link);
+/// <param name="Part">Which part of the figure it belongs to, when it has several.</param>
+public record DetailRow(string Title, string? Subtitle, DateOnly? Date, MoneyDto? Amount, string Link, string? Part = null);
 
 /// <param name="Count">How many rows there are in all (only the first ones are listed).</param>
 /// <param name="Sums">Per currency: equals the card with the same filters.</param>

@@ -152,6 +152,8 @@ api.MapLeadEndpoints();
 api.MapReportEndpoints();
 api.MapTreasuryEndpoints();
 api.MapObligationEndpoints();
+api.MapFounderEndpoints();
+api.MapAssetEndpoints();
 api.MapBudgetEndpoints();
 api.MapGrantEndpoints();
 api.MapStudentServiceEndpoints();

@@ -66,6 +66,20 @@ public class PayrollTests(ApiFactory factory)
         var row = (await MonthAsync(deputy, "2026-10")).Rows.Single(r => r.EmployeeId == employee.Id);
         Assert.Equal((31, 15, 1500m, (string?)null), (row.DaysInMonth, row.PaidDays, row.Net, row.Problem));
 
+        // R09-03: a manager's contract keeps the salary, the drawing, the share and the guarantee apart.
+        var manager = await EmployeeAsync(ceo, "2026-10-01");
+        var terms = await ReadAsync<ContractRow>(await ceo.PostAsJsonAsync($"/api/payroll/employees/{manager.Id}/contracts", new
+        {
+            effectiveFrom = "2026-10-01", monthlyAmount = 3000, currency = "USD", payDelayDays = 5, monthlyDrawing = 500, sharePercent = 10,
+            shareBasis = "Season profit", guarantee = 800,
+        }), HttpStatusCode.Created);
+        Assert.Equal((500m, 10m, "Season profit", 800m), (terms.MonthlyDrawing, terms.SharePercent!.Value, terms.ShareBasis, terms.Guarantee!.Value));
+        Task<HttpResponseMessage> Share(HttpClient client, Guid who, decimal profit) => client.PostAsJsonAsync("/api/payroll/items", new
+        {
+            employeeId = who, month = "2026-11-01", kind = "Share", profit, shareFrom = "2026-10-01", shareTo = "2026-10-01", note = "October",
+        });
+        Assert.Equal("share_open", await CodeAsync(await Share(deputy, manager.Id, 20000)));
+
         // Pending overtime and a contested incentive aren't carried (R09-03).
         var overtime = await ReadAsync<ItemRow>(await ItemAsync(deputy, employee.Id, "2026-10-01", "Overtime", 200), HttpStatusCode.Created);
         var incentive = await ReadAsync<ItemRow>(await ItemAsync(ceo, employee.Id, "2026-10-01", "Incentive", 500), HttpStatusCode.Created);
@@ -81,6 +95,19 @@ public class PayrollTests(ApiFactory factory)
         row = closed.Rows.Single(r => r.EmployeeId == employee.Id);
         Assert.Equal((1500m, new DateOnly(2026, 11, 5), 0m), (row.Net, row.DueOn, row.Paid));
         Assert.Equal("closed", await CodeAsync(await deputy.PostAsync("/api/payroll/months/2026-10/close", null)));
+
+        // The share is worked out from the contract, less the drawing on the closed payslip, and waits for the CEO.
+        var managed = await ReadAsync<PayslipView>(await ceo.GetAsync(
+            $"/api/payroll/payslips/{closed.Rows.Single(r => r.EmployeeId == manager.Id).PayslipId}"));
+        Assert.Equal([(PayLineKind.Salary, 3000m), (PayLineKind.Drawing, 500m)], managed.Lines.Select(l => (l.Kind, l.Amount)));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Share(deputy, employee.Id, 20000)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Share(deputy, manager.Id, 5000 - 0.001m)).StatusCode);
+        var share = await ReadAsync<ItemRow>(await Share(deputy, manager.Id, 20000), HttpStatusCode.Created);
+        Assert.Equal((1500m, PayApproval.Pending, 2000m, 500m), (share.Amount, share.Approval, share.Calculation!.Share, share.Calculation.Drawn));
+        Assert.Equal("share_taken", await CodeAsync(await Share(ceo, manager.Id, 20000)));
+        Assert.Equal(3500m, (await MonthAsync(deputy, "2026-11")).Rows.Single(r => r.EmployeeId == manager.Id).Net);
+        await ReadAsync<ItemRow>(await ceo.PostAsJsonAsync($"/api/payroll/items/{share.Id}/decide", new { approve = true }));
+        Assert.Equal(5000m, (await MonthAsync(deputy, "2026-11")).Rows.Single(r => r.EmployeeId == manager.Id).Net);
         Assert.Equal("later_closed", await CodeAsync(await deputy.PostAsync("/api/payroll/months/2026-09/close", null)));
 
         // Nothing in a closed month changes.

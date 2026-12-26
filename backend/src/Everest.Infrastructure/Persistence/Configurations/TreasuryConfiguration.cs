@@ -29,6 +29,49 @@ internal sealed class CashLocationConfiguration : IEntityTypeConfiguration<CashL
     }
 }
 
+internal sealed class FounderEntryConfiguration : IEntityTypeConfiguration<FounderEntry>
+{
+    public void Configure(EntityTypeBuilder<FounderEntry> builder)
+    {
+        builder.ToTable("founder_entries", t => t.HasCheckConstraint("ck_founder_entries_amount", "amount > 0"));
+        builder.Property(e => e.Kind).HasEnumAsString();
+        builder.Property(e => e.Amount).HasPrecision(18, 2);
+        builder.Property(e => e.Currency).HasConversion<string>().HasMaxLength(3);
+        builder.Property(e => e.LegacyRef).HasMaxLength(Obligation.MaxLegacyRefLength);
+        // An opening balance from the old records comes in once (R08-01).
+        builder.HasIndex(e => e.LegacyRef).IsUnique().HasFilter("legacy_ref IS NOT NULL AND cancelled_at IS NULL");
+        builder.HasIndex(e => e.MovementId).IsUnique();
+        builder.Property(e => e.Note).HasMaxLength(FounderEntry.MaxNoteLength);
+        builder.Property(e => e.CancelReason).HasMaxLength(FounderEntry.MaxNoteLength);
+        builder.Ignore(e => e.Effect);
+        builder.Ignore(e => e.Balance);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        builder.HasOne<CashMovement>().WithMany().HasForeignKey(e => e.MovementId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.RecordedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CompanyAssetConfiguration : IEntityTypeConfiguration<CompanyAsset>
+{
+    public void Configure(EntityTypeBuilder<CompanyAsset> builder)
+    {
+        builder.ToTable("company_assets", t => t.HasCheckConstraint("ck_company_assets_amounts", "cost >= 0 AND value >= 0"));
+        builder.Property(a => a.Kind).HasEnumAsString();
+        builder.Property(a => a.Name).HasMaxLength(CompanyAsset.MaxNameLength);
+        builder.Property(a => a.Place).HasMaxLength(CompanyAsset.MaxNameLength);
+        builder.Property(a => a.Cost).HasPrecision(18, 2);
+        builder.Property(a => a.Value).HasPrecision(18, 2);
+        builder.Property(a => a.Currency).HasConversion<string>().HasMaxLength(3);
+        builder.Property(a => a.LegacyRef).HasMaxLength(Obligation.MaxLegacyRefLength);
+        builder.HasIndex(a => a.LegacyRef).IsUnique().HasFilter("legacy_ref IS NOT NULL");
+        builder.Property(a => a.Note).HasMaxLength(CompanyAsset.MaxNoteLength);
+        builder.Property(a => a.RemoveReason).HasMaxLength(CompanyAsset.MaxNoteLength);
+        builder.Property<uint>("RowVersion").IsRowVersion();
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.ResponsibleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.CreatedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class CashMovementConfiguration : IEntityTypeConfiguration<CashMovement>
 {
     public void Configure(EntityTypeBuilder<CashMovement> builder)

@@ -270,7 +270,7 @@ describe('Treasury', { timeout: 20000 }, () => {
     await screen.findByRole('heading', { name: 'عهدة سارة' }, slow)
     await act(async () => fireEvent.change(await screen.findByLabelText('المعدود بالـ USD', {}, slow), { target: { value: '9950' } }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'سجّل الجرد' })))
-    expect(await screen.findByRole('status')).toHaveTextContent('في فرق -$50')
+    expect(await screen.findByRole('status')).toHaveTextContent('في فرق \u200e-$50')
     expect(calls.find((c) => c.url.endsWith('/counts'))?.body).toEqual({ counted: 9950 })
     // Only finance enters company movements; the holder puts in their own money for approval.
     expect(screen.queryByRole('button', { name: 'سجّل حركة' })).not.toBeInTheDocument()

@@ -30,7 +30,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     public static readonly string[] Periods = ["day", "month", "year", "season", "custom"];
 
     public static readonly string[] Metrics =
-        ["applications", "applicants", "registrations", "people", "collections", "profit", "receivables", "commitments", "shares", "payouts"];
+        ["applications", "applicants", "registrations", "people", "collections", "profit", "receivables", "commitments", "shares", "payouts", "netAssets"];
 
     private const int MaxDays = 800;
 
@@ -99,6 +99,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             w.Seasons.OrderByDescending(x => x.StartsOn).Select(x => new SeasonRow(x.Id, x.Name, x.StartsOn, x.EndsOn, x.Target)).ToList(),
             dataSince,
             await LiquidityAsync(),
+            await NetAssetsAsync(),
             commitments,
             await ApprovalsAsync(),
             new ReceivablesView(
@@ -140,6 +141,8 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 .Select(p => (new DetailRow(p.Student, p.University, p.On, new MoneyDto(p.Profit, p.Currency), $"/students/{p.StudentId}"), (Currency?)p.Currency, p.Profit)).ToList(),
             "receivables" => (await ReceivableRowsAsync())
                 .Select(r => (new DetailRow(r.Student, r.Code, null, new MoneyDto(r.Amount, r.Currency), $"/commissions/{r.Id}"), (Currency?)r.Currency, r.Amount)).ToList(),
+            "netAssets" => (await NetAssetRowsAsync())
+                .Select(r => (new DetailRow(r.Title, r.About, null, new MoneyDto(r.Amount, r.Currency), r.Link, r.Part.ToString()), (Currency?)r.Currency, r.Amount)).ToList(),
             "commitments" => Commission(await CommissionRowsAsync(Committed)),
             "shares" => Commission(await CommissionRowsAsync([CommissionStatus.Entered])),
             _ => Commission(await CommissionRowsAsync([CommissionStatus.PayoutRequested])),
@@ -439,6 +442,58 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             .OrderBy(p => p.On).ThenBy(p => p.Student)
             .ToList();
     }
+
+    private enum NetPart
+    {
+        Cash,
+        OwedToUs,
+        Commissions,
+        Grants,
+        Assets,
+        OwedByUs,
+    }
+
+    private record NetAssetRow(NetPart Part, string Title, string? About, Currency Currency, decimal Amount, string Link);
+
+    /// <summary>Everything the company owns, and what it owes as a minus. Nothing is in two of them: a grant sold is a debt.</summary>
+    private async Task<List<NetAssetRow>> NetAssetRowsAsync()
+    {
+        var today = clock.Today;
+        var locations = (await db.CashLocations.AsNoTracking().Where(l => l.ClosedOn == null).OrderBy(l => l.Name).ToListAsync())
+            .Where(l => l.CountsAsLiquidity).ToList();
+        var standings = await treasury.StandingsAsync(locations);
+        var rows = locations
+            .Select(l => new NetAssetRow(
+                NetPart.Cash, l.Name, null, l.Currency, standings[l.Id].Balance + standings[l.Id].Incoming, $"/treasury/locations/{l.Id}"))
+            .ToList();
+        rows.AddRange((await db.Obligations.AsNoTracking().Where(o => o.CancelledAt == null && o.Amount > o.Settled)
+                .OrderBy(o => o.PartyName).Select(o => new { o.Id, o.Direction, o.PartyName, o.Reason, o.Currency, Left = o.Amount - o.Settled }).ToListAsync())
+            .Select(o => o.Direction == Everest.Domain.Treasury.ObligationDirection.OwedToUs
+                ? new NetAssetRow(NetPart.OwedToUs, o.PartyName, o.Reason, o.Currency, o.Left, $"/treasury/obligations/{o.Id}")
+                : new NetAssetRow(NetPart.OwedByUs, o.PartyName, o.Reason, o.Currency, -o.Left, $"/treasury/obligations/{o.Id}")));
+        rows.AddRange((await ReceivableRowsAsync()).Where(r => r.Confirmed)
+            .Select(r => new NetAssetRow(NetPart.Commissions, r.Student, r.Code, r.Currency, r.Amount, $"/commissions/{r.Id}")));
+        rows.AddRange((await (
+                from g in db.Grants.AsNoTracking()
+                join u in db.Universities on g.UniversityId equals u.Id
+                where g.Status == Everest.Domain.Grants.GrantStatus.InStock && g.Valuation != null && (g.ValidUntil == null || g.ValidUntil >= today)
+                orderby g.Number
+                select new { g.Id, g.Number, u.Name, g.Currency, Capital = g.Valuation!.Value }).ToListAsync())
+            .Select(g => new NetAssetRow(NetPart.Grants, $"G-{g.Number}", g.Name, g.Currency, g.Capital, $"/grants/{g.Id}")));
+        rows.AddRange((await db.CompanyAssets.AsNoTracking().Where(a => a.RemovedOn == null).OrderBy(a => a.Name).ToListAsync())
+            .Select(a => new NetAssetRow(NetPart.Assets, a.Name, a.Place, a.Currency, a.Value, "/treasury/assets")));
+        return rows.Where(r => r.Amount != 0).OrderBy(r => r.Part).ToList();
+    }
+
+    public async Task<List<NetAssetsLine>> NetAssetsAsync() =>
+        (await NetAssetRowsAsync()).GroupBy(r => r.Currency).OrderBy(g => g.Key)
+        .Select(g =>
+        {
+            decimal Of(NetPart part) => g.Where(r => r.Part == part).Sum(r => r.Amount);
+            return new NetAssetsLine(g.Key, Of(NetPart.Cash), Of(NetPart.OwedToUs), Of(NetPart.Commissions), Of(NetPart.Grants), Of(NetPart.Assets),
+                -Of(NetPart.OwedByUs), g.Sum(r => r.Amount));
+        })
+        .ToList();
 
     // ── Waiting for a decision ───────────────────────────────────────────────
 

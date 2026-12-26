@@ -85,6 +85,34 @@ export default function ManagementView({ summary, query }: { summary: Management
             value={open('receivables', money(summary.receivables.confirmed))}
             note={<small className="muted">{t('reports.receivablesNote', { expected: money(summary.receivables.expected) })}</small>}
           />
+          {(summary.netAssets ?? []).map((n) => {
+            const part = (amount: number) => money([{ amount, currency: n.currency }])
+            return (
+              <StatBox
+                key={n.currency}
+                label={t('reports.cards.netAssets', { currency: n.currency })}
+                alert={n.total < 0}
+                value={open('netAssets', part(n.total))}
+                note={
+                  <small className="muted">
+                    {(
+                      [
+                        ['Cash', n.cash],
+                        ['OwedToUs', n.owedToUs],
+                        ['Commissions', n.commissions],
+                        ['Grants', n.grants],
+                        ['Assets', n.assets],
+                        ['OwedByUs', n.owedByUs],
+                      ] as const
+                    )
+                      .filter(([, amount]) => amount !== 0)
+                      .map(([k, amount]) => `${t(`reports.netParts.${k}`)} ${part(amount)}`)
+                      .join(' · ')}
+                  </small>
+                }
+              />
+            )
+          })}
         </div>
         <h3>{t('reports.cards.approvals')}</h3>
         {waiting.length === 0 ? (

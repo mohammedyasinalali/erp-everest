@@ -44,6 +44,7 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'treasury.record'
   | 'treasury.supervise'
   | 'treasury.govern'
+  | 'founder.account'
   | 'payroll.manage'
   | 'payroll.approve'
   | 'grants.view'

@@ -25,6 +25,7 @@ const summary: ManagementSummary = {
     unavailable: null,
     lines: [{ currency: 'USD', available: 40000, inTransit: 0, heldForOthers: 0, monthlySpending: 25000, months: 1.6, warning: true }],
   },
+  netAssets: [{ currency: 'USD', cash: 40000, owedToUs: 0, commissions: 9000, grants: 0, assets: 2500, owedByUs: 2500, total: 49000 }],
   commitments: [{ status: 'Due', amount: { amount: 2500, currency: 'USD' }, count: 3 }],
   approvals: [
     { kind: 'PayoutsRequested', count: 2, link: '/management/payouts' },
@@ -131,6 +132,9 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     expect(now).toHaveTextContent('USD: 1.6 شهر بس، أقل من شهرين')
     expect(now).toHaveTextContent('$2,500')
     expect(within(now).getByRole('link', { name: '2 دفعات للوكلاء بتستنى موافقتك' })).toHaveAttribute('href', '/management/payouts')
+    // R08-03: what we own less what we owe, with its parts.
+    expect(within(now).getByRole('link', { name: '$49,000' })).toHaveAttribute('href', expect.stringMatching(/^\/management\/netAssets/))
+    expect(now).toHaveTextContent('نقد $40,000 · عمولات مؤكدة على الجهات $9,000 · أصول $2,500 · علينا $2,500')
     // Nothing waiting isn't listed.
     expect(now).not.toHaveTextContent('عروض أسعار')
 

@@ -12,6 +12,9 @@ public enum PayItemKind
 
     /// <summary>A deduction from the month's pay.</summary>
     Deduction,
+
+    /// <summary>حصة: the contract's share of a period's profit, worked out and never typed (R09-03).</summary>
+    Share,
 }
 
 /// <summary>
@@ -48,6 +51,9 @@ public class PayItem : Entity
 
     public string? DecisionNote { get; private set; }
 
+    /// <summary>For a share: how it was worked out.</summary>
+    public ShareCalculation? Calculation { get; private set; }
+
     /// <summary>The payslip it went into, once the month closed.</summary>
     public Guid? PayslipId { get; private set; }
 
@@ -57,8 +63,37 @@ public class PayItem : Entity
     {
     }
 
-    public PayItem(Guid employeeId, DateOnly month, PayItemKind kind, decimal amount, Currency currency, string? note, Guid createdById)
+    /// <summary>A period's share, paid in a later month than the last it covers.</summary>
+    public static PayItem ShareOf(PayContract contract, DateOnly month, ShareCalculation calculation, string? note, Guid createdById)
     {
+        if (calculation.To >= month)
+        {
+            throw new DomainException("A share is paid in a month after its period.", "shareTo");
+        }
+
+        if (calculation.Due <= 0)
+        {
+            throw new DomainException("What was drawn already covers the share.", "profit");
+        }
+
+        return new PayItem(contract.EmployeeId, month, PayItemKind.Share, calculation.Due, contract.Currency, note, createdById, calculation);
+    }
+
+    public PayItem(Guid employeeId, DateOnly month, PayItemKind kind, decimal amount, Currency currency, string? note, Guid createdById)
+        : this(employeeId, month, kind, amount, currency, note, createdById, null)
+    {
+    }
+
+    private PayItem(
+        Guid employeeId, DateOnly month, PayItemKind kind, decimal amount, Currency currency, string? note, Guid createdById,
+        ShareCalculation? calculation)
+    {
+        if ((kind == PayItemKind.Share) != (calculation is not null))
+        {
+            throw new DomainException("A share is worked out from the contract.", "kind");
+        }
+
+        Calculation = calculation;
         if (month.Day != 1)
         {
             throw new DomainException("A month starts on its first day.");

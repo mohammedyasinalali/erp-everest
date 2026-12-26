@@ -16,6 +16,7 @@ export type Metric =
   | 'commitments'
   | 'shares'
   | 'payouts'
+  | 'netAssets'
 
 export const metrics: Metric[] = [
   'applications',
@@ -28,6 +29,7 @@ export const metrics: Metric[] = [
   'commitments',
   'shares',
   'payouts',
+  'netAssets',
 ]
 
 export interface PeriodFilter {
@@ -72,6 +74,20 @@ export interface ApprovalItem {
   count: number
   link: string
 }
+
+/** What the company owns less what it owes, before the founder's own account. */
+export interface NetAssetsLine {
+  currency: Currency
+  cash: number
+  owedToUs: number
+  commissions: number
+  grants: number
+  assets: number
+  owedByUs: number
+  total: number
+}
+
+export type NetAssetsPart = 'Cash' | 'OwedToUs' | 'Commissions' | 'Grants' | 'Assets' | 'OwedByUs'
 
 export interface CollectionLine {
   currency: Currency
@@ -146,6 +162,8 @@ export interface ManagementSummary {
   dataSince: string | null
   /** Old saved reports have no lines and say "finance": the treasury didn't exist yet. */
   liquidity: { available: boolean; unavailable: string | null; lines?: LiquidityLine[] }
+  /** Missing from a daily report saved before it existed. */
+  netAssets?: NetAssetsLine[]
   commitments: CommitmentLine[]
   approvals: ApprovalItem[]
   receivables: { confirmed: Money[]; expected: Money[] }
@@ -162,6 +180,8 @@ export interface DetailRow {
   date: string | null
   amount: Money | null
   link: string
+  /** Which part of the figure it belongs to, when it has several. */
+  part?: NetAssetsPart | null
 }
 
 export interface DetailsPage {

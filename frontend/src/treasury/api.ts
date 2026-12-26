@@ -4,11 +4,14 @@ import type { Currency } from '../lib/format'
 import type {
   AllocationRow,
   AllocationBase,
+  AssetRow,
+  AssetsView,
   AllocationView,
   BudgetMonthView,
   BudgetRow,
   CostCentreRow,
   CountRow,
+  FounderView,
   OverrunRow,
   HolderOption,
   LocationRow,
@@ -20,6 +23,7 @@ import type {
   ObligationView,
   PartyKind,
   PartyOption,
+  SaveAsset,
   SaveLocation,
   SaveObligation,
   SpendingView,
@@ -72,6 +76,40 @@ function useTreasuryMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResul
 export function useSaveLocation() {
   return useTreasuryMutation(({ id, body }: { id?: string; body: SaveLocation | { name: string; holderId: string; close?: boolean } }) =>
     id ? api.put<LocationRow>(`/treasury/locations/${id}`, body) : api.post<LocationRow>('/treasury/locations', body),
+  )
+}
+
+export function useFounder(enabled = true) {
+  return useQuery({
+    queryKey: ['treasury', 'founder'],
+    queryFn: ({ signal }) => api.get<FounderView>('/treasury/founder', { signal }),
+    enabled,
+  })
+}
+
+export function useAddFounderEntry() {
+  return useTreasuryMutation((form: FormData) => api.upload<FounderView>('/treasury/founder/entries', form))
+}
+
+export function useCancelFounderEntry() {
+  return useTreasuryMutation(({ id, reason }: { id: string; reason: string }) =>
+    api.post<FounderView>(`/treasury/founder/entries/${id}/cancel`, { reason }),
+  )
+}
+
+export function useAssets() {
+  return useQuery({ queryKey: ['treasury', 'assets'], queryFn: ({ signal }) => api.get<AssetsView>('/treasury/assets', { signal }) })
+}
+
+export function useSaveAsset() {
+  return useTreasuryMutation(({ id, body }: { id?: string; body: SaveAsset }) =>
+    id ? api.put<AssetRow>(`/treasury/assets/${id}`, body) : api.post<AssetRow>('/treasury/assets', body),
+  )
+}
+
+export function useRemoveAsset() {
+  return useTreasuryMutation(({ id, on, reason }: { id: string; on: string; reason: string }) =>
+    api.post<AssetRow>(`/treasury/assets/${id}/remove`, { on, reason }),
   )
 }
 

@@ -5,6 +5,7 @@ import { formatDate, formatMoney, formatMonth } from '../../lib/format'
 import { usePayrollApprovals } from '../../payroll/api'
 import type { ApprovalsView } from '../../payroll/types'
 import Decide from './Decide'
+import { ShareTerms, ShareWorking } from './ShareNotes'
 
 /** Everything with a financial effect on pay that waits for the CEO: contracts, the month's items and adjustments. */
 export default function ApprovalsPage() {
@@ -59,6 +60,7 @@ function Pending({ view }: { view: ApprovalsView }) {
                       {c.createdBy && ` · ${c.createdBy}`}
                     </small>
                   </div>
+                  <ShareTerms contract={c} />
                 </div>
                 {c.canDecide && <Decide what="contracts" id={c.id} label={employee} />}
               </li>
@@ -79,6 +81,7 @@ function Pending({ view }: { view: ApprovalsView }) {
                       {t(`payroll.itemKinds.${i.kind}`)} · {formatMoney({ amount: i.amount, currency: i.currency }, lang)} · {month(i.month)} · {i.note}
                     </small>
                   </div>
+                  {i.calculation && <ShareWorking calculation={i.calculation} currency={i.currency} />}
                 </div>
                 {i.canDecide && <Decide what="items" id={i.id} label={`${i.employee} · ${t(`payroll.itemKinds.${i.kind}`)}`} />}
               </li>

@@ -106,9 +106,14 @@ export const routes: RouteObject[] = [
             { path: 'treasury', lazy: page(() => import('./pages/treasury/TreasuryPage')) },
             { path: 'treasury/obligations', lazy: page(() => import('./pages/treasury/ObligationsPage')) },
             { path: 'treasury/obligations/:id', lazy: page(() => import('./pages/treasury/ObligationPage')) },
+            { path: 'treasury/assets', lazy: page(() => import('./pages/treasury/AssetsPage')) },
             { path: 'treasury/budgets', lazy: page(() => import('./pages/treasury/BudgetsPage')) },
             { path: 'treasury/budgets/allocation', lazy: page(() => import('./pages/treasury/AllocationPage')) },
             ],
+          },
+          {
+            element: <RequirePermission permission="founder.account" />,
+            children: [{ path: 'treasury/founder', lazy: page(() => import('./pages/treasury/FounderPage')) }],
           },
           {
             element: <RequirePermission permission="payroll.manage" />,

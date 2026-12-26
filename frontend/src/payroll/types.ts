@@ -2,8 +2,8 @@ import type { Department } from '../employees/types'
 import type { Currency } from '../lib/format'
 
 export type PayApproval = 'Pending' | 'Approved' | 'Rejected'
-export type PayItemKind = 'Overtime' | 'Incentive' | 'Deduction'
-export type PayLineKind = 'Salary' | 'Overtime' | 'Incentive' | 'Deduction'
+export type PayItemKind = 'Overtime' | 'Incentive' | 'Deduction' | 'Share'
+export type PayLineKind = 'Salary' | 'Overtime' | 'Incentive' | 'Deduction' | 'Drawing' | 'Share'
 export type PayProblem = 'no_contract' | 'currency'
 export type CannotClose = 'not_ended' | 'previous_open' | 'later_closed'
 
@@ -30,6 +30,23 @@ export interface ContractRow {
   decisionNote: string | null
   /** It waits, and the reader may decide: not on what they entered or on their own pay. */
   canDecide: boolean
+  /** Paid with the salary, and taken off the share when it's worked out. */
+  monthlyDrawing: number
+  sharePercent: number | null
+  shareBasis: string | null
+  /** The least the share comes to. */
+  guarantee: number | null
+}
+
+/** How a share was worked out from the contract. */
+export interface ShareCalculation {
+  from: string
+  to: string
+  profit: number
+  percent: number
+  share: number
+  guarantee: number | null
+  drawn: number
 }
 
 export interface ItemRow {
@@ -48,6 +65,7 @@ export interface ItemRow {
   decisionNote: string | null
   payslipId: string | null
   canDecide: boolean
+  calculation: ShareCalculation | null
 }
 
 export interface AdjustmentRow {
@@ -152,6 +170,10 @@ export interface SaveContract {
   currency: Currency
   payDelayDays: number
   note: string | null
+  monthlyDrawing: number
+  sharePercent: number | null
+  shareBasis: string | null
+  guarantee: number | null
 }
 
 export interface SaveItem {
@@ -160,6 +182,10 @@ export interface SaveItem {
   kind: PayItemKind
   amount: number
   note: string
+  /** For a share: the amount is worked out from it. */
+  profit?: number
+  shareFrom?: string
+  shareTo?: string
 }
 
 /** "2026-10-01" → "2026-10". */
