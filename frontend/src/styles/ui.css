@@ -1219,10 +1219,39 @@ button.task-check:hover {
   margin: 0;
 }
 
+.grid-2 + .card {
+  margin-top: 16px;
+}
+
 @media (max-width: 860px) {
   .grid-2 {
     grid-template-columns: 1fr;
   }
+}
+
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.people li:last-child {
+  border-bottom: 0;
+}
+
+.people .actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
 }
 
 .history,
@@ -1755,4 +1784,68 @@ dl.facts dd {
 /* A card's own action, at the far end of its heading line. */
 .pane-head > .pane-end {
   margin-inline-start: auto;
+}
+
+/* What one day or one person has to say, line under line. */
+.stack-sm {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.act .stack-sm {
+  justify-items: end;
+  margin-bottom: 6px;
+}
+
+.act .stack-sm:empty {
+  margin: 0;
+}
+
+/* A day of the week in a work schedule, with its times. */
+.shift-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+}
+
+.shift-row input[type='time'] {
+  min-width: 0;
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .shift-row {
+    grid-template-columns: 1fr 1fr;
+    padding: 6px 0;
+  }
+
+  .shift-row input[type='time'] {
+    padding: 0 8px;
+  }
+
+  .shift-row label {
+    grid-column: 1 / -1;
+  }
+}
+
+.shift-row label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.shift-row input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
 }

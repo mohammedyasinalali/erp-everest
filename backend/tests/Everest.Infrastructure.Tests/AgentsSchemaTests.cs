@@ -235,19 +235,14 @@ public class AgentsSchemaTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task Each_agent_can_have_only_one_login()
+    public async Task An_agent_cannot_work_under_itself()
     {
         var (agentId, _, _) = await SeedAsync();
 
         await using var db = fixture.CreateContext();
-        foreach (var n in new[] { 1, 2 })
-        {
-            var email = $"agent{n}-{Guid.NewGuid():N}@everest.test";
-            db.Users.Add(new ApplicationUser { FullName = "وكيل", Email = email, UserName = email, AgentId = agentId });
-        }
-
-        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
+            $"UPDATE agents SET parent_id = id WHERE id = {agentId}"));
+        Assert.Equal("ck_agents_parent", ex.ConstraintName);
     }
 
     [Fact]

@@ -23,7 +23,9 @@
       "leave": "{{count}} leave requests waiting",
       "leave_one": "1 leave request waiting",
       "tasks": "{{count}} open tasks for you",
-      "tasks_one": "1 open task for you"
+      "tasks_one": "1 open task for you",
+      "attendance": "{{count}} attendance requests waiting",
+      "attendance_one": "1 attendance request waiting"
     },
     "menu": "Menu",
     "audit": "Activity log",
@@ -39,7 +41,9 @@
     "grants": "Grants",
     "services": "Services follow-up",
     "disputes": "Source disputes",
-    "extraPermissions": "Extra permissions"
+    "extraPermissions": "Extra permissions",
+    "myAttendance": "My attendance",
+    "attendance": "Staff attendance"
   },
   "common": {
     "notFound": "Page not found",
@@ -55,7 +59,9 @@
     "breadcrumb": "Breadcrumb",
     "delete": "Delete",
     "language": "Language",
-    "back": "Back"
+    "back": "Back",
+    "exportExcel": "Export to Excel",
+    "exportFailed": "The file couldn't be prepared. Try again."
   },
   "form": {
     "correct": "Correct these fields: {{fields}}.",
@@ -318,7 +324,6 @@
       "contractDatesError": "The contract must end after it starts."
     },
     "location": "{{city}}, {{country}}",
-    "login": "Login",
     "noLogin": "No login account",
     "createLogin": "Create login",
     "owner": {
@@ -360,7 +365,30 @@
       },
       "inactive": "Choose an employee with an active account.",
       "badOwner": "Choose an employee with an active account, other than the current owner."
-    }
+    },
+    "people": {
+      "title": "Agent's staff",
+      "add": "Add a person",
+      "edit": "Edit person",
+      "none": "No staff recorded.",
+      "jobTitle": "Role (optional)",
+      "editOne": "Edit {{name}}",
+      "removeOne": "Delete {{name}}",
+      "removeTitle": "Delete {{name}}?",
+      "logins": "Portal accounts",
+      "loginOff": "Deactivated"
+    },
+    "sub": {
+      "title": "Sub-agents",
+      "hint": "Each sub-agent has its own students and statement.",
+      "under": "Sub-agent of",
+      "main": "Main agent",
+      "refused": "Choose a main agent from your markets. A sub-agent can't have sub-agents.",
+      "students_one": "{{count}} student",
+      "students_other": "{{count}} students"
+    },
+    "addLogin": "Add a login",
+    "login": "Login"
   },
   "receipts": {
     "explainer": "Tuition installments for this agent's students. The agent pays at the bank and uploads the receipt; you confirm or reject it.",
@@ -671,14 +699,16 @@
       "role": "Role",
       "agent": "Agent",
       "pickAgent": "Choose the agent",
-      "noAgents": "Every agent already has an account.",
+      "noAgents": "No agents yet.",
       "language": "Interface language",
       "tempPassword": "Temporary password",
       "generate": "Generate",
       "tempHint": "They change it the first time they sign in.",
       "position": "Position",
       "agentAccount": "Agent account",
-      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents."
+      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents.",
+      "agentHasLogins_one": "Has {{count}} account. The new one is for another person there, who sees the same statement.",
+      "agentHasLogins_other": "Has {{count}} accounts. The new one is for another person there, who sees the same statement."
     },
     "temp": {
       "title": "Account ready",
@@ -934,7 +964,9 @@
       "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}",
       "StudentAssigned": "{{by}} made you responsible for {{student}}",
       "PermissionsGranted": "{{by}} gave you extra permissions: {{permissions}}",
-      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}"
+      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}",
+      "AttendanceRequested": "{{employee}} sent an attendance request: {{matter}} ({{day}})",
+      "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}"
     }
   },
   "settings": {
@@ -1447,7 +1479,12 @@
       "Market": "Market",
       "UserMarket": "Account's market",
       "StudentResponsible": "Responsible employee",
-      "ExtraPermission": "Extra permission"
+      "ExtraPermission": "Extra permission",
+      "WorkSchedule": "Work schedule",
+      "AttendanceDay": "Attendance day",
+      "AttendanceRequest": "Attendance request",
+      "Application": "Application",
+      "AgentContact": "Agent's staff"
     }
   },
   "applications": {
@@ -3419,6 +3456,121 @@
       "permissions": "Choose at least one permission your position holds.",
       "already_held": "They already have these permissions. Reload the page.",
       "gone": "This permission was already taken back."
+    }
+  },
+  "attendance": {
+    "mine": "My attendance",
+    "team": "Staff attendance",
+    "trial": "Attendance is on trial for now and does not affect pay.",
+    "teamHint": "The employees you manage. Accepting or refusing lateness does not change pay by itself.",
+    "noRecord": "Your account isn't linked to an employee record yet. Ask management to link it.",
+    "noTeam": "You don't manage any employees.",
+    "noDays": "No days recorded this month.",
+    "today": "Today",
+    "month": "Month",
+    "review": "Waiting for your decision",
+    "nothingToReview": "Nothing is waiting for your decision.",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "hoursMinutes": "{{hours}} {{minutes}}",
+    "steps": {
+      "CheckIn": "You haven't checked in yet",
+      "Working": "You're at work",
+      "OnBreak": "You're on a break",
+      "Done": "You're done for the day"
+    },
+    "buttons": {
+      "check-in": "Check in",
+      "check-out": "Check out",
+      "break/start": "Start a break",
+      "break/end": "Back from the break"
+    },
+    "shift": "Your shift {{time}}",
+    "inAt": "In at {{time}}",
+    "outAt": "Out at {{time}}",
+    "breakSince": "On a break since {{time}}",
+    "cols": {
+      "employee": "Employee",
+      "day": "Day",
+      "shift": "Shift",
+      "in": "Check-in",
+      "out": "Check-out",
+      "times": "In and out",
+      "break": "Break",
+      "worked": "Time worked",
+      "notes": "Notes",
+      "decide": "Decision"
+    },
+    "states": {
+      "Off": "No shift",
+      "Holiday": "Public holiday",
+      "Expected": "Not in yet"
+    },
+    "matters": {
+      "Late": "Late",
+      "EarlyLeave": "Left early",
+      "Absence": "Absent",
+      "Overtime": "Overtime",
+      "Correction": "Correct the times"
+    },
+    "statuses": {
+      "Pending": "Waiting",
+      "Approved": "Accepted",
+      "Rejected": "Refused"
+    },
+    "explain": {
+      "Late": "Explain lateness",
+      "EarlyLeave": "Explain leaving early",
+      "Absence": "Explain absence"
+    },
+    "claimOvertime": "Claim the overtime",
+    "missingCheckOut": "No check-out",
+    "enteredBy": "Entered by {{name}}",
+    "noExcuse": "No reason given.",
+    "correct": "Correct",
+    "correctDay": "Correct {{day}}",
+    "correctTitle": "Ask to correct the times",
+    "correctHint": "The times change once your manager accepts.",
+    "send": "Send",
+    "reason": "Reason",
+    "breakMinutes": "Break in minutes",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "refuseTitle": "Refuse",
+    "enter": "Enter times",
+    "enterDay": "Edit times of {{day}}",
+    "edit": "Edit",
+    "enterTitle": "Enter {{name}}'s times",
+    "enterHint": "By hand, for whoever forgot or couldn't check in.",
+    "schedule": {
+      "heading": "Work schedule",
+      "mine": "My schedule",
+      "none": "Your manager hasn't set your schedule yet.",
+      "missing": "No schedule",
+      "noShifts": "No working days.",
+      "next": "From {{date}}",
+      "since": "From {{date}}",
+      "current": "current",
+      "break": "Break {{time}}",
+      "set": "+ Set the schedule",
+      "change": "Change the schedule",
+      "title": "{{name}}'s schedule",
+      "hint": "Days before this date keep the shifts they had.",
+      "from": "From",
+      "days": "Working days",
+      "startOf": "{{day}} start",
+      "endOf": "{{day}} end"
+    },
+    "errors": {
+      "checkedInAt": "The check-in must be on that day and not in the future.",
+      "checkedOutAt": "The check-out must be after the check-in and not in the future.",
+      "breakMinutes": "The break is longer than the time at work.",
+      "breakShift": "The break must be shorter than every shift.",
+      "effectiveFrom": "The date must be today or later.",
+      "days": "Check the times: a shift must end at a different time than it starts.",
+      "alreadyDecided": "This was already sent or decided. Refresh the page.",
+      "changed": "Someone changed the schedule just now. Try again.",
+      "pressed": "Your attendance changed somewhere else. This is where it stands now."
     }
   }
 }

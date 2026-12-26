@@ -148,7 +148,7 @@ public class AgentsTests(ApiFactory factory)
         Assert.Equal(5, profile.InstallmentCount);
         Assert.Equal(1, profile.DocumentCount);
         Assert.Equal(4, profile.CommissionCount);
-        Assert.Null(profile.LoginEmail);
+        Assert.Empty(profile.Logins!);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/agents/{Guid.NewGuid()}")).StatusCode);
     }
 

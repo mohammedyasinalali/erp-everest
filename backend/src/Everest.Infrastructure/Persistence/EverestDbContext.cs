@@ -26,6 +26,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<AgentDocument> AgentDocuments => Set<AgentDocument>();
 
+    public DbSet<AgentContact> AgentContacts => Set<AgentContact>();
+
     public DbSet<AgentOwnerPeriod> AgentOwnerPeriods => Set<AgentOwnerPeriod>();
 
     public DbSet<AgentTransfer> AgentTransfers => Set<AgentTransfer>();
@@ -81,6 +83,12 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
     public DbSet<Employee> Employees => Set<Employee>();
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
+
+    public DbSet<AttendanceDay> AttendanceDays => Set<AttendanceDay>();
+
+    public DbSet<AttendanceRequest> AttendanceRequests => Set<AttendanceRequest>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
