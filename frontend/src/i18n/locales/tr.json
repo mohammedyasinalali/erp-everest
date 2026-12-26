@@ -301,7 +301,6 @@
       "contractDatesError": "Sözleşme bitişi başlangıçtan sonra olmalı."
     },
     "location": "{{city}}, {{country}}",
-    "login": "Giriş hesabı",
     "noLogin": "Giriş hesabı yok",
     "createLogin": "Giriş hesabı oluştur",
     "owner": {
@@ -343,7 +342,30 @@
       },
       "inactive": "Hesabı aktif bir çalışan seçin.",
       "badOwner": "Hesabı aktif, mevcut sorumludan başka bir çalışan seçin."
-    }
+    },
+    "people": {
+      "title": "Acente çalışanları",
+      "add": "Kişi ekle",
+      "edit": "Kişiyi düzenle",
+      "none": "Kayıtlı çalışan yok.",
+      "jobTitle": "Görevi (isteğe bağlı)",
+      "editOne": "{{name}} düzenle",
+      "removeOne": "{{name}} sil",
+      "removeTitle": "{{name}} silinsin mi?",
+      "logins": "Portal hesapları",
+      "loginOff": "Devre dışı"
+    },
+    "sub": {
+      "title": "Alt acenteler",
+      "hint": "Her alt acentenin öğrencileri ve hesap özeti ayrıdır.",
+      "under": "Bağlı olduğu acente:",
+      "main": "Ana acente",
+      "refused": "Pazarlarınızdan bir ana acente seçin. Alt acentenin alt acentesi olamaz.",
+      "students_one": "{{count}} öğrenci",
+      "students_other": "{{count}} öğrenci"
+    },
+    "addLogin": "Hesap ekle",
+    "login": "Giriş hesabı"
   },
   "receipts": {
     "explainer": "Acentenin öğrencilerinin üniversite taksitleri. Acente bankadan öder ve dekontu yükler; siz onaylar veya reddedersiniz.",
@@ -651,14 +673,16 @@
       "role": "Rol",
       "agent": "Acente",
       "pickAgent": "Acenteyi seçin",
-      "noAgents": "Tüm acentelerin hesabı var.",
+      "noAgents": "Henüz acente yok.",
       "language": "Arayüz dili",
       "tempPassword": "Geçici şifre",
       "generate": "Oluştur",
       "tempHint": "İlk girişte değiştirecek.",
       "position": "Pozisyon",
       "agentAccount": "Acente hesabı",
-      "marketsHint": "Sorumlusu olduğu öğrencilerin yanında bu pazarların acentelerini ve öğrencilerini görür. Pazarı yoksa hiçbir pazarın acentesini görmez."
+      "marketsHint": "Sorumlusu olduğu öğrencilerin yanında bu pazarların acentelerini ve öğrencilerini görür. Pazarı yoksa hiçbir pazarın acentesini görmez.",
+      "agentHasLogins_one": "{{count}} hesabı var. Yeni hesap oradaki başka bir kişi içindir ve aynı hesap özetini görür.",
+      "agentHasLogins_other": "{{count}} hesabı var. Yeni hesap oradaki başka bir kişi içindir ve aynı hesap özetini görür."
     },
     "temp": {
       "title": "Hesap hazır",
@@ -1414,7 +1438,8 @@
       "WorkSchedule": "Mesai planı",
       "AttendanceDay": "Mesai günü",
       "AttendanceRequest": "Mesai talebi",
-      "Application": "Başvuru"
+      "Application": "Başvuru",
+      "AgentContact": "Acente çalışanı"
     }
   },
   "applications": {

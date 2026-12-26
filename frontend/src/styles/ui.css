@@ -1229,6 +1229,29 @@ button.task-check:hover {
   }
 }
 
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.people li:last-child {
+  border-bottom: 0;
+}
+
+.people .actions {
+  margin-inline-start: auto;
+}
+
 .history,
 .file-list {
   list-style: none;

@@ -26,6 +26,8 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<AgentDocument> AgentDocuments => Set<AgentDocument>();
 
+    public DbSet<AgentContact> AgentContacts => Set<AgentContact>();
+
     public DbSet<AgentOwnerPeriod> AgentOwnerPeriods => Set<AgentOwnerPeriod>();
 
     public DbSet<AgentTransfer> AgentTransfers => Set<AgentTransfer>();

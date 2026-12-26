@@ -324,7 +324,6 @@
       "contractDatesError": "The contract must end after it starts."
     },
     "location": "{{city}}, {{country}}",
-    "login": "Login",
     "noLogin": "No login account",
     "createLogin": "Create login",
     "owner": {
@@ -366,7 +365,30 @@
       },
       "inactive": "Choose an employee with an active account.",
       "badOwner": "Choose an employee with an active account, other than the current owner."
-    }
+    },
+    "people": {
+      "title": "Agent's staff",
+      "add": "Add a person",
+      "edit": "Edit person",
+      "none": "No staff recorded.",
+      "jobTitle": "Role (optional)",
+      "editOne": "Edit {{name}}",
+      "removeOne": "Delete {{name}}",
+      "removeTitle": "Delete {{name}}?",
+      "logins": "Portal accounts",
+      "loginOff": "Deactivated"
+    },
+    "sub": {
+      "title": "Sub-agents",
+      "hint": "Each sub-agent has its own students and statement.",
+      "under": "Sub-agent of",
+      "main": "Main agent",
+      "refused": "Choose a main agent from your markets. A sub-agent can't have sub-agents.",
+      "students_one": "{{count}} student",
+      "students_other": "{{count}} students"
+    },
+    "addLogin": "Add a login",
+    "login": "Login"
   },
   "receipts": {
     "explainer": "Tuition installments for this agent's students. The agent pays at the bank and uploads the receipt; you confirm or reject it.",
@@ -677,14 +699,16 @@
       "role": "Role",
       "agent": "Agent",
       "pickAgent": "Choose the agent",
-      "noAgents": "Every agent already has an account.",
+      "noAgents": "No agents yet.",
       "language": "Interface language",
       "tempPassword": "Temporary password",
       "generate": "Generate",
       "tempHint": "They change it the first time they sign in.",
       "position": "Position",
       "agentAccount": "Agent account",
-      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents."
+      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents.",
+      "agentHasLogins_one": "Has {{count}} account. The new one is for another person there, who sees the same statement.",
+      "agentHasLogins_other": "Has {{count}} accounts. The new one is for another person there, who sees the same statement."
     },
     "temp": {
       "title": "Account ready",
@@ -1459,7 +1483,8 @@
       "WorkSchedule": "Work schedule",
       "AttendanceDay": "Attendance day",
       "AttendanceRequest": "Attendance request",
-      "Application": "Application"
+      "Application": "Application",
+      "AgentContact": "Agent's staff"
     }
   },
   "applications": {
