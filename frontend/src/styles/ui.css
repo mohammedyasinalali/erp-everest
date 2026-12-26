@@ -1249,6 +1249,8 @@ button.task-check:hover {
 }
 
 .people .actions {
+  display: flex;
+  gap: 8px;
   margin-inline-start: auto;
 }
 
