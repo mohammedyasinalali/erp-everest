@@ -112,4 +112,10 @@ public enum NotificationType
 
     /// <summary>To an employee: they are now responsible for a student.</summary>
     StudentAssigned,
+
+    /// <summary>To an employee's manager: an excuse, overtime or a correction of a day's times waits for them (R09-01).</summary>
+    AttendanceRequested,
+
+    /// <summary>To the employee: their manager decided on something about their attendance.</summary>
+    AttendanceDecided,
 }

@@ -23,7 +23,9 @@
       "leave": "{{count}} leave requests waiting",
       "leave_one": "1 leave request waiting",
       "tasks": "{{count}} open tasks for you",
-      "tasks_one": "1 open task for you"
+      "tasks_one": "1 open task for you",
+      "attendance": "{{count}} attendance requests waiting",
+      "attendance_one": "1 attendance request waiting"
     },
     "menu": "Menu",
     "audit": "Activity log",
@@ -39,7 +41,9 @@
     "grants": "Grants",
     "services": "Services follow-up",
     "disputes": "Source disputes",
-    "extraPermissions": "Extra permissions"
+    "extraPermissions": "Extra permissions",
+    "myAttendance": "My attendance",
+    "attendance": "Staff attendance"
   },
   "common": {
     "notFound": "Page not found",
@@ -934,7 +938,9 @@
       "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}",
       "StudentAssigned": "{{by}} made you responsible for {{student}}",
       "PermissionsGranted": "{{by}} gave you extra permissions: {{permissions}}",
-      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}"
+      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}",
+      "AttendanceRequested": "{{employee}} sent an attendance request: {{matter}} ({{day}})",
+      "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}"
     }
   },
   "settings": {
@@ -1447,7 +1453,10 @@
       "Market": "Market",
       "UserMarket": "Account's market",
       "StudentResponsible": "Responsible employee",
-      "ExtraPermission": "Extra permission"
+      "ExtraPermission": "Extra permission",
+      "WorkSchedule": "Work schedule",
+      "AttendanceDay": "Attendance day",
+      "AttendanceRequest": "Attendance request"
     }
   },
   "applications": {
@@ -3419,6 +3428,121 @@
       "permissions": "Choose at least one permission your position holds.",
       "already_held": "They already have these permissions. Reload the page.",
       "gone": "This permission was already taken back."
+    }
+  },
+  "attendance": {
+    "mine": "My attendance",
+    "team": "Staff attendance",
+    "trial": "Attendance is on trial for now and does not affect pay.",
+    "teamHint": "The employees you manage. Accepting or refusing lateness does not change pay by itself.",
+    "noRecord": "Your account isn't linked to an employee record yet. Ask management to link it.",
+    "noTeam": "You don't manage any employees.",
+    "noDays": "No days recorded this month.",
+    "today": "Today",
+    "month": "Month",
+    "review": "Waiting for your decision",
+    "nothingToReview": "Nothing is waiting for your decision.",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "hoursMinutes": "{{hours}} {{minutes}}",
+    "steps": {
+      "CheckIn": "You haven't checked in yet",
+      "Working": "You're at work",
+      "OnBreak": "You're on a break",
+      "Done": "You're done for the day"
+    },
+    "buttons": {
+      "check-in": "Check in",
+      "check-out": "Check out",
+      "break/start": "Start a break",
+      "break/end": "Back from the break"
+    },
+    "shift": "Your shift {{time}}",
+    "inAt": "In at {{time}}",
+    "outAt": "Out at {{time}}",
+    "breakSince": "On a break since {{time}}",
+    "cols": {
+      "employee": "Employee",
+      "day": "Day",
+      "shift": "Shift",
+      "in": "Check-in",
+      "out": "Check-out",
+      "times": "In and out",
+      "break": "Break",
+      "worked": "Time worked",
+      "notes": "Notes",
+      "decide": "Decision"
+    },
+    "states": {
+      "Off": "No shift",
+      "Holiday": "Public holiday",
+      "Expected": "Not in yet"
+    },
+    "matters": {
+      "Late": "Late",
+      "EarlyLeave": "Left early",
+      "Absence": "Absent",
+      "Overtime": "Overtime",
+      "Correction": "Correct the times"
+    },
+    "statuses": {
+      "Pending": "Waiting",
+      "Approved": "Accepted",
+      "Rejected": "Refused"
+    },
+    "explain": {
+      "Late": "Explain lateness",
+      "EarlyLeave": "Explain leaving early",
+      "Absence": "Explain absence"
+    },
+    "claimOvertime": "Claim the overtime",
+    "missingCheckOut": "No check-out",
+    "enteredBy": "Entered by {{name}}",
+    "noExcuse": "No reason given.",
+    "correct": "Correct",
+    "correctDay": "Correct {{day}}",
+    "correctTitle": "Ask to correct the times",
+    "correctHint": "The times change once your manager accepts.",
+    "send": "Send",
+    "reason": "Reason",
+    "breakMinutes": "Break in minutes",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "refuseTitle": "Refuse",
+    "enter": "Enter times",
+    "enterDay": "Edit times of {{day}}",
+    "edit": "Edit",
+    "enterTitle": "Enter {{name}}'s times",
+    "enterHint": "By hand, for whoever forgot or couldn't check in.",
+    "schedule": {
+      "heading": "Work schedule",
+      "mine": "My schedule",
+      "none": "Your manager hasn't set your schedule yet.",
+      "missing": "No schedule",
+      "noShifts": "No working days.",
+      "next": "From {{date}}",
+      "since": "From {{date}}",
+      "current": "current",
+      "break": "Break {{time}}",
+      "set": "+ Set the schedule",
+      "change": "Change the schedule",
+      "title": "{{name}}'s schedule",
+      "hint": "Days before this date keep the shifts they had.",
+      "from": "From",
+      "days": "Working days",
+      "startOf": "{{day}} start",
+      "endOf": "{{day}} end"
+    },
+    "errors": {
+      "checkedInAt": "The check-in must be on that day and not in the future.",
+      "checkedOutAt": "The check-out must be after the check-in and not in the future.",
+      "breakMinutes": "The break is longer than the time at work.",
+      "breakShift": "The break must be shorter than every shift.",
+      "effectiveFrom": "The date must be today or later.",
+      "days": "Check the times: a shift must end at a different time than it starts.",
+      "alreadyDecided": "This was already sent or decided. Refresh the page.",
+      "changed": "Someone changed the schedule just now. Try again.",
+      "pressed": "Your attendance changed somewhere else. This is where it stands now."
     }
   }
 }

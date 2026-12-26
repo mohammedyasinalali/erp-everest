@@ -1144,6 +1144,180 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("break_minutes");
+
+                    b.Property<DateTime?>("BreakStartedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("break_started_at");
+
+                    b.Property<DateTime>("CheckedInAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_in_at");
+
+                    b.Property<DateTime?>("CheckedOutAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_out_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid?>("EnteredById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entered_by_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("ShiftBreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("shift_break_minutes");
+
+                    b.Property<TimeOnly?>("ShiftEndsAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("shift_ends_at");
+
+                    b.Property<TimeOnly?>("ShiftStartsAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("shift_starts_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attendance_days");
+
+                    b.HasIndex("EnteredById")
+                        .HasDatabaseName("ix_attendance_days_entered_by_id");
+
+                    b.HasIndex("EmployeeId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_attendance_days_employee_id_day");
+
+                    b.ToTable("attendance_days", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_attendance_days_by_hand", "entered_by_id IS NULL OR note IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_attendance_days_shift", "(shift_starts_at IS NULL) = (shift_ends_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_attendance_days_times", "checked_out_at IS NULL OR checked_out_at >= checked_in_at");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("BreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("break_minutes");
+
+                    b.Property<DateTime?>("CheckedInAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_in_at");
+
+                    b.Property<DateTime?>("CheckedOutAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_out_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Excuse")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("excuse");
+
+                    b.Property<string>("Matter")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("matter");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attendance_requests");
+
+                    b.HasIndex("DecidedById")
+                        .HasDatabaseName("ix_attendance_requests_decided_by_id");
+
+                    b.HasIndex("EmployeeId", "Day", "Matter")
+                        .IsUnique()
+                        .HasDatabaseName("ix_attendance_requests_employee_id_day_matter")
+                        .HasFilter("matter <> 'Correction' OR status = 'Pending'");
+
+                    b.ToTable("attendance_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_attendance_requests_correction", "(matter = 'Correction') = (checked_in_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_attendance_requests_decision", "(status = 'Pending') = (decided_by_id IS NULL) AND (status = 'Pending') = (decided_at IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Employees.Departure", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1617,6 +1791,57 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("public_holidays", null, t =>
                         {
                             t.HasCheckConstraint("ck_public_holidays_dates", "ends_on >= starts_on");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.WorkSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("break_minutes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Days")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("days");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid>("SetById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("set_by_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_schedules");
+
+                    b.HasIndex("SetById")
+                        .HasDatabaseName("ix_work_schedules_set_by_id");
+
+                    b.HasIndex("EmployeeId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_schedules_employee_id_effective_from");
+
+                    b.ToTable("work_schedules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_schedules_break", "break_minutes BETWEEN 0 AND 240");
                         });
                 });
 
@@ -6837,6 +7062,38 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("File");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceDay", b =>
+                {
+                    b.HasOne("Everest.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attendance_days_employees_employee_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attendance_days_users_entered_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceRequest", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attendance_requests_users_decided_by_id");
+
+                    b.HasOne("Everest.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attendance_requests_employees_employee_id");
+                });
+
             modelBuilder.Entity("Everest.Domain.Employees.Departure", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -6938,6 +7195,23 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_leave_requests_users_reviewed_by_id");
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.WorkSchedule", b =>
+                {
+                    b.HasOne("Everest.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_schedules_employees_employee_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_schedules_users_set_by_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Grants.Grant", b =>
