@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -41,7 +42,7 @@ internal static class BudgetEndpoints
 
     // ── The month ────────────────────────────────────────────────────────────
 
-    private static async Task<Ok<BudgetMonthView>> MonthAsync(DateOnly? month, EverestDbContext db, CompanyClock clock)
+    private static async Task<Ok<BudgetMonthView>> MonthAsync(DateOnly? month, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var m = Budgets.MonthOf(month ?? clock.Today);
         var centres = await db.CostCentres.AsNoTracking().OrderBy(c => c.Department != null).ThenBy(c => c.Code).ToListAsync();
@@ -70,12 +71,13 @@ internal static class BudgetEndpoints
                     u.Overruns, u.Spent, u.Committed, u.Limit, u.Remaining, u.Consumption, u.Over, u.Budget is null && u.Used > 0,
                     items.Where(i => i.CostCentreId == centreId && i.Currency == currency)
                         .GroupBy(i => i.Class).ToDictionary(g => g.Key, g => g.Sum(i => i.Total)),
-                    proposal is null ? null : new PendingBudget(proposal.Id, proposal.Amount, proposal.Note, users.GetValueOrDefault(proposal.ProposedById), proposal.ProposedAt));
+                    proposal is null ? null : new PendingBudget(proposal.Id, proposal.Amount, proposal.Note, users.GetValueOrDefault(proposal.ProposedById), proposal.ProposedAt,
+                        http.User.MayDecide(Permissions.GovernTreasury, proposal.ProposedById)));
             })
             .OrderBy(r => byId[r.CostCentreId].Department != null).ThenBy(r => r.Code).ThenBy(r => r.Currency)
             .ToList();
 
-        return TypedResults.Ok(new BudgetMonthView(m, clock.Today, rows, overruns.Select(o => OverrunRowOf(o, byId[o.CostCentreId], users)).ToList(),
+        return TypedResults.Ok(new BudgetMonthView(m, clock.Today, rows, overruns.Select(o => OverrunRowOf(o, byId[o.CostCentreId], users, http.User)).ToList(),
             centres.Select(RowOf).ToList()));
     }
 
@@ -253,7 +255,7 @@ internal static class BudgetEndpoints
         }
 
         var me = http.User.UserId();
-        var ceo = http.User.Can(Permissions.GovernTreasury);
+        var ceo = http.User.ApprovesOwn(Permissions.GovernTreasury);
         Budget budget;
         try
         {
@@ -276,11 +278,11 @@ internal static class BudgetEndpoints
 
         if (!ceo)
         {
-            await notifier.ToPositionsAsync(Permissions.PositionsWith(Permissions.GovernTreasury), NotificationType.BudgetApprovalNeeded,
+            await notifier.ToHoldersAsync(Permissions.GovernTreasury, NotificationType.BudgetApprovalNeeded,
                 Data(centre, month, budget.Amount, budget.Currency, http), Link(month), except: me);
         }
 
-        var view = await MonthAsync(month, db, clock);
+        var view = await MonthAsync(month, http, db, clock);
         return TypedResults.Created($"/api/treasury/budgets/{budget.Id}",
             view.Value!.Rows.Single(r => r.CostCentreId == centre.Id && r.Currency == budget.Currency));
     }
@@ -292,6 +294,11 @@ internal static class BudgetEndpoints
         if (budget is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (!http.User.MayDecide(Permissions.GovernTreasury, budget.ProposedById))
+        {
+            return Problems.Forbidden("own_request", "Someone else decides on what you asked for.");
         }
 
         try
@@ -335,7 +342,7 @@ internal static class BudgetEndpoints
         }
 
         var me = http.User.UserId();
-        var ceo = http.User.Can(Permissions.GovernTreasury);
+        var ceo = http.User.ApprovesOwn(Permissions.GovernTreasury);
         BudgetOverrun overrun;
         try
         {
@@ -354,12 +361,12 @@ internal static class BudgetEndpoints
         await db.SaveChangesAsync();
         if (!ceo)
         {
-            await notifier.ToPositionsAsync(Permissions.PositionsWith(Permissions.GovernTreasury), NotificationType.OverrunRequested,
+            await notifier.ToHoldersAsync(Permissions.GovernTreasury, NotificationType.OverrunRequested,
                 Data(centre, overrun.Month, overrun.Amount, overrun.Currency, http), Link(overrun.Month), except: me);
         }
 
         var users = await UsersAsync(db, [me]);
-        return TypedResults.Created($"/api/treasury/budgets/overruns/{overrun.Id}", OverrunRowOf(overrun, centre, users));
+        return TypedResults.Created($"/api/treasury/budgets/overruns/{overrun.Id}", OverrunRowOf(overrun, centre, users, http.User));
     }
 
     private static async Task<Results<Ok<OverrunRow>, NotFound, ValidationProblem, ProblemHttpResult>> DecideOverrunAsync(
@@ -369,6 +376,11 @@ internal static class BudgetEndpoints
         if (overrun is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (!http.User.MayDecide(Permissions.GovernTreasury, overrun.RequestedById))
+        {
+            return Problems.Forbidden("own_request", "Someone else decides on what you asked for.");
         }
 
         try
@@ -397,16 +409,18 @@ internal static class BudgetEndpoints
         data["approved"] = request.Approve ? "true" : "false";
         await notifier.ToUsersAsync([overrun.RequestedById], NotificationType.OverrunDecided, data, Link(overrun.Month));
         var users = await UsersAsync(db, [overrun.RequestedById, overrun.DecidedById ?? Guid.Empty]);
-        return TypedResults.Ok(OverrunRowOf(overrun, centre, users));
+        return TypedResults.Ok(OverrunRowOf(overrun, centre, users, http.User));
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static CostCentreRow RowOf(CostCentre c) => new(c.Id, c.Code, c.Name, c.Department, c.AllocationBase, c.IsActive, c.IsGeneral);
 
-    private static OverrunRow OverrunRowOf(BudgetOverrun o, CostCentre centre, IReadOnlyDictionary<Guid, string> users) =>
+    private static OverrunRow OverrunRowOf(
+        BudgetOverrun o, CostCentre centre, IReadOnlyDictionary<Guid, string> users, ClaimsPrincipal user) =>
         new(o.Id, o.CostCentreId, centre.Name, o.Month, o.Currency, o.Amount, o.Reason, o.Status, users.GetValueOrDefault(o.RequestedById),
-            o.RequestedAt, o.DecidedById is { } d ? users.GetValueOrDefault(d) : null, o.DecidedAt, o.DecisionNote);
+            o.RequestedAt, o.DecidedById is { } d ? users.GetValueOrDefault(d) : null, o.DecidedAt, o.DecisionNote,
+            o.Status == OverrunStatus.Pending && user.MayDecide(Permissions.GovernTreasury, o.RequestedById));
 
     private static async Task<Dictionary<Guid, string>> UsersAsync(EverestDbContext db, IEnumerable<Guid> ids)
     {

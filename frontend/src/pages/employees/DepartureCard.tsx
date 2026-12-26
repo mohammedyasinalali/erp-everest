@@ -388,7 +388,7 @@ function Checklist({ departure: d }: { departure: DepartureView }) {
         )}
         {line(c.students === 0, t('departure.checklist.students', { count: c.students }))}
       </ul>
-      {c.delegations > 0 && <p className="muted">{t('departure.checklist.delegations', { count: c.delegations })}</p>}
+      {c.extraPermissions > 0 && <p className="muted">{t('departure.checklist.extraPermissions', { count: c.extraPermissions })}</p>}
     </>
   )
 }

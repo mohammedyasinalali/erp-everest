@@ -227,17 +227,38 @@ public static class Permissions
     /// </summary>
     public const string AssignTasks = "tasks.assign";
 
-    /// <summary>Decide a manager's request to delegate to an employee (R11-03): the deputy, or the CEO.</summary>
-    public const string ApproveDelegations = "delegations.approve";
+    /// <summary>
+    /// Permissions that only work inside a page another one opens. Whoever is given the first gets the second with it.
+    /// Every position that holds the first holds the second too.
+    /// </summary>
+    private static readonly Dictionary<string, string> Bases = new()
+    {
+        [ManageManagerAccounts] = ManageUsers,
+        [ReviewCommissions] = ManageCommissions,
+        [SeeAllLeads] = ManageLeads,
+        [ApproveOffers] = ManageLeads,
+        [ManageReports] = ViewReports,
+        [RecordCash] = ViewTreasury,
+        [SuperviseTreasury] = ViewTreasury,
+        [GovernTreasury] = ViewTreasury,
+        // Whoever approves a payout chooses the safe it's paid from.
+        [ApprovePayouts] = ViewTreasury,
+        [ApprovePayroll] = ManagePayroll,
+        [ManageGrants] = ViewGrants,
+        [SellGrants] = ViewGrants,
+        [ApproveGrantLoss] = ViewGrants,
+        [ValueGrants] = ViewGrants,
+    };
+
+    /// <summary>The permission <paramref name="permission"/> doesn't work without, if any.</summary>
+    public static string? BaseOf(string permission) => Bases.GetValueOrDefault(permission);
 
     /// <summary>
-    /// Never lent to anyone (R11-03): approving what's paid out stays with the CEO, and so do accounts and delegations
-    /// themselves.
+    /// What this position can give an employee on top of their own: a manager gives what their position holds.
+    /// Exporting tables isn't built yet, so there's nothing to give there.
     /// </summary>
-    public static readonly IReadOnlySet<string> NonDelegable = new HashSet<string>
-    {
-        ApprovePayouts, ApprovePayroll, GovernTreasury, ApproveGrantLoss, ManageUsers, ManageManagerAccounts, ApproveDelegations,
-    };
+    public static IReadOnlyList<string> GrantableBy(string? position) =>
+        Positions.IsManager(position) ? For(position).Where(p => p != Export).ToList() : [];
 
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
@@ -250,7 +271,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices, ManageFunding, ApproveDelegations, AssignTasks, SeeDirectStudents, AssignStudents,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents,
         ],
         [Positions.Deputy] =
         [
@@ -261,7 +282,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices, ManageFunding, ApproveDelegations, AssignTasks, SeeDirectStudents, AssignStudents,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents,
         ],
         [Positions.MarketManager] =
         [

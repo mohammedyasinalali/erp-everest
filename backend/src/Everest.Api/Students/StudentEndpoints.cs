@@ -172,7 +172,7 @@ internal static class StudentEndpoints
         }
 
         // A market manager's students are those of their market's agents (R11-04); direct ones belong to sales.
-        if (agent is null && http.User.Position() == Positions.MarketManager)
+        if (agent is null && http.User.Position() == Positions.MarketManager && !http.User.Can(Permissions.SeeDirectStudents))
         {
             return Problems.Validation("agentId", "Pick one of your market's agents.");
         }

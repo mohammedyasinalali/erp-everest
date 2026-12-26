@@ -44,7 +44,7 @@ export interface DepartureView {
   closedBy: NamedRef | null
   closedAt: string | null
   settlementNote: string | null
-  checklist: { assetsHeld: AssetRow[]; openTasks: NamedRef[]; cashLocations: NamedRef[]; delegations: number; students: number; settled: boolean }
+  checklist: { assetsHeld: AssetRow[]; openTasks: NamedRef[]; cashLocations: NamedRef[]; extraPermissions: number; students: number; settled: boolean }
   positionPermissions: Permission[]
 }
 

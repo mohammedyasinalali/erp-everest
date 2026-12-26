@@ -20,14 +20,16 @@ describe('Pages behind a permission', () => {
     '/sales',
     '/audit',
     '/imports',
+    '/users',
+    '/permissions',
   ])('sends someone without the permission from %s to the home page', async (path) => {
     mockApi({ signedIn: staff, routes: [(url) => (url.includes('/api/auth/') ? undefined : json([]))] })
     const { router } = await renderApp(path)
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
-  it('opens the page for someone holding the permission, lent by a delegation too', async () => {
-    const auditor: CurrentUser = { ...staff, permissions: ['audit.view'], delegatedPermissions: ['audit.view'] }
+  it('opens the page for someone holding the permission, whatever their position', async () => {
+    const auditor: CurrentUser = { ...staff, permissions: ['audit.view'] }
     mockApi({ signedIn: auditor, routes: [(url) => (url.includes('/api/auth/') ? undefined : json({ items: [], total: 0 }))] })
     const { router } = await renderApp('/audit')
     await new Promise((resolve) => setTimeout(resolve, 50))

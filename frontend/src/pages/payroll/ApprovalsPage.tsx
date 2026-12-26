@@ -60,7 +60,7 @@ function Pending({ view }: { view: ApprovalsView }) {
                     </small>
                   </div>
                 </div>
-                <Decide what="contracts" id={c.id} label={employee} />
+                {c.canDecide && <Decide what="contracts" id={c.id} label={employee} />}
               </li>
             ))}
           </ul>
@@ -80,7 +80,7 @@ function Pending({ view }: { view: ApprovalsView }) {
                     </small>
                   </div>
                 </div>
-                <Decide what="items" id={i.id} label={`${i.employee} · ${t(`payroll.itemKinds.${i.kind}`)}`} />
+                {i.canDecide && <Decide what="items" id={i.id} label={`${i.employee} · ${t(`payroll.itemKinds.${i.kind}`)}`} />}
               </li>
             ))}
           </ul>
@@ -101,7 +101,7 @@ function Pending({ view }: { view: ApprovalsView }) {
                     </small>
                   </div>
                 </div>
-                <Decide what="adjustments" id={a.id} label={`${a.employee} · ${a.reason}`} />
+                {a.canDecide && <Decide what="adjustments" id={a.id} label={`${a.employee} · ${a.reason}`} />}
               </li>
             ))}
           </ul>

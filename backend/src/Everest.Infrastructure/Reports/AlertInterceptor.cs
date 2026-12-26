@@ -72,9 +72,8 @@ public sealed class AlertInterceptor(IAuditActorAccessor actors, TimeProvider cl
 
         var actor = actors.Current;
         var now = clock.GetUtcNow();
-        var positions = Permissions.PositionsWith(Permissions.ViewReports);
-        var recipients = await db.Users.AsNoTracking()
-            .Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position) && u.Id != actor.UserId)
+        var recipients = await db.HoldersOf(Permissions.ViewReports)
+            .Where(u => u.Id != actor.UserId)
             .Select(u => u.Id)
             .ToListAsync(ct);
         foreach (var c in raised)

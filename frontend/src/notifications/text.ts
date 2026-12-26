@@ -51,7 +51,9 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
     fromPosition: data.from && kind === 'Alert' ? t(`positions.${data.from}`, { defaultValue: data.from }) : '',
     toPosition: data.to && kind === 'Alert' ? t(`positions.${data.to}`, { defaultValue: data.to }) : '',
     transferStatus: data.status ? t(`agents.owner.statuses.${data.status}`) : '',
-    outcome: kind === 'DelegationDecided' && data.outcome ? t(`delegations.outcome.${data.outcome}`) : (data.outcome ?? ''),
+    permissions: data.permissions
+      ? new Intl.ListFormat(lang).format(data.permissions.split(' ').map((p) => t(`permissions.${p}`, { defaultValue: p })))
+      : '',
     count: data.count !== undefined ? Number(data.count) : data.days !== undefined ? Number(data.days) : undefined,
     days: data.days !== undefined ? Number(data.days) : undefined,
     daysLeft: data.daysLeft !== undefined ? Number(data.daysLeft) : undefined,
@@ -101,9 +103,8 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   AdvanceLate: { icon: 'alert', tone: 'warn' },
   SourceDisputeOpened: { icon: 'alert', tone: 'warn' },
   SourceDisputeResolved: { icon: 'check', tone: 'ok' },
-  DelegationRequested: { icon: 'alert', tone: 'warn' },
-  DelegationDecided: { icon: 'check', tone: 'info' },
-  DelegationRevoked: { icon: 'alert', tone: 'warn' },
+  PermissionsGranted: { icon: 'check', tone: 'ok' },
+  PermissionsRevoked: { icon: 'alert', tone: 'warn' },
   DepartureOpened: { icon: 'alert', tone: 'warn' },
   DocumentArchived: { icon: 'file', tone: 'warn' },
   DocumentShared: { icon: 'file', tone: 'info' },

@@ -54,8 +54,6 @@ export default function PayrollPage() {
 function Month({ view }: { view: MonthView }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { state } = useAuth()
-  const approve = can(state.user, 'payroll.approve')
   const [y, m] = view.month.split('-').map(Number)
   const key = view.month.slice(0, 7)
   const close = useCloseMonth()
@@ -160,7 +158,7 @@ function Month({ view }: { view: MonthView }) {
         {view.items.length === 0 ? (
           <p className="empty">{t('payroll.items.none')}</p>
         ) : (
-          <Items items={view.items} closed={view.closed} approve={approve} />
+          <Items items={view.items} closed={view.closed} />
         )}
       </section>
 
@@ -188,7 +186,7 @@ function Month({ view }: { view: MonthView }) {
   )
 }
 
-function Items({ items, closed, approve }: { items: ItemRow[]; closed: boolean; approve: boolean }) {
+function Items({ items, closed }: { items: ItemRow[]; closed: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const dispute = useDispute()
@@ -244,7 +242,7 @@ function Items({ items, closed, approve }: { items: ItemRow[]; closed: boolean; 
                 <td>
                   {open && (
                     <span className="toolbar">
-                      {approve && i.approval === 'Pending' && <Decide what="items" id={i.id} label={label} />}
+                      {i.canDecide && <Decide what="items" id={i.id} label={label} />}
                       {i.approval !== 'Rejected' && !i.disputed && (
                         <button type="button" className="btn small" onClick={() => { setNote(''); setProblem(null); setDisputing(i) }}>
                           {t('payroll.items.dispute')}

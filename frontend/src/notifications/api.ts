@@ -9,6 +9,8 @@ export type NotificationType =
   | 'LeaveRequested'
   | 'LeaveApproved'
   | 'LeaveRejected'
+  | 'PermissionsGranted'
+  | 'PermissionsRevoked'
 
 export interface NotificationItem {
   id: string

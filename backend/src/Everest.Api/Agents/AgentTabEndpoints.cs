@@ -140,6 +140,11 @@ internal static class AgentTabEndpoints
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM obligations WHERE id IN (SELECT obligation_id FROM commissions WHERE agent_id = {id} AND status = 'PayoutRequested') ORDER BY id FOR UPDATE");
         var requested = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.PayoutRequested).ToListAsync();
+        if (requested.Any(c => !http.User.MayDecide(Infrastructure.Identity.Permissions.ApprovePayouts, c.PayoutRequestedById)))
+        {
+            return Problems.Forbidden("own_request", "Someone else approves a payout you asked for.");
+        }
+
         // A dispute or a claim opened after the request still stops the payment (R03-03); the request stays.
         var held = await Commissions.AgentShares.HeldAsync(db, requested);
         var asked = requested.Where(c => !held.Contains(c.EnrollmentId)).ToList();

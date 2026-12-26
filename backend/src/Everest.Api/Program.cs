@@ -1,4 +1,4 @@
-using Everest.Api.Delegations;
+using Everest.Api.ExtraPermissions;
 using Everest.Api.Disputes;
 using Everest.Api.Partners;
 using Everest.Api.Commissions;
@@ -47,7 +47,7 @@ builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CompanyClock>();
 builder.Services.AddScoped<Notifier>();
-builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Everest.Api.Delegations.DelegatedPermissions>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, AccountAccess>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditActorAccessor, HttpAuditActorAccessor>();
 builder.Services.AddScoped<AuditLog>();
@@ -94,7 +94,7 @@ app.UseAuthentication();
 // says (R09-04): the anonymous principal the access check leaves is answered like any signed-out request.
 app.Use(async (context, next) =>
 {
-    if (context.Items.ContainsKey(Everest.Api.Delegations.DelegatedPermissions.BlockedItem) && context.GetEndpoint()?.Metadata
+    if (context.Items.ContainsKey(AccountAccess.BlockedItem) && context.GetEndpoint()?.Metadata
             .GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is null)
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -152,7 +152,7 @@ api.MapGrantEndpoints();
 api.MapStudentServiceEndpoints();
 api.MapFundingEndpoints();
 api.MapDisputeEndpoints();
-api.MapDelegationEndpoints();
+api.MapExtraPermissionEndpoints();
 api.MapDepartureEndpoints();
 api.MapBackupEndpoints();
 api.MapPayrollEndpoints();

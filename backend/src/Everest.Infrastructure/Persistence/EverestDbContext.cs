@@ -126,7 +126,7 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Applications.SourceClaim> SourceClaims => Set<Everest.Domain.Applications.SourceClaim>();
 
-    public DbSet<Everest.Domain.Access.Delegation> Delegations => Set<Everest.Domain.Access.Delegation>();
+    public DbSet<Everest.Domain.Access.ExtraPermission> ExtraPermissions => Set<Everest.Domain.Access.ExtraPermission>();
 
     public DbSet<Everest.Domain.Employees.EmployeeAsset> EmployeeAssets => Set<Everest.Domain.Employees.EmployeeAsset>();
 

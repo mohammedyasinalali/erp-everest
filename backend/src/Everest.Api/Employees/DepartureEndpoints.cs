@@ -42,8 +42,8 @@ public record DepartureChecklist(
     List<NamedRef> OpenTasks,
     /// <summary>Custodies and safes of company money still in their name.</summary>
     List<NamedRef> CashLocations,
-    /// <summary>Delegations they gave or hold: ended when the departure closes.</summary>
-    int Delegations,
+    /// <summary>Permissions given to them on top of their position's: taken back when the departure closes.</summary>
+    int ExtraPermissions,
     /// <summary>Students they are responsible for: handed to someone else from here.</summary>
     int Students,
     bool Settled);
@@ -429,7 +429,7 @@ internal static class DepartureEndpoints
 
     /// <summary>
     /// Closes it once nothing is left with the employee: they are marked as left on their last day, the account stops
-    /// and their delegations end. Their record and everything they did stay.
+    /// and the extra permissions they held end. Their record and everything they did stay.
     /// </summary>
     private static async Task<Results<Ok<DepartureView>, NotFound, ValidationProblem, ProblemHttpResult>> CompleteAsync(
         Guid id, CloseDepartureRequest request, HttpContext http, EverestDbContext db, CompanyClock clock,
@@ -483,13 +483,10 @@ internal static class DepartureEndpoints
 
         if (user is not null)
         {
-            var delegations = await db.Delegations
-                .Where(d => (d.DelegatorId == user.Id || d.DelegateId == user.Id)
-                            && (d.Status == DelegationStatus.Pending || d.Status == DelegationStatus.Approved))
-                .ToListAsync();
-            foreach (var delegation in delegations)
+            // What they gave others stays: it belongs to the job, and the management can take it back.
+            foreach (var extra in await db.ExtraPermissions.Where(p => p.UserId == user.Id && p.RevokedAt == null).ToListAsync())
             {
-                delegation.Revoke(http.User.UserId(), clock.Now);
+                extra.Revoke(http.User.UserId(), clock.Now);
             }
         }
 
@@ -564,11 +561,9 @@ internal static class DepartureEndpoints
             .OrderBy(t => t.DueOn).Select(t => new NamedRef(t.Id, t.Title)).ToListAsync();
         var cash = await db.CashLocations.Where(l => l.HolderId == uid && l.ClosedOn == null)
             .OrderBy(l => l.Name).Select(l => new NamedRef(l.Id, l.Name)).ToListAsync();
-        var delegations = await db.Delegations.CountAsync(d =>
-            (d.DelegatorId == uid || d.DelegateId == uid)
-            && (d.Status == DelegationStatus.Pending || (d.Status == DelegationStatus.Approved && d.EndsAt > now)));
+        var extra = await db.ExtraPermissions.CountAsync(p => p.UserId == uid && p.RevokedAt == null);
         var students = await db.Students.CountAsync(s => s.ResponsibleId == uid);
-        return new DepartureChecklist(assets, tasks, cash, delegations, students, assets.Count == 0 && tasks.Count == 0 && cash.Count == 0);
+        return new DepartureChecklist(assets, tasks, cash, extra, students, assets.Count == 0 && tasks.Count == 0 && cash.Count == 0);
     }
 
     private static async Task<DepartureView> ViewAsync(EverestDbContext db, Departure d, DateTimeOffset now)

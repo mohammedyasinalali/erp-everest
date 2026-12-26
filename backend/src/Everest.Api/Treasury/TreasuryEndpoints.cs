@@ -386,8 +386,8 @@ internal static class TreasuryEndpoints
         else if (movement.Status == CashMovementStatus.AwaitingApproval)
         {
             data["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "";
-            await notifier.ToPositionsAsync(
-                Permissions.PositionsWith(Permissions.SuperviseTreasury), NotificationType.PersonalFundingRequested, data,
+            await notifier.ToHoldersAsync(
+                Permissions.SuperviseTreasury, NotificationType.PersonalFundingRequested, data,
                 $"/treasury/locations/{to!.Id}", except: me);
         }
 

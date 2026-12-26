@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { applyPreferredLanguage } from '../i18n'
 import { api, ApiError } from '../lib/api'
 import { AuthContext } from './context'
+import type { NotificationsResponse } from '../notifications/api'
 import type { AuthState, CurrentUser, LoginResult, TwoFactorError } from './types'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -80,7 +81,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustSetUpTwoFactor: true } } : s))
       }
     }
+    // Permissions given or taken back while the app is open: what it shows follows, without signing in again.
+    let latest: string | null | undefined
+    const onNotifications = ({ items }: NotificationsResponse) => {
+      const id = items.find((n) => n.type === 'PermissionsGranted' || n.type === 'PermissionsRevoked')?.id ?? null
+      if (latest !== undefined && id !== null && id !== latest) {
+        api.get<CurrentUser>('/auth/me').then((user) => setState({ status: 'authenticated', user }), () => undefined)
+      }
+      latest = id
+    }
     const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'success' && event.query.queryKey[0] === 'notifications') {
+        onNotifications(event.query.state.data as NotificationsResponse)
+      }
       if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error)
     })
     const unsubscribeMutations = queryClient.getMutationCache().subscribe((event) => {

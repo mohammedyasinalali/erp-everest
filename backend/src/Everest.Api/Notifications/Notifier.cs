@@ -28,14 +28,23 @@ public sealed class Notifier(EverestDbContext db, ILogger<Notifier> logger)
         await SendAsync(userIds, type, data, link);
     }
 
+    /// <summary>Active company accounts that hold this permission, by position or given to them; about a student, those who see them.</summary>
+    public Task ToHoldersAsync(
+        string permission, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null, Guid? studentId = null) =>
+        ToAsync(db.HoldersOf(permission), type, data, link, except, studentId);
+
     /// <summary>
     /// Active company accounts holding one of these positions; about a student (<paramref name="studentId"/>), only
     /// those who see them.
     /// </summary>
-    public async Task ToPositionsAsync(
-        string[] positions, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null, Guid? studentId = null)
+    public Task ToPositionsAsync(
+        string[] positions, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null, Guid? studentId = null) =>
+        ToAsync(db.Users.Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position)), type, data, link, except, studentId);
+
+    private async Task ToAsync(
+        IQueryable<ApplicationUser> users, NotificationType type, Dictionary<string, string> data, string? link, Guid? except, Guid? studentId)
     {
-        var users = db.Users.Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position) && u.Id != except);
+        users = users.Where(u => u.Id != except);
         if (studentId is { } student)
         {
             users = await Agents.MarketScope.WhoSeeAsync(db, users, student);

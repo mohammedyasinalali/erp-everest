@@ -35,7 +35,7 @@
     "grants": "Burslar",
     "services": "Hizmet takibi",
     "disputes": "Kaynak anlaşmazlıkları",
-    "delegations": "Yetki devirleri"
+    "extraPermissions": "Ek yetkiler"
   },
   "common": {
     "notFound": "Sayfa bulunamadı",
@@ -891,13 +891,12 @@
       "AdvanceLate": "{{student}} öğrencisinin avansı ({{money}}) vadesini geçti: {{date}}",
       "SourceDisputeOpened": "{{by}}, {{code}} başvurusunda ({{student}}) kaynak anlaşmazlığı açtı",
       "SourceDisputeResolved": "{{code}} ({{student}}) kaynak anlaşmazlığı {{winner}} lehine sonuçlandı",
-      "DelegationRequested": "{{manager}}, {{employee}} için yetki devri istiyor ({{code}})",
-      "DelegationDecided": "{{manager}} → {{employee}} yetki devri {{code}}: {{outcome}}",
-      "DelegationRevoked": "{{manager}} → {{employee}} yetki devri {{code}} erken sonlandırıldı",
       "DepartureOpened": "{{employee}} {{date}} tarihinde ayrılıyor: hesabı yönetimin kararını bekliyor",
       "DocumentArchived": "{{by}} «{{title}}» belgesini arşivledi: {{reason}}",
       "DocumentShared": "CEO, «{{title}}» gizli belgesini {{until}} tarihine kadar size açtı",
-      "StudentAssigned": "{{by}} sizi {{student}} için sorumlu yaptı"
+      "StudentAssigned": "{{by}} sizi {{student}} için sorumlu yaptı",
+      "PermissionsGranted": "{{by}} size ek yetkiler verdi: {{permissions}}",
+      "PermissionsRevoked": "{{by}} şu yetkilerinizi geri aldı: {{permissions}}"
     }
   },
   "settings": {
@@ -1403,7 +1402,8 @@
       "WorkWeek": "Tatil günleri",
       "Market": "Pazar",
       "UserMarket": "Hesap pazarı",
-      "StudentResponsible": "Öğrenci sorumlusu"
+      "StudentResponsible": "Öğrenci sorumlusu",
+      "ExtraPermission": "Ek yetki"
     }
   },
   "applications": {
@@ -3136,61 +3136,6 @@
       "none": "Size ait açık anlaşmazlık yok."
     }
   },
-  "delegations": {
-    "title": "Yetki devirleri",
-    "subtitle": "Yönetici, yetkilerinin bir kısmını belirli bir süre için bir çalışana devreder; genel müdür yardımcısı veya CEO onaylar. Ödeme onayı devredilmez.",
-    "request": "Yeni yetki devri",
-    "none": "Yetki devri yok.",
-    "code": "No",
-    "manager": "Yönetici",
-    "employee": "Çalışan",
-    "scope": "Kapsam",
-    "until": "Bitiş",
-    "state": "Durum",
-    "states": {
-      "Pending": "Onay bekliyor",
-      "InForce": "Yürürlükte",
-      "NotStarted": "Onaylandı, başlamadı",
-      "Expired": "Sona erdi",
-      "Rejected": "Reddedildi",
-      "Revoked": "İptal edildi"
-    },
-    "approve": "Onayla",
-    "reject": "Reddet",
-    "revoke": "Sonlandır",
-    "withdraw": "Geri çek",
-    "revokeNamed": "{{code}} sonlandır",
-    "revokeTitle": "{{code}} yetki devrini sonlandır",
-    "revokeHint": "Hemen durur ve kararıyla birlikte kayıtta kalır.",
-    "requestTitle": "Yeni yetki devri",
-    "requestHint_one": "Onay için genel müdür yardımcısına veya CEO'ya gider. En fazla {{count}} gün.",
-    "requestHint_other": "Onay için genel müdür yardımcısına veya CEO'ya gider. En fazla {{count}} gün.",
-    "send": "Onaya gönder",
-    "choose": "Seçin…",
-    "untilDay": "Şu günün sonunda biter",
-    "reason": "Gerekçe",
-    "approveTitle": "{{code}} onayla",
-    "rejectTitle": "{{code}} reddet",
-    "decideHint": "{{manager}}, {{employee}} için yetki devrediyor.",
-    "note": "Not (isteğe bağlı)",
-    "rejectReason": "Ret gerekçesi",
-    "errors": {
-      "managers_only": "Yalnızca yöneticiler işlerinin bir kısmını devreder.",
-      "own_delegation": "Tarafı olduğunuz yetki devrine başkası karar verir.",
-      "already_decided": "Bu yetki devrine zaten karar verildi.",
-      "already_closed": "Bu yetki devri zaten kapalı.",
-      "not_yours": "Yetki devrini yalnızca yönetici veya yönetim sonlandırır.",
-      "forbidden": "Bunun için yetkiniz yok.",
-      "delegateId": "Kendiniz dışında aktif bir çalışan seçin.",
-      "permissions": "Pozisyonunuzun yetkileri içinden en az bir yetki seçin.",
-      "endsAt": "İzin verilen en uzun süre içinde ileri bir gün seçin.",
-      "over": "Bu yetki devrinin süresi doldu; artık onaylanamaz."
-    },
-    "outcome": {
-      "Approved": "onaylandı",
-      "Rejected": "reddedildi"
-    }
-  },
   "permissions": {
     "users.manage": "Kullanıcı hesaplarını yönetme",
     "users.manage_managers": "Yönetici hesaplarını yönetme",
@@ -3219,19 +3164,19 @@
     "treasury.view": "Kasayı görme",
     "treasury.record": "Kasa hareketi kaydetme",
     "treasury.supervise": "Kasayı denetleme",
-    "treasury.govern": "Kasa ve bütçe yönetişimi",
+    "treasury.govern": "Kapalı defterleri açma ve bütçeleri onaylama",
     "payroll.manage": "Bordroyu yönetme",
     "payroll.approve": "Bordroyu onaylama",
     "grants.view": "Bursları görme",
     "grants.manage": "Burs stokunu yönetme",
     "grants.sell": "Burs satma",
-    "grants.approve-loss": "Burs zararını onaylama",
-    "grants.value": "Burs değerlerini görme",
+    "grants.approve-loss": "Bursun zararına satışını onaylama",
+    "grants.value": "Bursların sermayesini belirleme",
     "services.manage": "Öğrenci hizmetlerini yönetme",
     "funding.manage": "Taksit finansmanını yönetme",
-    "delegations.approve": "Yetki devirlerini onaylama",
     "students.direct": "Doğrudan gelen öğrencileri görme",
-    "students.assign": "Öğrencinin sorumlusunu belirleme"
+    "students.assign": "Öğrencinin sorumlusunu belirleme",
+    "tasks.assign": "Başkalarına görev verme"
   },
   "departure": {
     "title": "İşten ayrılma",
@@ -3284,7 +3229,7 @@
       },
       "complete": {
         "title": "Ayrılmayı kapat",
-        "hint": "Çalışan son gününde ayrılmış olarak işaretlenir, hesabı durur ve yetki devirleri sona erer. Kaydı kalır.",
+        "hint": "Çalışan son gününde ayrılmış olarak işaretlenir, hesabı durur ve ek yetkileri geri alınır. Kaydı kalır.",
         "submit": "Ayrılmayı kapat"
       },
       "cancel": {
@@ -3308,10 +3253,10 @@
       "tasks_other": "{{count}} açık görev",
       "cash_one": "Adına {{count}} kasa/zimmet var",
       "cash_other": "Adına {{count}} kasa/zimmet var",
-      "delegations_one": "Verdiği veya aldığı {{count}} yetki devri kapanışta sona erer.",
-      "delegations_other": "Verdiği veya aldığı {{count}} yetki devri kapanışta sona erer.",
       "students_one": "Adına kayıtlı {{count}} öğrenci",
-      "students_other": "Adına kayıtlı {{count}} öğrenci"
+      "students_other": "Adına kayıtlı {{count}} öğrenci",
+      "extraPermissions_one": "Kapanışta geri alınacak bir ek yetkisi var.",
+      "extraPermissions_other": "Kapanışta geri alınacak {{count}} ek yetkisi var."
     },
     "assets": {
       "title": "Zimmet: cihazlar, hesaplar ve anahtarlar",
@@ -3396,5 +3341,38 @@
     "open": "Açık",
     "closeHint": "Kapalı pazara yeni acente eklenmez. Acenteleri ve öğrencileri çalışanlarına görünmeye devam eder.",
     "duplicate": "Bu adda başka bir pazar var."
+  },
+  "extraPermissions": {
+    "title": "Ek yetkiler",
+    "subtitle": "Yönetici, kendi pozisyonundaki yetkileri herhangi bir çalışana verebilir. Hemen geçerli olur; kendisi, CEO yardımcısı veya CEO geri alana kadar sürer.",
+    "give": "Yetki ver",
+    "none": "Ek yetki yok.",
+    "employee": "Çalışan",
+    "permission": "Yetki",
+    "givenBy": "Veren",
+    "since": "Başlangıç",
+    "revoke": "Geri al",
+    "revokeNamed": "{{name}} için {{permission}} yetkisini geri al",
+    "revokeTitle": "Yetkiyi geri al",
+    "revokeHint": "“{{permission}}” {{name}} için hemen durur; onsuz çalışmayan ek yetkiler de birlikte kalkar.",
+    "giveTitle": "Ek yetki ver",
+    "giveHint": "Yalnızca pozisyonunuzda olup çalışanda olmayan yetkiler listelenir.",
+    "giveSubmit": "Ver",
+    "choose": "Seçin…",
+    "nothingLeft": "{{name}} verebileceğiniz tüm yetkilere zaten sahip.",
+    "areas": {
+      "students": "Öğrenciler ve başvurular",
+      "agents": "Acenteler",
+      "partners": "Ortaklar ve komisyonlar",
+      "sales": "Satış ve burslar",
+      "money": "Kasa ve maaşlar",
+      "management": "Yönetim"
+    },
+    "errors": {
+      "userId": "Kendiniz dışında aktif bir çalışan seçin.",
+      "permissions": "Pozisyonunuzdaki yetkilerden en az birini seçin.",
+      "already_held": "Çalışan bu yetkilere zaten sahip. Sayfayı yenileyin.",
+      "gone": "Bu yetki zaten geri alınmış."
+    }
   }
 }
