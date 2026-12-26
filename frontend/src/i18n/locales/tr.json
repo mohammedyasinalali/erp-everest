@@ -1453,7 +1453,9 @@
       "CommissionEvidence": "Koşul kanıtı",
       "Grant": "Burs",
       "GrantSale": "Burs satışı",
-      "GrantAttempt": "Burs kullanım denemesi"
+      "GrantAttempt": "Burs kullanım denemesi",
+      "FounderEntry": "Kurucu hesabı kaydı",
+      "CompanyAsset": "Varlık"
     }
   },
   "applications": {
@@ -2192,7 +2194,8 @@
       "receivables": "Kurumlardan alacak",
       "approvals": "Onay bekleyenler",
       "collections": "Tahsilat",
-      "profit": "Ticari kâr"
+      "profit": "Ticari kâr",
+      "netAssets": "Net varlıklar {{currency}}"
     },
     "approvals": {
       "CommissionsToReview": "İncelenecek {{count}} kurum komisyonu",
@@ -2228,7 +2231,8 @@
       "receivables": "Kurumlardan alacak",
       "commitments": "Acentelere borç",
       "shares": "Onay bekleyen paylar",
-      "payouts": "Onay bekleyen ödemeler"
+      "payouts": "Onay bekleyen ödemeler",
+      "netAssets": "Net varlıklar (kurucu hesabından önce)"
     },
     "target": {
       "title": "Hedef {{target}} · {{season}}",
@@ -2346,6 +2350,14 @@
       "short": "{{currency}}: yalnızca {{months}} ay, iki aydan az",
       "noSpending": "{{currency}}: onaylı gider yok",
       "noLocations": "Kasada henüz para yeri yok."
+    },
+    "netParts": {
+      "Cash": "Nakit",
+      "OwedToUs": "Bize olan borç ve avanslar",
+      "Commissions": "Onaylı kurum komisyonları",
+      "Grants": "Stoktaki burslar",
+      "Assets": "Varlıklar",
+      "OwedByUs": "Borcumuz"
     }
   },
   "treasury": {
@@ -2472,7 +2484,8 @@
       "commission_held": "Bu komisyon incelemede: sonuçlanana kadar mahsup yapılamaz.",
       "commission_payout": "Acente komisyonu, CEO onayından sonra acente sayfasından ödenir.",
       "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin.",
-      "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin."
+      "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin.",
+      "founder_exceeds": "Sermaye veya borçtan bu kadar kalmadı. Fazlasını çekiş olarak kaydedin."
     },
     "movements": {
       "title": "Hareketler",
@@ -2688,7 +2701,12 @@
       "duplicate": "Aynı gün başlayan başka onaylı sürüm var.",
       "no_contract": "O ay için onaylı sözleşme yok.",
       "currencyDay": "Para birimi değişikliği ayın ilk günü başlar.",
-      "changed": "Bu sırada durumu değişti. Sayfayı yenileyip kontrol edin."
+      "changed": "Bu sırada durumu değişti. Sayfayı yenileyip kontrol edin.",
+      "share_open": "Önce dönemin bordrosunu kapatın: avanslar o bordrolardan hesaplanır.",
+      "share_taken": "Bu ayların bir kısmı için pay zaten hesaplanmış.",
+      "noShare": "Bu dönem için paylı, onaylı bir sözleşme yok.",
+      "share_covered": "Alınan avanslar payı karşılıyor: ödenecek bir şey kalmadı.",
+      "shareTo": "Dönem, bordro ayından önce bitmeli ve sözleşmenin para biriminde olmalı."
     },
     "approve": "Onayla",
     "refuse": "Reddet",
@@ -2703,13 +2721,16 @@
     "itemKinds": {
       "Overtime": "Fazla mesai",
       "Incentive": "Teşvik",
-      "Deduction": "Kesinti"
+      "Deduction": "Kesinti",
+      "Share": "Kâr payı"
     },
     "lineKinds": {
       "Salary": "Maaş",
       "Overtime": "Fazla mesai",
       "Incentive": "Teşvik",
-      "Deduction": "Kesinti"
+      "Deduction": "Kesinti",
+      "Drawing": "Kâr payından avans",
+      "Share": "Kâr payı"
     },
     "lines": "Kalemler",
     "salaryLine": "{{of}} günün {{days}} günü ({{from}} – {{to}}), aylık {{monthly}}",
@@ -2761,6 +2782,29 @@
       "title": "Bordrolarım",
       "subtitle": "Yalnızca sizinkiler, ay kapandıktan sonra.",
       "none": "Henüz bordro yok."
+    },
+    "drawingLine": "{{of}} günün {{days}} günü ({{from}} – {{to}}), aylık {{monthly}} avans üzerinden",
+    "share": {
+      "has": "Yönetim sözleşmesi: kârdan pay içerir",
+      "percent": "Pay %",
+      "basis": "Hangi kârdan ve ne zaman hak edilir (sözleşmedeki gibi)",
+      "drawingField": "Aylık avans (isteğe bağlı)",
+      "drawingHint": "Maaşla ödenir ve pay hesaplanırken düşülür.",
+      "guaranteeField": "Garanti: dönem payının en az tutarı (isteğe bağlı)",
+      "guaranteeHint": "Pay bundan az çıkarsa bu tutar esas alınır, avanslar düşülmeden önce.",
+      "badPercent": "0'dan büyük, en çok 100 bir yüzde girin. Örnek: 12.5",
+      "terms": "{{basis}} üzerinden %{{percent}} pay",
+      "drawing": "aylık {{money}} avans",
+      "guarantee": "{{money}} garanti",
+      "itemHint": "Dönem sonunda onaylı sözleşmeden hesaplanır: kârdan pay veya garanti, eksi bordrolardaki avanslar. Genel müdürün onayını bekler.",
+      "from": "İlk ay",
+      "to": "Son ay",
+      "profitIn": "Dönemin kârı, {{currency}}",
+      "badProfit": "Bir sayı girin, zarar için eksi. Örnek: 25000",
+      "badRange": "Son ay ilk aydan önce.",
+      "working": "{{profit}} tutarının %{{percent}}'i = {{share}}",
+      "guaranteed": "{{money}} garanti uygulanır",
+      "drawn": "eksi {{money}} avans"
     }
   },
   "budgets": {
@@ -3328,7 +3372,8 @@
     "funding.manage": "Taksit finansmanını yönetme",
     "students.direct": "Doğrudan gelen öğrencileri görme",
     "students.assign": "Öğrencinin sorumlusunu belirleme",
-    "tasks.assign": "Başkalarına görev verme"
+    "tasks.assign": "Başkalarına görev verme",
+    "founder.account": "Kurucu hesabı"
   },
   "departure": {
     "title": "İşten ayrılma",
@@ -3641,5 +3686,95 @@
       "changed": "Biri planı az önce değiştirdi. Tekrar deneyin.",
       "pressed": "Mesai durumunuz başka yerden değişti. Şu anki durum bu."
     }
+  },
+  "founder": {
+    "title": "Kurucu hesabı",
+    "subtitle": "Sermaye, borçlar ve cari hesap ayrı ayrı. Yalnızca genel müdür görür.",
+    "onlyYou": "Yalnızca siz görürsünüz. Panodaki rakamlara ve günlük rapora girmez.",
+    "add": "Kayıt ekle",
+    "addNote": "Nakit kasadan geçer ve oradaki bakiyeyi değiştirir. Maaş, komisyon ve kâr payı nakit olmadan alacak yazılır.",
+    "in": "{{currency}} olarak",
+    "history": "Geçmiş",
+    "none": "Henüz kayıt yok.",
+    "on": "Tarih",
+    "kind": "Kayıt",
+    "amount": "Tutar",
+    "running": "Sonraki bakiye",
+    "balances": {
+      "Capital": "Sermaye",
+      "Loans": "Kurucunun verdiği borçlar",
+      "Current": "Cari hesap"
+    },
+    "afterFounder": "Kurucu hesabından sonra net varlıklar",
+    "notes": {
+      "capital": "Şirkete konan ve geri alınmayan",
+      "loans": "Şirketin kurucuya borcu",
+      "current": "Maaş, komisyon ve kâr payından kurucuya kalan",
+      "overdrawn": "Alacağından fazlası çekildi",
+      "afterFounder": "Borçlar ve cari hesap düşüldükten sonra. Sermaye içinde kalır"
+    },
+    "kinds": {
+      "Capital": "Sermaye",
+      "Loan": "Kurucudan borç",
+      "Drawing": "Çekiş",
+      "Salary": "Maaş",
+      "Commission": "Komisyon",
+      "Distribution": "Kâr payı"
+    },
+    "back": {
+      "Capital": "Sermaye iadesi",
+      "Loan": "Kurucu borcunun ödenmesi"
+    },
+    "kindNotes": {
+      "Capital": "Şirketin kendi parası, borç değil.",
+      "Loan": "Şirketin geri ödeyeceği borç.",
+      "Drawing": "Kurucunun cari hesabından aldığı nakit.",
+      "Salary": "Kurucuya alacak yazılır. Bordrodaysa buraya ayrıca girmeyin.",
+      "Commission": "Nakit olmadan alacak yazılır. Alındığında çekiş olarak kaydedin.",
+      "Distribution": "Nakit olmadan alacak yazılır. Alındığında çekiş olarak kaydedin."
+    },
+    "direction": "Yön",
+    "fromFounder": "Kurucudan şirkete",
+    "toFounder": "Şirketten kurucuya",
+    "isOpening": "Eski kayıtlardan açılış bakiyesi (kasayı değiştirmez)",
+    "opening": "Açılış bakiyesi, referans {{ref}}",
+    "note": "Not",
+    "private": "Not ve kayıt türü burada kalır. Kasada yalnızca \"Founder's account\" görünür.",
+    "cancel": "İptal et",
+    "why": "Sebep",
+    "undone": "İptal edildi: {{reason}}",
+    "changed": "Bu kayıt bu arada değişti. Sayfayı yenileyip kontrol edin."
+  },
+  "assets": {
+    "title": "Varlıklar",
+    "subtitle": "Şirketin nakit, borç ve burslar dışında sahip oldukları, bugünkü değeriyle. Net varlıklara girer.",
+    "add": "Varlık ekle",
+    "addNote": "Satın alma kasada gider olarak kaydedilir. Burada yalnızca neyimiz var ve ne kadar ediyor.",
+    "none": "Henüz varlık yok.",
+    "total": "Şu anki toplam: {{money}}",
+    "name": "Varlık",
+    "kind": "Tür",
+    "kinds": {
+      "Furniture": "Mobilya",
+      "Device": "Cihaz",
+      "Vehicle": "Araç",
+      "Property": "Gayrimenkul",
+      "Software": "Yazılım",
+      "Deposit": "İade edilecek depozito",
+      "Other": "Diğer"
+    },
+    "place": "Yer",
+    "responsible": "Sorumlu",
+    "purchasedOn": "Alış tarihi",
+    "cost": "Alış fiyatı",
+    "value": "Bugünkü değeri",
+    "note": "Not",
+    "edit": "Düzenle",
+    "remove": "Artık bizde değil",
+    "removeNote": "{{name}}: satıldı, kayboldu veya yanlış girildi. Net varlıklardan çıkar, listede kalır.",
+    "removedOn": "Tarihinden beri",
+    "removed": "{{date}} tarihinde çıktı: {{reason}}",
+    "why": "Ne oldu",
+    "changed": "Bu varlık bu arada değişti. Sayfayı yenileyip kontrol edin."
   }
 }

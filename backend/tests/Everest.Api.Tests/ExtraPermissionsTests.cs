@@ -264,6 +264,9 @@ public class ExtraPermissionsTests(ApiFactory factory)
             Assert.All(held, p => Assert.Contains(p, Policies.AllPermissions));
             Assert.All(held.Select(Permissions.BaseOf).OfType<string>(), p => Assert.Contains(p, held));
             Assert.Equal(!position.IsManager, Permissions.GrantableBy(position.Name).Count == 0);
+            // The founder's account stays the CEO's alone.
+            Assert.DoesNotContain(Permissions.FounderAccount, Permissions.GrantableBy(position.Name));
+            Assert.Equal(position.Name == Positions.Ceo, held.Contains(Permissions.FounderAccount));
         }
     }
 }

@@ -1498,7 +1498,9 @@
       "CommissionEvidence": "Proof of a condition",
       "Grant": "Grant",
       "GrantSale": "Grant sale",
-      "GrantAttempt": "Grant usage attempt"
+      "GrantAttempt": "Grant usage attempt",
+      "FounderEntry": "Founder's account entry",
+      "CompanyAsset": "Asset"
     }
   },
   "applications": {
@@ -2239,7 +2241,8 @@
       "receivables": "Owed by partners",
       "approvals": "Waiting for approval",
       "collections": "Collected",
-      "profit": "Commercial profit"
+      "profit": "Commercial profit",
+      "netAssets": "Net assets {{currency}}"
     },
     "approvals": {
       "CommissionsToReview": "{{count}} partner commissions to review",
@@ -2275,7 +2278,8 @@
       "receivables": "Owed by partners",
       "commitments": "Owed to agents",
       "shares": "Shares to approve",
-      "payouts": "Payouts to approve"
+      "payouts": "Payouts to approve",
+      "netAssets": "Net assets (before the founder's account)"
     },
     "target": {
       "title": "Target {{target}} · {{season}}",
@@ -2393,6 +2397,14 @@
       "short": "{{currency}}: only {{months}} months, under two",
       "noSpending": "{{currency}}: no approved spending",
       "noLocations": "The treasury has no money locations yet."
+    },
+    "netParts": {
+      "Cash": "Cash",
+      "OwedToUs": "Debts and advances owed to us",
+      "Commissions": "Confirmed partner commissions",
+      "Grants": "Grants in stock",
+      "Assets": "Assets",
+      "OwedByUs": "We owe"
     }
   },
   "treasury": {
@@ -2519,7 +2531,8 @@
       "commission_held": "This commission is held for review: nothing is set against it until that is settled.",
       "commission_payout": "An agent's commission is paid from the agent's page, once the CEO approves the payout.",
       "commission_debt": "It is an agent's commission: change or remove the share on the registration.",
-      "allocated": "Reverse its allocations and cancel the debts opened from it first."
+      "allocated": "Reverse its allocations and cancel the debts opened from it first.",
+      "founder_exceeds": "That much of the capital or loan isn't left. Record the rest as a drawing."
     },
     "movements": {
       "title": "Movements",
@@ -2735,7 +2748,12 @@
       "duplicate": "Another approved version starts that day.",
       "no_contract": "There's no approved contract for that month.",
       "currencyDay": "A change of currency starts on the first of a month.",
-      "changed": "It changed meanwhile. Reload the page and check it."
+      "changed": "It changed meanwhile. Reload the page and check it.",
+      "share_open": "Close the period's payroll first: the drawings come from its payslips.",
+      "share_taken": "A share was already worked out for some of these months.",
+      "noShare": "No approved contract with a share for that period.",
+      "share_covered": "The drawings already cover the share: nothing is left to pay.",
+      "shareTo": "The period must end before the payslip's month, in the contract's currency."
     },
     "approve": "Approve",
     "refuse": "Refuse",
@@ -2750,13 +2768,16 @@
     "itemKinds": {
       "Overtime": "Overtime",
       "Incentive": "Incentive",
-      "Deduction": "Deduction"
+      "Deduction": "Deduction",
+      "Share": "Share of profit"
     },
     "lineKinds": {
       "Salary": "Salary",
       "Overtime": "Overtime",
       "Incentive": "Incentive",
-      "Deduction": "Deduction"
+      "Deduction": "Deduction",
+      "Drawing": "Drawing on the share",
+      "Share": "Share of profit"
     },
     "lines": "Lines",
     "salaryLine": "{{days}} of {{of}} days ({{from}} – {{to}}) at {{monthly}} a month",
@@ -2808,6 +2829,29 @@
       "title": "My payslips",
       "subtitle": "Yours only, once the month is closed.",
       "none": "No payslips yet."
+    },
+    "drawingLine": "{{days}} of {{of}} days ({{from}} – {{to}}) at a drawing of {{monthly}} a month",
+    "share": {
+      "has": "A management contract, with a share of the profit",
+      "percent": "Share %",
+      "basis": "Of which profit, and when it is due (as in the contract)",
+      "drawingField": "Monthly drawing on account (optional)",
+      "drawingHint": "Paid with the salary, and taken off the share when it is worked out.",
+      "guaranteeField": "Guarantee: the least the share comes to for the period (optional)",
+      "guaranteeHint": "Used when the share comes to less, before the drawings are taken off.",
+      "badPercent": "Enter a percentage above 0 and up to 100. Example: 12.5",
+      "terms": "{{percent}}% share of {{basis}}",
+      "drawing": "drawing of {{money}} a month",
+      "guarantee": "guarantee of {{money}}",
+      "itemHint": "Worked out from the contract approved at the period's end: the share of the profit or the guarantee, less the drawings on the payslips. It waits for the CEO's approval.",
+      "from": "From month",
+      "to": "To month",
+      "profitIn": "The period's profit, {{currency}}",
+      "badProfit": "Enter a number, negative for a loss. Example: 25000",
+      "badRange": "The last month is before the first.",
+      "working": "{{percent}}% of {{profit}} = {{share}}",
+      "guaranteed": "the guarantee of {{money}} applies",
+      "drawn": "less {{money}} drawn"
     }
   },
   "budgets": {
@@ -3375,7 +3419,8 @@
     "funding.manage": "Manage installment funding",
     "students.direct": "See direct students",
     "students.assign": "Set who is responsible for a student",
-    "tasks.assign": "Give tasks to others"
+    "tasks.assign": "Give tasks to others",
+    "founder.account": "The founder's account"
   },
   "departure": {
     "title": "Leaving",
@@ -3688,5 +3733,95 @@
       "changed": "Someone changed the schedule just now. Try again.",
       "pressed": "Your attendance changed somewhere else. This is where it stands now."
     }
+  },
+  "founder": {
+    "title": "Founder's account",
+    "subtitle": "Capital, loans and the running account, each apart. Only the CEO sees it.",
+    "onlyYou": "Only you see it. It isn't in the dashboard's figures or the daily report.",
+    "add": "Add an entry",
+    "addNote": "Cash goes through the treasury and changes the balance there. Salary, commission and distributions are credited without cash.",
+    "in": "In {{currency}}",
+    "history": "History",
+    "none": "No entries yet.",
+    "on": "Date",
+    "kind": "Entry",
+    "amount": "Amount",
+    "running": "Balance after",
+    "balances": {
+      "Capital": "Capital",
+      "Loans": "Founder's loans",
+      "Current": "Running account"
+    },
+    "afterFounder": "Net assets after the founder's account",
+    "notes": {
+      "capital": "Put into the company and not taken back",
+      "loans": "The company owes it to the founder",
+      "current": "Left to the founder from salary, commission and distributions",
+      "overdrawn": "More was drawn than was owed",
+      "afterFounder": "After the loans and the running account. Capital stays in"
+    },
+    "kinds": {
+      "Capital": "Capital",
+      "Loan": "Loan from the founder",
+      "Drawing": "Drawing",
+      "Salary": "Salary",
+      "Commission": "Commission",
+      "Distribution": "Profit distribution"
+    },
+    "back": {
+      "Capital": "Capital returned",
+      "Loan": "Founder's loan repaid"
+    },
+    "kindNotes": {
+      "Capital": "The company's own money, not a debt.",
+      "Loan": "A debt the company pays back.",
+      "Drawing": "Cash the founder took on the running account.",
+      "Salary": "Credited to the founder. Don't enter it here if they are on the payroll.",
+      "Commission": "Credited without cash. Record a drawing when it's taken.",
+      "Distribution": "Credited without cash. Record a drawing when it's taken."
+    },
+    "direction": "Direction",
+    "fromFounder": "From the founder to the company",
+    "toFounder": "From the company to the founder",
+    "isOpening": "An opening balance from the old records (doesn't move the treasury)",
+    "opening": "Opening balance, reference {{ref}}",
+    "note": "Note",
+    "private": "The note and the kind stay here. The treasury only shows \"Founder's account\".",
+    "cancel": "Cancel entry",
+    "why": "Reason",
+    "undone": "Cancelled: {{reason}}",
+    "changed": "This entry changed meanwhile. Refresh the page and check."
+  },
+  "assets": {
+    "title": "Assets",
+    "subtitle": "What the company owns besides cash, debts and grants, at today's value. It counts in the net assets.",
+    "add": "Add an asset",
+    "addNote": "Buying it is spending, recorded in the treasury. This is only what we have and what it's worth.",
+    "none": "No assets yet.",
+    "total": "Total now: {{money}}",
+    "name": "Asset",
+    "kind": "Kind",
+    "kinds": {
+      "Furniture": "Furniture",
+      "Device": "Devices",
+      "Vehicle": "Vehicle",
+      "Property": "Property",
+      "Software": "Software",
+      "Deposit": "Refundable deposit",
+      "Other": "Other"
+    },
+    "place": "Place",
+    "responsible": "Responsible",
+    "purchasedOn": "Bought on",
+    "cost": "Price paid",
+    "value": "Value now",
+    "note": "Note",
+    "edit": "Edit",
+    "remove": "No longer ours",
+    "removeNote": "{{name}}: sold, lost or entered by mistake. It leaves the net assets and stays in the list.",
+    "removedOn": "Since",
+    "removed": "Gone on {{date}}: {{reason}}",
+    "why": "What happened to it",
+    "changed": "This asset changed meanwhile. Refresh the page and check."
   }
 }
