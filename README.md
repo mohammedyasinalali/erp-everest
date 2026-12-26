@@ -237,6 +237,14 @@ A schedule applies from its date, and each attendance day keeps the shift it was
 | `POST /api/commissions/{id}/claims` · `POST /api/commissions/claims/{id}/files` | Finance | Open a review claim / attach a paper to it |
 | `POST /api/commissions/claims/{id}/decide` · `GET /api/commissions/claims` | Deputy, CEO | Decide a claim, with the loss and what the agent gives back (a debt in the treasury) / the log of every claim |
 
+## Grants API
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `GET /api/grants/origins?universityId=` | Grant entry | Partners a grant could come from, with their agreements that cover the university |
+| `POST /api/grants` · `PUT /api/grants/{id}/terms` | Grant entry | Enter a grant with its agreement / correct its origin, coverage, validity and attempts allowed. The capital isn't touched |
+| `POST /api/grants/{id}/attempts` · `POST …/attempts/{id}/answer` · `DELETE …/attempts/{id}` | Grant entry | Try a sold grant for a student, within what the agreement allows / the university's answer (accepted issues the grant) / take back one entered by mistake |
+
 ## Dashboard and notifications API
 
 | Endpoint | Who | Purpose |

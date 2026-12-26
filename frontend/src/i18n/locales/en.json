@@ -1495,7 +1495,10 @@
       "CommissionCollection": "Commission collection",
       "CommissionClaim": "Review claim",
       "CommissionClaimFile": "Claim attachment",
-      "CommissionEvidence": "Proof of a condition"
+      "CommissionEvidence": "Proof of a condition",
+      "Grant": "Grant",
+      "GrantSale": "Grant sale",
+      "GrantAttempt": "Grant usage attempt"
     }
   },
   "applications": {
@@ -2985,7 +2988,9 @@
       "note": "Note",
       "market": "Market price",
       "age": "In stock for",
-      "lossFloor": "Approved down to"
+      "lossFloor": "Approved down to",
+      "agreement": "Agreement",
+      "allowedAttempts": "Attempts allowed (empty = no limit)"
     },
     "statuses": {
       "InStock": "In stock",
@@ -3044,7 +3049,8 @@
       "withdraw": "Take out of stock",
       "sell": "Sell",
       "track": "Student and issuance",
-      "cancelSale": "Cancel sale"
+      "cancelSale": "Cancel sale",
+      "terms": "Edit terms"
     },
     "sell": {
       "title": "Sell the grant",
@@ -3083,12 +3089,17 @@
         "universityId": "Choose the university.",
         "partnerId": "Choose who it came from.",
         "soldOn": "The grant has expired by that date. Choose a day before it ends.",
-        "validUntil": "It must be the day it was received or later."
+        "validUntil": "It must be the day it was received or later.",
+        "agreementId": "That agreement isn't with this partner, or doesn't cover this university.",
+        "allowedAttempts": "A number from 1 to 100, or empty.",
+        "attempt": "The grant can't be tried again now. Reload the page."
       },
       "aboveCapital": "A price above the capital needs no approval. Enter one at or under it.",
       "refund": "The refund can't be more than the sale price.",
       "nameStudent": "Enter the student's application code before marking it issued.",
-      "saleCancelled": "This sale is already cancelled. Reload the page."
+      "saleCancelled": "This sale is already cancelled. Reload the page.",
+      "attemptDate": "The date must be after the sale and before the grant expires.",
+      "answerDate": "The answer can't come before the attempt."
     },
     "results": {
       "title": "Grant results",
@@ -3112,6 +3123,32 @@
       "age": "Age",
       "count": "Grants",
       "bucket": "{{range}} days"
+    },
+    "agreementVersion": "Version {{version}}",
+    "noAgreement": "No agreement covers this university",
+    "termsNote": "Where the grant came from, what it covers and until when. The capital isn't changed here, and every change is kept in the activity log.",
+    "attempts": {
+      "title": "Usage attempts",
+      "used": "{{used}} of the {{allowed}} attempts the agreement allows are used.",
+      "noLimit": "No limit on attempts is recorded. If the agreement sets one, enter it from \"Edit terms\".",
+      "none": "Not tried yet.",
+      "on": "Attempt date",
+      "student": "Student",
+      "answer": "University's answer",
+      "record": "Record the answer",
+      "remove": "Delete",
+      "add": "Record an attempt",
+      "noneLeft": "The attempts the agreement allows are used up. Swap the grant or cancel the sale.",
+      "addNote": "The grant was requested from the university in this student's name. One attempt waits for its answer at a time.",
+      "recordNote": "If accepted, the grant is recorded as issued to the student.",
+      "answeredOn": "Date of the answer",
+      "why": "Why it was refused",
+      "outcomes": {
+        "Waiting": "Waiting for the answer",
+        "Accepted": "Accepted",
+        "Refused": "Refused",
+        "Dropped": "Stopped"
+      }
     }
   },
   "services": {

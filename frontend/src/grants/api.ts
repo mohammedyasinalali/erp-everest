@@ -1,15 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type { Currency } from '../lib/format'
 import type {
   GrantDetail,
   GrantIssuance,
   GrantOffsetOption,
+  GrantOrigin,
   GrantReceiptOption,
   GrantResultsView,
   GrantSaleCancellation,
   GrantsView,
   GrantStatus,
+  GrantTerms,
   SaveGrant,
   SellGrant,
   WithdrawalReason,
@@ -74,15 +76,24 @@ export const useCreateGrant = () => useGrantMutation((body: SaveGrant) => api.po
 
 export const useGrantTerms = (id: string) =>
   useGrantMutation(
-    (body: {
-      faculties: string | null
-      exceptions: string | null
-      language: string | null
-      validUntil: string | null
-      sourceReference: string | null
-      note: string | null
-    }) => api.put<GrantDetail>(`/grants/${id}/terms`, body),
+    (body: GrantTerms) => api.put<GrantDetail>(`/grants/${id}/terms`, body),
   )
+
+export function useGrantOrigins(universityId: string) {
+  return useQuery({
+    queryKey: ['grants', 'origins', universityId],
+    queryFn: ({ signal }) => api.get<GrantOrigin[]>(`/grants/origins${universityId ? `?universityId=${universityId}` : ''}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const useTryGrant = (id: string) =>
+  useGrantMutation((body: { application: string; on: string; note: string | null }) => api.post<GrantDetail>(`/grants/${id}/attempts`, body))
+
+export const useAnswerAttempt = (id: string) =>
+  useGrantMutation((body: { accepted: boolean; on: string; note: string | null }) => api.post<GrantDetail>(`/grants/attempts/${id}/answer`, body))
+
+export const useRemoveAttempt = () => useGrantMutation((id: string) => api.delete<GrantDetail>(`/grants/attempts/${id}`))
 
 export const useValueGrant = (id: string) =>
   useGrantMutation((valuation: number) => api.post<GrantDetail>(`/grants/${id}/value`, { valuation }))
@@ -109,6 +120,7 @@ export const useSwapGrant = (id: string) =>
       exceptions: string | null
       language: string | null
       note: string | null
+      allowedAttempts: number | null
     }) => api.post<GrantDetail>(`/grants/${id}/swap`, body),
   )
 

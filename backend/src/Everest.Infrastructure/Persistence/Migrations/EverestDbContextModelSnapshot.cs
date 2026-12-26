@@ -1988,6 +1988,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("agreement_id");
 
+                    b.Property<int?>("AllowedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("allowed_attempts");
+
                     b.Property<decimal>("CashCost")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -2190,6 +2194,85 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_grants_valuation", "valuation IS NULL OR valuation > 0");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Grants.GrantAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("AnsweredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("answered_on");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("GrantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grant_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("date")
+                        .HasColumnName("on");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("outcome");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sale_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_grant_attempts");
+
+                    b.HasIndex("ApplicationId")
+                        .HasDatabaseName("ix_grant_attempts_application_id");
+
+                    b.HasIndex("GrantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_grant_attempts_grant_id")
+                        .HasFilter("outcome = 'Waiting'");
+
+                    b.HasIndex("RecordedById")
+                        .HasDatabaseName("ix_grant_attempts_recorded_by_id");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_grant_attempts_sale_id");
+
+                    b.ToTable("grant_attempts", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Grants.GrantSale", b =>
@@ -7466,6 +7549,37 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ValuedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_grants_users_valued_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Grants.GrantAttempt", b =>
+                {
+                    b.HasOne("Everest.Domain.Applications.StudentApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_applications_application_id");
+
+                    b.HasOne("Everest.Domain.Grants.Grant", null)
+                        .WithMany()
+                        .HasForeignKey("GrantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_grants_grant_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_users_recorded_by_id");
+
+                    b.HasOne("Everest.Domain.Grants.GrantSale", null)
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_grant_sales_sale_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Grants.GrantSale", b =>
