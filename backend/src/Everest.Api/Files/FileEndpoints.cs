@@ -95,6 +95,14 @@ internal static class FileEndpoints
             return false;
         }
 
+        // What proves a commission's conditions, and a claim's papers: whoever works on commissions. A paper that is also
+        // on the application goes with it, as above.
+        if (await db.CommissionClaimFiles.AnyAsync(f => f.FileId == fileId)
+            || (await db.CommissionEvidence.AnyAsync(e => e.FileId == fileId) && !await db.ApplicationFiles.AnyAsync(f => f.FileId == fileId)))
+        {
+            return http.User.Can(Permissions.ManageCommissions);
+        }
+
         // A third party's authorization behind a settlement: the treasury only.
         if (await db.Allocations.AsNoTracking().AnyAsync(a => a.AuthorizationFileId == fileId))
         {

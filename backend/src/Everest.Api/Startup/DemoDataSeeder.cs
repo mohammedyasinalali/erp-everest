@@ -58,6 +58,8 @@ public static class DemoDataSeeder
         ahmad.MoveTo(arab);
         ahmad.SetFirstOwner(reviewer, reviewer, UploadedAt.AddDays(-150));
         db.Agents.Add(ahmad);
+        db.AgentContacts.Add(new AgentContact(ahmad.Id, "هدى العلي", "قسم القبولات", "+90 532 000 12 35", "huda@example.com"));
+        db.AgentContacts.Add(new AgentContact(ahmad.Id, "ماهر سليم", "المحاسبة", "+90 532 000 12 36", null));
 
         var omar = Enroll(db, new Student("عمر الشامي", ahmad), bahcesehir, new DateOnly(2026, 11, 2));
         var yusuf = Enroll(db, new Student("يوسف كردي", ahmad), aydin, new DateOnly(2026, 9, 1));

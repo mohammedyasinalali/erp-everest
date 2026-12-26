@@ -51,7 +51,7 @@ public class AgentShareTests(ApiFactory factory)
         // Everest's commission: 1500 by the agreement, confirmed at 1200.
         var everest = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!.Items.Single();
         var everestUrl = $"/api/commissions/{everest.Id}";
-        await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{everestUrl}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await TestMoney.ProveAsync(finance, $"{everestUrl}", "PaymentProof", "EnrollmentConfirmed");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{everestUrl}/confirm", new { amount = 1200, note = "الجامعة أكدت 1200" }));
 
         // Only the agent's account owner (or the deputy and the CEO) enters the share, and only they are offered it.
@@ -88,8 +88,7 @@ public class AgentShareTests(ApiFactory factory)
         await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{appId}/stage", Letter("Completed")));
 
         // A review claim on Everest's commission holds the payout.
-        var claimed = await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{everestUrl}/claims",
-            new { reason = "PartnerDisputed", details = "الجامعة بتعترض على جزء" }));
+        var claimed = await TestMoney.ClaimAsync(finance, $"{everestUrl}", "PartnerDisputed", "الجامعة بتعترض على جزء");
         var held = await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/request-payout", new { }));
         Assert.Equal((0, 1), (held.Count, held.Held));
 

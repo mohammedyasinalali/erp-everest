@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAmount } from './format'
+import { formatDate, parseAmount } from './format'
 
 describe('parseAmount', () => {
   it('accepts amounts with cents that floating point gets wrong', () => {
@@ -20,5 +20,12 @@ describe('parseAmount', () => {
     for (const value of ['', '0', '0.00', '-5', '1.234', 'abc', '1,000', '1e3', '12.']) {
       expect(parseAmount(value)).toBeNull()
     }
+  })
+})
+
+describe('formatDate', () => {
+  it("shows a timestamp's day in the company's time zone, and a plain day as it is", () => {
+    expect(formatDate('2026-12-26T21:20:00Z', 'en', { withYear: true })).toContain('27')
+    expect(formatDate('2026-12-26', 'en', { withYear: true })).toContain('26')
   })
 })

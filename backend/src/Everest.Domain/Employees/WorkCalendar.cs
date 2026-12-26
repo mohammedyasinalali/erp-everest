@@ -20,6 +20,8 @@ public sealed class WorkCalendar
 
     public IReadOnlySet<DayOfWeek> WeekendDays => _weekend;
 
+    public bool IsHoliday(DateOnly day) => _holidays.Contains(day);
+
     public bool IsWorkingDay(DateOnly day) => !_weekend.Contains(day.DayOfWeek) && !_holidays.Contains(day);
 
     /// <summary>Working days from <paramref name="from"/> to <paramref name="to"/>, both included.</summary>

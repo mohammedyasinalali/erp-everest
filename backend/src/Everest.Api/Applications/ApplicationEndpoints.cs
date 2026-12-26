@@ -151,32 +151,16 @@ internal static class ApplicationEndpoints
         HttpContext http, EverestDbContext db, ApplicationStage? stage = null, string? search = null, Guid? agentId = null, int page = 1)
     {
         page = Math.Clamp(page, 1, 10_000);
-        var query = MarketScope.For(http.User).Applications(db.Applications.AsNoTracking(), db);
+        var query = Matching(db, MarketScope.For(http.User), search);
         if (agentId is { } agent)
         {
             query = query.Where(a => a.AgentId == agent);
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var pattern = StudentViews.LikePattern(search);
-            var key = Passports.Key(search);
-            query = query.Where(a =>
-                EF.Functions.ILike(a.Code, pattern)
-                || EF.Functions.ILike(a.Student.Code, pattern)
-                || EF.Functions.ILike(a.Student.FullName, pattern)
-                || (key.Length > 0 && a.Student.PassportKey == key));
-        }
-
         var counts = await query.GroupBy(a => a.Stage).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count);
 
-        query = stage is { } s
-            ? query.Where(a => a.Stage == s)
-            : query.Where(a => StudentApplication.OpenStages.Contains(a.Stage));
-
-        var items = await query.WithParts()
-            .OrderBy(a => a.StageChangedAt).ThenBy(a => a.Id)
+        var items = await InStage(query, stage)
             .Skip((page - 1) * ApplicationViews.PageSize)
             .Take(ApplicationViews.PageSize + 1)
             .ToListAsync();
@@ -184,6 +168,34 @@ internal static class ApplicationEndpoints
         var rows = await ApplicationViews.RowsAsync(db, items.Take(ApplicationViews.PageSize).ToList());
         return TypedResults.Ok(new ApplicationsPage(rows, items.Count > ApplicationViews.PageSize, counts));
     }
+
+    /// <summary>The applications this user sees that match the search.</summary>
+    private static IQueryable<StudentApplication> Matching(EverestDbContext db, MarketScope scope, string? search)
+    {
+        var query = scope.Applications(db.Applications.AsNoTracking(), db);
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return query;
+        }
+
+        var pattern = StudentViews.LikePattern(search);
+        var key = Passports.Key(search);
+        return query.Where(a =>
+            EF.Functions.ILike(a.Code, pattern)
+            || EF.Functions.ILike(a.Student.Code, pattern)
+            || EF.Functions.ILike(a.Student.FullName, pattern)
+            || (key.Length > 0 && a.Student.PassportKey == key));
+    }
+
+    /// <summary>One stage, or every open one; the longest waiting first (R01-05).</summary>
+    private static IQueryable<StudentApplication> InStage(IQueryable<StudentApplication> query, ApplicationStage? stage) =>
+        (stage is { } s ? query.Where(a => a.Stage == s) : query.Where(a => StudentApplication.OpenStages.Contains(a.Stage)))
+            .WithParts()
+            .OrderBy(a => a.StageChangedAt).ThenBy(a => a.Id);
+
+    /// <summary>Every page of the list on screen, for its export.</summary>
+    public static async Task<List<ApplicationRow>> RowsAsync(EverestDbContext db, MarketScope scope, ApplicationStage? stage, string? search) =>
+        await ApplicationViews.RowsAsync(db, await InStage(Matching(db, scope, search), stage).ToListAsync());
 
     private static async Task<Results<Ok<ApplicationDetail>, NotFound>> GetAsync(Guid id, HttpContext http, EverestDbContext db)
     {
@@ -235,7 +247,7 @@ internal static class ApplicationEndpoints
         try
         {
             application.Change(program, request.IntakeYear, request.IntakeTerm, new Money(request.Fee, program.Currency));
-            await Commissions.CommissionHooks.FeeChangedAsync(db, application, clock.Today);
+            await Commissions.CommissionHooks.ApplicationChangedAsync(db, application, clock.Today);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -299,6 +311,7 @@ internal static class ApplicationEndpoints
         }
 
         var wasPaid = application.IsPaid;
+        Everest.Domain.Partners.PartnerCommission? claimed = null;
         var stored = default(Everest.Domain.Files.StoredFile);
         if (file is not null && StudentApplication.RequiredFile(stage) is { } kind)
         {
@@ -324,7 +337,7 @@ internal static class ApplicationEndpoints
 
             if (application.IsClosed)
             {
-                await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
+                claimed = await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
             }
 
             // The student certificate is in: the agent's approved share is owed now.
@@ -352,6 +365,11 @@ internal static class ApplicationEndpoints
             }
 
             throw;
+        }
+
+        if (claimed is not null)
+        {
+            await Commissions.ClaimNotices.OpenedAsync(notifier, claimed, http.User.UserId());
         }
 
         if (application.AgentId is { } agentId)
@@ -438,11 +456,12 @@ internal static class ApplicationEndpoints
             return refused;
         }
 
+        Everest.Domain.Partners.PartnerCommission? claimed;
         try
         {
             var wasPaid = application.IsPaid;
             application.Cancel(request.Reason, request.Notes, http.User.UserId(), clock.Now);
-            await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, request.Reason, clock.Now);
+            claimed = await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, request.Reason, clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -452,6 +471,11 @@ internal static class ApplicationEndpoints
         catch (DbUpdateConcurrencyException)
         {
             return Changed();
+        }
+
+        if (claimed is not null)
+        {
+            await Commissions.ClaimNotices.OpenedAsync(notifier, claimed, http.User.UserId());
         }
 
         if (application.AgentId is { } agentId)
