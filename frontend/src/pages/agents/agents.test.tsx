@@ -78,7 +78,7 @@ const profile: AgentProfile = {
   pendingTransfer: null,
   canTransfer: false,
   canApproveTransfer: false,
-  canChangeMarket: true,
+  canChangeMarket: true, canSeeRates: false,
 }
 
 const file = { id: 'f1', fileName: 'decont.pdf', contentType: 'application/pdf', sizeBytes: 100 }

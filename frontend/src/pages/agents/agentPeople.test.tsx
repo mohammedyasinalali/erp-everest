@@ -15,7 +15,7 @@ const profile = (over: Partial<AgentProfile>): AgentProfile => ({
   id: 'main', fullName: 'شركة النور', country: 'تركيا', city: 'إسطنبول', phone: '+90 1', email: null, status: 'Active',
   contractStartsOn: null, contractEndsOn: null, notes: null, studentCount: 3, newStudentsThisMonth: 0, missingReceipts: 0,
   pendingReview: 0, dueCommissionCount: 0, commissionsDue: [], installmentCount: 0, documentCount: 0, commissionCount: 0,
-  market, owner: null, owners: [], pendingTransfer: null, canTransfer: false, canApproveTransfer: false, canChangeMarket: true,
+  market, owner: null, owners: [], pendingTransfer: null, canTransfer: false, canApproveTransfer: false, canChangeMarket: true, canSeeRates: false,
   logins: [{ id: 'l1', fullName: 'سعاد حداد', email: 'suad@agent.local', isActive: true }],
   contacts: [{ id: 'c1', fullName: 'ماهر سليم', jobTitle: 'المحاسبة', phone: '+90 2', email: null }],
   parent: null,

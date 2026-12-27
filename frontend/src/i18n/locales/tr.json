@@ -367,7 +367,44 @@
       "students_other": "{{count}} öğrenci"
     },
     "addLogin": "Hesap ekle",
-    "login": "Giriş hesabı"
+    "login": "Giriş hesabı",
+    "rates": {
+      "title": "Temsilcinin komisyon tablosu",
+      "hint": "Yalnızca bu temsilcinin komisyonları; başkasına uygulanmaz. En özel satır geçerlidir: program, sonra üniversite, sonra tüm üniversiteler.",
+      "none": "Bu temsilciyle anlaşılmış komisyon yok. Payı her kayıt için elle girilir.",
+      "add": "Komisyon satırı",
+      "edit": "Komisyon satırını düzenle",
+      "editOne": "{{what}} komisyonunu düzenle",
+      "removeOne": "{{what}} komisyonunu sil",
+      "removeTitle": "{{what}} komisyonu silinsin mi?",
+      "removeHint": "Daha önce girilen paylar olduğu gibi kalır.",
+      "university": "Üniversite",
+      "allUniversities": "Tüm üniversiteler",
+      "program": "Program",
+      "allPrograms": "Üniversitenin tüm programları",
+      "programSearch": "Üniversitenin programlarında ara",
+      "kind": "Komisyon türü",
+      "kinds": {
+        "Fixed": "Kayıt başına sabit tutar",
+        "PercentOfEverest": "Everest komisyonunun yüzdesi",
+        "PercentOfFee": "Öğrenim ücretinin yüzdesi"
+      },
+      "value": {
+        "PercentOfEverest": "Everest komisyonunun %{{percent}} kadarı",
+        "PercentOfFee": "Öğrenim ücretinin %{{percent}} kadarı"
+      },
+      "amount": "Tutar",
+      "percent": "Yüzde %",
+      "percentMax": "Yüzde 100’den fazla olamaz.",
+      "startsOn": "Kayıt tarihinden itibaren",
+      "endsOn": "Bitiş (isteğe bağlı)",
+      "endsBeforeStart": "Bitiş tarihi başlangıçtan önce.",
+      "note": "Not",
+      "from": "{{date}} tarihinden",
+      "until": "{{date}} tarihine kadar",
+      "ended": "Bitti",
+      "upcoming": "Henüz başlamadı"
+    }
   },
   "receipts": {
     "explainer": "Acentenin öğrencilerinin üniversite taksitleri. Acente bankadan öder ve dekontu yükler; siz onaylar veya reddedersiniz.",
@@ -592,7 +629,9 @@
       "commissions_changed": "Komisyonlar bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
       "everest_commission_missing": "Bu kayıtta Everest komisyonu henüz belli değil. Önce başvurunun yolunu seçin: acente payı onu aşamaz.",
       "deputy_only": "Bu kayıtta karşılaştırılacak Everest komisyonu yok: vekil veya CEO onaylar."
-    }
+    },
+    "agreed": "Temsilci tablosu: {{money}}",
+    "reason": "Neden: {{reason}}"
   },
   "report": {
     "explainer": "Sözleşme başından beri acentenin faaliyeti",
@@ -1102,7 +1141,16 @@
       "paidOn": "{{date}} ödendi",
       "cap": "Acente payı bu kayıttaki Everest komisyonundan fazla.",
       "currency": "Payı Everest komisyonunun para biriminde girin.",
-      "ownerOnly": "Acentenin payını hesap sorumlusu girer."
+      "ownerOnly": "Acentenin payını hesap sorumlusu girer.",
+      "agreed": "Temsilci tablosuna göre: {{money}} ({{rule}}).",
+      "agreedFixed": "Temsilci tablosuna göre: {{money}}.",
+      "agreedUnknown": {
+        "everest": "Temsilci tablosu: {{rule}}. Tutar, başvurunun yolu belirlenince hesaplanır.",
+        "fee": "Temsilci tablosu: {{rule}}. Bu kayıtta öğrenim ücreti yok, tutar elle girilir."
+      },
+      "useAgreed": "Bu tutarı kullan",
+      "reason": "Temsilci tablosundan farkın nedeni",
+      "reasonNeeded": "Tutar temsilci tablosundakinden farklı. Nedenini yazın."
     },
     "confirm": {
       "student": "{{name}} silinsin mi?",
@@ -1238,7 +1286,8 @@
       },
       "nothing": "Bu dosyada eklenecek veya güncellenecek bir şey yok. Düzeltin veya başka bir dosya seçin."
     },
-    "inUse": "Bu programa başvuran öğrenciler var, silinemez."
+    "inUse": "Bu programa başvuran öğrenciler var, silinemez.",
+    "inAgentRates": "Bir temsilcinin komisyon tablosu bu programı içeriyor, bu yüzden silinemez."
   },
   "logo": {
     "label": "Logo",
@@ -1501,7 +1550,8 @@
       "ManagementReport": "Yönetim panosu",
       "Treasury": "Kasa",
       "FounderAccount": "Kurucu hesabı",
-      "Attendance": "Çalışan devamı"
+      "Attendance": "Çalışan devamı",
+      "AgentRate": "Temsilci komisyon satırı"
     }
   },
   "applications": {

@@ -110,6 +110,29 @@ internal sealed class AgentContactConfiguration : IEntityTypeConfiguration<Agent
     }
 }
 
+internal sealed class AgentRateConfiguration : IEntityTypeConfiguration<AgentRate>
+{
+    public void Configure(EntityTypeBuilder<AgentRate> builder)
+    {
+        builder.ToTable("agent_rates", t =>
+        {
+            t.HasCheckConstraint("ck_agent_rates_value", "value > 0 AND (kind = 'Fixed' OR value <= 100)");
+            t.HasCheckConstraint("ck_agent_rates_currency", "(kind = 'Fixed') = (currency IS NOT NULL)");
+            t.HasCheckConstraint("ck_agent_rates_days", "ends_on IS NULL OR ends_on >= starts_on");
+            t.HasCheckConstraint("ck_agent_rates_program", "program_id IS NULL OR university_id IS NOT NULL");
+        });
+        builder.Property(r => r.Kind).HasEnumAsString();
+        builder.Property(r => r.Currency).HasEnumAsString();
+        builder.Property(r => r.Value).HasPrecision(18, 2);
+        builder.Property(r => r.Note).HasMaxLength(AgentRate.MaxNoteLength);
+        builder.Ignore(r => r.Specificity);
+        builder.HasIndex(r => r.AgentId);
+        builder.HasOne<Agent>().WithMany().HasForeignKey(r => r.AgentId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Everest.Domain.Universities.University>().WithMany().HasForeignKey(r => r.UniversityId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Everest.Domain.Universities.UniversityProgram>().WithMany().HasForeignKey(r => r.ProgramId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class AgentDocumentConfiguration : IEntityTypeConfiguration<AgentDocument>
 {
     public void Configure(EntityTypeBuilder<AgentDocument> builder)

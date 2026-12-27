@@ -7,6 +7,8 @@ import { ApiError } from '../../lib/api'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
 import { refused } from '../../lib/refusal'
 import { fileProblem, uploadRefused } from '../../lib/uploads'
+import AgreedShareNote from '../../agents/AgreedShareNote'
+import { differsFromAgreed } from '../../agents/agreedShare'
 import { useRecordPayment, useSaveInstallment, useSetCommission } from '../../students/api'
 import type { EnrollmentView, StudentInstallment } from '../../students/types'
 
@@ -229,23 +231,29 @@ export function CommissionDialog({
   const set = useSetCommission()
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState<Currency>('USD')
+  const [reason, setReason] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
+  // What the agent's own commission table gives: a new share starts from it, and another amount needs its reason.
+  const agreed = enrollment?.agreed ?? null
 
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      setAmount(enrollment?.commission ? String(enrollment.commission.amount.amount) : '')
-      setCurrency(enrollment?.commission?.amount.currency ?? enrollment?.installments[0]?.amount.currency ?? 'USD')
+      const start = enrollment?.commission?.amount ?? agreed?.amount
+      setAmount(start ? String(start.amount) : '')
+      setCurrency(start?.currency ?? enrollment?.installments[0]?.amount.currency ?? 'USD')
+      setReason(enrollment?.commission?.differenceReason ?? '')
       setProblem(null)
     }
   }
+  const differs = differsFromAgreed(agreed, parseAmount(amount), currency)
 
   function save(remove: boolean) {
     if (!enrollment) return
     const value = parseAmount(amount)
     set.mutate(
-      { enrollmentId: enrollment.id, amount: remove ? null : { amount: value!, currency } },
+      { enrollmentId: enrollment.id, amount: remove ? null : { amount: value!, currency }, reason: !remove && differs ? reason.trim() : null },
       {
         onSuccess: onClose,
         // The API answers a commission that was just paid or changed with a validation problem on "amount" (or a
@@ -254,6 +262,7 @@ export function CommissionDialog({
           if (!(err instanceof ApiError)) setProblem({ text: t('common.saveError') })
           else if (err.status === 403) setProblem({ text: t('students.commission.ownerOnly') })
           else if ('cap' in err.errors) setProblem({ fields: { amount: t('students.commission.cap') } })
+          else if ('reason' in err.errors) setProblem({ fields: { reason: t('students.commission.reasonNeeded') } })
           else if (err.status === 409 || 'amount' in err.errors) setProblem({ text: t('students.commission.locked') })
           else setProblem(refused(err, t, { currency: t('students.commission.currency') }))
         },
@@ -274,6 +283,23 @@ export function CommissionDialog({
       onClose={onClose}
     >
       <MoneyField label={t('students.commission.amount')} amount={amount} currency={currency} onAmount={setAmount} onCurrency={setCurrency} />
+      <AgreedShareNote
+        agreed={agreed}
+        onUse={
+          differs
+            ? () => {
+                setAmount(String(agreed!.amount!.amount))
+                setCurrency(agreed!.amount!.currency)
+              }
+            : undefined
+        }
+      />
+      {differs && (
+        <label className="field">
+          <span>{t('students.commission.reason')}</span>
+          <textarea name="reason" required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      )}
       <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>
         {t('students.commission.hint')}
       </p>

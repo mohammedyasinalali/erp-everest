@@ -191,7 +191,9 @@ internal static class AgentViews
                 e?.Commission.ReducedOn,
                 e?.Commission.OpenClaim is not null,
                 c.Remaining,
-                c.ObligationId);
+                c.ObligationId,
+                c.AgreedAmount is { } agreed ? new MoneyDto(agreed, c.AgreedCurrency!.Value) : null,
+                c.DifferenceReason);
         }).ToList();
 
         return new StaffCommissions(

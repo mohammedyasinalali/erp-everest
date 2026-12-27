@@ -107,7 +107,7 @@ function profile(overrides: Partial<AgentProfile> = {}): AgentProfile {
     pendingTransfer: null,
     canTransfer: true,
     canApproveTransfer: false,
-    canChangeMarket: false,
+    canChangeMarket: false, canSeeRates: false,
     ...overrides,
   }
 }

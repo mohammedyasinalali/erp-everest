@@ -1,8 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import type { ProgramPage } from '../programs/types'
 import type {
   ApprovePayout,
   AgentContact,
+  AgentRate,
+  AgreedShare,
+  SaveAgentRate,
   AgentDocumentRow,
   AgentDocuments,
   AgentListFilter,
@@ -119,6 +123,55 @@ export function useSaveContact(agentId: string) {
     mutationFn: ({ id, ...body }: Omit<AgentContact, 'id'> & { id?: string }) =>
       id ? api.put<void>(`/agents/${agentId}/contacts/${id}`, body) : api.post<void>(`/agents/${agentId}/contacts`, body),
     onSuccess: invalidate,
+  })
+}
+
+/** A university's programs in the catalog, narrowed by a search when there are more than a page of them. */
+export function useUniversityPrograms(universityId: string, search: string, enabled: boolean) {
+  const params = new URLSearchParams({ university: universityId, page: '1' })
+  if (search.trim()) params.set('search', search.trim())
+  return useQuery({
+    enabled: enabled && universityId !== '',
+    queryKey: ['programs', 'of', universityId, search.trim()],
+    queryFn: ({ signal }) => api.get<ProgramPage>(`/programs?${params}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useAgentRates(agentId: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: [...agentKeys.all, 'rates', agentId],
+    queryFn: ({ signal }) => api.get<AgentRate[]>(`/agents/${agentId}/rates`, { signal }),
+  })
+}
+
+/** Adds a line to the agent's commission table, or edits it when it has an id. */
+export function useSaveRate(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: ({ id, ...body }: SaveAgentRate) =>
+      id ? api.put<AgentRate[]>(`/agents/${agentId}/rates/${id}`, body) : api.post<AgentRate[]>(`/agents/${agentId}/rates`, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRemoveRate(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<AgentRate[]>(`/agents/${agentId}/rates/${id}`),
+    onSuccess: invalidate,
+  })
+}
+
+/** What the agent's table would give for a registration that isn't made yet. Null when no line covers it. */
+export function useRateMatch(agentId: string | undefined, universityId: string, program: string, on: string, enabled: boolean) {
+  const params = new URLSearchParams({ universityId, on })
+  if (program.trim()) params.set('program', program.trim())
+  return useQuery({
+    enabled: enabled && !!agentId && !!universityId && !!on,
+    queryKey: [...agentKeys.all, 'rates', agentId, 'match', params.toString()],
+    queryFn: async ({ signal }) => (await api.get<AgreedShare | undefined>(`/agents/${agentId}/rates/match?${params}`, { signal })) ?? null,
   })
 }
 

@@ -359,6 +359,85 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Agents.AgentRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("ProgramId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("program_id");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<Guid?>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_rates");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_agent_rates_agent_id");
+
+                    b.HasIndex("ProgramId")
+                        .HasDatabaseName("ix_agent_rates_program_id");
+
+                    b.HasIndex("UniversityId")
+                        .HasDatabaseName("ix_agent_rates_university_id");
+
+                    b.ToTable("agent_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_agent_rates_currency", "(kind = 'Fixed') = (currency IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_agent_rates_days", "ends_on IS NULL OR ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_agent_rates_program", "program_id IS NULL OR university_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_agent_rates_value", "value > 0 AND (kind = 'Fixed' OR value <= 100)");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Agents.AgentTransfer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4299,6 +4378,26 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("agent_id");
 
+                    b.Property<decimal?>("AgreedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("agreed_amount");
+
+                    b.Property<string>("AgreedCurrency")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("agreed_currency");
+
+                    b.Property<string>("AgreedKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("agreed_kind");
+
+                    b.Property<decimal?>("AgreedRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("agreed_rate");
+
                     b.Property<DateTimeOffset?>("ApprovedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("approved_at");
@@ -4310,6 +4409,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("DifferenceReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("difference_reason");
 
                     b.Property<Guid>("EnrollmentId")
                         .HasColumnType("uuid")
@@ -7280,6 +7384,28 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_agent_owner_periods_asp_net_users_owner_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Agents.AgentRate", b =>
+                {
+                    b.HasOne("Everest.Domain.Agents.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_rates_agents_agent_id");
+
+                    b.HasOne("Everest.Domain.Universities.UniversityProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agent_rates_programs_program_id");
+
+                    b.HasOne("Everest.Domain.Universities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agent_rates_universities_university_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.AgentTransfer", b =>

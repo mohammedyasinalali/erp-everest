@@ -273,6 +273,12 @@ function Row({
             <Link to={`/treasury/obligations/${c.obligationId}`}>{t('commissions.inTreasury')}</Link>
           </small>
         )}
+        {c.agreed && (c.agreed.amount !== c.amount.amount || c.agreed.currency !== c.amount.currency) && (
+          <small className="muted" style={{ display: 'block' }}>
+            {t('commissions.agreed', { money: formatMoney(c.agreed, lang) })}
+            {c.differenceReason && <span dir="auto"> · {t('commissions.reason', { reason: c.differenceReason })}</span>}
+          </small>
+        )}
         {c.difference && (
           <small className="danger-text" style={{ display: 'block' }}>
             {t('commissions.difference', { amount: formatMoney(c.difference, lang) })}

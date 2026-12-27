@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import AgreedShareNote from '../../agents/AgreedShareNote'
+import { differsFromAgreed } from '../../agents/agreedShare'
+import { useRateMatch } from '../../agents/api'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
@@ -44,6 +47,9 @@ export default function EnrollmentFormDialog({
   const [every, setEvery] = useState('6')
   const [commission, setCommission] = useState('')
   const [commissionCurrency, setCommissionCurrency] = useState<Currency>('USD')
+  const [commissionReason, setCommissionReason] = useState('')
+  // The program asked about once the field is left, not on every key.
+  const [programAsked, setProgramAsked] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
@@ -62,11 +68,23 @@ export default function EnrollmentFormDialog({
       setEvery('6')
       setCommission('')
       setCommissionCurrency('USD')
+      setCommissionReason('')
+      setProgramAsked('')
       setProblem(null)
     }
   }
 
   const editing = enrollment !== undefined
+  const entersShare = !editing && !!student.agent && student.canSetCommission
+  // What the agent's own commission table gives for this university, program and day.
+  const agreed = useRateMatch(
+    student.agent?.id,
+    universityId === NEW_UNIVERSITY ? '' : universityId,
+    programAsked,
+    enrolledOn,
+    open && entersShare,
+  ).data
+  const shareDiffers = commission.trim() !== '' && differsFromAgreed(agreed, parseAmount(commission), commissionCurrency)
   const installmentCount = Number(count)
   const installmentAmount = parseAmount(amount)
   const plan =
@@ -98,6 +116,7 @@ export default function EnrollmentFormDialog({
           enrolledOn,
           installments: installmentCount > 0 ? plan : [],
           commission: commission.trim() ? { amount: parseAmount(commission)!, currency: commissionCurrency } : null,
+          ...(shareDiffers ? { commissionReason: commissionReason.trim() } : {}),
         })
       }
       onClose()
@@ -105,7 +124,11 @@ export default function EnrollmentFormDialog({
       setProblem(
         err instanceof ApiError && err.code === 'duplicate_name'
           ? { fields: { name: t('settings.universities.duplicate') } }
-          : refused(err, t, { universityId: t('form.needsChoice'), commission: t('students.commission.ownerOnly') }),
+          : refused(err, t, {
+              universityId: t('form.needsChoice'),
+              commission: t('students.commission.ownerOnly'),
+              commissionReason: t('students.commission.reasonNeeded'),
+            }),
       )
     }
   }
@@ -152,7 +175,7 @@ export default function EnrollmentFormDialog({
       <div className="field-row">
         <label className="field">
           <span>{t('students.enrollment.program')}</span>
-          <input name="program" maxLength={200} value={program} onChange={(e) => setProgram(e.target.value)} />
+          <input name="program" maxLength={200} value={program} onChange={(e) => setProgram(e.target.value)} onBlur={() => setProgramAsked(program)} />
         </label>
         <label className="field">
           <span>{t('students.enrollment.enrolledOn')}</span>
@@ -220,7 +243,7 @@ export default function EnrollmentFormDialog({
             </p>
           )}
 
-          {student.agent && student.canSetCommission && (
+          {entersShare && student.agent && (
             <div className="field">
               <span id="commission-amount">{t('students.commission.label', { agent: student.agent.name })}</span>
               <div className="money-input">
@@ -247,7 +270,24 @@ export default function EnrollmentFormDialog({
                   ))}
                 </select>
               </div>
+              <AgreedShareNote
+                agreed={agreed}
+                onUse={
+                  agreed?.amount && (commission.trim() === '' || shareDiffers)
+                    ? () => {
+                        setCommission(String(agreed.amount!.amount))
+                        setCommissionCurrency(agreed.amount!.currency)
+                      }
+                    : undefined
+                }
+              />
             </div>
+          )}
+          {entersShare && shareDiffers && (
+            <label className="field">
+              <span>{t('students.commission.reason')}</span>
+              <textarea name="commissionReason" required rows={2} maxLength={500} value={commissionReason} onChange={(e) => setCommissionReason(e.target.value)} />
+            </label>
           )}
         </>
       )}

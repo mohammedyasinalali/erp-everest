@@ -61,7 +61,10 @@ public record StaffCommissionRow(
     /// <summary>Still owed: less what was set against a grant or an advance.</summary>
     decimal Remaining,
     /// <summary>What the company owes the agent for it in the treasury.</summary>
-    Guid? ObligationId);
+    Guid? ObligationId,
+    /// <summary>What the agent's own table gave when the share was entered, and why the share isn't that (R05-01).</summary>
+    MoneyDto? Agreed = null,
+    string? DifferenceReason = null);
 
 public record StaffCommissions(List<StaffCommissionRow> Rows, bool CanEnter, bool CanRequestPayout, bool CanApprovePayout);
 

@@ -390,7 +390,44 @@
       "students_other": "{{count}} students"
     },
     "addLogin": "Add a login",
-    "login": "Login"
+    "login": "Login",
+    "rates": {
+      "title": "The agent's commission table",
+      "hint": "This agent's own commissions; they apply to nobody else. The most specific line counts: the program, then the university, then all universities.",
+      "none": "No commissions are agreed with this agent. Their share is entered by hand for each registration.",
+      "add": "Commission line",
+      "edit": "Edit the commission line",
+      "editOne": "Edit the commission for {{what}}",
+      "removeOne": "Delete the commission for {{what}}",
+      "removeTitle": "Delete the commission for {{what}}?",
+      "removeHint": "Shares already entered stay as they are.",
+      "university": "University",
+      "allUniversities": "All universities",
+      "program": "Program",
+      "allPrograms": "All the university's programs",
+      "programSearch": "Search the university's programs",
+      "kind": "Kind of commission",
+      "kinds": {
+        "Fixed": "A set amount per registration",
+        "PercentOfEverest": "A percentage of Everest's commission",
+        "PercentOfFee": "A percentage of the tuition fee"
+      },
+      "value": {
+        "PercentOfEverest": "{{percent}}% of Everest's commission",
+        "PercentOfFee": "{{percent}}% of the tuition fee"
+      },
+      "amount": "Amount",
+      "percent": "Percentage %",
+      "percentMax": "A percentage can't be more than 100.",
+      "startsOn": "From registration date",
+      "endsOn": "Until (optional)",
+      "endsBeforeStart": "The end date is before the start date.",
+      "note": "Note",
+      "from": "from {{date}}",
+      "until": "until {{date}}",
+      "ended": "Ended",
+      "upcoming": "Not started yet"
+    }
   },
   "receipts": {
     "explainer": "Tuition installments for this agent's students. The agent pays at the bank and uploads the receipt; you confirm or reject it.",
@@ -618,7 +655,9 @@
       "commissions_changed": "The commissions changed meanwhile. Reload and try again.",
       "everest_commission_missing": "Everest's own commission on this registration is not known yet. Choose the application's route first: the agent's share can't go above it.",
       "deputy_only": "This registration has no commission of Everest's to compare with: the deputy or the CEO approves it."
-    }
+    },
+    "agreed": "Agent's table: {{money}}",
+    "reason": "Reason: {{reason}}"
   },
   "report": {
     "explainer": "The agent's activity since the start of the contract",
@@ -1145,7 +1184,16 @@
       "paidOn": "Paid {{date}}",
       "cap": "The agent's share is more than Everest's commission on this registration.",
       "currency": "Enter the share in the currency of Everest's commission.",
-      "ownerOnly": "The agent's account owner enters their share."
+      "ownerOnly": "The agent's account owner enters their share.",
+      "agreed": "By the agent's table: {{money}} ({{rule}}).",
+      "agreedFixed": "By the agent's table: {{money}}.",
+      "agreedUnknown": {
+        "everest": "The agent's table: {{rule}}. The amount is worked out once the application's route is chosen.",
+        "fee": "The agent's table: {{rule}}. This registration has no tuition fee, so the amount is entered by hand."
+      },
+      "useAgreed": "Use this amount",
+      "reason": "Why it differs from the agent's table",
+      "reasonNeeded": "The amount isn't what the agent's table gives. Say why."
     },
     "confirm": {
       "student": "Delete {{name}}?",
@@ -1283,7 +1331,8 @@
       },
       "nothing": "Nothing in this file would be added or updated. Correct it or choose another."
     },
-    "inUse": "Students applied to this program, so it can't be deleted."
+    "inUse": "Students applied to this program, so it can't be deleted.",
+    "inAgentRates": "An agent's commission table names this program, so it can't be deleted."
   },
   "logo": {
     "label": "Logo",
@@ -1546,7 +1595,8 @@
       "ManagementReport": "Management dashboard",
       "Treasury": "Treasury",
       "FounderAccount": "Founder's account",
-      "Attendance": "Employee attendance"
+      "Attendance": "Employee attendance",
+      "AgentRate": "Agent commission line"
     }
   },
   "applications": {

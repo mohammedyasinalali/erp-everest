@@ -223,6 +223,7 @@ internal static class AgentEndpoints
             CanTransfer = user.Can(Permissions.TransferAgents) && scope.SeesFully(agent.MarketId, agent.OwnerId),
             CanApproveTransfer = user.Can(Permissions.ApproveAgentTransfers),
             CanChangeMarket = user.Can(Permissions.ApproveAgentTransfers),
+            CanSeeRates = AgentRates.CanSee(user, agent),
         };
     }
 

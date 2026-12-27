@@ -316,6 +316,46 @@ describe('Student profile', () => {
     await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('العمولة اندفعت أو تغيّرت هلأ'))
   })
 
+  it("starts the share from the agent's table and asks why when it isn't that", async () => {
+    const calls: Call[] = []
+    const agreed = { kind: 'PercentOfEverest' as const, rate: 40, amount: { amount: 600, currency: 'USD' as const }, unknown: null }
+    const withTable: StudentProfile = { ...omar, enrollments: [{ ...omar.enrollments[0], commission: null, agreed }] }
+    mockApi({ signedIn: officer, routes: routes(calls, withTable) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'حطّ عمولة' })))
+    const dialog = within(screen.getByRole('dialog', { name: 'عمولة الوكيل' }))
+
+    // The table's amount is offered, and taking it needs no reason.
+    expect(dialog.getByLabelText('العمولة')).toHaveValue(600)
+    expect(dialog.getByText(/بحسب جدول الوكيل: \$600 \(40% من عمولة إيفرست\)/)).toBeInTheDocument()
+    expect(dialog.queryByLabelText('سبب الاختلاف عن جدول الوكيل')).not.toBeInTheDocument()
+
+    fireEvent.change(dialog.getByLabelText('العمولة'), { target: { value: '500' } })
+    const reason = dialog.getByLabelText('سبب الاختلاف عن جدول الوكيل')
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'حفظ' })))
+    expect(calls).toHaveLength(0)
+
+    fireEvent.change(reason, { target: { value: ' الوكيل قبل بأقل ' } })
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'حفظ' })))
+    expect(calls[0]).toEqual({
+      url: '/api/enrollments/e1/commission',
+      method: 'PUT',
+      body: { amount: { amount: 500, currency: 'USD' }, reason: 'الوكيل قبل بأقل' },
+    })
+  })
+
+  it('shows what the table gave and why next to a share that differs', async () => {
+    const differs: StudentProfile = {
+      ...omar,
+      enrollments: [{ ...omar.enrollments[0], commission: { ...omar.enrollments[0].commission!, agreed: { amount: 600, currency: 'USD' }, differenceReason: 'اتفاق خاص' } }],
+    }
+    mockApi({ signedIn: officer, routes: routes([], differs) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(within(card).getByText(/بجدول الوكيل \$600/)).toHaveTextContent('السبب: اتفاق خاص')
+  })
+
   it('says everything wrong with an enrollment at once', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: officer, routes: routes(calls) })

@@ -112,6 +112,8 @@ export interface CreateEnrollment {
   enrolledOn: string
   installments: InstallmentInput[]
   commission: Money | null
+  /** Why the share isn't what the agent's commission table gives. */
+  commissionReason?: string | null
 }
 
 export function useAddEnrollment(studentId: string) {
@@ -142,8 +144,8 @@ export function useDeleteEnrollment() {
 export function useSetCommission() {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: ({ enrollmentId, amount }: { enrollmentId: string; amount: Money | null }) =>
-      api.put<EnrollmentView>(`/enrollments/${enrollmentId}/commission`, { amount }),
+    mutationFn: ({ enrollmentId, amount, reason }: { enrollmentId: string; amount: Money | null; reason?: string | null }) =>
+      api.put<EnrollmentView>(`/enrollments/${enrollmentId}/commission`, { amount, reason: reason ?? null }),
     onSuccess: refresh,
   })
 }

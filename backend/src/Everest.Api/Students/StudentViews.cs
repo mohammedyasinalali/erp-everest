@@ -27,6 +27,11 @@ internal static class StudentViews
             .ToListAsync();
         var credited = await Agents.AgentEndpoints.OwnerNamesAsync(db, enrollments.Select(e => e.CreditedOwnerId));
         var fromApplications = await FromApplicationsAsync(db, enrollments.Select(e => e.Id));
+        // The table's answer goes only to whoever enters the share.
+        var mayEnter = enrollments.Where(e => (e.Commission?.Agent ?? s.Agent) is { } agent && Commissions.AgentShares.CanEnter(user, agent))
+            .Select(e => e.Id).ToHashSet();
+        var agreed = await Agents.AgentRates.AgreedAsync(db, mayEnter);
+        var approves = user.Can(Everest.Infrastructure.Identity.Permissions.ManageCommissions);
         var responsibles = await db.Set<StudentResponsible>().AsNoTracking().Where(r => r.StudentId == s.Id)
             .OrderByDescending(r => r.StartedAt).ThenBy(r => r.EndedAt != null).ToListAsync();
         var people = await Agents.AgentEndpoints.OwnerNamesAsync(
@@ -49,7 +54,12 @@ internal static class StudentViews
             enrollments.Select(e => ToView(e, today, fromApplications.Contains(e.Id)) with
             {
                 CreditedTo = e.CreditedOwnerId is { } o ? credited.GetValueOrDefault(o) : null,
-                CanSetCommission = (e.Commission?.Agent ?? s.Agent) is { } agent && Commissions.AgentShares.CanEnter(user, agent),
+                CanSetCommission = mayEnter.Contains(e.Id),
+                // What the table gave and why the share isn't that are the agent's terms: for whoever enters or approves it.
+                Commission = e.Commission is null || approves || mayEnter.Contains(e.Id)
+                    ? ToView(e, today).Commission
+                    : ToView(e, today).Commission! with { Agreed = null, DifferenceReason = null },
+                Agreed = agreed.GetValueOrDefault(e.Id)?.ToDto(),
             }).ToList(),
             s.Code,
             s.PassportCountry,
@@ -85,7 +95,9 @@ internal static class StudentViews
             e.Program,
             e.EnrolledOn,
             e.Commission is { } c
-                ? new EnrollmentCommission(MoneyDto.From(c.Amount), c.Status, c.PaidOn, new NamedRef(c.AgentId, c.Agent.FullName))
+                ? new EnrollmentCommission(
+                    MoneyDto.From(c.Amount), c.Status, c.PaidOn, new NamedRef(c.AgentId, c.Agent.FullName),
+                    c.AgreedAmount is { } agreed ? new MoneyDto(agreed, c.AgreedCurrency!.Value) : null, c.DifferenceReason)
                 : null,
             installments.Select(i => ToRow(i, today)).ToList(),
             MoneyTotals.Sum(installments.Select(i => i.Amount)),

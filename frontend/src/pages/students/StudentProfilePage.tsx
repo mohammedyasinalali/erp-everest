@@ -217,6 +217,14 @@ function Profile({ student: s }: { student: StudentProfile }) {
                         : t(`commissions.${e.commission.status}`)}
                     </span>
                     {e.commission.agent.id !== s.agent?.id && <small className="muted"> · {e.commission.agent.name}</small>}
+                    {e.commission.agreed &&
+                      (e.commission.agreed.amount !== e.commission.amount.amount || e.commission.agreed.currency !== e.commission.amount.currency) && (
+                        <small className="muted">
+                          {' '}
+                          · {t('commissions.agreed', { money: formatMoney(e.commission.agreed, lang) })}
+                          {e.commission.differenceReason && <span dir="auto"> · {t('commissions.reason', { reason: e.commission.differenceReason })}</span>}
+                        </small>
+                      )}
                     {e.creditedTo && <small className="muted"> · {t('agents.owner.creditedTo', { name: e.creditedTo })}</small>}
                   </>
                 ) : (

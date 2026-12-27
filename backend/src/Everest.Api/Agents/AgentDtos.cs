@@ -77,7 +77,9 @@ public record AgentProfile(
     /// <summary>The main agent this one works under, when the user sees it.</summary>
     NamedRef? Parent = null,
     /// <summary>The agents under this one that the user sees, each with its own statement.</summary>
-    List<SubAgentRow>? SubAgents = null);
+    List<SubAgentRow>? SubAgents = null,
+    /// <summary>The signed-in user sees the agent's own commission table.</summary>
+    bool CanSeeRates = false);
 
 public record AgentLoginRow(Guid Id, string FullName, string Email, bool IsActive);
 
