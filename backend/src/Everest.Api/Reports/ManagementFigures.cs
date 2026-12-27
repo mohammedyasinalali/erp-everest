@@ -32,7 +32,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     public static readonly string[] Metrics =
         ["applications", "applicants", "registrations", "people", "collections", "profit", "receivables", "commitments", "shares", "payouts", "netAssets",
-            "liquidity"];
+            "liquidity", "aging"];
 
     public const string NoMarket = "none";
 
@@ -150,7 +150,8 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             profit,
             await CountsAsync(range, scope),
             target,
-            await ComparisonsAsync(today, w, dataSince, scope));
+            await ComparisonsAsync(today, w, dataSince, scope),
+            await AgingAsync(scope));
     }
 
     private static PaceView Pace(TargetPace p) => new(p.Achieved, p.Remaining, p.RequiredDaily, p.Shortfall, p.Reached);
@@ -187,6 +188,11 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 .Select(l => (new DetailRow(l.Location.Name, null, null, new MoneyDto(l.Balance, l.Location.Currency), $"/treasury/locations/{l.Location.Id}"), (Currency?)l.Location.Currency, l.Balance)).ToList(),
             "netAssets" => (await NetAssetRowsAsync()).Where(r => scope.Has(r.Currency))
                 .Select(r => (new DetailRow(r.Title, r.About, null, new MoneyDto(r.Amount, r.Currency), r.Link, r.Part.ToString()), (Currency?)r.Currency, r.Amount)).ToList(),
+            // What the company owes counts as a minus, as in the net assets.
+            "aging" => (await AgingRowsAsync(scope))
+                .Select(r => (r, Signed: r.Group == AgingGroup.OwedByUs ? -r.Amount : r.Amount))
+                .Select(x => (new DetailRow(x.r.Title, x.r.About, x.r.DueOn, new MoneyDto(x.Signed, x.r.Currency), x.r.Link, x.r.Group.ToString()),
+                    (Currency?)x.r.Currency, x.Signed)).ToList(),
             "commitments" => Commission(await CommissionRowsAsync(Committed, scope)),
             "shares" => Commission(await CommissionRowsAsync([CommissionStatus.Entered], scope)),
             _ => Commission(await CommissionRowsAsync([CommissionStatus.PayoutRequested], scope)),
@@ -394,7 +400,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
         return s.ByMarket ? commissions.Where(pc => StudentsIn(s).Contains(pc.Application.StudentId)) : commissions;
     }
 
-    private record ReceivableRow(Guid Id, string Code, string Student, Currency Currency, decimal Amount, bool Confirmed);
+    private record ReceivableRow(Guid Id, string Code, string Student, Currency Currency, decimal Amount, bool Confirmed, DateOnly? ExpectedOn);
 
     /// <summary>What partners still owe on open commissions (positive only), split by whether it was confirmed.</summary>
     private async Task<List<ReceivableRow>> ReceivableRowsAsync(Scope s)
@@ -411,10 +417,11 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 Collected = db.Set<CommissionCollection>().Where(c => c.CommissionId == pc.Id && c.ReversedAt == null).Sum(c => (decimal?)c.Amount) ?? 0,
                 Losses = db.CommissionClaims.Where(c => c.CommissionId == pc.Id).Sum(c => c.ApprovedLoss) ?? 0,
                 Confirmed = pc.ConfirmedAmount != null,
+                pc.ExpectedOn,
             })
             .ToListAsync();
         return rows
-            .Select(r => new ReceivableRow(r.Id, r.Code, r.Student, r.Currency, r.Entitlement - r.Collected - r.Losses, r.Confirmed))
+            .Select(r => new ReceivableRow(r.Id, r.Code, r.Student, r.Currency, r.Entitlement - r.Collected - r.Losses, r.Confirmed, r.ExpectedOn))
             .Where(r => r.Amount > 0)
             .OrderBy(r => r.Code)
             .ToList();
@@ -556,6 +563,45 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 -Of(NetPart.OwedByUs), g.Sum(r => r.Amount));
         })
         .ToList();
+
+    // ── How late what is open is ─────────────────────────────────────────────
+
+    private record AgingRow(AgingGroup Group, string Title, string? About, Currency Currency, decimal Amount, DateOnly? DueOn, string Link);
+
+    /// <summary>
+    /// Every debt still open either way and every commission a partner still owes, with the day it falls due (R08-03).
+    /// The whole company's, like the net assets: a debt has no market.
+    /// </summary>
+    private async Task<List<AgingRow>> AgingRowsAsync(Scope scope)
+    {
+        var rows = (await db.Obligations.AsNoTracking().Where(o => o.CancelledAt == null && o.Amount > o.Settled)
+                .Select(o => new { o.Id, o.Direction, o.PartyName, o.Reason, o.Currency, Left = o.Amount - o.Settled, o.DueOn }).ToListAsync())
+            .Select(o => new AgingRow(
+                o.Direction == Everest.Domain.Treasury.ObligationDirection.OwedToUs ? AgingGroup.OwedToUs : AgingGroup.OwedByUs,
+                o.PartyName, o.Reason, o.Currency, o.Left, o.DueOn, $"/treasury/obligations/{o.Id}"))
+            .ToList();
+        rows.AddRange((await ReceivableRowsAsync(Scope.All))
+            .Select(r => new AgingRow(AgingGroup.Commissions, r.Student, r.Code, r.Currency, r.Amount, r.ExpectedOn, $"/commissions/{r.Id}")));
+        return rows.Where(r => scope.Has(r.Currency))
+            .OrderBy(r => r.Group).ThenBy(r => r.DueOn == null).ThenBy(r => r.DueOn).ThenBy(r => r.Title).ToList();
+    }
+
+    private async Task<List<AgingLine>> AgingAsync(Scope scope)
+    {
+        var today = clock.Today.DayNumber;
+        return (await AgingRowsAsync(scope))
+            .GroupBy(r => (r.Group, r.Currency))
+            .OrderBy(g => g.Key.Group).ThenBy(g => g.Key.Currency)
+            .Select(g =>
+            {
+                // Days past the day it fell due; nothing when no day was set.
+                decimal Of(Func<int?, bool> late) => g.Where(r => late(r.DueOn is { } due ? today - due.DayNumber : null)).Sum(r => r.Amount);
+                return new AgingLine(
+                    g.Key.Group, g.Key.Currency, Of(d => d <= 0), Of(d => d is >= 1 and <= 30), Of(d => d is >= 31 and <= 60),
+                    Of(d => d is >= 61 and <= 90), Of(d => d > 90), Of(d => d is null), g.Sum(r => r.Amount));
+            })
+            .ToList();
+    }
 
     // ── Waiting for a decision ───────────────────────────────────────────────
 

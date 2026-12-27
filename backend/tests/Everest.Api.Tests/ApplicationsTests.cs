@@ -270,6 +270,43 @@ public class ApplicationsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Cancelling_needs_its_notes_and_the_manager_is_told_when_it_is_before_registration()
+    {
+        var admissions = await AdmissionsAsync();
+        var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        var program = await ProgramAsync(admissions);
+        var student = await ReadAsync<StudentProfile>(
+            await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
+        var applied = await ReadAsync<ApplicationDetail>(
+            await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created);
+        var cancel = $"/api/applications/{applied.Application.Id}/cancel";
+
+        // Marketing has no say in applications.
+        Assert.False((await marketing.PostAsJsonAsync(cancel, new { reason = "x", notes = "y" })).IsSuccessStatusCode);
+        // The reason alone isn't enough: what happened is written down too.
+        foreach (var body in new object[] { new { reason = "الطالب غيّر رأيه" }, new { reason = "الطالب غيّر رأيه", notes = "  " } })
+        {
+            var refused = await admissions.PostAsJsonAsync(cancel, body);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("notes", await refused.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsJsonAsync(cancel, new { reason = "الطالب غيّر رأيه", notes = "اتصل وقال رح يدرس ببلده" }));
+        using (var notes = JsonDocument.Parse(await manager.GetStringAsync("/api/notifications")))
+        {
+            var item = notes.RootElement.GetProperty("items").EnumerateArray()
+                .Single(n => n.GetProperty("type").GetString() == "ApplicationCancelled");
+            Assert.Equal(applied.Application.Code, item.GetProperty("data").GetProperty("code").GetString());
+            Assert.Equal("الطالب غيّر رأيه", item.GetProperty("data").GetProperty("reason").GetString());
+        }
+
+        // Nobody outside admissions hears of it.
+        Assert.DoesNotContain("ApplicationCancelled", await marketing.GetStringAsync("/api/notifications"));
+    }
+
+    [Fact]
     public async Task Before_registration_admissions_correct_it_and_the_manager_is_told_after_only_the_deputy()
     {
         var admissions = await AdmissionsAsync();
@@ -311,7 +348,7 @@ public class ApplicationsTests(ApiFactory factory)
             await admissions.PutAsJsonAsync($"/api/applications/{id}", Change(program.Id)), HttpStatusCode.Forbidden);
         Assert.Equal("deputy_only", refused.GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await admissions.PostAsJsonAsync($"/api/applications/{id}/cancel", new { reason = "خطأ" })).StatusCode);
+            (await admissions.PostAsJsonAsync($"/api/applications/{id}/cancel", new { reason = "خطأ", notes = "انفتح بالغلط" })).StatusCode);
 
         var corrected = await ReadAsync<ApplicationDetail>(await deputy.PutAsJsonAsync($"/api/applications/{id}", Change(program.Id, 4500)));
         Assert.Equal(4500m, corrected.Application.Fee.Amount);

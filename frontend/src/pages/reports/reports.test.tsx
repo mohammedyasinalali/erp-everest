@@ -32,6 +32,10 @@ const summary: ManagementSummary = {
     { kind: 'OffersPending', count: 0, link: '/sales?view=offers' },
   ],
   receivables: { confirmed: [{ amount: 9000, currency: 'USD' }], expected: [] },
+  aging: [
+    { group: 'OwedToUs', currency: 'USD', notDue: 300, late30: 400, late60: 0, late90: 0, older: 60, noDate: 0, total: 760 },
+    { group: 'OwedByUs', currency: 'USD', notDue: 0, late30: 0, late60: 0, late90: 0, older: 900, noDate: 0, total: 900 },
+  ],
   collections: [{ currency: 'USD', cash: 800, restrictedBalance: 0, scholarships: 300, total: 1100 }],
   profit: [{ currency: 'USD', partner: 5000, confirmed: 3000, agentShares: 1500, cashback: 200, services: 0, profit: 3300 }],
   counts: { applications: 40, applicants: 35, registrations: 24, registeredPeople: 22 },
@@ -158,6 +162,20 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
 
     await act(async () => fireEvent.change(screen.getByLabelText('الموسم'), { target: { value: 's0' } }))
     await waitFor(() => expect(calls.some((c) => c.url.includes('season=s0'))).toBe(true))
+  })
+
+  it('shows what is still open by how late it is, with a way to its rows', async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/management')
+    const aging = await screen.findByRole('region', { name: 'آجال الديون والتحصيل' }, slow)
+    // R08-03: one row per group and currency, each amount under how late it is.
+    const owed = within(aging).getByRole('row', { name: /ديون وسلف إلنا/ })
+    expect(within(owed).getAllByRole('cell').map((c) => c.textContent)).toEqual(['$300', '$400', '—', '—', '$60', '—', '$760'])
+    expect(within(aging).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+      'البند', 'لسا ما استحق', 'متأخر 1-30 يوم', '31-60 يوم', '61-90 يوم', 'فوق 90 يوم', 'بلا تاريخ', 'المجموع',
+    ])
+    expect(within(aging).getByRole('row', { name: /ديون علينا/ })).toHaveTextContent('$900')
+    expect(within(aging).getByRole('link', { name: 'كل البنود' })).toHaveAttribute('href', '/management/aging?period=season&season=s1')
   })
 
   it('narrows the figures to a market and a currency, and carries both into the details', async () => {

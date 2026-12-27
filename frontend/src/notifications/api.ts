@@ -10,6 +10,9 @@ export type NotificationType =
   | 'LeaveApproved'
   | 'LeaveRejected'
   | 'PermissionsGranted'
+  | 'ApplicationCancelled'
+  | 'OfferApprovalNeeded'
+  | 'OfferDecided'
   | 'PermissionsRevoked'
 
 export interface NotificationItem {

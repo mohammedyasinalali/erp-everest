@@ -1009,7 +1009,11 @@
       "AttendanceRequested": "{{employee}} sent an attendance request: {{matter}} ({{day}})",
       "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}",
       "CommissionClaimOpened": "Review claim on the commission of {{code}} ({{partner}}): {{claimReason}}",
-      "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}"
+      "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}",
+      "ApplicationCancelled": "{{student}}'s application ({{code}}) was cancelled before registration: {{reason}}",
+      "OfferApprovalNeeded": "The offer for {{name}} ({{program}}) is waiting for your approval",
+      "OfferDecided_approved": "The offer for {{name}} was approved",
+      "OfferDecided_rejected": "The offer for {{name}} was rejected"
     }
   },
   "settings": {
@@ -2300,7 +2304,9 @@
         "Approved": "Approved",
         "PendingApproval": "Awaiting approval",
         "Rejected": "Rejected"
-      }
+      },
+      "expired": "This offer's validity ended on {{date}}. Make it again with a new date before anything else.",
+      "expiredPill": "Offer expired"
     },
     "errors": {
       "stale": "The inquiry just changed. Reload the page.",
@@ -2311,7 +2317,8 @@
       "floor": "The minimum must be above zero and not above the fee.",
       "closed": "This can't be done now: the inquiry or the offer is already settled. Reload the page.",
       "country": "Enter the country's two-letter code, like TR.",
-      "cashback": "The cashback must be less than the price."
+      "cashback": "The cashback must be less than the price.",
+      "validUntil": "The offer can't be valid until a day that has passed."
     }
   },
   "reports": {
@@ -2376,7 +2383,8 @@
       "shares": "Shares to approve",
       "payouts": "Payouts to approve",
       "netAssets": "Net assets (before the founder's account)",
-      "liquidity": "Liquidity"
+      "liquidity": "Liquidity",
+      "aging": "Debts and collections by age"
     },
     "target": {
       "title": "Target {{target}} · {{season}}",
@@ -2508,6 +2516,27 @@
       "Grants": "Grants in stock",
       "Assets": "Assets",
       "OwedByUs": "We owe"
+    },
+    "aging": {
+      "title": "Debts and collections by age",
+      "hint": "Every open amount by how late it is past its due day; commissions by the day they are expected.",
+      "none": "No open debts or commissions.",
+      "details": "All items",
+      "group": "Item",
+      "groups": {
+        "OwedToUs": "Debts and advances owed to us",
+        "Commissions": "Commissions owed by partners",
+        "OwedByUs": "Debts we owe"
+      },
+      "columns": {
+        "notDue": "Not due yet",
+        "late30": "1-30 days late",
+        "late60": "31-60 days",
+        "late90": "61-90 days",
+        "older": "Over 90 days",
+        "noDate": "No date",
+        "total": "Total"
+      }
     }
   },
   "treasury": {

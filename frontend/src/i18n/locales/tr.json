@@ -970,7 +970,11 @@
       "AttendanceRequested": "{{employee}} mesai talebi gönderdi: {{matter}} ({{day}})",
       "AttendanceDecided": "{{matter}}, {{day}}: {{decision}}",
       "CommissionClaimOpened": "{{code}} komisyonunda inceleme talebi ({{partner}}): {{claimReason}}",
-      "CommissionClaimDecided": "{{code}} komisyonundaki talep karara bağlandı: {{claimDecision}}"
+      "CommissionClaimDecided": "{{code}} komisyonundaki talep karara bağlandı: {{claimDecision}}",
+      "ApplicationCancelled": "{{student}} başvurusu ({{code}}) kayıttan önce iptal edildi: {{reason}}",
+      "OfferApprovalNeeded": "{{name}} için teklif ({{program}}) onayınızı bekliyor",
+      "OfferDecided_approved": "{{name}} için teklif onaylandı",
+      "OfferDecided_rejected": "{{name}} için teklif reddedildi"
     }
   },
   "settings": {
@@ -2253,7 +2257,9 @@
         "Approved": "Onaylandı",
         "PendingApproval": "Onay bekliyor",
         "Rejected": "Reddedildi"
-      }
+      },
+      "expired": "Bu teklifin geçerliliği {{date}} tarihinde bitti. Başka bir adımdan önce yeni bir tarihle yenileyin.",
+      "expiredPill": "Teklifin süresi doldu"
     },
     "errors": {
       "stale": "Talep az önce değişti. Sayfayı yenileyin.",
@@ -2264,7 +2270,8 @@
       "floor": "Alt sınır sıfırdan büyük olmalı ve ücreti aşmamalı.",
       "closed": "Şu anda yapılamaz: talep veya teklif zaten sonuçlanmış. Sayfayı yenileyin.",
       "country": "Ülkenin iki harfli kodunu yazın, örneğin TR.",
-      "cashback": "Nakit iade fiyattan az olmalı."
+      "cashback": "Nakit iade fiyattan az olmalı.",
+      "validUntil": "Geçerlilik tarihi geçmiş bir gün olamaz."
     }
   },
   "reports": {
@@ -2329,7 +2336,8 @@
       "shares": "Onay bekleyen paylar",
       "payouts": "Onay bekleyen ödemeler",
       "netAssets": "Net varlıklar (kurucu hesabından önce)",
-      "liquidity": "Likidite"
+      "liquidity": "Likidite",
+      "aging": "Borç ve tahsilat vadeleri"
     },
     "target": {
       "title": "Hedef {{target}} · {{season}}",
@@ -2461,6 +2469,27 @@
       "Grants": "Stoktaki burslar",
       "Assets": "Varlıklar",
       "OwedByUs": "Borcumuz"
+    },
+    "aging": {
+      "title": "Borç ve tahsilat vadeleri",
+      "hint": "Her açık tutar, vadesinden ne kadar geciktiğine göre; komisyonlar beklenen tahsilat gününe göre.",
+      "none": "Açık borç veya komisyon yok.",
+      "details": "Tüm kalemler",
+      "group": "Kalem",
+      "groups": {
+        "OwedToUs": "Bize olan borç ve avanslar",
+        "Commissions": "Kurumlardan alacak komisyonlar",
+        "OwedByUs": "Bizim borçlarımız"
+      },
+      "columns": {
+        "notDue": "Vadesi gelmedi",
+        "late30": "1-30 gün gecikmiş",
+        "late60": "31-60 gün",
+        "late90": "61-90 gün",
+        "older": "90 günden fazla",
+        "noDate": "Tarihsiz",
+        "total": "Toplam"
+      }
     }
   },
   "treasury": {

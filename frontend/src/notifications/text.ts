@@ -37,7 +37,9 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
   const key = kind === 'Alert' ? `reports.alerts.kinds.${data.kind}`
     // A budget or an overrun the CEO decided reads differently approved or rejected (R08-02).
     : kind === 'BudgetDecided' || kind === 'OverrunDecided' ? `notifications.types.${kind}_${data.approved === 'true' ? 'approved' : 'rejected'}`
-      : `notifications.types.${kind}`
+      // An offer's decision reads differently approved or rejected (R02-02).
+      : kind === 'OfferDecided' ? `notifications.types.OfferDecided_${data.status === 'Approved' ? 'approved' : 'rejected'}`
+        : `notifications.types.${kind}`
   return t(key, {
     ...data,
     money: money(data, lang),
@@ -93,6 +95,9 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   ApplicationSubmitted: { icon: 'file', tone: 'info' },
   ApplicationStageChanged: { icon: 'file', tone: 'info' },
   ApplicationChanged: { icon: 'alert', tone: 'warn' },
+  ApplicationCancelled: { icon: 'alert', tone: 'warn' },
+  OfferApprovalNeeded: { icon: 'file', tone: 'warn' },
+  OfferDecided: { icon: 'check', tone: 'info' },
   AgentTransferRequested: { icon: 'alert', tone: 'warn' },
   AgentTransferReviewed: { icon: 'check', tone: 'ok' },
   Alert: { icon: 'alert', tone: 'warn' },

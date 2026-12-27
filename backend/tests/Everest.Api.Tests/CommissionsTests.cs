@@ -120,7 +120,7 @@ public class CommissionsTests(ApiFactory factory)
 
         // Not paid: it was only a forecast.
         await ReadAsync<ApplicationDetail>(await admissions.PostAsJsonAsync(
-            $"/api/applications/{unpaid.Application.Id}/cancel", new { reason = "الطالب غيّر رأيه" }));
+            $"/api/applications/{unpaid.Application.Id}/cancel", new { reason = "الطالب غيّر رأيه", notes = "اتصال مع الطالب" }));
         Assert.Null(await FindAsync(ceo, unpaid.Application.Code));
     }
 

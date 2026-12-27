@@ -202,7 +202,11 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
       },
       {
         onSuccess: (d) => navigate(`/grants/${d.grant.id}`),
-        onError: (e) => setProblem(saleProblem(e, t, sale.kind)),
+        onError: (e) => {
+          // Here the sale's day is the day the grant was received, so that is the field it is said under.
+          const problem = saleProblem(e, t, sale.kind)
+          setProblem(problem.fields?.soldOn ? { fields: { receivedOn: problem.fields.soldOn } } : problem)
+        },
       },
     )
   }

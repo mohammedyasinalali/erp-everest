@@ -63,6 +63,9 @@ public class Offer : Entity
 
     public bool NeedsApproval => FinalPrice < MinimumPrice || Cashback > 0 || Exception is not null;
 
+    /// <summary>The day it was good until has passed. A rejected offer has nothing left to expire.</summary>
+    public bool IsPast(DateOnly today) => ValidUntil < today && Status != OfferStatus.Rejected;
+
     private Offer()
     {
     }

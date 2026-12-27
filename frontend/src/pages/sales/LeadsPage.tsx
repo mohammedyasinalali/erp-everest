@@ -119,6 +119,11 @@ export default function LeadsPage() {
                               <span className={`pill ${offerPill[l.offerStatus]}`}>{t(`sales.offer.status.${l.offerStatus}`)}</span>
                             </div>
                           )}
+                          {l.offerExpired && (
+                            <div>
+                              <span className="pill danger">{t('sales.offer.expiredPill')}</span>
+                            </div>
+                          )}
                         </td>
                         <td className={l.followUpOn && l.followUpOn <= today ? 'danger-text' : undefined}>
                           {l.followUpOn ? formatDate(l.followUpOn, lang) : '—'}

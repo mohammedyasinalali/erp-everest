@@ -118,7 +118,7 @@ export function useSetVisa(id: string) {
 export function useCancelApplication(id: string) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: (body: { reason: string; notes: string | null }) => api.post<ApplicationDetail>(`/applications/${id}/cancel`, body),
+    mutationFn: (body: { reason: string; notes: string }) => api.post<ApplicationDetail>(`/applications/${id}/cancel`, body),
     onSuccess: refresh,
   })
 }

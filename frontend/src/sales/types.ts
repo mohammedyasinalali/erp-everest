@@ -34,6 +34,8 @@ export interface LeadRow {
   isAttributed: boolean
   offerStatus: OfferStatus | null
   createdAt: string
+  /** The offer's date passed while the inquiry is still open. */
+  offerExpired: boolean
 }
 
 export interface LeadsPage {
@@ -75,6 +77,8 @@ export interface Offer {
   decidedAt: string | null
   decisionNote: string | null
   applicationId: string | null
+  /** Its date passed while the inquiry is still open: it is made again before anything else. */
+  expired: boolean
 }
 
 export interface LeadDetail {

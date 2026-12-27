@@ -7,13 +7,13 @@ import { useDetails } from '../../reports/api'
 import { metrics, noMarket, readFilter, type Metric, type PeriodFilter } from '../../reports/types'
 import NotFoundPage from '../NotFoundPage'
 
-const moneyMetrics: Metric[] = ['collections', 'profit', 'receivables', 'commitments', 'shares', 'payouts', 'netAssets', 'liquidity']
+const moneyMetrics: Metric[] = ['collections', 'profit', 'receivables', 'commitments', 'shares', 'payouts', 'netAssets', 'liquidity', 'aging']
 
 /** As it stands now, whatever the period. */
-const nowMetrics: Metric[] = ['receivables', 'commitments', 'shares', 'payouts', 'netAssets', 'liquidity']
+const nowMetrics: Metric[] = ['receivables', 'commitments', 'shares', 'payouts', 'netAssets', 'liquidity', 'aging']
 
 /** The whole company's, whatever the market. */
-const companyMetrics: Metric[] = ['netAssets', 'liquidity']
+const companyMetrics: Metric[] = ['netAssets', 'liquidity', 'aging']
 
 /** The rows behind one figure on the dashboard: with the same filters, they add up to it (R12-01). */
 export default function MetricPage() {
@@ -80,7 +80,7 @@ function Details({ metric, filter, back }: { metric: Metric; filter: PeriodFilte
                             {(r.subtitle || r.part) && (
                               <div>
                                 <small className="muted">
-                                  {[r.part && t(`reports.netParts.${r.part}`), r.subtitle].filter(Boolean).join(' · ')}
+                                  {[r.part && t(metric === 'aging' ? `reports.aging.groups.${r.part}` : `reports.netParts.${r.part}`), r.subtitle].filter(Boolean).join(' · ')}
                                 </small>
                               </div>
                             )}

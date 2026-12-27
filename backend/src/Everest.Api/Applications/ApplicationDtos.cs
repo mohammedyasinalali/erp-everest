@@ -71,7 +71,8 @@ public record UpdateApplicationRequest(Guid ProgramId, int IntakeYear, IntakeTer
 
 public record VisaRequest(VisaStatus Status, [MaxLength(500)] string? Note);
 
-public record CancelApplicationRequest([Required, MaxLength(500)] string Reason, [MaxLength(1500)] string? Notes);
+/// <summary>Both are written down: the reason in a line, and what happened in the notes.</summary>
+public record CancelApplicationRequest([Required, MaxLength(500)] string Reason, [Required, MaxLength(1500)] string Notes);
 
 public record ResubmitRequest([MaxLength(2000)] string? Note);
 

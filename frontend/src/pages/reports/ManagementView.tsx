@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can, type Permission } from '../../auth/types'
 import StatBox from '../../components/StatBox'
-import { formatDate, formatMoneyList, type Money } from '../../lib/format'
-import { filterQuery, type Comparison, type ManagementSummary, type Metric, type Pace, type PeriodFilter } from '../../reports/types'
+import { formatDate, formatMoney, formatMoneyList, type Money } from '../../lib/format'
+import { agingColumns, filterQuery, type Comparison, type ManagementSummary, type Metric, type Pace, type PeriodFilter } from '../../reports/types'
 
 /** A figure as a link to its rows, under the dashboard's filters or others in their place. */
 type Open = (metric: Metric, children: ReactNode, over?: PeriodFilter) => ReactNode
@@ -132,6 +132,44 @@ export default function ManagementView({ summary, filter }: { summary: Managemen
           </ul>
         )}
       </section>
+
+      {summary.aging && (
+        <section className="card" aria-labelledby="mgmt-aging">
+          <h2 id="mgmt-aging">{t('reports.aging.title')}</h2>
+          <p className="muted">{t('reports.aging.hint')}</p>
+          {summary.aging.length === 0 ? (
+            <p className="empty">{t('reports.aging.none')}</p>
+          ) : (
+            <>
+              <div className="table-wrap">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>{t('reports.aging.group')}</th>
+                      {agingColumns.map((c) => (
+                        <th key={c}>{t(`reports.aging.columns.${c}`)}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.aging.map((a) => (
+                      <tr key={`${a.group}-${a.currency}`}>
+                        <th scope="row">
+                          {t(`reports.aging.groups.${a.group}`)} <small className="muted">{a.currency}</small>
+                        </th>
+                        {agingColumns.map((c) => (
+                          <td key={c}>{a[c] === 0 ? '—' : formatMoney({ amount: a[c], currency: a.currency }, lang)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {filter !== null && <p>{open('aging', t('reports.aging.details'))}</p>}
+            </>
+          )}
+        </section>
+      )}
 
       <section className="card" aria-labelledby="mgmt-period">
         <h2 id="mgmt-period">
