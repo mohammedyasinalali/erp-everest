@@ -107,23 +107,44 @@ Backups on the same server don't help if the server is lost: set up the copy off
 
 After each daily backup and its restore test, the same job encrypts the two files and sends them to S3-compatible storage at **another provider**. It then checks that what is stored there is what it sent, and removes copies older than `OFFSITE_KEEP_DAYS` (default 30).
 
-The files are encrypted on the server, with a **public key**, before they leave. The storage provider can't read them, and neither can someone who gets hold of the server's settings: only the **private key** opens them, and it is never put on the server.
+The files are encrypted on the server, with a **public key**, before they leave. The storage provider can't read them, and neither can someone who gets hold of the server's settings: only the **private key** opens them, and it is not kept on the server.
 
 **Settings → Backups** in the app shows when a copy last reached the storage, and warns after 36 hours without one. Until this is set up it warns that there is no copy off the server.
 
-**1. Storage.** Any S3-compatible storage works, as long as it isn't the server's own provider. With Backblaze B2, for example: create a **private** bucket, then an **application key** that is allowed that bucket only, with read and write. The page gives the key's id and secret once, and the bucket's page gives its S3 endpoint.
+The commands below are run in `/opt/everest/deploy`. An `.env` made before these settings existed needs the `OFFSITE_…` lines of `.env.example` added to it first.
 
-**2. The key pair.** Make it on the server; it is only printed, never saved there:
+**1. Storage.** Any S3-compatible storage works, as long as it isn't the server's own provider. With Backblaze B2, for example:
+
+- When opening the account, choose its region; it can't be changed later. EU Central is the nearest one.
+- Create a **private** bucket. In its **Lifecycle Settings** choose **Keep only the last version of the file**: B2 only hides a file that is removed, and this is what deletes it for good, a day later.
+- Create an **application key** that is allowed that bucket only, with **Read and Write**, and with **Allow List All Bucket Names** ticked. The page shows the key's id and its secret once.
+- The bucket's page shows its S3 endpoint, such as `s3.eu-central-003.backblazeb2.com`.
+
+**2. The key pair.** Make it on the server, into a file that only root can read:
 
 ```bash
-docker compose run --rm --no-deps --entrypoint age-keygen backup
+(umask 077 && docker compose run --rm --no-deps -T --entrypoint age-keygen backup > /root/everest-backup.key)
 ```
 
-It prints three lines: when it was made, the public key (`age1…`), and the private key (`AGE-SECRET-KEY-1…`). Save all three in a file **away from the server**: in the company's password manager, and printed in the safe. **Whoever loses the private key loses every copy off the server; nobody can open them without it.** Then clear the terminal.
+Put its public half into the settings. It is long, so let the command copy it:
 
-Keep a copy of `deploy/.env` in the same place once step 3 is done: a new server needs the same settings to reach the storage.
+```bash
+sed -i "s|^OFFSITE_AGE_RECIPIENT=.*|OFFSITE_AGE_RECIPIENT=$(sed -n 's/^# public key: //p' /root/everest-backup.key)|" .env
+```
 
-**3. Settings.** In `deploy/.env`:
+Now take the file off the server. From your own computer:
+
+```bash
+scp root@YOUR_SERVER_IP:/root/everest-backup.key .
+```
+
+Save it in the company's password manager, and a second copy on something that isn't a computer in daily use, kept in the safe. Its last line, the one that starts with `AGE-SECRET-KEY-`, is the private key. **Whoever loses it loses every copy off the server; nobody can open them without it.** Then delete the file on the server:
+
+```bash
+shred -u /root/everest-backup.key
+```
+
+**3. Settings.** The rest, in `deploy/.env`:
 
 ```bash
 # The bucket's S3 endpoint, and its region: the part of the endpoint after "s3."
@@ -133,9 +154,9 @@ OFFSITE_S3_BUCKET=everest-backups
 # The application key's id and its secret
 OFFSITE_S3_ACCESS_KEY=...
 OFFSITE_S3_SECRET_KEY=...
-# The PUBLIC key from step 2
-OFFSITE_AGE_RECIPIENT=age1...
 ```
+
+Keep a copy of `deploy/.env` next to the key file: a new server needs the same settings to reach the storage.
 
 **4. Start it and send the first copy:**
 
@@ -149,11 +170,11 @@ docker compose run --rm backup offsite
 
 The last line says what was sent. **Settings → Backups** now shows the copy.
 
-**The key that can't delete.** For more safety, give the server a key that may write and read but not delete, set `OFFSITE_KEEP_DAYS=0`, and let a lifecycle rule on the bucket remove old copies. Then even someone who takes over the server can't wipe the copies.
+**If someone takes over the server** they hold its storage key, and can remove the copies with it. Storage providers have ways to prevent that, set up on their side: a key that may write and read but not delete (then set `OFFSITE_KEEP_DAYS=0` and let a lifecycle rule on the bucket remove old copies), or a lock on the bucket that keeps every file for a set time.
 
 ### Proving the copy restores
 
-Do this once after setting it up, and again every few months. It needs the private key, so it isn't part of the nightly run. Put the key file on the server for the test, at `/root/everest-backup.key`, and delete it after:
+Do this once after setting it up, and again every few months. It needs the private key, so it isn't part of the nightly run. Put the key file back on the server for the test, at `/root/everest-backup.key` (from your computer: `scp everest-backup.key root@YOUR_SERVER_IP:/root/`), and delete it after:
 
 ```bash
 docker compose run --rm -v /root/everest-backup.key:/run/offsite.key:ro backup fetch
@@ -166,7 +187,7 @@ docker compose run --rm backup verify /backups/from-offsite/db-20261118-233000.d
 ```
 
 ```bash
-rm /root/everest-backup.key
+shred -u /root/everest-backup.key
 ```
 
 ### When the server is lost
@@ -179,7 +200,7 @@ On the new server: do the first install with the same `deploy/.env` values, put 
 
 Then delete the key file from the server again.
 
-Without the settings, the copies can still be reached by hand: download the two `.age` files of one backup from the provider's website, and open each on any computer that has [age](https://github.com/FiloSottile/age) and the key file:
+Without the settings, the copies can still be reached by hand: download the two `.age` files of one backup from the provider's website, and open each on any computer that has a current [age](https://github.com/FiloSottile/age) and the key file:
 
 ```bash
 age -d -i everest-backup.key -o db-20261118-233000.dump db-20261118-233000.dump.age
