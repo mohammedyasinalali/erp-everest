@@ -81,7 +81,9 @@ services:
     logging: *logging
 
   backup:
-    image: postgres:17-alpine
+    # PostgreSQL's tools, plus age and rclone for the encrypted copy off the server.
+    build: ./backup-image
+    image: everest-backup:latest
     restart: unless-stopped
     depends_on:
       db:
@@ -93,6 +95,14 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       BACKUP_TIME_UTC: ${BACKUP_TIME_UTC:-23:30}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      # The copy off the server: off until a bucket is named. See "A copy off the server" in deploy/README.md.
+      OFFSITE_S3_ENDPOINT: ${OFFSITE_S3_ENDPOINT:-}
+      OFFSITE_S3_REGION: ${OFFSITE_S3_REGION:-}
+      OFFSITE_S3_BUCKET: ${OFFSITE_S3_BUCKET:-}
+      OFFSITE_S3_ACCESS_KEY: ${OFFSITE_S3_ACCESS_KEY:-}
+      OFFSITE_S3_SECRET_KEY: ${OFFSITE_S3_SECRET_KEY:-}
+      OFFSITE_AGE_RECIPIENT: ${OFFSITE_AGE_RECIPIENT:-}
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-30}
     volumes:
       - ./backup.sh:/usr/local/bin/backup.sh:ro
       - files:/data/files:ro

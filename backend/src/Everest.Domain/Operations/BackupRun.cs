@@ -9,11 +9,14 @@ public enum BackupRunKind
 
     /// <summary>A backup restored into a separate database and checked there, without touching the live data (R10-04).</summary>
     RestoreTest,
+
+    /// <summary>A backup encrypted and sent to storage at another provider, so that losing the server doesn't lose it.</summary>
+    OffsiteCopy,
 }
 
 /// <summary>
-/// One run of the backup job or of its restore test, written by the job itself (deploy/backup.sh). The app only reads
-/// them, to show when each last succeeded.
+/// One run of the backup job, of its restore test or of its copy off the server, written by the job itself
+/// (deploy/backup.sh). The app only reads them, to show when each last succeeded.
 /// </summary>
 public class BackupRun : Entity
 {

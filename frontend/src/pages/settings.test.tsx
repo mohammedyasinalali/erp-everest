@@ -167,6 +167,8 @@ describe('Settings: backups (R10-04)', () => {
     lastGoodRestoreTestAt: null,
     backupLate: false,
     restoreTestLate: true,
+    lastGoodOffsiteAt: null,
+    offsiteLate: true,
     recent: [
       {
         id: 'r1',
@@ -181,16 +183,61 @@ describe('Settings: backups (R10-04)', () => {
   }
   const backups: Route = (url) => (url.endsWith('/api/system/backups') ? json(status) : undefined)
 
-  it('shows the management when each last succeeded and warns when the restore is unproven', async () => {
+  it('shows the management when each last succeeded and warns when the restore is unproven or nothing is off the server', async () => {
     mockApi({ signedIn: admin, routes: [backups] })
     await renderApp('/settings')
 
     const card = (await screen.findByRole('heading', { name: 'النسخ الاحتياطي' })).closest('section')!
-    expect(await within(card).findByRole('alert')).toHaveTextContent('ما في اختبار استعادة ناجح من أكتر من 36 ساعة')
-    expect(within(card).getByText('ولا مرة')).toBeInTheDocument()
+    const alerts = await within(card).findAllByRole('alert')
+    expect(alerts.map((a) => a.textContent)).toEqual([
+      'ما في اختبار استعادة ناجح من أكتر من 36 ساعة: النسخة موجودة بس ما تأكدنا إنها بترجع.',
+      'ما في نسخة مشفّرة خارج السيرفر من أكتر من 36 ساعة: إذا ضاع السيرفر بتضيع النسخ معه.',
+    ])
+    // Neither the restore test nor the copy off the server ever succeeded.
+    expect(within(card).getAllByText('ولا مرة')).toHaveLength(2)
     const row = within(card).getByText('3 of 340 uploaded files are missing').closest('tr')!
     expect(within(row).getByText('اختبار استعادة')).toBeInTheDocument()
     expect(within(row).getByText('فشلت')).toBeInTheDocument()
+  })
+
+  it('shows the copy off the server once it arrives, and says nothing when all three are fresh', async () => {
+    const good = {
+      ...status,
+      lastGoodRestoreTestAt: '2026-11-15T23:32:00Z',
+      restoreTestLate: false,
+      lastGoodOffsiteAt: '2026-11-15T23:35:00Z',
+      offsiteLate: false,
+      recent: [
+        {
+          id: 'r2',
+          kind: 'OffsiteCopy',
+          startedAt: '2026-11-15T23:33:00Z',
+          finishedAt: '2026-11-15T23:35:00Z',
+          succeeded: true,
+          fileName: 'db-20261115-233000.dump',
+          detail: 'sent and checked: db-20261115-233000.dump.age (4.0M)',
+        },
+      ],
+    }
+    mockApi({ signedIn: admin, routes: [(url) => (url.endsWith('/api/system/backups') ? json(good) : undefined)] })
+    await renderApp('/settings')
+
+    const card = (await screen.findByRole('heading', { name: 'النسخ الاحتياطي' })).closest('section')!
+    const row = (await within(card).findByText('sent and checked: db-20261115-233000.dump.age (4.0M)')).closest('tr')!
+    expect(within(row).getByText('نسخة خارج السيرفر')).toBeInTheDocument()
+    expect(within(row).getByText('نجحت')).toBeInTheDocument()
+    expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(card).queryByText('ولا مرة')).not.toBeInTheDocument()
+    expect(within(card).getByText('آخر نسخة ناجحة خارج السيرفر')).toBeInTheDocument()
+  })
+
+  it('with no backup at all says only that, not what follows from it', async () => {
+    const none = { ...status, lastGoodBackupAt: null, backupLate: true }
+    mockApi({ signedIn: admin, routes: [(url) => (url.endsWith('/api/system/backups') ? json(none) : undefined)] })
+    await renderApp('/settings')
+
+    const card = (await screen.findByRole('heading', { name: 'النسخ الاحتياطي' })).closest('section')!
+    expect(await within(card).findByRole('alert')).toHaveTextContent('ما في نسخة احتياطية ناجحة من أكتر من 36 ساعة. راجع السيرفر.')
   })
 
   it('is not shown to staff', async () => {

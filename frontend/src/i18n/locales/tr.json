@@ -3629,7 +3629,7 @@
   },
   "backups": {
     "title": "Yedekler",
-    "hint": "Verilerin, dosyaların ve yetkilerin günlük kopyası. Her yedekten sonra geri yükleme ayrı bir veritabanında denenir; canlı verilere dokunulmaz.",
+    "hint": "Verilerin, dosyaların ve yetkilerin günlük kopyası. Her yedekten sonra geri yükleme ayrı bir veritabanında denenir; canlı verilere dokunulmaz. Ardından şifreli bir kopya sunucu dışındaki depolamaya gönderilir.",
     "backupLate": "36 saatten uzun süredir başarılı bir yedek yok. Sunucuyu kontrol edin.",
     "testLate": "36 saatten uzun süredir başarılı bir geri yükleme testi yok: yedek var ama geri yüklendiği kanıtlanmadı.",
     "lastBackup": "Son başarılı yedek",
@@ -3643,8 +3643,11 @@
     "failed": "Başarısız",
     "kinds": {
       "Backup": "Yedekleme",
-      "RestoreTest": "Geri yükleme testi"
-    }
+      "RestoreTest": "Geri yükleme testi",
+      "OffsiteCopy": "Sunucu dışı kopya"
+    },
+    "lastOffsite": "Sunucu dışındaki son başarılı kopya",
+    "offsiteLate": "36 saatten uzun süredir sunucu dışına şifreli kopya gitmedi: sunucu kaybolursa yedekler de onunla birlikte kaybolur."
   },
   "cashSource": {
     "locations": "Kasa veya hesap",

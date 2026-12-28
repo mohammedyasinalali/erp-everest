@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 
 interface BackupRunRow {
   id: string
-  kind: 'Backup' | 'RestoreTest'
+  kind: 'Backup' | 'RestoreTest' | 'OffsiteCopy'
   startedAt: string
   finishedAt: string
   succeeded: boolean
@@ -18,12 +18,21 @@ export interface BackupStatus {
   lastGoodRestoreTestAt: string | null
   backupLate: boolean
   restoreTestLate: boolean
+  lastGoodOffsiteAt: string | null
+  offsiteLate: boolean
   recent: BackupRunRow[]
 }
 
+/** What to warn about. With no backup at all, the other two follow from it and aren't said again. */
+function warnings(s: BackupStatus): string[] {
+  if (s.backupLate) return ['backups.backupLate']
+  return [...(s.restoreTestLate ? ['backups.testLate'] : []), ...(s.offsiteLate ? ['backups.offsiteLate'] : [])]
+}
+
 /**
- * When the daily backup and its restore test last succeeded (R10-04). The restore test puts the backup back in a
- * separate database and checks it there; the live data is never replaced.
+ * When the daily backup, its restore test and its copy off the server last succeeded (R10-04). The restore test puts
+ * the backup back in a separate database and checks it there; the live data is never replaced. The copy off the
+ * server is encrypted before it leaves, and is what remains if the server is lost.
  */
 export default function BackupsCard() {
   const { t, i18n } = useTranslation()
@@ -40,11 +49,11 @@ export default function BackupsCard() {
       <QueryState query={status}>
         {(s) => (
           <>
-            {(s.backupLate || s.restoreTestLate) && (
-              <p className="notice" role="alert">
-                {t(s.backupLate ? 'backups.backupLate' : 'backups.testLate')}
+            {warnings(s).map((key) => (
+              <p key={key} className="notice" role="alert">
+                {t(key)}
               </p>
-            )}
+            ))}
             <dl>
               <dt>{t('backups.lastBackup')}</dt>
               <dd>
@@ -56,6 +65,12 @@ export default function BackupsCard() {
               <dd>
                 <span className={`pill ${s.restoreTestLate ? 'rejected' : 'ok'}`}>
                   {s.lastGoodRestoreTestAt ? when(s.lastGoodRestoreTestAt) : t('backups.never')}
+                </span>
+              </dd>
+              <dt>{t('backups.lastOffsite')}</dt>
+              <dd>
+                <span className={`pill ${s.offsiteLate ? 'rejected' : 'ok'}`}>
+                  {s.lastGoodOffsiteAt ? when(s.lastGoodOffsiteAt) : t('backups.never')}
                 </span>
               </dd>
             </dl>
