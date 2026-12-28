@@ -130,6 +130,11 @@ internal static class ProgramEndpoints
             return Problems.Conflict("in_use", "Students applied to this program, so it stays.");
         }
 
+        if (await db.AgentRates.AnyAsync(r => r.ProgramId == id))
+        {
+            return Problems.Conflict("in_agent_rates", "An agent's commission table names this program, so it stays.");
+        }
+
         // Through EF, so the activity log keeps what was deleted (R10-03).
         db.Programs.Remove(program);
         await db.SaveChangesAsync();

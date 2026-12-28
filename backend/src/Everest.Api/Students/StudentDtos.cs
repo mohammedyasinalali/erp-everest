@@ -51,7 +51,11 @@ public record StudentInstallmentRow(
     /// <summary>Can be removed (no receipts at all).</summary>
     bool CanDelete);
 
-public record EnrollmentCommission(MoneyDto Amount, CommissionStatus Status, DateOnly? PaidOn, NamedRef Agent);
+public record EnrollmentCommission(
+    MoneyDto Amount, CommissionStatus Status, DateOnly? PaidOn, NamedRef Agent,
+    /// <summary>What the agent's own table gave when the share was entered, and why the share isn't that (R05-01).</summary>
+    MoneyDto? Agreed = null,
+    string? DifferenceReason = null);
 
 public record EnrollmentView(
     Guid Id,
@@ -68,7 +72,9 @@ public record EnrollmentView(
     /// <summary>Whose book the profit counts in, fixed at the first confirmed payment (R03-04).</summary>
     string? CreditedTo = null,
     /// <summary>The signed-in user enters the agent's share on it (the account owner, the deputy, the CEO).</summary>
-    bool CanSetCommission = false);
+    bool CanSetCommission = false,
+    /// <summary>What the agent's own commission table gives for this registration, for whoever enters the share.</summary>
+    Everest.Api.Agents.AgreedShare? Agreed = null);
 
 public record StudentProfile(
     Guid Id,
@@ -135,12 +141,15 @@ public record CreateEnrollmentRequest(
     DateOnly EnrolledOn,
     List<InstallmentInput>? Installments = null,
     /// <summary>The agent's commission, for students who came through an agent.</summary>
-    MoneyDto? Commission = null);
+    MoneyDto? Commission = null,
+    /// <summary>Why the share isn't what the agent's commission table gives.</summary>
+    [MaxLength(Everest.Domain.Agents.AgentRate.MaxNoteLength)] string? CommissionReason = null);
 
 public record UpdateEnrollmentRequest(Guid UniversityId, [MaxLength(200)] string? Program, DateOnly EnrolledOn);
 
 /// <summary>Null amount removes a commission that isn't paid yet.</summary>
-public record SetCommissionRequest(MoneyDto? Amount);
+/// <param name="Reason">Why the share isn't what the agent's commission table gives.</param>
+public record SetCommissionRequest(MoneyDto? Amount, [MaxLength(Everest.Domain.Agents.AgentRate.MaxNoteLength)] string? Reason = null);
 
 public record UniversityRow(Guid Id, string Name, string Country, string? City, int Students, bool HasLogo = false, int? ProtectionDays = null);
 

@@ -83,7 +83,7 @@ export default function ProgramsPage() {
           if (!deleting) return
           setDeleteProblem(null)
           // Keep the dialog open on failure so the error is seen and the delete can be retried.
-          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: (e) => setDeleteProblem({ text: t(e instanceof ApiError && e.code === 'in_use' ? 'programs.inUse' : 'common.saveError') }) })
+          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null), onError: (e) => setDeleteProblem({ text: t(e instanceof ApiError && e.code === 'in_use' ? 'programs.inUse' : e instanceof ApiError && e.code === 'in_agent_rates' ? 'programs.inAgentRates' : 'common.saveError') }) })
         }}
       />
     </>

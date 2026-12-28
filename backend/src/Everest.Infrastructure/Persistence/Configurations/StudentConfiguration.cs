@@ -139,6 +139,12 @@ internal sealed class CommissionConfiguration : IEntityTypeConfiguration<Commiss
         builder.MapMoney(c => c.Amount, "amount");
         builder.Property(c => c.Settled).HasPrecision(18, 2);
         builder.Ignore(c => c.Remaining);
+        builder.Ignore(c => c.DiffersFromAgreed);
+        builder.Property(c => c.AgreedAmount).HasPrecision(18, 2);
+        builder.Property(c => c.AgreedCurrency).HasEnumAsString();
+        builder.Property(c => c.AgreedKind).HasEnumAsString();
+        builder.Property(c => c.AgreedRate).HasPrecision(18, 2);
+        builder.Property(c => c.DifferenceReason).HasMaxLength(Everest.Domain.Agents.AgentRate.MaxNoteLength);
         builder.HasIndex(c => c.ObligationId).IsUnique();
         builder.HasOne<Everest.Domain.Treasury.Obligation>().WithMany().HasForeignKey(c => c.ObligationId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(c => c.Status).HasEnumAsString();

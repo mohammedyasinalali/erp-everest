@@ -50,6 +50,26 @@ public class Commission : Entity
     /// <summary>How much of it was settled: paid out, or set against a grant or an advance.</summary>
     public decimal Settled { get; private set; }
 
+    /// <summary>
+    /// What the agent's own commission table gave for this registration when the share was entered, kept so a later
+    /// change of the table doesn't rewrite it (R05-01). Null when no line applied or it couldn't be worked out yet.
+    /// </summary>
+    public decimal? AgreedAmount { get; private set; }
+
+    public Currency? AgreedCurrency { get; private set; }
+
+    /// <summary>The line it came from: its kind and its amount or percentage.</summary>
+    public AgentRateKind? AgreedKind { get; private set; }
+
+    public decimal? AgreedRate { get; private set; }
+
+    /// <summary>Why the share entered isn't what the table gave.</summary>
+    public string? DifferenceReason { get; private set; }
+
+    /// <summary>The share entered isn't what the agent's table gave.</summary>
+    public bool DiffersFromAgreed =>
+        AgreedAmount is { } agreed && (agreed != Amount.Amount || AgreedCurrency != Amount.Currency);
+
     /// <summary>What the agent is still owed.</summary>
     public decimal Remaining => Amount.Amount - Settled;
 
@@ -95,6 +115,19 @@ public class Commission : Entity
         EnteredAt = at;
         ApprovedById = null;
         ApprovedAt = null;
+    }
+
+    /// <summary>
+    /// Keeps what the agent's table gave next to the share just entered. A share that differs needs its reason, and who
+    /// entered it is already kept (R05-01).
+    /// </summary>
+    public void CompareWithAgreed(Money? agreed, AgentRateKind? kind, decimal? rate, string? reason)
+    {
+        AgreedAmount = agreed?.Amount;
+        AgreedCurrency = agreed?.Currency;
+        AgreedKind = kind;
+        AgreedRate = rate;
+        DifferenceReason = DiffersFromAgreed ? Guard.Required(reason, nameof(DifferenceReason)) : null;
     }
 
     /// <summary>Accounting approves the entered share. It is owed now, or once the student certificate is in.</summary>

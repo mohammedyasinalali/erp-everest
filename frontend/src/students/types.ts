@@ -1,5 +1,5 @@
 import type { ApplicantDetails, ApplicationRow, Gender, StudentFile } from '../applications/types'
-import type { CommissionStatus, InstallmentStatus, Receipt } from '../agents/types'
+import type { AgreedShare, CommissionStatus, InstallmentStatus, Receipt } from '../agents/types'
 import type { Currency, Money } from '../lib/format'
 import type { Degree } from '../programs/types'
 
@@ -50,7 +50,15 @@ export interface EnrollmentView {
   university: NamedRef
   program: string | null
   enrolledOn: string
-  commission: { amount: Money; status: CommissionStatus; paidOn: string | null; agent: NamedRef } | null
+  commission: {
+    amount: Money
+    status: CommissionStatus
+    paidOn: string | null
+    agent: NamedRef
+    /** What the agent's own table gave when the share was entered, and why the share isn't that. */
+    agreed?: Money | null
+    differenceReason?: string | null
+  } | null
   /** Whose book the profit counts in: the agent's account owner at the first confirmed payment. */
   creditedTo?: string | null
   installments: StudentInstallment[]
@@ -59,6 +67,8 @@ export interface EnrollmentView {
   canDelete: boolean
   /** The viewer enters the agent's share on it (the agent's account owner, the deputy, the CEO). */
   canSetCommission: boolean
+  /** What the agent's own commission table gives for this registration, for whoever enters the share. */
+  agreed?: AgreedShare | null
 }
 
 export interface StudentProfile {

@@ -103,6 +103,8 @@ export interface AgentProfile {
   canTransfer: boolean
   canApproveTransfer: boolean
   canChangeMarket: boolean
+  /** The signed-in user sees the agent's own commission table. */
+  canSeeRates: boolean
   /** One sign-in for each of the agent's staff who uses the portal. */
   logins: { id: string; fullName: string; email: string; isActive: boolean }[]
   contacts: AgentContact[]
@@ -231,6 +233,45 @@ export interface StaffCommissionRow extends CommissionRow {
   everestUnderReview: boolean
   /** What the company owes the agent for it, in the treasury. */
   obligationId: string | null
+  /** What the agent's own table gave when the share was entered, and why the share isn't that. */
+  agreed?: Money | null
+  differenceReason?: string | null
+}
+
+export type AgentRateKind = 'Fixed' | 'PercentOfEverest' | 'PercentOfFee'
+export const agentRateKinds: AgentRateKind[] = ['Fixed', 'PercentOfEverest', 'PercentOfFee']
+
+/** A line of the agent's own commission table: for a program, a university, or everything. */
+export interface AgentRate {
+  id: string
+  university: NamedRef | null
+  program: NamedRef | null
+  kind: AgentRateKind
+  value: number
+  currency: Currency | null
+  startsOn: string
+  endsOn: string | null
+  note: string | null
+}
+
+export interface SaveAgentRate {
+  id?: string
+  universityId: string | null
+  programId: string | null
+  kind: AgentRateKind
+  value: number
+  currency: Currency | null
+  startsOn: string
+  endsOn: string | null
+  note: string | null
+}
+
+/** What the table gives for a registration. No amount while it can't be worked out: `unknown` says what is missing. */
+export interface AgreedShare {
+  kind: AgentRateKind
+  rate: number
+  amount: Money | null
+  unknown: 'everest' | 'fee' | null
 }
 
 export interface StaffCommissions {

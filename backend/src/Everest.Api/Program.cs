@@ -126,6 +126,7 @@ api.MapAuditEndpoints();
 var agentsGroup = api.MapAgentEndpoints();
 api.MapMarketEndpoints();
 agentsGroup.MapAgentTabEndpoints(api);
+agentsGroup.MapAgentRateEndpoints();
 agentsGroup.MapAgentOwnerEndpoints(api);
 api.MapFileEndpoints();
 api.MapDocumentEndpoints();

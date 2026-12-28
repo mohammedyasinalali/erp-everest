@@ -16,6 +16,7 @@ import NotFoundPage from '../NotFoundPage'
 import AgentFormDialog from './AgentFormDialog'
 import AgentOwnerCard from './AgentOwnerCard'
 import AgentPeopleCard from './AgentPeopleCard'
+import AgentRatesCard from './AgentRatesCard'
 import { mayGiveTasks } from '../../tasks/types'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 import CommissionsTab from './tabs/CommissionsTab'
@@ -194,6 +195,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
 
       <AgentOwnerCard agent={agent} />
       <AgentPeopleCard agent={agent} mayManage={mayManage} />
+      {agent.canSeeRates && <AgentRatesCard agent={agent} mayManage={mayManage} />}
 
       <section className="card">
         <div className="tabs" role="tablist">

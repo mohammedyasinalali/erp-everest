@@ -378,7 +378,19 @@ internal static class StudentEndpoints
                     return Problems.Validation("commission", "The agent's account owner enters the agent's share.");
                 }
 
-                enrollment.EnterShare(PositiveMoney(commission), http.User.UserId(), clock.Now);
+                var share = PositiveMoney(commission);
+                // A student without an agent is refused by the registration itself: nobody is owed a share.
+                var agreed = student.AgentId is { } agentId
+                    ? (await Agents.AgentRates.AgreedAsync(
+                        db, [new Agents.ShareFacts(enrollment.Id, agentId, university.Id, request.Program, request.EnrolledOn)]))
+                        .GetValueOrDefault(enrollment.Id)
+                    : null;
+                if (Agents.AgentRates.NeedsReason(share, agreed, request.CommissionReason))
+                {
+                    return Problems.Validation("commissionReason", Agents.AgentRates.ReasonMessage);
+                }
+
+                Agents.AgentRates.Keep(enrollment.EnterShare(share, http.User.UserId(), clock.Now), agreed, request.CommissionReason);
             }
         }
         catch (DomainException ex)
@@ -472,8 +484,14 @@ internal static class StudentEndpoints
                     return Problems.Validation(refusal.Field, refusal.Message);
                 }
 
+                var agreed = (await Agents.AgentRates.AgreedAsync(db, [id])).GetValueOrDefault(id);
+                if (Agents.AgentRates.NeedsReason(share, agreed, request.Reason))
+                {
+                    return Problems.Validation("reason", Agents.AgentRates.ReasonMessage);
+                }
+
                 await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
-                enrollment.EnterShare(share, http.User.UserId(), clock.Now);
+                Agents.AgentRates.Keep(enrollment.EnterShare(share, http.User.UserId(), clock.Now), agreed, request.Reason);
             }
             else
             {
