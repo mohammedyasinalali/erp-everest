@@ -93,7 +93,9 @@ internal static class ApplicationViews
             return agentId is null || u.AgentId == agentId ? u.FullName : null;
         }
 
-        var history = a.History.OrderBy(h => h.At)
+        // Two steps can carry the same time, and the database hands rows back in no promised order: the ids, made in
+        // the order of the steps, settle it.
+        var history = a.History.OrderBy(h => h.At).ThenBy(h => h.Id)
             .Select(h => new ApplicationStepRow(h.From, h.To, h.Note, By(h.ById), h.At, (long)h.Waited.TotalMinutes))
             .ToList();
 

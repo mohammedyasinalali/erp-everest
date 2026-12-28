@@ -6,6 +6,7 @@ using Everest.Api.Applications;
 using Everest.Api.Programs;
 using Everest.Api.Students;
 using Everest.Domain.Applications;
+using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Tests;
 
@@ -267,6 +268,34 @@ public class ApplicationsTests(ApiFactory factory)
         Assert.Equal("الطالب غيّر رأيه", cancelled.CancelReason);
         Assert.Equal(VisaStatus.Applied, cancelled.Application.VisaStatus);
         Assert.False(cancelled.CanEdit);
+    }
+
+    [Fact]
+    public async Task The_history_keeps_the_order_things_happened_in_when_two_steps_share_a_time()
+    {
+        var admissions = await AdmissionsAsync();
+        var program = await ProgramAsync(admissions);
+        var student = await ReadAsync<StudentProfile>(
+            await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
+        var applied = await ReadAsync<ApplicationDetail>(
+            await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created);
+        var id = applied.Application.Id;
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync(
+            $"/api/applications/{id}/stage", Fields(("stage", "MissingPapers"), ("note", "كشف العلامات ناقص"))));
+
+        // Both steps carry the same time here (the tests' clock stands still; two quick steps can do the same for
+        // real), and a database hands rows back in no promised order: the first step is stored again, after the second.
+        await factory.WithDbAsync(db => db.Database.ExecuteSqlAsync($"""
+            WITH moved AS (
+                DELETE FROM application_stage_changes
+                WHERE id = (SELECT id FROM application_stage_changes WHERE application_id = {id} ORDER BY id LIMIT 1)
+                RETURNING *)
+            INSERT INTO application_stage_changes SELECT * FROM moved
+            """));
+
+        var detail = await ReadAsync<ApplicationDetail>(await admissions.GetAsync($"/api/applications/{id}"));
+        Assert.Equal([ApplicationStage.Submitted, ApplicationStage.MissingPapers], detail.History.Select(h => h.To));
     }
 
     [Fact]
