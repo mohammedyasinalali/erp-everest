@@ -457,6 +457,7 @@ internal static class ApplicationEndpoints
         }
 
         Everest.Domain.Partners.PartnerCommission? claimed;
+        var beforeRegistration = !application.IsRegistered;
         try
         {
             var wasPaid = application.IsPaid;
@@ -476,6 +477,16 @@ internal static class ApplicationEndpoints
         if (claimed is not null)
         {
             await Commissions.ClaimNotices.OpenedAsync(notifier, claimed, http.User.UserId());
+        }
+
+        // R01-04: before registration the admissions manager is told of what their team undid, as with a correction.
+        if (beforeRegistration && http.User.Position() != Positions.AdmissionsManager)
+        {
+            var data = Data(application);
+            data["reason"] = application.CancelReason!;
+            await notifier.ToPositionsAsync(
+                [Positions.AdmissionsManager], NotificationType.ApplicationCancelled, data, Link(application), http.User.UserId(),
+                application.StudentId);
         }
 
         if (application.AgentId is { } agentId)

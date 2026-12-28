@@ -5,7 +5,10 @@ using Everest.Api.Commissions;
 using Everest.Api.Notifications;
 using Everest.Api.Reports;
 using Everest.Api.Students;
+using Everest.Domain.Common;
 using Everest.Domain.Notifications;
+using Everest.Domain.Treasury;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static Everest.Api.Tests.PartnersTests;
 
@@ -204,6 +207,62 @@ public class ReportsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, (await ceo.GetAsync($"/api/reports/management?{q}&market={Guid.NewGuid()}")).StatusCode);
         var hospitality = await factory.NewUserAsync("Staff", position: "Hospitality");
         Assert.Equal(HttpStatusCode.Forbidden, (await hospitality.GetAsync($"/api/reports/management/liquidity?{q}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task What_is_still_open_is_shown_by_how_late_it_is()
+    {
+        var ceo = await factory.AdminAsync();
+        var me = await ObligationTests.IdOfAsync(ceo);
+        var before = await SummaryAsync(ceo, "period=month");
+        var listed = (await DetailsAsync(ceo, "aging", "period=month")).Count;
+
+        // Today is 16 Nov 2026. One debt per column, and part of one already paid back.
+        Obligation Debt(ObligationDirection way, decimal amount, string opened, string? due) => new(
+            ObligationKind.Debt, way, PartyKind.Other, null, "جهة الآجال", amount, Currency.USD, DateOnly.Parse(opened), due is null ? null : DateOnly.Parse(due),
+            "اختبار الآجال", me);
+        await factory.WithDbAsync(async db =>
+        {
+            var partly = Debt(ObligationDirection.OwedToUs, 500, "2026-10-01", "2026-11-01");
+            db.AddRange(
+                Debt(ObligationDirection.OwedToUs, 10, "2026-11-01", "2026-12-01"),
+                Debt(ObligationDirection.OwedToUs, 20, "2026-11-01", "2026-11-16"),
+                partly,
+                Debt(ObligationDirection.OwedToUs, 30, "2026-09-01", "2026-10-17"),
+                Debt(ObligationDirection.OwedToUs, 40, "2026-09-01", "2026-10-16"),
+                Debt(ObligationDirection.OwedToUs, 50, "2026-08-01", "2026-08-18"),
+                Debt(ObligationDirection.OwedToUs, 60, "2026-08-01", "2026-08-17"),
+                Debt(ObligationDirection.OwedToUs, 70, "2026-11-01", null),
+                Debt(ObligationDirection.OwedByUs, 900, "2026-07-01", "2026-07-10"));
+            await db.SaveChangesAsync();
+            return await db.Obligations.Where(o => o.Id == partly.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.Settled, 100m));
+        });
+
+        var after = await SummaryAsync(ceo, "period=month");
+        AgingLine Of(ManagementSummary s, AgingGroup group) =>
+            s.Aging!.SingleOrDefault(a => a.Group == group && a.Currency == Currency.USD) ?? new AgingLine(group, Currency.USD, 0, 0, 0, 0, 0, 0, 0);
+        var (was, now) = (Of(before, AgingGroup.OwedToUs), Of(after, AgingGroup.OwedToUs));
+        // Due today isn't late yet; 30 days late is the first column's last day, and so on.
+        Assert.Equal(
+            (30m, 430m, 40m, 50m, 60m, 70m, 680m),
+            (now.NotDue - was.NotDue, now.Late30 - was.Late30, now.Late60 - was.Late60, now.Late90 - was.Late90, now.Older - was.Older,
+                now.NoDate - was.NoDate, now.Total - was.Total));
+        Assert.Equal(now.Total, now.NotDue + now.Late30 + now.Late60 + now.Late90 + now.Older + now.NoDate);
+        var (owedWas, owedNow) = (Of(before, AgingGroup.OwedByUs), Of(after, AgingGroup.OwedByUs));
+        Assert.Equal((900m, 900m), (owedNow.Older - owedWas.Older, owedNow.Total - owedWas.Total));
+        // Another currency's table doesn't hold them.
+        Assert.DoesNotContain((await SummaryAsync(ceo, "period=month&currency=EUR")).Aging!, a => a.Currency == Currency.USD);
+
+        // The rows behind it, each with its day; what the company owes is a minus, as in the net assets.
+        var details = await DetailsAsync(ceo, "aging", "period=month");
+        Assert.Equal(listed + 9, details.Count);
+        var mine = details.Rows.Where(r => r.Title == "جهة الآجال").ToList();
+        Assert.Contains(mine, r => r is { Part: "OwedToUs", Amount.Amount: 400, Date: { Year: 2026, Month: 11, Day: 1 } });
+        Assert.Contains(mine, r => r is { Part: "OwedByUs", Amount.Amount: -900 });
+
+        var hospitality = await factory.NewUserAsync("Staff", position: "Hospitality");
+        Assert.Equal(HttpStatusCode.Forbidden, (await hospitality.GetAsync("/api/reports/management?period=month")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hospitality.GetAsync("/api/reports/management/aging?period=month")).StatusCode);
     }
 
     [Fact]

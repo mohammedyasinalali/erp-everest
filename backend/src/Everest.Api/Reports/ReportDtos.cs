@@ -79,7 +79,27 @@ public record ManagementSummary(
     List<ProfitLine> Profit,
     CountsView Counts,
     TargetView? Target,
-    List<ComparisonView> Comparisons);
+    List<ComparisonView> Comparisons,
+    List<AgingLine>? Aging = null);
+
+public enum AgingGroup
+{
+    /// <summary>Debts and advances owed to the company.</summary>
+    OwedToUs,
+
+    /// <summary>What partners still owe on open commissions, by the day it is expected.</summary>
+    Commissions,
+
+    /// <summary>What the company owes.</summary>
+    OwedByUs,
+}
+
+/// <summary>
+/// How late what is still open is, in one currency (R08-03). Each amount is in exactly one column: not due yet (or due
+/// today), 1 to 30 days late, 31 to 60, 61 to 90, older, or with no date set.
+/// </summary>
+public record AgingLine(
+    AgingGroup Group, Currency Currency, decimal NotDue, decimal Late30, decimal Late60, decimal Late90, decimal Older, decimal NoDate, decimal Total);
 
 /// <param name="Part">Which part of the figure it belongs to, when it has several.</param>
 public record DetailRow(string Title, string? Subtitle, DateOnly? Date, MoneyDto? Amount, string Link, string? Part = null);

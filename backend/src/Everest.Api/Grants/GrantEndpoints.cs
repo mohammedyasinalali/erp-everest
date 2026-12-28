@@ -244,6 +244,13 @@ internal static class GrantEndpoints
             return Problems.Forbidden("sell_not_allowed", "Selling a grant needs the right to sell.");
         }
 
+        // What a bought grant cost becomes a debt opened on the day it was received: an earlier day, like any earlier
+        // entry in the books, is the deputy's or the CEO's to make, and never inside a closed period (R07-01).
+        if (request.Sale is not null && await TreasuryEndpoints.DateProblemAsync(http, books, clock, day) is { } dateProblem)
+        {
+            return dateProblem;
+        }
+
         var me = http.User.UserId();
         await using var tx = await db.Database.BeginTransactionAsync();
         Grant grant;

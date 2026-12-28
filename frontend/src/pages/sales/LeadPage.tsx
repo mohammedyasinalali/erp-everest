@@ -193,6 +193,11 @@ function Lead({ lead }: { lead: LeadDetail }) {
                 {t('sales.offer.pendingWhy')}
               </p>
             )}
+            {offer.expired && offer.validUntil && (
+              <p className="notice" role="status">
+                {t('sales.offer.expired', { date: formatDate(offer.validUntil, lang, { withYear: true }) })}
+              </p>
+            )}
           </>
         )}
         {decide.isError && (
@@ -211,9 +216,12 @@ function Lead({ lead }: { lead: LeadDetail }) {
               <button type="button" className="btn" onClick={() => setDialog('reject')}>
                 {t('sales.offer.reject')}
               </button>
-              <button type="button" className="btn primary" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true, note: null })}>
-                {t('sales.offer.approve')}
-              </button>
+              {/* An offer past its date is made again first: what would be approved is no longer what the customer holds. */}
+              {!offer?.expired && (
+                <button type="button" className="btn primary" disabled={decide.isPending} onClick={() => decide.mutate({ approve: true, note: null })}>
+                  {t('sales.offer.approve')}
+                </button>
+              )}
             </>
           )}
         </div>

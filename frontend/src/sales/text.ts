@@ -17,6 +17,7 @@ export function leadProblem(err: unknown, t: TFunction): FormProblem {
     programId: t('sales.errors.program'),
     price: t('sales.errors.price'),
     cashback: t('sales.errors.cashback'),
+    validUntil: t('sales.errors.validUntil'),
   })
 }
 

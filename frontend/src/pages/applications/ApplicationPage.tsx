@@ -484,7 +484,7 @@ function CancelDialog({ detail, open, onClose }: { detail: ApplicationDetail; op
       submitting={cancel.isPending}
       problem={problem}
       onSubmit={() =>
-        cancel.mutate({ reason: reason.trim(), notes: notes.trim() || null }, { onSuccess: onClose, onError: (err) => setProblem(applicationProblem(err, t)) })
+        cancel.mutate({ reason: reason.trim(), notes: notes.trim() }, { onSuccess: onClose, onError: (err) => setProblem(applicationProblem(err, t)) })
       }
       onClose={onClose}
     >
@@ -494,7 +494,7 @@ function CancelDialog({ detail, open, onClose }: { detail: ApplicationDetail; op
       </label>
       <label className="field">
         <span>{t('applications.cancel.notes')}</span>
-        <textarea name="notes" rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea name="notes" required rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
     </Dialog>
   )

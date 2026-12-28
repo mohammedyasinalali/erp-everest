@@ -233,7 +233,7 @@ public class AgreementRulesTests(ApiFactory factory)
         var (application, url) = await RoutedAsync(ceo, WithRules([Rule(30)]));
         var id = application.Application.Id;
         await ReadAsync<ApplicationDetail>(await ceo.PostAsync($"/api/applications/{id}/stage", SalesTests.Letter("PaymentUnderReview")));
-        await ReadAsync<ApplicationDetail>(await ceo.PostAsJsonAsync($"/api/applications/{id}/cancel", new { reason = "الجامعة رفضت بعد الدفع" }));
+        await ReadAsync<ApplicationDetail>(await ceo.PostAsJsonAsync($"/api/applications/{id}/cancel", new { reason = "الجامعة رفضت بعد الدفع", notes = "كتاب الجامعة بالبريد" }));
 
         // R05-04: a case to follow, nothing taken off by itself.
         var c = await ReadAsync<CommissionDetail>(await ceo.GetAsync(url));

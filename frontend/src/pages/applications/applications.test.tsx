@@ -100,7 +100,7 @@ describe('Admissions queue', () => {
     )
   })
 
-  it('will not cancel without a reason', async () => {
+  it('will not cancel without a reason and its notes', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: staff, routes: staffRoutes(calls) })
     await renderApp('/applications/p1')
@@ -113,10 +113,21 @@ describe('Admissions queue', () => {
     expect(reason).toHaveAccessibleDescription('هالحقل لازم.')
     expect(calls).toHaveLength(0)
 
+    // The reason alone isn't enough: what happened is written down too.
     fireEvent.change(reason, { target: { value: 'غيّر رأيه' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء الطلب' })))
+    const notes = within(dialog).getByRole('textbox', { name: 'ملاحظات' })
+    expect(notes).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(calls).toHaveLength(0)
+
+    fireEvent.change(notes, { target: { value: 'اتصل وقال رح يدرس ببلده' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء الطلب' })))
     await waitFor(() =>
-      expect(calls[0]).toEqual({ url: '/api/applications/p1/cancel', method: 'POST', body: { reason: 'غيّر رأيه', notes: null } }),
+      expect(calls[0]).toEqual({
+        url: '/api/applications/p1/cancel',
+        method: 'POST',
+        body: { reason: 'غيّر رأيه', notes: 'اتصل وقال رح يدرس ببلده' },
+      }),
     )
   })
 

@@ -18,6 +18,7 @@ export type Metric =
   | 'payouts'
   | 'netAssets'
   | 'liquidity'
+  | 'aging'
 
 export const metrics: Metric[] = [
   'applications',
@@ -32,6 +33,7 @@ export const metrics: Metric[] = [
   'payouts',
   'netAssets',
   'liquidity',
+  'aging',
 ]
 
 export interface PeriodFilter {
@@ -96,6 +98,14 @@ export interface NetAssetsLine {
 }
 
 export type NetAssetsPart = 'Cash' | 'OwedToUs' | 'Commissions' | 'Grants' | 'Assets' | 'OwedByUs'
+
+export type AgingGroup = 'OwedToUs' | 'Commissions' | 'OwedByUs'
+
+/** Each amount is in exactly one column, by how late it is. */
+export const agingColumns = ['notDue', 'late30', 'late60', 'late90', 'older', 'noDate', 'total'] as const
+
+/** How late what is still open is, in one currency (R08-03). */
+export type AgingLine = { group: AgingGroup; currency: Currency } & Record<(typeof agingColumns)[number], number>
 
 export interface CollectionLine {
   currency: Currency
@@ -180,6 +190,8 @@ export interface ManagementSummary {
   counts: Counts
   target: TargetView | null
   comparisons: Comparison[]
+  /** Missing from a daily report saved before it existed. */
+  aging?: AgingLine[]
 }
 
 export interface DetailRow {
@@ -189,7 +201,7 @@ export interface DetailRow {
   amount: Money | null
   link: string
   /** Which part of the figure it belongs to, when it has several. */
-  part?: NetAssetsPart | null
+  part?: NetAssetsPart | AgingGroup | null
 }
 
 export interface DetailsPage {

@@ -124,4 +124,13 @@ public enum NotificationType
 
     /// <summary>To the employee: their manager decided on something about their attendance.</summary>
     AttendanceDecided,
+
+    /// <summary>To the admissions manager: an application was cancelled before registration, with the reason (R01-04).</summary>
+    ApplicationCancelled,
+
+    /// <summary>To whoever approves offers: an offer below the minimum, with cashback or an exception waits (R02-02).</summary>
+    OfferApprovalNeeded,
+
+    /// <summary>To whoever made the offer: it was approved or rejected. Data["status"] says which.</summary>
+    OfferDecided,
 }

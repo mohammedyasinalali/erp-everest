@@ -232,16 +232,17 @@ public class StudentApplication : Entity
         return Enrollment;
     }
 
-    public void Cancel(string reason, string? notes, Guid? byUserId, DateTimeOffset now)
+    public void Cancel(string reason, string notes, Guid? byUserId, DateTimeOffset now)
     {
         if (IsClosed)
         {
             throw new DomainException("The application is already closed.", "application");
         }
 
-        CancelReason = Guard.Required(reason, "reason");
-        var note = Guard.Optional(notes) is { } n ? $"{CancelReason}\n{n}" : CancelReason;
-        Record(ApplicationStage.Cancelled, note, byUserId, now);
+        var why = Guard.Required(reason, "reason");
+        var what = Guard.Required(notes, "notes");
+        CancelReason = why;
+        Record(ApplicationStage.Cancelled, $"{why}\n{what}", byUserId, now);
     }
 
     /// <summary>

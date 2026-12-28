@@ -173,6 +173,32 @@ public class GrantsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_bought_grant_is_dated_earlier_only_by_the_deputy_or_the_ceo()
+    {
+        var ceo = await factory.AdminAsync();
+        // An accountant given the right to sell: with it they enter a bought grant, and what it cost becomes a debt.
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        (await ceo.PostAsJsonAsync("/api/extra-permissions", new { userId = await IdOfAsync(finance), permissions = new[] { "grants.sell" } }))
+            .EnsureSuccessStatusCode();
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await ReadAsync<PartnerDetail>(await ceo.PostAsJsonAsync("/api/partners", new { kind = "University", universityId }),
+            HttpStatusCode.Created);
+        var agentId = await AgentAsync(ceo);
+        object Purchase(string? receivedOn) => new
+        {
+            source = "Purchased", universityId, currency = "USD", nominalValue = 5000, partnerId = partner.Id, cashCost = 1000, receivedOn,
+            sale = new { kind = "Deferred", buyer = "Agent", buyerId = agentId, price = 1300, directCosts = 0, documentRef = "تعهد الوكيل 21", dueOn = "2026-12-31" },
+        };
+
+        // R07-01: the debt would open on an earlier day, which only the deputy or the CEO may do.
+        var earlier = await finance.PostAsJsonAsync("/api/grants", Purchase("2026-11-10"));
+        Assert.Equal((HttpStatusCode.Forbidden, "backdate_not_allowed"), (earlier.StatusCode, await CodeAsync(earlier)));
+        Assert.Equal(HttpStatusCode.Created, (await finance.PostAsJsonAsync("/api/grants", Purchase(null))).StatusCode);
+        var byCeo = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync("/api/grants", Purchase("2026-11-10")), HttpStatusCode.Created);
+        Assert.Equal(new DateOnly(2026, 11, 10), byCeo.Grant.ReceivedOn);
+    }
+
+    [Fact]
     public async Task No_reservation_without_payment_and_no_purchase_for_stock()
     {
         var ceo = await factory.AdminAsync();

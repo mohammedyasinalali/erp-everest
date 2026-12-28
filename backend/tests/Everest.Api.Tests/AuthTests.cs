@@ -4,7 +4,11 @@ using System.Text.Json;
 using Everest.Api.Auth;
 using Everest.Api.Users;
 using Everest.Domain.Agents;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Everest.Api.Tests;
 
@@ -204,6 +208,41 @@ public class AuthTests(ApiFactory factory)
 
         await admin.PostAsync($"/api/users/{user.Id}/activate", null);
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(NewClient(), email, "staff-password-1")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_stopped_account_stops_at_once_on_every_device()
+    {
+        // As in production: a session is read again from the accounts once a minute, and the tests' clock never moves.
+        using var production = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1))));
+        HttpClient Device() => production.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var admin = Device();
+        (await LoginAsync(admin, ApiFactory.AdminEmail, ApiFactory.AdminPassword)).EnsureSuccessStatusCode();
+        var email = NewEmail("staff");
+        var created = await admin.PostAsJsonAsync("/api/users",
+            new { fullName = "x", email, password = "staff-password-1", role = "Staff", position = "Hospitality" });
+        var user = await created.Content.ReadFromJsonAsync<UserSummary>();
+        var (phone, computer) = (Device(), Device());
+        (await LoginAsync(phone, email, "staff-password-1")).EnsureSuccessStatusCode();
+        (await phone.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = "staff-password-1", newPassword = "staff-password-2" }))
+            .EnsureSuccessStatusCode();
+        (await LoginAsync(computer, email, "staff-password-2")).EnsureSuccessStatusCode();
+        foreach (var device in new[] { phone, computer })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await device.GetAsync("/api/notifications")).StatusCode);
+        }
+
+        // R11-01: the next request from either device is refused, not the one a minute later.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/users/{user!.Id}/deactivate", null)).StatusCode);
+        foreach (var device in new[] { phone, computer })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await device.GetAsync("/api/notifications")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await device.GetAsync("/api/auth/me")).StatusCode);
+        }
+
+        // Whoever stopped it goes on working.
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/auth/me")).StatusCode);
     }
 
     [Fact]

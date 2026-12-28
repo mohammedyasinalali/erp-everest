@@ -1055,7 +1055,11 @@
       "AttendanceRequested": "{{employee}} بعت طلب بخصوص دوامه: {{matter}} ({{day}})",
       "AttendanceDecided": "{{matter}} يوم {{day}}: {{decision}}",
       "CommissionClaimOpened": "مطالبة مراجعة على عمولة {{code}} ({{partner}}): {{claimReason}}",
-      "CommissionClaimDecided": "انحسمت مطالبة عمولة {{code}}: {{claimDecision}}"
+      "CommissionClaimDecided": "انحسمت مطالبة عمولة {{code}}: {{claimDecision}}",
+      "ApplicationCancelled": "انلغى طلب {{student}} ({{code}}) قبل التسجيل: {{reason}}",
+      "OfferApprovalNeeded": "عرض سعر {{name}} ({{program}}) بيستنى موافقتك",
+      "OfferDecided_approved": "انوافق على عرض سعر {{name}}",
+      "OfferDecided_rejected": "انرفض عرض سعر {{name}}"
     }
   },
   "settings": {
@@ -2361,7 +2365,9 @@
         "Approved": "موافق عليه",
         "PendingApproval": "بانتظار الموافقة",
         "Rejected": "مرفوض"
-      }
+      },
+      "expired": "صلاحية هالعرض خلصت بتاريخ {{date}}. جدّده بتاريخ جديد قبل أي خطوة تانية.",
+      "expiredPill": "العرض منتهي"
     },
     "errors": {
       "stale": "الاستفسار تغيّر هلأ. حدّث الصفحة.",
@@ -2372,7 +2378,8 @@
       "floor": "الحد الأدنى لازم يكون أكبر من صفر وما يتجاوز القسط.",
       "closed": "ما بيزبط هلق: الاستفسار أو العرض انحسم من قبل. حدّث الصفحة.",
       "country": "اكتب رمز البلد بحرفين، مثل TR.",
-      "cashback": "الكاش باك لازم يكون أقل من السعر."
+      "cashback": "الكاش باك لازم يكون أقل من السعر.",
+      "validUntil": "تاريخ الصلاحية ما بيكون يوم مضى."
     }
   },
   "reports": {
@@ -2437,7 +2444,8 @@
       "shares": "حصص بتستنى الاعتماد",
       "payouts": "دفعات بتستنى الموافقة",
       "netAssets": "صافي الأصول (قبل حساب المؤسس)",
-      "liquidity": "السيولة"
+      "liquidity": "السيولة",
+      "aging": "آجال الديون والتحصيل"
     },
     "target": {
       "title": "هدف {{target}} · {{season}}",
@@ -2569,6 +2577,27 @@
       "Grants": "منح بالمخزون",
       "Assets": "أصول",
       "OwedByUs": "علينا"
+    },
+    "aging": {
+      "title": "آجال الديون والتحصيل",
+      "hint": "كل مبلغ مفتوح بحسب تأخره عن يوم استحقاقه، والعمولات بحسب يوم تحصيلها المتوقع.",
+      "none": "ما في ديون ولا عمولات مفتوحة.",
+      "details": "كل البنود",
+      "group": "البند",
+      "groups": {
+        "OwedToUs": "ديون وسلف إلنا",
+        "Commissions": "عمولات على الجهات",
+        "OwedByUs": "ديون علينا"
+      },
+      "columns": {
+        "notDue": "لسا ما استحق",
+        "late30": "متأخر 1-30 يوم",
+        "late60": "31-60 يوم",
+        "late90": "61-90 يوم",
+        "older": "فوق 90 يوم",
+        "noDate": "بلا تاريخ",
+        "total": "المجموع"
+      }
     }
   },
   "treasury": {
