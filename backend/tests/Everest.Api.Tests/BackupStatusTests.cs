@@ -6,7 +6,7 @@ using static Everest.Api.Tests.PartnersTests;
 
 namespace Everest.Api.Tests;
 
-/// <summary>When the backup and its restore test last succeeded (R10-04). The test clock is 16 Nov 2026 09:00 UTC.</summary>
+/// <summary>When the backup, its restore test and its copy off the server last succeeded (R10-04). The test clock is 16 Nov 2026 09:00 UTC.</summary>
 [Collection(ApiCollection.Name)]
 public class BackupStatusTests(ApiFactory factory)
 {
@@ -27,6 +27,45 @@ public class BackupStatusTests(ApiFactory factory)
     {
         var staff = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/system/backups")).StatusCode);
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        Assert.Equal(HttpStatusCode.Forbidden, (await marketing.GetAsync("/api/system/backups")).StatusCode);
+    }
+
+    [Fact]
+    public async Task It_warns_until_a_copy_reaches_storage_off_the_server_and_again_when_one_is_late()
+    {
+        var admin = await factory.AdminAsync();
+
+        // A good backup and a good restore test on the server itself are not a copy off it.
+        await RunsAsync(Run(BackupRunKind.Backup, 570, ok: true), Run(BackupRunKind.RestoreTest, 564, ok: true));
+        var none = await ReadAsync<BackupStatus>(await admin.GetAsync("/api/system/backups"), HttpStatusCode.OK);
+        Assert.Equal((false, false, null, true), (none.BackupLate, none.RestoreTestLate, none.LastGoodOffsiteAt, none.OffsiteLate));
+
+        // A copy that failed to arrive doesn't count, and its reason shows.
+        await factory.WithDbAsync(async db =>
+        {
+            db.BackupRuns.Add(Run(BackupRunKind.OffsiteCopy, 560, ok: false, "OFFSITE_S3_SECRET_KEY is not set in deploy/.env"));
+            return await db.SaveChangesAsync();
+        });
+        var failed = await ReadAsync<BackupStatus>(await admin.GetAsync("/api/system/backups"), HttpStatusCode.OK);
+        Assert.True(failed.OffsiteLate);
+        Assert.Contains(failed.Recent, r => r is { Kind: BackupRunKind.OffsiteCopy, Succeeded: false, Detail: "OFFSITE_S3_SECRET_KEY is not set in deploy/.env" });
+
+        // Last night's copy arrived.
+        await factory.WithDbAsync(async db =>
+        {
+            db.BackupRuns.Add(Run(BackupRunKind.OffsiteCopy, 555, ok: true, "sent and checked: db-20261115-233000.dump.age (4.0M)"));
+            return await db.SaveChangesAsync();
+        });
+        var good = await ReadAsync<BackupStatus>(await admin.GetAsync("/api/system/backups"), HttpStatusCode.OK);
+        Assert.Equal((Now.AddMinutes(-555), false), (good.LastGoodOffsiteAt, good.OffsiteLate));
+
+        // Two nights without one: late again, while the backup on the server is still fine.
+        await RunsAsync(
+            Run(BackupRunKind.Backup, 570, ok: true), Run(BackupRunKind.RestoreTest, 564, ok: true),
+            Run(BackupRunKind.OffsiteCopy, 2200, ok: true));
+        var late = await ReadAsync<BackupStatus>(await admin.GetAsync("/api/system/backups"), HttpStatusCode.OK);
+        Assert.Equal((false, false, true), (late.BackupLate, late.RestoreTestLate, late.OffsiteLate));
     }
 
     [Fact]

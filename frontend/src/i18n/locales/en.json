@@ -3676,7 +3676,7 @@
   },
   "backups": {
     "title": "Backups",
-    "hint": "A daily copy of the data, the files and the permissions. After each one the restore is tried in a separate database; the live data is not touched.",
+    "hint": "A daily copy of the data, the files and the permissions. After each one the restore is tried in a separate database; the live data is not touched. Then an encrypted copy is sent to storage off the server.",
     "backupLate": "No backup has succeeded for more than 36 hours. Check the server.",
     "testLate": "No restore test has succeeded for more than 36 hours: the backup exists, but it is not proven to restore.",
     "lastBackup": "Last good backup",
@@ -3690,8 +3690,11 @@
     "failed": "Failed",
     "kinds": {
       "Backup": "Backup",
-      "RestoreTest": "Restore test"
-    }
+      "RestoreTest": "Restore test",
+      "OffsiteCopy": "Copy off the server"
+    },
+    "lastOffsite": "Last good copy off the server",
+    "offsiteLate": "No encrypted copy has reached storage off the server for more than 36 hours: if the server is lost, the backups are lost with it."
   },
   "cashSource": {
     "locations": "Safe or account",
