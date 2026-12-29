@@ -35,6 +35,8 @@ const actions = [
   'two_factor_disabled',
   'two_factor_reset',
   'recovery_codes_renewed',
+  'password_reset',
+  'account_unlocked',
 ] as const
 
 /** Records with their own page in the app, so a log line can link to what it's about. */

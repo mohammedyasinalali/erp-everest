@@ -563,13 +563,13 @@ internal static class DocumentWrites
 
         var document = await query.SingleOrDefaultAsync(d => d.Id == id);
         if (document is null
-            || (document.IsArchived && !http.User.IsInRole(Roles.Admin))
+            || (document.IsArchived && !http.User.IsManagement())
             || (document.Category == DocumentCategory.Employee && !await HrHandler.IsHrAsync(db, http.User)))
         {
             return null;
         }
 
-        return document.IsSecret && http.User.Position() != Positions.Ceo ? null : document;
+        return document.IsSecret && (http.User.Position() != Positions.Ceo || http.User.InHandover()) ? null : document;
     }
 
     private static ValidationProblem? TextProblem(string field, string? value, int max = MaxText)

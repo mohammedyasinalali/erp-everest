@@ -58,7 +58,12 @@ public record EmployeeProfile(
     NamedRef? Manager,
     AwayInfo? AwayToday,
     LeaveBalance Balance,
-    List<LeaveRow> Leave);
+    List<LeaveRow> Leave,
+    /// <summary>
+    /// The signed-in user may start, decide, close or call off this employee's leaving: not their own, and a manager's
+    /// or the CEO's only by the CEO (R11-01).
+    /// </summary>
+    bool CanHandleLeaving = false);
 
 /// <summary>A leave request still going up the chain, with what the reviewer needs to decide.</summary>
 public record PendingLeave(
@@ -101,8 +106,6 @@ public record LeaveInput(
     [MaxLength(500)] string? Reason);
 
 public record ReviewLeaveRequest([MaxLength(500)] string? Note);
-
-public record MarkLeftRequest(DateOnly LeftOn);
 
 public record AvailableUser(Guid Id, string FullName, string Email, string Role);
 

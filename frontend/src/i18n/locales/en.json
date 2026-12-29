@@ -848,10 +848,6 @@
     "history": "Leave history",
     "recordLeave": "Record leave",
     "recordLeaveHint": "Leave you record for {{name}} counts as approved right away.",
-    "markLeft": "Left the company",
-    "markLeftTitle": "Did {{name}} leave the company?",
-    "markLeftBody": "Their record and leave history are kept, but they no longer show among current employees. Deactivate their login (if any) from Users.",
-    "leftOnLabel": "Last working day",
     "reinstate": "Reinstate",
     "balance": {
       "remaining": "Annual leave left in {{year}}",
@@ -877,6 +873,7 @@
     },
     "errors": {
       "leftOn": "The leaving date must be after the hire date.",
+      "departure_open": "The employee's account can't change while their departure is open. Close or cancel the departure first.",
       "hiredOn": "It must be before the leaving date.",
       "login": "This account is linked to another employee, or is not a company account.",
       "manager": "Choose an active company account, not the employee's own."
@@ -1515,6 +1512,8 @@
       "two_factor_disabled": "Turned off two-step sign-in",
       "two_factor_reset": "Two-step sign-in reset",
       "recovery_codes_renewed": "New recovery codes",
+      "password_reset": "New password set for an account",
+      "account_unlocked": "Account unlocked",
       "print": "Print"
     },
     "types": {
@@ -3559,10 +3558,16 @@
     "tasks.assign": "Give tasks to others",
     "founder.account": "The founder's account"
   },
+  "handover": {
+    "banner": "Your account is in a handover until {{date}}. You see your work to hand it over, and change only what the management named.",
+    "refused": "Your account is in a handover: this change isn't part of what the management named."
+  },
   "departure": {
     "title": "Leaving",
     "open": "Start the departure",
     "none": "No departure for this employee.",
+    "notYours": "Someone else in the management handles your own leaving.",
+    "ceoHandles": "A manager's leaving, or the management's, is handled by the CEO.",
     "status": {
       "Open": "In progress",
       "Completed": "Completed",
@@ -3666,7 +3671,9 @@
       "already_left": "This employee has already left.",
       "departure_open": "Their departure is already in progress.",
       "departure_closed": "This departure is closed.",
-      "own_departure": "Someone else decides on your own account.",
+      "own_departure": "Someone else handles your own leaving.",
+      "own_asset": "Someone else confirms what you gave back.",
+      "ceo_only": "A manager's account, or the management's: only the CEO decides on it.",
       "last_admin": "At least one active admin must remain.",
       "no_account": "This employee has no account to keep for a handover.",
       "not_decided": "The management decides on the account first.",

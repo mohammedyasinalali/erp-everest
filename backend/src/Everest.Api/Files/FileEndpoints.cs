@@ -84,7 +84,7 @@ internal static class FileEndpoints
             return access.IsCeo || (!document.Archived && await access.IsGrantedAsync(db, document.DocumentId));
         }
 
-        if (http.User.IsInRole(Roles.Admin))
+        if (http.User.IsManagement())
         {
             return true;
         }

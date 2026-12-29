@@ -8,7 +8,7 @@ import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
-import { useEmployee, useEmployeeStatus, useRecordLeave, useReviewLeave } from '../../employees/api'
+import { useEmployee, useRecordLeave, useReinstateEmployee, useReviewLeave } from '../../employees/api'
 import { LeaveTable } from '../../employees/LeaveBits'
 import LeaveFormDialog from '../../employees/LeaveFormDialog'
 import type { EmployeeProfile } from '../../employees/types'
@@ -32,15 +32,13 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
   const lang = i18n.language
   const [editing, setEditing] = useState(false)
   const [recording, setRecording] = useState(false)
-  const [leaving, setLeaving] = useState(false)
-  const [leftOn, setLeftOn] = useState(todayIso())
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   // Of whichever dialog is open.
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const record = useRecordLeave(e.id)
-  const status = useEmployeeStatus(e.id)
+  const reinstate = useReinstateEmployee(e.id)
   const review = useReviewLeave()
   const left = e.status === 'Left'
   const today = todayIso()
@@ -115,19 +113,15 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('common.edit')}
           </button>
+          {/* Leaving goes through the departure below, with its decision on the account (R09-04). */}
           {left ? (
-            <button type="button" className="btn" disabled={status.isPending} onClick={() => status.mutate({ action: 'reinstate' })}>
+            <button type="button" className="btn" disabled={reinstate.isPending} onClick={() => reinstate.mutate()}>
               {t('employees.reinstate')}
             </button>
           ) : (
-            <>
-              <button type="button" className="btn danger" onClick={() => { setProblem(null); setLeaving(true) }}>
-                {t('employees.markLeft')}
-              </button>
-              <button type="button" className="btn primary" onClick={() => setRecording(true)}>
-                {t('employees.recordLeave')}
-              </button>
-            </>
+            <button type="button" className="btn primary" onClick={() => setRecording(true)}>
+              {t('employees.recordLeave')}
+            </button>
           )}
         </div>
       </div>
@@ -220,31 +214,6 @@ function Profile({ employee: e }: { employee: EmployeeProfile }) {
         onClose={() => setRecording(false)}
         onSubmit={(input, fail) => record.mutate(input, { onSuccess: () => setRecording(false), onError: fail })}
       />
-
-      <Dialog
-        open={leaving}
-        title={t('employees.markLeftTitle', { name: e.fullName })}
-        subtitle={t('employees.markLeftBody')}
-        submitLabel={t('employees.markLeft')}
-        submitting={status.isPending}
-        danger
-        problem={problem}
-        onClose={() => setLeaving(false)}
-        onSubmit={() =>
-          status.mutate(
-            { action: 'left', leftOn },
-            {
-              onSuccess: () => setLeaving(false),
-              onError: (err) => setProblem(refused(err, t, { leftOn: t('employees.errors.leftOn') })),
-            },
-          )
-        }
-      >
-        <label className="field">
-          <span>{t('employees.leftOnLabel')}</span>
-          <input name="leftOn" type="date" required min={e.hiredOn} value={leftOn} onChange={(ev) => setLeftOn(ev.target.value)} />
-        </label>
-      </Dialog>
 
       <Dialog
         open={rejecting !== null}

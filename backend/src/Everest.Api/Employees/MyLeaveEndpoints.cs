@@ -19,7 +19,7 @@ internal static class MyLeaveEndpoints
 {
     public static void MapMyLeaveEndpoints(this IEndpointRouteBuilder api)
     {
-        var me = api.MapGroup("/me/leave").WithTags("My leave").RequireAuthorization(Policies.Staff);
+        var me = api.MapGroup("/me/leave").WithTags("My leave").RequireAuthorization(Policies.Staff).OwnInHandover();
         me.MapGet("/", GetAsync);
         me.MapPost("/", RequestAsync);
         me.MapPost("/{id:guid}/cancel", CancelAsync);

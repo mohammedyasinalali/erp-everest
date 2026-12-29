@@ -114,8 +114,8 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/users/available-agents` | Admin | The agents and how many logins each has: one for each of its staff who uses the portal |
 | `POST /api/users` | Admin | Create an account with a temporary password (agent accounts need `agentId`) |
 | `PUT /api/users/{id}` | Admin | Edit name, email, language; switch Admin ↔ Staff |
-| `POST /api/users/{id}/reset-password` | Admin | Set a new temporary password (ends sessions, clears lockout) |
-| `POST /api/users/{id}/unlock` | Admin | Clear a lockout |
+| `POST /api/users/{id}/reset-password` | Admin | Set a new temporary password (ends sessions, clears lockout; written to the activity log) |
+| `POST /api/users/{id}/unlock` | Admin | Clear a lockout (written to the activity log) |
 | `POST /api/users/{id}/deactivate` · `/activate` | Admin | Block or unblock an account |
 
 ## Agents API (staff only)
@@ -199,10 +199,13 @@ Installments are numbered by due date and renumbered after every change. A stude
 | `GET /api/employees?department=&status=Active\|Left&search=` | Admin | List with "away today", annual leave left, pending requests |
 | `GET /api/employees/summary` | Admin | Employees, away today, pending requests, former |
 | `GET /api/employees/{id}` · `POST /api/employees` · `PUT /api/employees/{id}` | Admin | Profile with balance and leave history; add; edit (incl. linking an Admin/Staff login) |
-| `POST /api/employees/{id}/left` · `/reinstate` | Admin | Left the company (kept for history) / back |
+| `POST /api/employees/{id}/departure` · `POST /api/departures/{id}/decide` · `/complete` · `/cancel` | Admin | Leaving: open it, decide on the account (stop it, or a handover with named permissions until a set time), close it once devices, tasks and custody are settled, or call it off |
+| `POST /api/employees/{id}/reinstate` | Admin | Back at the company after leaving |
 | `POST /api/employees/{id}/leave` | Admin | Record leave for someone (approved right away, past dates allowed) |
 | `GET /api/leave-requests/pending` · `POST /api/leave-requests/{id}/approve` · `/reject` `{note}` · `/cancel` | Admin | Leave approvals |
 | `GET /api/me/leave` · `POST /api/me/leave` · `POST /api/me/leave/{id}/cancel` | Admin, Staff | Your own balance and requests (needs your login linked to an employee record) |
+
+A manager's or the CEO's departure is handled by the CEO alone, and nobody handles their own. During a handover the account is no longer the management or HR: it reads what it read before and changes only what was named for it, plus its own attendance, leave, notifications, tasks to finish and custody. Anything else answers `403 handover_scope`.
 
 Leave is counted in working days, using the company's **work calendar**: weekly days off (Saturday and Sunday by default) and public holidays. Each request keeps the day count it got when it was made, so changing the calendar later doesn't move past balances. Annual leave comes out of a yearly allowance (14 days by default, per employee). Two pending or approved leaves for the same person can't overlap; a PostgreSQL exclusion constraint enforces this too. Employee records also hold an optional monthly salary (admins only).
 

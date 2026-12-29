@@ -190,6 +190,20 @@ describe('Documents list', () => {
     expect(screen.queryByLabelText('المؤرشفة')).not.toBeInTheDocument()
   })
 
+  it('lets an account kept for a handover read the documents and add none', async () => {
+    mockApi({ signedIn: staff, routes: documentRoutes() })
+    const view = await renderApp('/documents')
+    expect(await screen.findByRole('button', { name: '+ رفع مستند' })).toBeInTheDocument()
+    expect(screen.queryByText(/حسابك بفترة تسليم/)).not.toBeInTheDocument()
+    view.unmount()
+
+    mockApi({ signedIn: { ...staff, handoverUntil: '2026-12-31T20:59:59Z' }, routes: documentRoutes() })
+    await renderApp('/documents')
+    await screen.findByRole('button', { name: 'عقود الشركات' })
+    expect(screen.getByText(/حسابك بفترة تسليم لحد/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ رفع مستند' })).not.toBeInTheDocument()
+  })
+
   it('shows employee contracts to human resources and the archive to admins', async () => {
     const seen: string[] = []
     mockApi({ signedIn: { ...admin, isHr: true }, routes: documentRoutes({ seen }) })

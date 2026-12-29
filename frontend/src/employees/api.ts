@@ -103,13 +103,11 @@ export function useSaveEmployee(id?: string) {
   })
 }
 
-export function useEmployeeStatus(id: string) {
+/** Back at work after having left. Leaving itself goes through the employee's departure. */
+export function useReinstateEmployee(id: string) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: (input: { action: 'left'; leftOn: string } | { action: 'reinstate' }) =>
-      input.action === 'left'
-        ? api.post<void>(`/employees/${id}/left`, { leftOn: input.leftOn })
-        : api.post<void>(`/employees/${id}/reinstate`),
+    mutationFn: () => api.post<void>(`/employees/${id}/reinstate`),
     onSuccess: refresh,
   })
 }

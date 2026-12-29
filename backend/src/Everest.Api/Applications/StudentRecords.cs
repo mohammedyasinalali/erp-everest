@@ -84,7 +84,16 @@ internal static class StudentRecords
     /// the employee responsible for the student.
     /// </summary>
     public static bool StaffMayEdit(ClaimsPrincipal user, Student student) =>
-        user.Can(Permissions.EditStudents) || student.ResponsibleId == user.UserId();
+        user.Can(Permissions.EditStudents) || (student.ResponsibleId == user.UserId() && !user.InHandover());
+
+    /// <summary>
+    /// The work on students' files. Papers and applications are open to every employee who sees the student; an account
+    /// kept for a handover goes on with them only when one of these was named for it (R09-04).
+    /// </summary>
+    public static readonly string[] FileWork = [Permissions.EditStudents, Permissions.ManageLeads, Permissions.ProcessAdmissions];
+
+    /// <summary>Adding papers to a student's file and applying for them.</summary>
+    public static bool StaffMayWorkOnFile(ClaimsPrincipal user) => !user.InHandover() || FileWork.Any(user.Can);
 
     /// <summary>
     /// Opening a file for a new student (R01-02): whoever changes students' files, and sales, whose inquiries become
@@ -124,7 +133,7 @@ internal static class StudentRecords
 
     /// <summary>Staff take a paper off when they uploaded it, or when they are admissions.</summary>
     public static bool StaffMayRemove(StudentFile file, ClaimsPrincipal user) =>
-        file.UploadedById == user.UserId() || user.Can(Permissions.ProcessAdmissions);
+        user.Can(Permissions.ProcessAdmissions) || (file.UploadedById == user.UserId() && StaffMayWorkOnFile(user));
 
     public static async Task<List<ApplicationRow>> ApplicationsAsync(EverestDbContext db, Guid studentId, Guid? agentId = null)
     {

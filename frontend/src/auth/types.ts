@@ -101,6 +101,14 @@ export function mayOpenStudentFile(user: CurrentUser | null | undefined): boolea
   return can(user, 'students.edit') || can(user, 'leads.manage')
 }
 
+/**
+ * Adding papers to a student's file and applying for them: for whoever sees the student, except an account kept for a
+ * handover, which goes on with them only when students' files, sales or admissions were named for it (R09-04).
+ */
+export function mayWorkOnStudentFile(user: CurrentUser | null | undefined): boolean {
+  return !user?.handoverUntil || can(user, 'students.edit') || can(user, 'leads.manage') || can(user, 'admissions.process')
+}
+
 export type LoginError = 'invalid_credentials' | 'locked_out' | 'rate_limited' | 'network'
 
 /** What the first sign-in step can lead to: signed in, an error, or asking for the authenticator code. */

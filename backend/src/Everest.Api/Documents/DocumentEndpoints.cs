@@ -34,7 +34,7 @@ internal static class DocumentEndpoints
     {
         var today = clock.Today;
         page = Math.Clamp(page, 1, MaxPage);
-        var showArchived = archived && http.User.IsInRole(Roles.Admin);
+        var showArchived = archived && http.User.IsManagement();
 
         var rows = db.DocumentIndex
             .VisibleTo(db, await DocumentAccess.ForAsync(db, http.User, clock.Now))
@@ -111,7 +111,7 @@ internal static class DocumentEndpoints
         var row = await db.DocumentIndex
             .VisibleTo(db, access)
             .SingleOrDefaultAsync(r => r.Source == DocumentIndexRow.DocumentSource && r.Id == id);
-        if (row is null || (row.ArchivedAt is not null && !http.User.IsInRole(Roles.Admin)))
+        if (row is null || (row.ArchivedAt is not null && !http.User.IsManagement()))
         {
             return null;
         }
@@ -126,8 +126,8 @@ internal static class DocumentEndpoints
         // A company document can be about many students: each reader sees the ones they work with.
         var students = (await MarketScope.For(http.User).Students(db.Students.AsNoTracking()).Where(s => studentIds.Contains(s.Id))
             .Select(s => new { s.Id, s.Code, s.FullName }).ToListAsync()).ToDictionary(s => s.Id);
-        // Whoever reads a secret document through a grant only reads it.
-        var owns = !document.IsSecret || access.IsCeo;
+        // Whoever reads a secret document through a grant only reads it, and so does an account kept for a handover.
+        var owns = (!document.IsSecret || access.IsCeo) && !http.User.InHandover();
         return new DocumentDetails(
             row.ToItem(clock.Today),
             document.EmployeeId ?? document.UniversityId,
@@ -198,7 +198,7 @@ internal static class DocumentEndpoints
             null)
         {
             // Renewing a paper files a new one on the agent: for those who manage agents (R03-01).
-            CanEdit = user.Can(Permissions.ManageAgents),
+            CanEdit = user.Can(Permissions.ManageAgents) && !user.InHandover(),
         };
     }
 

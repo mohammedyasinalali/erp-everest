@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
-import { can } from '../../auth/types'
+import { can, mayWorkOnStudentFile } from '../../auth/types'
 import { fileUrl } from '../../agents/api'
 import AppliedNotice from '../../applications/AppliedNotice'
 import { StudentPapersCard } from '../../applications/PapersChecklist'
@@ -131,7 +131,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
               </button>
             )}
             {/* Registering starts at the details until the degree is known: not for someone who can't change them. */}
-            {(s.canEdit || s.applicant.degree) && (
+            {mayWorkOnStudentFile(state.user) && (s.canEdit || s.applicant.degree) && (
               <Link to={`/students/${s.id}/register`} className="btn primary">
                 {s.applications.length + s.enrollments.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
               </Link>

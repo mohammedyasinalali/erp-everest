@@ -217,6 +217,28 @@ describe('Student profile', () => {
     expect(within(pending).queryByRole('button')).not.toBeInTheDocument()
   })
 
+  it('adds no papers and starts no application from an account kept for a handover, unless that was named', async () => {
+    const leaving: CurrentUser = { ...staff, handoverUntil: '2026-12-31T20:59:59Z' }
+    const known: StudentProfile = { ...omar, canEdit: false, canMoveAgent: false, applicant: { ...omar.applicant, degree: 'Bachelor' } }
+    mockApi({ signedIn: leaving, routes: routes([], known) })
+    const view = await renderApp('/students/s1')
+
+    const papers = (await screen.findByRole('heading', { name: 'أوراق الطالب' })).closest('section')!
+    expect(screen.getByText(/حسابك بفترة تسليم لحد/)).toBeInTheDocument()
+    expect(within(papers).queryByLabelText(/^ارفع /)).not.toBeInTheDocument()
+    expect(screen.queryByText('أضف صورة')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '+ طلب جديد' })).not.toBeInTheDocument()
+    view.unmount()
+
+    // Students' files were named for the handover: the papers and the applications go on.
+    mockApi({ signedIn: { ...leaving, permissions: ['students.edit'] }, routes: routes([], known) })
+    await renderApp('/students/s1')
+    const again = (await screen.findByRole('heading', { name: 'أوراق الطالب' })).closest('section')!
+    expect(within(again).getAllByLabelText(/^ارفع /).length).toBeGreaterThan(0)
+    expect(screen.getByText('أضف صورة')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '+ طلب جديد' })).toBeInTheDocument()
+  })
+
   it('keeps the agent as it is once the student has applied', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: officer, routes: routes(calls, { ...omar, passportNumber: 'N1234567', canMoveAgent: false }) })

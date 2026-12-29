@@ -1,6 +1,8 @@
 import { useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fileUrl } from '../agents/api'
+import { useAuth } from '../auth/context'
+import { mayWorkOnStudentFile } from '../auth/types'
 import { ApiError } from '../lib/api'
 import { formatSize } from '../lib/files'
 import { formatDate } from '../lib/format'
@@ -51,6 +53,7 @@ function PaperRow({
   required: boolean
 }) {
   const { t, i18n } = useTranslation()
+  const mayAdd = mayWorkOnStudentFile(useAuth().state.user)
   const { accept, send, error, setError, pending } = usePaperUpload(base, kind)
   const remove = useRemoveStudentFile(base)
   const [over, setOver] = useState(false)
@@ -60,7 +63,7 @@ function PaperRow({
   function onDrop(e: DragEvent) {
     e.preventDefault()
     setOver(false)
-    send(e.dataTransfer.files?.[0])
+    if (mayAdd) send(e.dataTransfer.files?.[0])
   }
 
   function onRemove(file: StudentFile) {
@@ -82,7 +85,7 @@ function PaperRow({
       className={`paper ${done ? 'done' : ''} ${over ? 'over' : ''}`}
       onDragOver={(e) => {
         e.preventDefault()
-        setOver(true)
+        setOver(mayAdd)
       }}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
@@ -122,21 +125,23 @@ function PaperRow({
           </small>
         )}
       </div>
-      <label className={`btn sm paper-pick ${required && !done ? 'primary' : ''}`} aria-disabled={pending}>
-        {pending ? t('applications.papersList.uploading') : done ? t('applications.papersList.another') : t('documents.upload')}
-        <input
-          type="file"
-          className="sr-only"
-          accept={accept}
-          aria-label={t('applications.papersList.uploadNamed', { name })}
-          disabled={pending}
-          onChange={(e) => {
-            send(e.target.files?.[0])
-            // The same file can be picked again after an error.
-            e.target.value = ''
-          }}
-        />
-      </label>
+      {mayAdd && (
+        <label className={`btn sm paper-pick ${required && !done ? 'primary' : ''}`} aria-disabled={pending}>
+          {pending ? t('applications.papersList.uploading') : done ? t('applications.papersList.another') : t('documents.upload')}
+          <input
+            type="file"
+            className="sr-only"
+            accept={accept}
+            aria-label={t('applications.papersList.uploadNamed', { name })}
+            disabled={pending}
+            onChange={(e) => {
+              send(e.target.files?.[0])
+              // The same file can be picked again after an error.
+              e.target.value = ''
+            }}
+          />
+        </label>
+      )}
     </li>
   )
 }

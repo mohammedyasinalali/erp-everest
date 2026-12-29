@@ -4,6 +4,7 @@ import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import { useAvailableUsers, useManagers, useSaveEmployee } from '../../employees/api'
 import { departments, type Department, type EmployeeProfile } from '../../employees/types'
+import { ApiError } from '../../lib/api'
 import { parseAmount, todayIso, type Currency } from '../../lib/format'
 import { refused } from '../../lib/refusal'
 
@@ -90,13 +91,16 @@ export default function EmployeeFormDialog({
         onSuccess: onSaved,
         onError: (err) =>
           setProblem(
-            refused(err, t, {
-              email: t('form.badEmail'),
-              hiredOn: t('employees.errors.hiredOn'),
-              monthlySalary: t('form.amount'),
-              userId: t('employees.errors.login'),
-              managerId: t('employees.errors.manager'),
-            }),
+            // The account a decided departure acts on isn't swapped under it.
+            err instanceof ApiError && err.code === 'departure_open'
+              ? { fields: { userId: t('employees.errors.departure_open') } }
+              : refused(err, t, {
+                  email: t('form.badEmail'),
+                  hiredOn: t('employees.errors.hiredOn'),
+                  monthlySalary: t('form.amount'),
+                  userId: t('employees.errors.login'),
+                  managerId: t('employees.errors.manager'),
+                }),
           ),
       },
     )

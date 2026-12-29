@@ -26,17 +26,18 @@ internal static class TaskEndpoints
         tasks.MapGet("/", ListAsync);
         tasks.MapGet("/summary", SummaryAsync);
         tasks.MapGet("/assignees", AssigneesAsync);
-        tasks.MapPost("/", CreateAsync);
-        tasks.MapPut("/{id:guid}", UpdateAsync);
-        tasks.MapDelete("/{id:guid}", DeleteAsync);
+        // In a handover (R09-04): giving and following up tasks goes on when that was named; finishing one's own always.
+        tasks.MapPost("/", CreateAsync).InHandover(Permissions.AssignTasks);
+        tasks.MapPut("/{id:guid}", UpdateAsync).InHandover(Permissions.AssignTasks);
+        tasks.MapDelete("/{id:guid}", DeleteAsync).InHandover(Permissions.AssignTasks);
         tasks.MapPost("/{id:guid}/complete", (Guid id, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier n) =>
-            StepAsync(id, http, db, clock, n, Step.Complete));
+            StepAsync(id, http, db, clock, n, Step.Complete)).OwnInHandover();
         tasks.MapPost("/{id:guid}/approve", (Guid id, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier n) =>
-            StepAsync(id, http, db, clock, n, Step.Approve));
+            StepAsync(id, http, db, clock, n, Step.Approve)).InHandover(Permissions.AssignTasks);
         tasks.MapPost("/{id:guid}/return", (Guid id, ReturnTaskRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier n) =>
-            StepAsync(id, http, db, clock, n, Step.Return, request.Note));
+            StepAsync(id, http, db, clock, n, Step.Return, request.Note)).InHandover(Permissions.AssignTasks);
         tasks.MapPost("/{id:guid}/reopen", (Guid id, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier n) =>
-            StepAsync(id, http, db, clock, n, Step.Reopen));
+            StepAsync(id, http, db, clock, n, Step.Reopen)).InHandover(Permissions.AssignTasks);
     }
 
     private enum Step
@@ -47,13 +48,16 @@ internal static class TaskEndpoints
         Reopen,
     }
 
-    private static bool IsAdmin(ClaimsPrincipal user) => user.IsInRole(Roles.Admin);
+    private static bool IsAdmin(ClaimsPrincipal user) => user.IsManagement();
 
-    private static bool CanManage(WorkTask t, ClaimsPrincipal user) => IsAdmin(user) || t.CreatedById == user.UserId();
+    /// <summary>The management, or whoever gave the task; in a handover only while giving tasks was named for it.</summary>
+    private static bool CanManage(WorkTask t, ClaimsPrincipal user) =>
+        IsAdmin(user) || (t.CreatedById == user.UserId() && (!user.InHandover() || user.Can(Permissions.AssignTasks)));
 
     /// <summary>Tasks are written by those who give them (<see cref="Permissions.AssignTasks"/>) and no one else.</summary>
     private static bool MayGive(ClaimsPrincipal user) => IsAdmin(user) || user.Can(Permissions.AssignTasks);
 
+    /// <summary>Finishing the task one was given is one's own, up to the last day.</summary>
     private static bool CanComplete(WorkTask t, ClaimsPrincipal user) =>
         t.Status == WorkTaskStatus.Open && (CanManage(t, user) || t.AssigneeId == user.UserId());
 

@@ -327,7 +327,7 @@ public sealed class AdvanceAlerts(EverestDbContext db, Notifier notifier, Compan
             return 0;
         }
 
-        var deputies = await db.Users.Where(u => u.IsActive && u.Position == Positions.Deputy).Select(u => u.Id).ToListAsync();
+        var deputies = await db.InPositions(Positions.Deputy).Select(u => u.Id).ToListAsync();
         foreach (var item in late)
         {
             var f = item.Funding;
