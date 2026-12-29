@@ -149,7 +149,10 @@ internal static class StudentEndpoints
             await students.CountAsync(),
             await students.CountAsync(s => s.AgentId == null),
             await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
-            await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending)));
+            // For whoever reviews them (R11-02).
+            http.User.Can(Permissions.ManageEnrollments)
+                ? await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending)
+                : 0));
     }
 
     private static async Task<Results<Ok<StudentProfile>, NotFound>> GetAsync(

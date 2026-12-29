@@ -134,6 +134,17 @@ describe('Students list', () => {
     expect(screen.getByText('ناقص ورقتين')).toBeInTheDocument()
     expect(within(screen.getByText('عمر الشامي').closest('tr')!).getByText('1 للمراجعة')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'الطلاب' })).toBeInTheDocument()
+    // The officer records payments, so the receipts waiting are theirs to review.
+    expect(screen.getByText('ديكونتات للمراجعة')).toBeInTheDocument()
+  })
+
+  it("doesn't count receipts to review for someone who doesn't review them", async () => {
+    mockApi({ signedIn: { ...staff, position: 'Marketing' }, routes: routes([]) })
+    await renderApp('/students')
+
+    expect(await screen.findByText('عمر الشامي')).toBeInTheDocument()
+    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.queryByText('ديكونتات للمراجعة')).not.toBeInTheDocument()
   })
 
   it('adds a student from the registration page', async () => {

@@ -231,8 +231,22 @@ public class PermissionHolesTests(ApiFactory factory)
         Assert.Equal(ReceiptStatus.Pending, await factory.WithDbAsync(db =>
             db.PaymentReceipts.Where(r => r.Id == market.ReceiptId).Select(r => r.Status).SingleAsync()));
 
+        // Nor is it counted as theirs to review: on the home page, in the menu, on the students page.
+        async Task<(int Home, bool Reminded, int Menu, int Students)> WaitingAsync(HttpClient client)
+        {
+            var home = (await client.GetFromJsonAsync<Everest.Api.Dashboard.DashboardResponse>("/api/dashboard", Json))!;
+            return (home.Decisions.ReceiptsToReview,
+                home.Reminders.Any(r => r.Kind == Everest.Api.Dashboard.ReminderKind.ReceiptToReview),
+                (await client.GetFromJsonAsync<Everest.Api.Search.NavCounts>("/api/nav/counts", Json))!.ReceiptsToReview,
+                (await client.GetFromJsonAsync<StudentsSummary>("/api/students/summary", Json))!.ReceiptsToReview);
+        }
+
+        Assert.Equal((0, false, 0, 0), await WaitingAsync(hospitality));
+
         // Whoever records a payment on an installment reviews the receipt an agent sent for it.
         var officer = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var waiting = await WaitingAsync(officer);
+        Assert.True(waiting is { Home: > 0, Menu: > 0, Students: > 0 }, $"{waiting}");
         Assert.Equal(HttpStatusCode.OK, (await officer.PostAsync($"/api/receipts/{market.ReceiptId}/confirm", null)).StatusCode);
     }
 

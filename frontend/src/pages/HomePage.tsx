@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
+import { can } from '../auth/types'
 import Icon, { type IconName } from '../components/Icon'
 import QueryState from '../components/QueryState'
 import { useReviewLeave } from '../employees/api'
@@ -218,8 +219,12 @@ function Reminders({ dashboard: d }: { dashboard: Dashboard }) {
 
 function Decisions({ dashboard: d }: { dashboard: Dashboard }) {
   const { t, i18n } = useTranslation()
+  // Receipts wait for whoever records payments.
+  const mayReview = can(useAuth().state.user, 'enrollments.manage')
   const rows = [
-    { to: '/agents', icon: 'receipt' as IconName, label: t('home.decisions.receipts'), value: d.decisions.receiptsToReview },
+    ...(mayReview
+      ? [{ to: '/agents', icon: 'receipt' as IconName, label: t('home.decisions.receipts'), value: d.decisions.receiptsToReview }]
+      : []),
     ...(d.employees
       ? [{ to: '/employees', icon: 'calendar' as IconName, label: t('home.decisions.leave'), value: d.decisions.leaveRequests }]
       : []),
