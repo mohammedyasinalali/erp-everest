@@ -73,6 +73,13 @@ internal static class DocumentWrites
             return Problems.Forbidden("ceo_only", "Only the CEO keeps documents in the secret archive.");
         }
 
+        // An agent's papers are part of their record, and a contract sets their dates: for those who change the agent
+        // (R03-01), as on the agent's own page.
+        if (category == DocumentCategory.Agent && !http.User.Can(Permissions.ManageAgents))
+        {
+            return Problems.Forbidden("agents_manage_only", "An agent's papers are filed by those who manage agents.");
+        }
+
         if (TextProblem("title", title) is { } titleProblem)
         {
             return titleProblem;
@@ -150,7 +157,8 @@ internal static class DocumentWrites
         var agent = await db.Agents
             .FromSqlInterpolated($"SELECT * FROM agents WHERE id = {agentId} FOR UPDATE")
             .SingleOrDefaultAsync();
-        if (agent is null)
+        // Another market's agent is one they can't pick, as in the list they choose from (R03-02).
+        if (agent is null || !MarketScope.For(http.User).SeesFully(agent.MarketId, agent.OwnerId))
         {
             return Problems.Validation("partyId", "Choose an agent.");
         }
@@ -175,7 +183,7 @@ internal static class DocumentWrites
 
         // Read back before letting go of the lock: a contract sent right after would otherwise become the
         // newest between the reads, and this one would no longer be in the index.
-        var created = await DocumentEndpoints.FindAgentPaperAsync(row.Id, db, clock);
+        var created = await DocumentEndpoints.FindAgentPaperAsync(row.Id, http.User, db, clock);
         await tx.CommitAsync();
         return TypedResults.Created($"/api/documents/agent/{row.Id}", created);
     }

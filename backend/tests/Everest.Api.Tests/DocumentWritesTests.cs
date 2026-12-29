@@ -109,7 +109,9 @@ public class DocumentWritesTests(ApiFactory factory)
     public async Task Agency_contract_updates_the_agents_dates()
     {
         var scenario = await AgentScenario.CreateAsync(factory);
-        var (staff, _, userId) = await DocumentScenario.StaffInAsync(factory, Department.Documents);
+        // An agent's papers are filed by those who manage agents: here the manager of the agent's market.
+        var staff = await factory.NewMarketManagerAsync();
+        var userId = (await staff.GetFromJsonAsync<Everest.Api.Auth.CurrentUser>("/api/auth/me"))!.Id;
 
         var created = await CreatedAsync(await staff.PostAsync("/api/documents", Form(
             ("category", "Agent"), ("agentDocumentType", "AgencyContract"), ("title", "عقد 2027"),

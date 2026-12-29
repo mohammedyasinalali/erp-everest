@@ -1,6 +1,7 @@
 using System.Globalization;
 using Everest.Api.Auth;
 using Everest.Domain.Universities;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -22,13 +23,14 @@ internal static class ImportEndpoints
 
     public static RouteGroupBuilder MapProgramImportEndpoints(this RouteGroupBuilder programs)
     {
+        var keep = Policies.For(Permissions.ManagePrograms);
         programs.MapGet("/template.xlsx", () => TypedResults.File(
                 ProgramSheet.Template(),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "everest-programs-template.xlsx"))
-            .RequireAuthorization(Policies.Staff);
-        programs.MapPost("/import/preview", PreviewAsync).DisableAntiforgery().RequireAuthorization(Policies.Staff);
-        programs.MapPost("/import", ImportAsync).DisableAntiforgery().RequireAuthorization(Policies.Staff);
+            .RequireAuthorization(keep);
+        programs.MapPost("/import/preview", PreviewAsync).DisableAntiforgery().RequireAuthorization(keep);
+        programs.MapPost("/import", ImportAsync).DisableAntiforgery().RequireAuthorization(keep);
         return programs;
     }
 

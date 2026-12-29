@@ -228,8 +228,8 @@ function Profile({ agent }: { agent: AgentProfile }) {
             aria-labelledby={`${tabIds}-tab-${key}`}
             hidden={tab !== key}
           >
-            {tab === key && key === 'installments' && <InstallmentsTab agentId={agent.id} />}
-            {tab === key && key === 'documents' && <DocumentsTab agentId={agent.id} />}
+            {tab === key && key === 'installments' && <InstallmentsTab agentId={agent.id} mayReview={can(state.user, 'enrollments.manage')} />}
+            {tab === key && key === 'documents' && <DocumentsTab agentId={agent.id} mayAdd={mayManage} />}
             {tab === key && key === 'commissions' && <CommissionsTab agentId={agent.id} />}
             {tab === key && key === 'report' && <ReportTab agentId={agent.id} />}
           </div>

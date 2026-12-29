@@ -80,6 +80,32 @@ internal static class StudentRecords
         Problems.Forbidden("passport_change_needs_review", "Changing a passport on file is done by admissions after checking it.");
 
     /// <summary>
+    /// Seeing a student isn't changing their file (R11-02): those with <see cref="Permissions.EditStudents"/> do, and
+    /// the employee responsible for the student.
+    /// </summary>
+    public static bool StaffMayEdit(ClaimsPrincipal user, Student student) =>
+        user.Can(Permissions.EditStudents) || student.ResponsibleId == user.UserId();
+
+    /// <summary>
+    /// Opening a file for a new student (R01-02): whoever changes students' files, and sales, whose inquiries become
+    /// students anyway.
+    /// </summary>
+    public static bool StaffMayOpenFile(ClaimsPrincipal user) =>
+        user.Can(Permissions.EditStudents) || user.Can(Permissions.ManageLeads);
+
+    /// <summary>
+    /// Whether the user may give the student to another agent, or to none. Whose student this is was settled by the
+    /// first papers sent (R03-03), so once the student <paramref name="hasApplied"/> it is decided like a source
+    /// dispute: by the deputy or the CEO. Before that it is a correction of the file.
+    /// </summary>
+    public static bool StaffMayMoveAgent(ClaimsPrincipal user, Student student, bool hasApplied) =>
+        StaffMayEdit(user, student) && (!hasApplied || user.Can(Permissions.ApproveAgentTransfers));
+
+    /// <summary>The student has an application or a registration, whatever became of it.</summary>
+    public static async Task<bool> HasAppliedAsync(EverestDbContext db, Guid studentId) =>
+        await db.Applications.AnyAsync(a => a.StudentId == studentId) || await db.Enrollments.AnyAsync(e => e.StudentId == studentId);
+
+    /// <summary>
     /// The papers on file; an agent's view (<paramref name="agentId"/>) only their own uploads. <paramref name="mayRemove"/>:
     /// who may take a paper off, by the endpoint's rule (none: anyone who sees it).
     /// </summary>

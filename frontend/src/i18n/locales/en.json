@@ -1120,6 +1120,8 @@
       "noAgent": "No agent: came directly",
       "agentHint": "The agent who brought the student. Commissions go to them.",
       "agentChangeHint": "Commissions already recorded stay with the previous agent.",
+      "agentLocked": "Once a student has applied, giving them to another agent is decided by the deputy or the CEO.",
+      "notAllowed": "A student's file is opened and changed by admissions, the managers, sales or the employee responsible for them.",
       "degree": "Degree they want to study",
       "asInPassport": "As in the passport",
       "fatherName": "Father's name",
@@ -1221,6 +1223,7 @@
   "programs": {
     "portalSubtitle": "Find and filter programs, then download the fees as a PDF with your logo and number to send to the student.",
     "staffSubtitle": "The programs and fees agents see. Add and edit them, or import an Excel file.",
+    "browseSubtitle": "The programs and fees agents see. Search, filter and download a PDF.",
     "search": "Search by major, university or faculty…",
     "download": "Download PDF",
     "downloading": "Preparing…",
@@ -3551,6 +3554,8 @@
     "funding.manage": "Manage installment funding",
     "students.direct": "See direct students",
     "students.assign": "Set who is responsible for a student",
+    "students.edit": "Open a student's file and change their details",
+    "programs.manage": "Keep universities, programs and their fees",
     "tasks.assign": "Give tasks to others",
     "founder.account": "The founder's account"
   },

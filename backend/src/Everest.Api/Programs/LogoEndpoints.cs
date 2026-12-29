@@ -1,8 +1,10 @@
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
 using Everest.Domain.Files;
 using Everest.Infrastructure.Files;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -33,9 +35,13 @@ internal static class LogoEndpoints
         var agents = api.MapGroup("/agents/{id:guid}/logo").WithTags("Logos").RequireAuthorization(Policies.Staff);
         agents.MapGet("/", async (Guid id, EverestDbContext db, IFileStorage storage, HttpContext http) =>
             await ServeAsync(await db.Agents.Where(a => a.Id == id).Select(a => a.LogoFileId).SingleOrDefaultAsync(), db, storage, http));
+        // The logo goes on the price lists the agent hands out: changed by those who change the agent, in their market.
+        var manageAgent = Policies.For(Permissions.ManageAgents);
         agents.MapPut("/", (Guid id, IFormFile? file, EverestDbContext db, IFileStorage storage) =>
-            SetAgentLogoAsync(id, file, db, storage)).DisableAntiforgery();
-        agents.MapDelete("/", (Guid id, EverestDbContext db, IFileStorage storage) => SetAgentLogoAsync(id, null, db, storage, remove: true));
+            SetAgentLogoAsync(id, file, db, storage)).DisableAntiforgery()
+            .RequireAuthorization(manageAgent).AddEndpointFilter(MarketScope.Filter(MarketScope.OfAgent));
+        agents.MapDelete("/", (Guid id, EverestDbContext db, IFileStorage storage) => SetAgentLogoAsync(id, null, db, storage, remove: true))
+            .RequireAuthorization(manageAgent).AddEndpointFilter(MarketScope.Filter(MarketScope.OfAgent));
 
         api.MapGet("/portal/logo", async (HttpContext http, EverestDbContext db, IFileStorage storage) =>
         {
@@ -47,10 +53,11 @@ internal static class LogoEndpoints
         // Any signed-in user: agents see university logos in the catalog.
         universities.MapGet("/", async (Guid id, EverestDbContext db, IFileStorage storage, HttpContext http) =>
             await ServeAsync(await db.Universities.Where(u => u.Id == id).Select(u => u.LogoFileId).SingleOrDefaultAsync(), db, storage, http));
+        var keepCatalog = Policies.For(Permissions.ManagePrograms);
         universities.MapPut("/", (Guid id, IFormFile? file, EverestDbContext db, IFileStorage storage) =>
-            SetUniversityLogoAsync(id, file, db, storage)).DisableAntiforgery().RequireAuthorization(Policies.Staff);
+            SetUniversityLogoAsync(id, file, db, storage)).DisableAntiforgery().RequireAuthorization(keepCatalog);
         universities.MapDelete("/", (Guid id, EverestDbContext db, IFileStorage storage) =>
-            SetUniversityLogoAsync(id, null, db, storage, remove: true)).RequireAuthorization(Policies.Staff);
+            SetUniversityLogoAsync(id, null, db, storage, remove: true)).RequireAuthorization(keepCatalog);
     }
 
     /// <summary>The company's uploaded logo, or null when none was uploaded.</summary>

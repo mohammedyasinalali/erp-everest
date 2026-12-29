@@ -158,7 +158,7 @@ public class AgentOwnersTests(ApiFactory factory)
         var agent = await AgentAsync(manager);
         var student = await StudentAsync(manager, agent.Id);
         var university = await ReadAsync<UniversityRow>(
-            await manager.PostAsJsonAsync("/api/universities", new { name = Unique("Uni"), country = "Turkey", city = "Istanbul" }),
+            await ceo.PostAsJsonAsync("/api/universities", new { name = Unique("Uni"), country = "Turkey", city = "Istanbul" }),
             HttpStatusCode.Created);
         var enrollment = await ReadAsync<EnrollmentView>(
             await manager.PostAsJsonAsync($"/api/students/{student.Id}/enrollments", new
@@ -237,8 +237,9 @@ public class AgentOwnersTests(ApiFactory factory)
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var agent = await AgentAsync(manager);
         var student = await StudentAsync(manager, agent.Id);
-        var universityId = await ProgramsTests.UniversityAsync(manager);
-        var program = await ProgramsTests.CreateAsync(manager, ProgramsTests.Body(universityId, annualFee: 5000));
+        var keeper = await factory.AdminAsync();
+        var universityId = await ProgramsTests.UniversityAsync(keeper);
+        var program = await ProgramsTests.CreateAsync(keeper, ProgramsTests.Body(universityId, annualFee: 5000));
 
         await TestPapers.UploadAsync(manager, $"/api/students/{student.Id}");
         var created = await ReadAsync<ApplicationDetail>(

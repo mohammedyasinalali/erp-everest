@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { mayOpenStudentFile } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
 import ExportButton from '../../components/ExportButton'
 import QueryState from '../../components/QueryState'
@@ -14,6 +16,7 @@ const filters: StudentListFilter[] = ['All', 'MissingPapers', 'MissingReceipts',
 export default function StudentsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const mayAdd = mayOpenStudentFile(useAuth().state.user)
   const [filter, setFilter] = useState<StudentListFilter>('All')
   const [search, setSearch] = useState('')
   const summary = useStudentsSummary()
@@ -28,9 +31,11 @@ export default function StudentsPage() {
         </div>
         <div className="actions">
           <ExportButton table="students" params={{ filter, search }} />
-          <Link to="/students/new" className="btn primary">
-            + {t('students.add')}
-          </Link>
+          {mayAdd && (
+            <Link to="/students/new" className="btn primary">
+              + {t('students.add')}
+            </Link>
+          )}
         </div>
       </div>
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { documentTypes, type AgentDocumentType } from '../../agents/types'
 import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import FileDrop from '../../components/FileDrop'
@@ -69,7 +70,12 @@ export default function DocumentFormDialog({
   const upload = useUploadDocument()
   const addVersion = useUploadVersion(details?.item.id ?? '')
   const edit = useEditDocument(details?.item.id ?? '')
-  const [form, setForm] = useState(() => initialForm(mode, category, details))
+  // An employee's papers are HR's to file, and an agent's those who manage agents.
+  const allowed = categories.filter(
+    (c) => (c !== 'Employee' || (state.user?.isHr ?? false)) && (c !== 'Agent' || can(state.user, 'agents.manage')),
+  )
+  const first = allowed.includes(category) ? category : allowed[0]
+  const [form, setForm] = useState(() => initialForm(mode, first, details))
   const [file, setFile] = useState<File | null>(null)
   const [problem, setProblem] = useState<FormProblem | null>(null)
   // The document was archived by someone else meanwhile: nothing more can be done with it here.
@@ -79,7 +85,7 @@ export default function DocumentFormDialog({
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      setForm(initialForm(mode, category, details))
+      setForm(initialForm(mode, first, details))
       setFile(null)
       setProblem(null)
       setGone(false)
@@ -97,7 +103,6 @@ export default function DocumentFormDialog({
   const byLink = form.byLink && !isPaper && mode !== 'edit'
   const isCeo = state.user?.position === 'Ceo'
   const parties = useParties(form.category, open && creating && linked)
-  const allowed = categories.filter((c) => c !== 'Employee' || (state.user?.isHr ?? false))
   // The name writes itself from the type, the party and the date (R10-01) until someone types one.
   const partyText = linked ? ((parties.data ?? []).find((p) => p.id === form.partyId)?.name ?? '') : form.partyName.trim()
   const autoTitle = [

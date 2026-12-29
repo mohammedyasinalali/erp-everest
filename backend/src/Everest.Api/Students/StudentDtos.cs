@@ -106,7 +106,11 @@ public record StudentProfile(
     List<ResponsibleRow>? Responsibles = null,
     bool CanAssign = false,
     /// <summary>The signed-in user may open the agent's page (not another market's).</summary>
-    bool CanOpenAgent = false);
+    bool CanOpenAgent = false,
+    /// <summary>The signed-in user may change the student's details.</summary>
+    bool CanEdit = false,
+    /// <summary>The signed-in user may give the student to another agent, or to none.</summary>
+    bool CanMoveAgent = false);
 
 /// <summary>One employee's time with a student. <see cref="SetBy"/> is null for those taken from the old inquiries.</summary>
 public record ResponsibleRow(NamedRef Employee, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string? SetBy);

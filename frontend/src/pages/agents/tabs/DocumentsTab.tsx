@@ -10,7 +10,8 @@ import { ACCEPTED_FILE_TYPES as ACCEPT, fileKind } from '../../../lib/files'
 import { fileProblem, uploadRefused } from '../../../lib/uploads'
 
 
-export default function DocumentsTab({ agentId }: { agentId: string }) {
+/** An agent's papers. <mayAdd>: the viewer files one, as they change the agent's details. */
+export default function DocumentsTab({ agentId, mayAdd }: { agentId: string; mayAdd: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const documents = useAgentDocuments(agentId)
@@ -45,9 +46,11 @@ export default function DocumentsTab({ agentId }: { agentId: string }) {
     <>
       <div className="pane-head">
         <p>{t('documents.explainer')}</p>
-        <button type="button" className="btn sm" onClick={() => start()}>
-          {t('documents.upload')}
-        </button>
+        {mayAdd && (
+          <button type="button" className="btn sm" onClick={() => start()}>
+            {t('documents.upload')}
+          </button>
+        )}
       </div>
 
       <QueryState query={documents}>
@@ -62,9 +65,11 @@ export default function DocumentsTab({ agentId }: { agentId: string }) {
                   <b>{t(`documents.types.${missing}`)}</b>
                   <small>{t('documents.missing')}</small>
                 </div>
-                <button type="button" className="btn sm" onClick={() => start(missing)}>
-                  {t('documents.uploadShort')}
-                </button>
+                {mayAdd && (
+                  <button type="button" className="btn sm" onClick={() => start(missing)}>
+                    {t('documents.uploadShort')}
+                  </button>
+                )}
               </div>
             ))}
             {data.documents.map((doc) => (

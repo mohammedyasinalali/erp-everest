@@ -8,7 +8,8 @@ import { ApiError } from '../../../lib/api'
 import { formatDate, formatMoney } from '../../../lib/format'
 import ReceiptStatusPill from '../../../agents/ReceiptStatusPill'
 
-export default function InstallmentsTab({ agentId }: { agentId: string }) {
+/** An agent's installments and receipts. <mayReview>: the viewer confirms or rejects a receipt, as they record payments. */
+export default function InstallmentsTab({ agentId, mayReview }: { agentId: string; mayReview: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const installments = useAgentInstallments(agentId)
@@ -69,7 +70,7 @@ export default function InstallmentsTab({ agentId }: { agentId: string }) {
                             {t('receipts.view')}
                           </a>
                         )}
-                        {row.status === 'PendingReview' && row.latestReceipt && (
+                        {mayReview && row.status === 'PendingReview' && row.latestReceipt && (
                           <>
                             <button
                               type="button"

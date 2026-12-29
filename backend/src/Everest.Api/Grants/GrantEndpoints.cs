@@ -141,21 +141,31 @@ internal static class GrantEndpoints
         var applications = await db.Applications.Where(a => applicationIds.Contains(a.Id))
             .Select(a => new { a.Id, a.Code, a.StudentId, Student = a.Student.FullName })
             .ToDictionaryAsync(a => a.Id);
-        // The stock is the company's; whose student bought from it shows to those who see the student.
+        // The stock is the company's; whose student or which agent bought from it shows to those who see them (R03-02).
+        var scope = MarketScope.For(user);
         var buyers = sales.Where(s => s.Buyer == GrantBuyer.Student).Select(s => s.BuyerId).OfType<Guid>()
             .Concat(applications.Values.Select(a => a.StudentId)).Distinct().ToList();
-        var seen = (await MarketScope.For(user).Students(db.Students).Where(s => buyers.Contains(s.Id)).Select(s => s.Id).ToListAsync()).ToHashSet();
+        var seen = (await scope.Students(db.Students).Where(s => buyers.Contains(s.Id)).Select(s => s.Id).ToListAsync()).ToHashSet();
+        var agentBuyers = sales.Where(s => s.Buyer == GrantBuyer.Agent).Select(s => s.BuyerId).OfType<Guid>().Distinct().ToList();
+        var seenAgents = (await scope.Agents(db.Agents).Where(a => agentBuyers.Contains(a.Id)).Select(a => a.Id).ToListAsync()).ToHashSet();
         var obligationIds = sales.Select(s => s.ObligationId).OfType<Guid>().ToList();
         var owed = await db.Obligations.Where(o => obligationIds.Contains(o.Id))
             .ToDictionaryAsync(o => o.Id, o => o.CancelledAt == null ? o.Amount - o.Settled : 0);
         return sales.Select(s =>
         {
             var application = s.ApplicationId is { } a && applications.GetValueOrDefault(a) is { } found && seen.Contains(found.StudentId) ? found : null;
-            var hidden = s.Buyer == GrantBuyer.Student && s.BuyerId is { } b && !seen.Contains(b);
+            var hidden = s.BuyerId is { } b && s.Buyer switch
+            {
+                GrantBuyer.Student => !seen.Contains(b),
+                GrantBuyer.Agent => !seenAgents.Contains(b),
+                _ => false,
+            };
+            // What a buyer they don't see still owes is that buyer's account, not the stock's result.
+            var debt = hidden ? null : s.ObligationId;
             return new GrantSaleRow(s.Id, s.GrantId, s.Kind, s.Buyer, hidden ? null : s.BuyerId, hidden ? "" : s.BuyerName, sellers.GetValueOrDefault(s.SellerId, ""),
                 s.Price, s.Capital, s.DirectCosts, s.Result, s.Currency, s.SoldOn, s.DocumentRef, application?.Code, application?.Student,
-                s.Issuance, s.DeliveredOn, s.LossApproved, s.Status, s.CancelledFor, s.CancelledOn, s.CancelReason, s.Refund, s.ObligationId,
-                s.ObligationId is { } o ? owed.GetValueOrDefault(o) : null);
+                s.Issuance, s.DeliveredOn, s.LossApproved, s.Status, s.CancelledFor, s.CancelledOn, s.CancelReason, s.Refund, debt,
+                debt is { } o ? owed.GetValueOrDefault(o) : null);
         }).ToList();
     }
 
@@ -798,9 +808,18 @@ internal static class GrantEndpoints
             .ToList());
     }
 
-    /// <summary>What the company owes an agent in a currency, open, which a sale can be set against.</summary>
-    private static async Task<Ok<List<GrantOffsetOption>>> OffsetsAsync(Guid agentId, Currency currency, EverestDbContext db)
+    /// <summary>
+    /// What the company owes an agent in a currency, open, which a sale can be set against. It is the agent's account:
+    /// for a seller who sees the agent in full, as when selling to them (R03-02).
+    /// </summary>
+    private static async Task<Results<Ok<List<GrantOffsetOption>>, NotFound>> OffsetsAsync(
+        Guid agentId, Currency currency, HttpContext http, EverestDbContext db)
     {
+        if (!await MarketScope.OfAgent(db, MarketScope.For(http.User), agentId))
+        {
+            return TypedResults.NotFound();
+        }
+
         var open = await db.Obligations.AsNoTracking()
             .Where(o => o.PartyKind == PartyKind.Agent && o.PartyId == agentId && o.Direction == ObligationDirection.OwedByUs
                 && o.Currency == currency && o.CancelledAt == null && o.Amount > o.Settled)

@@ -32,7 +32,7 @@ public class CommissionsTests(ApiFactory factory)
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
-        var application = await ApplicationAsync(admissions, universityId);
+        var application = await ApplicationAsync(admissions, universityId, catalog: ceo);
         var appId = application.Application.Id;
 
         // Choosing the route opens the commission: 10000 × 15% = 1500, expected.
@@ -97,8 +97,8 @@ public class CommissionsTests(ApiFactory factory)
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
-        var paid = await ApplicationAsync(admissions, universityId);
-        var unpaid = await ApplicationAsync(admissions, universityId, program: "Medicine");
+        var paid = await ApplicationAsync(admissions, universityId, catalog: ceo);
+        var unpaid = await ApplicationAsync(admissions, universityId, program: "Medicine", catalog: ceo);
         foreach (var a in new[] { paid, unpaid })
         {
             await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync(

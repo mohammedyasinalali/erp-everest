@@ -24,7 +24,9 @@ internal static class AgentTabEndpoints
     {
         agents.MapGet("/{id:guid}/installments", InstallmentsAsync);
         agents.MapGet("/{id:guid}/documents", DocumentsAsync);
-        agents.MapPost("/{id:guid}/documents", UploadDocumentAsync).DisableAntiforgery();
+        // An agent's papers are part of their record: filed by those who change it (R03-01).
+        agents.MapPost("/{id:guid}/documents", UploadDocumentAsync).DisableAntiforgery()
+            .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ManageAgents));
         agents.MapGet("/{id:guid}/commissions", CommissionsAsync);
         agents.MapPost("/{id:guid}/commissions/request-payout", RequestPayoutAsync)
             .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ManageCommissions));
@@ -32,7 +34,10 @@ internal static class AgentTabEndpoints
             .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ApprovePayouts));
         agents.MapGet("/{id:guid}/report", ReportAsync).AuditView("Agent", AuditActions.Download);
 
-        var receipts = api.MapGroup("/receipts").WithTags("Receipts").RequireAuthorization(Policies.Staff)
+        // Confirming a receipt settles the installment, fixes whose book the student counts in and moves the
+        // commission: for those who record payments, not for everyone who sees the student (R11-02).
+        var receipts = api.MapGroup("/receipts").WithTags("Receipts")
+            .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ManageEnrollments))
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfReceipt));
         receipts.MapPost("/{id:guid}/confirm", ConfirmReceiptAsync);
         receipts.MapPost("/{id:guid}/reject", RejectReceiptAsync);

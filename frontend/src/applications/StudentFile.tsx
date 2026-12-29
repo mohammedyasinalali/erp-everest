@@ -117,6 +117,8 @@ export function StudentInfoCard({ student: s, portal = false }: { student: Regis
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const [editing, setEditing] = useState(false)
+  // An agent corrects their own student; among staff, seeing a student isn't changing their file.
+  const mayEdit = portal || !!s.canEdit
   const { degree, gender, fatherName, motherName } = s.applicant
   const ltr = (value: string | null) => value && <bdi dir="ltr">{value}</bdi>
   const facts: [label: string, value: ReactNode][] = [
@@ -146,9 +148,11 @@ export function StudentInfoCard({ student: s, portal = false }: { student: Regis
     <section className="card" aria-labelledby="student-info">
       <div className="pane-head">
         <h2 id="student-info">{t('applications.info.title')}</h2>
-        <button type="button" className="btn sm" onClick={() => setEditing(true)}>
-          {t('applications.info.edit')}
-        </button>
+        {mayEdit && (
+          <button type="button" className="btn sm" onClick={() => setEditing(true)}>
+            {t('applications.info.edit')}
+          </button>
+        )}
       </div>
       <dl className="app-facts student-facts">
         {facts.map(([label, value]) => (
@@ -158,7 +162,7 @@ export function StudentInfoCard({ student: s, portal = false }: { student: Regis
           </div>
         ))}
       </dl>
-      <EditStudentDialog portal={portal} open={editing} student={s} onClose={() => setEditing(false)} />
+      {mayEdit && <EditStudentDialog portal={portal} open={editing} student={s} onClose={() => setEditing(false)} />}
     </section>
   )
 }

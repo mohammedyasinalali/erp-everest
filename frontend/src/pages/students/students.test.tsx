@@ -6,7 +6,7 @@ import type { CurrentUser } from '../../auth/types'
 import { json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 /** The admissions officer's real permissions: they run the installment plan but don't change a registration. */
-const officer: CurrentUser = { ...staff, permissions: ['admissions.process', 'enrollments.manage'] }
+const officer: CurrentUser = { ...staff, permissions: ['admissions.process', 'enrollments.manage', 'students.edit'] }
 
 type Call = { url: string; method: string; body: unknown }
 
@@ -71,6 +71,8 @@ const omar: StudentProfile = {
   files: [],
   applications: [],
   canChangePassport: true,
+  canEdit: true,
+  canMoveAgent: true,
   canSetCommission: true,
   canOpenAgent: true,
   applicant: { degree: null, gender: null, fatherName: null, motherName: null },
@@ -139,6 +141,21 @@ describe('Students list', () => {
     await renderApp('/students')
     expect(await screen.findByRole('link', { name: '+ إضافة طالب' })).toHaveAttribute('href', '/students/new')
   })
+
+  it('offers adding a student to sales too, and to nobody else', async () => {
+    mockApi({ signedIn: { ...staff, position: 'SalesConsultant', permissions: ['leads.manage'] }, routes: routes([]) })
+    const sales = await renderApp('/students')
+    expect(await screen.findByRole('link', { name: '+ إضافة طالب' })).toBeInTheDocument()
+    sales.unmount()
+
+    mockApi({ signedIn: { ...staff, position: 'FinanceOfficer', permissions: ['enrollments.manage'] }, routes: routes([]) })
+    const { router } = await renderApp('/students')
+    expect(await screen.findByText('عمر الشامي')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '+ إضافة طالب' })).not.toBeInTheDocument()
+    // Typing the address lands back on the list.
+    await act(async () => void router.navigate('/students/new'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/students'))
+  })
 })
 
 describe('Student profile', () => {
@@ -169,6 +186,42 @@ describe('Student profile', () => {
     const confirm = await screen.findByRole('button', { name: 'تأكيد' })
     await act(async () => fireEvent.click(confirm))
     expect(calls[0]).toMatchObject({ url: '/api/receipts/r1/confirm', method: 'POST' })
+  })
+
+  it('leaves the file and the receipts alone for someone who only sees the student', async () => {
+    const seen: StudentProfile = { ...omar, canEdit: false, canMoveAgent: false }
+    mockApi({ signedIn: { ...staff, position: 'Marketing' }, routes: routes([], seen) })
+    await renderApp('/students/s1')
+
+    const info = (await screen.findByRole('heading', { name: 'معلومات الطالب' })).closest('section')!
+    expect(within(info).getByText('N123')).toBeInTheDocument()
+    expect(within(info).queryByRole('button')).not.toBeInTheDocument()
+    // The degree isn't known yet, so registering would start at the details they can't change.
+    expect(screen.queryByRole('link', { name: '+ طلب جديد' })).not.toBeInTheDocument()
+
+    // The receipt opens for them; deciding on it is for those who record payments.
+    const card = screen.getByRole('heading', { name: 'Bahçeşehir University' }).closest('section')!
+    const pending = within(card).getAllByRole('row')[1]
+    expect(within(pending).getByRole('link', { name: 'عرض' })).toBeInTheDocument()
+    expect(within(pending).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('keeps the agent as it is once the student has applied', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: officer, routes: routes(calls, { ...omar, passportNumber: 'N1234567', canMoveAgent: false }) })
+    await renderApp('/students/s1')
+
+    const info = (await screen.findByRole('heading', { name: 'معلومات الطالب' })).closest('section')!
+    await act(async () => fireEvent.click(within(info).getByRole('button', { name: 'تعديل المعلومات' })))
+    const dialog = screen.getByRole('dialog', { name: 'تعديل الطالب' })
+    expect(within(dialog).queryByRole('combobox', { name: 'الوكيل' })).not.toBeInTheDocument()
+    expect(within(dialog).getByText('أحمد العلي')).toBeInTheDocument()
+    expect(within(dialog).getByText(/بيقرره النائب أو المدير التنفيذي/)).toBeInTheDocument()
+
+    // The rest of the file is still corrected, and the agent goes back as it was.
+    fireEvent.change(within(dialog).getByLabelText('رقم الهاتف'), { target: { value: '+90 555' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(calls[0]).toMatchObject({ url: '/api/students/s1', method: 'PUT', body: { phone: '+90 555', agentId: 'a1' } })
   })
 
   it('gives the student to another employee and shows who had them', async () => {

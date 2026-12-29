@@ -39,7 +39,7 @@ public class ReportsTests(ApiFactory factory)
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
-        var application = await ApplicationAsync(admissions, universityId);
+        var application = await ApplicationAsync(admissions, universityId, catalog: ceo);
         await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync(
             $"/api/applications/{application.Application.Id}/route", new { agreementId = partner.Versions[0].Id }));
         var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!.Items.Single();

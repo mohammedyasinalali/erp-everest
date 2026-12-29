@@ -77,7 +77,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Template_has_the_columns_in_order()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var response = await staff.GetAsync("/api/programs/template.xlsx");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var book = new XLWorkbook(await response.Content.ReadAsStreamAsync());
@@ -90,7 +90,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Preview_marks_new_update_unchanged_and_errors()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var universityId = await ProgramsTests.UniversityAsync(staff);
         using var u = JsonDocument.Parse(await staff.GetStringAsync("/api/universities"));
         var name = u.RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == universityId).GetProperty("name").GetString()!;
@@ -118,7 +118,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Preview_accepts_text_numbers_localized_words_and_blank_rows()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var name = NewName();
         var preview = await PreviewAsync(staff, Workbook(
             Row(name, fee: "6,500", advance: "$5850", language: "إنكليزي", degree: "بكالوريوس", evening: "نعم"),
@@ -135,7 +135,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Duplicate_rows_in_one_file_are_reported()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var name = NewName();
         var preview = await PreviewAsync(staff, Workbook(Row(name), Row(name, major: "computer engineering ")));
 
@@ -146,7 +146,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Import_creates_universities_and_programs_and_never_deletes()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var universityId = await ProgramsTests.UniversityAsync(staff);
         using var u = JsonDocument.Parse(await staff.GetStringAsync("/api/universities"));
         var existing = u.RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == universityId).GetProperty("name").GetString()!;
@@ -174,7 +174,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Import_skips_error_rows_and_reports_counts()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var name = NewName();
         var response = await staff.PostAsync("/api/programs/import", Workbook(
             Row(name), Row(name, major: "Law", fee: 0m), Row(name, major: "Law", thesis: "Yes")));
@@ -185,7 +185,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Text_too_long_for_the_database_is_a_row_error_not_a_failed_import()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var name = NewName();
         var longNote = Row(name, major: "Law");
         longNote[13] = new string('x', 301);                     // Fees note: 300
@@ -209,7 +209,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Non_excel_and_oversized_files_are_refused()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var notExcel = await staff.PostAsync("/api/programs/import/preview", File("%PDF-1.4"u8.ToArray(), "application/pdf", "x.pdf"));
         Assert.Equal(HttpStatusCode.BadRequest, notExcel.StatusCode);
         Assert.Equal("bad_file", await CodeAsync(notExcel));
@@ -227,7 +227,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Import_works_when_two_universities_differ_only_by_case()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var name = NewName();
         Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/universities", new { name, country = "Turkey" })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await staff.PostAsJsonAsync("/api/universities", new { name = name.ToUpperInvariant(), country = "Turkey" })).StatusCode);
@@ -241,7 +241,7 @@ public class ProgramImportTests(ApiFactory factory)
     [Fact]
     public async Task Logos_are_served_with_nosniff()
     {
-        var staff = await factory.NewUserAsync("Staff");
+        var staff = await factory.NewCatalogKeeperAsync();
         var universityId = await ProgramsTests.UniversityAsync(staff);
         await staff.PutAsync($"/api/universities/{universityId}/logo", LogoTests.Image(LogoTests.Png));
         var logo = await staff.GetAsync($"/api/universities/{universityId}/logo");

@@ -33,10 +33,13 @@ public class RegistrationTests(ApiFactory factory)
     private static async Task<StudentProfile> StudentAsync(HttpClient staff, string degree = "Bachelor") =>
         await ReadAsync<StudentProfile>(await staff.PostAsJsonAsync("/api/students", Body(degree)), HttpStatusCode.Created);
 
-    private static async Task<ProgramRow> ProgramAsync(HttpClient staff, string degree = "Bachelor", string status = "Available", Guid? universityId = null) =>
-        await ProgramsTests.CreateAsync(staff, new
+    /// <summary>A program in the catalog, put there by someone who keeps it.</summary>
+    private async Task<ProgramRow> ProgramAsync(string degree = "Bachelor", string status = "Available", Guid? universityId = null)
+    {
+        var keeper = await factory.AdminAsync();
+        return await ProgramsTests.CreateAsync(keeper, new
         {
-            universityId = universityId ?? await ProgramsTests.UniversityAsync(staff),
+            universityId = universityId ?? await ProgramsTests.UniversityAsync(keeper),
             name = $"Program {Guid.NewGuid():N}"[..20],
             degree,
             language = "English",
@@ -46,6 +49,7 @@ public class RegistrationTests(ApiFactory factory)
             evening = false,
             status,
         });
+    }
 
     private static Task<HttpResponseMessage> ApplyAsync(HttpClient client, string student, params Guid[] programs) =>
         client.PostAsJsonAsync($"{student}/applications/batch", new
@@ -73,7 +77,7 @@ public class RegistrationTests(ApiFactory factory)
         var student = await StudentAsync(admissions);
         var url = $"/api/students/{student.Id}";
         Assert.Equal(new ApplicantDetails(Degree.Bachelor, Gender.Male, "سامر", "ليلى"), student.Applicant);
-        Guid[] programs = [(await ProgramAsync(admissions)).Id, (await ProgramAsync(admissions)).Id, (await ProgramAsync(admissions)).Id];
+        Guid[] programs = [(await ProgramAsync()).Id, (await ProgramAsync()).Id, (await ProgramAsync()).Id];
 
         var refused = await ConflictAsync(await ApplyAsync(admissions, url, programs), "papers_missing");
         Assert.Equal(["Passport", "NationalId", "Diploma", "Transcript"], Missing(refused));
@@ -105,7 +109,7 @@ public class RegistrationTests(ApiFactory factory)
         var admissions = await AdmissionsAsync();
         var student = await StudentAsync(admissions, degree);
         var url = $"/api/students/{student.Id}";
-        var program = await ProgramAsync(admissions, degree);
+        var program = await ProgramAsync(degree);
         await TestPapers.UploadAsync(admissions, url);
 
         var refused = await ConflictAsync(await ApplyAsync(admissions, url, program.Id), "papers_missing");
@@ -122,10 +126,10 @@ public class RegistrationTests(ApiFactory factory)
         var student = await StudentAsync(admissions);
         var url = $"/api/students/{student.Id}";
         await TestPapers.UploadAsync(admissions, url);
-        var program = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
         var applied = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(admissions, url, program.Id), HttpStatusCode.Created);
 
-        var master = await ProgramAsync(admissions, "Master");
+        var master = await ProgramAsync("Master");
         await ConflictAsync(await admissions.PutAsJsonAsync(
             $"/api/applications/{applied[0].Id}", new { programId = master.Id, intakeYear = 2027, intakeTerm = "Fall", fee = 5000 }), "papers_missing");
     }
@@ -137,10 +141,10 @@ public class RegistrationTests(ApiFactory factory)
         var student = await StudentAsync(admissions);
         var url = $"/api/students/{student.Id}";
         await TestPapers.UploadAsync(admissions, url);
-        var universityId = await ProgramsTests.UniversityAsync(admissions);
-        var good = await ProgramAsync(admissions, universityId: universityId);
-        var sameUniversity = await ProgramAsync(admissions, universityId: universityId);
-        var full = await ProgramAsync(admissions, status: "QuotaFull");
+        var universityId = await ProgramsTests.UniversityAsync(await factory.AdminAsync());
+        var good = await ProgramAsync(universityId: universityId);
+        var sameUniversity = await ProgramAsync(universityId: universityId);
+        var full = await ProgramAsync(status: "QuotaFull");
 
         await ConflictAsync(await ApplyAsync(admissions, url, good.Id, sameUniversity.Id), "same_university");
         var refused = await ConflictAsync(await ApplyAsync(admissions, url, good.Id, full.Id), "quota_full");
@@ -150,7 +154,7 @@ public class RegistrationTests(ApiFactory factory)
         Assert.Empty((await admissions.GetFromJsonAsync<StudentProfile>(url, Json))!.Applications);
 
         await ReadAsync<List<ApplicationRow>>(await ApplyAsync(admissions, url, good.Id), HttpStatusCode.Created);
-        var other = await ProgramAsync(admissions);
+        var other = await ProgramAsync();
         var open = await ConflictAsync(await ApplyAsync(admissions, url, other.Id, sameUniversity.Id), "open_application_exists");
         Assert.Equal(sameUniversity.Id, open.GetProperty("programId").GetGuid());
         Assert.Single((await admissions.GetFromJsonAsync<StudentProfile>(url, Json))!.Applications);
@@ -173,7 +177,7 @@ public class RegistrationTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await admissions.DeleteAsync($"{url}/files/{mistake.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admissions.GetAsync($"/api/files/{mistake.File.Id}")).StatusCode);
 
-        var program = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
         await ReadAsync<List<ApplicationRow>>(await ApplyAsync(admissions, url, program.Id), HttpStatusCode.Created);
         await ConflictAsync(await admissions.DeleteAsync($"{url}/files/{files[0].Id}"), "has_applications");
     }
@@ -185,7 +189,7 @@ public class RegistrationTests(ApiFactory factory)
         var admissions = await AdmissionsAsync();
         var agent = await factory.NewUserAsync("Agent", await AgentAsync(manager));
         var otherAgent = await factory.NewUserAsync("Agent", await AgentAsync(manager));
-        var program = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
 
         var student = await ReadAsync<PortalStudentProfile>(
             await agent.PostAsJsonAsync("/api/portal/students", Body()), HttpStatusCode.Created);
@@ -279,15 +283,15 @@ public class RegistrationTests(ApiFactory factory)
         var url = $"/api/students/{student.Id}";
         await TestPapers.UploadAsync(staff, url);
         var applied = await ReadAsync<List<ApplicationRow>>(
-            await ApplyAsync(staff, url, (await ProgramAsync(staff)).Id, (await ProgramAsync(staff)).Id), HttpStatusCode.Created);
+            await ApplyAsync(staff, url, (await ProgramAsync()).Id, (await ProgramAsync()).Id), HttpStatusCode.Created);
         Assert.Equal(new[] { $"{student.Code}-1", $"{student.Code}-2" }, applied.Select(a => a.Code).Order(StringComparer.Ordinal).ToArray());
 
         // A later one carries on, whoever else applied in between.
         var otherUrl = $"/api/students/{other.Id}";
         await TestPapers.UploadAsync(staff, otherUrl);
-        var theirs = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(staff, otherUrl, (await ProgramAsync(staff)).Id), HttpStatusCode.Created);
+        var theirs = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(staff, otherUrl, (await ProgramAsync()).Id), HttpStatusCode.Created);
         Assert.Equal($"{other.Code}-1", Assert.Single(theirs).Code);
-        var third = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(staff, url, (await ProgramAsync(staff)).Id), HttpStatusCode.Created);
+        var third = await ReadAsync<List<ApplicationRow>>(await ApplyAsync(staff, url, (await ProgramAsync()).Id), HttpStatusCode.Created);
         Assert.Equal($"{student.Code}-3", Assert.Single(third).Code);
     }
 
@@ -315,7 +319,7 @@ public class RegistrationTests(ApiFactory factory)
 
         // Once the student has applied, nobody removes a paper.
         await TestPapers.UploadAsync(admissions, url, "NationalId", "Diploma");
-        await ReadAsync<List<ApplicationRow>>(await ApplyAsync(admissions, url, (await ProgramAsync(admissions)).Id), HttpStatusCode.Created);
+        await ReadAsync<List<ApplicationRow>>(await ApplyAsync(admissions, url, (await ProgramAsync()).Id), HttpStatusCode.Created);
         Assert.All((await admissions.GetFromJsonAsync<StudentProfile>(url, Json))!.Files, f => Assert.False(f.CanRemove));
     }
 
