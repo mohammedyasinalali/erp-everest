@@ -18,9 +18,13 @@ internal static class AgentShares
     /// <summary>Approved and not paid yet: what the agent is owed.</summary>
     public static readonly CommissionStatus[] Owed = [CommissionStatus.Due, CommissionStatus.PayoutRequested];
 
-    /// <summary>The agent's account owner enters the share; the deputy and the CEO may too.</summary>
+    /// <summary>
+    /// The agent's account owner enters the share; the deputy and the CEO may too. An owner whose account is kept for a
+    /// handover goes on only while looking after agents was named for it (R09-04).
+    /// </summary>
     public static bool CanEnter(ClaimsPrincipal user, Agent? agent) =>
-        user.Can(Permissions.ReviewCommissions) || (agent?.OwnerId is { } owner && owner == user.UserId());
+        user.Can(Permissions.ReviewCommissions)
+        || (agent?.OwnerId is { } owner && owner == user.UserId() && (!user.InHandover() || user.Can(Permissions.ManageAgents)));
 
     /// <summary>
     /// Everest's commission on the application that made this registration, if there is one, with the cashback the

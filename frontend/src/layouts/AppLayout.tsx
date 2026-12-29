@@ -8,9 +8,10 @@ import Shell, { NavGroup } from './Shell'
 
 /** Shell for company users (Admin and Staff). */
 export default function AppLayout() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { state } = useAuth()
   const isAdmin = state.user?.role === 'Admin'
+  const handoverUntil = state.user?.handoverUntil
   // What needs attention, next to the menu items; refreshed every minute.
   const counts = useQuery({
     queryKey: ['nav-counts'],
@@ -57,7 +58,7 @@ export default function AppLayout() {
     ...(can(state.user, 'grants.view') ? [{ to: '/grants', key: 'nav.grants' }] : []),
     ...(can(state.user, 'services.manage') ? [{ to: '/services', key: 'nav.services' }] : []),
     ...(can(state.user, 'leads.manage') ? [{ to: '/sales', key: 'nav.sales' }] : []),
-    ...(can(state.user, 'agents.approve_transfer') || state.user?.position === 'SalesManager'
+    ...(can(state.user, 'agents.approve_transfer') || (state.user?.position === 'SalesManager' && !handoverUntil)
       ? [{ to: '/disputes', key: 'nav.disputes' }]
       : []),
     {
@@ -101,6 +102,18 @@ export default function AppLayout() {
   return (
     <Shell
       search={<QuickSearch />}
+      notice={
+        // R09-04: a leaving employee's account, kept narrow until the handover is over.
+        handoverUntil && (
+          <div className="banner" role="status">
+            <span>
+              {t('handover.banner', {
+                date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(handoverUntil)),
+              })}
+            </span>
+          </div>
+        )
+      }
       nav={
         <>
           <NavGroup title={t('nav.work')} items={workLinks} />

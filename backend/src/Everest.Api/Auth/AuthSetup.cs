@@ -105,7 +105,7 @@ internal static class AuthSetup
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 
         services.AddAuthorizationBuilder()
-            .AddPolicy(Policies.Admin, p => p.RequireRole(Roles.Admin))
+            .AddPolicy(Policies.Admin, p => p.RequireAssertion(c => c.User.IsManagement()))
             .AddPolicy(Policies.Staff, p => p.RequireRole(Roles.Admin, Roles.Staff))
             .AddPolicy(Policies.Agent, p => p.RequireRole(Roles.Agent).RequireClaim(EverestClaims.AgentId))
             .AddPolicy(Policies.StaffOrAgent, p => p.RequireAssertion(c =>

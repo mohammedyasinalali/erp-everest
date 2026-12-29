@@ -36,11 +36,11 @@ internal static class DisputeEndpoints
         var applications = api.MapGroup("/applications").WithTags("Disputes").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfApplication));
         applications.MapGet("/{id:guid}/disputes", OfApplicationAsync);
-        applications.MapPost("/{id:guid}/disputes", OpenAsync);
+        applications.MapPost("/{id:guid}/disputes", OpenAsync).InHandover(MayOpen);
 
         var disputes = api.MapGroup("/disputes").WithTags("Disputes").RequireAuthorization(Policies.Staff);
         disputes.MapGet("/", OpenListAsync);
-        disputes.MapPost("/{id:guid}/resolve", ResolveAsync);
+        disputes.MapPost("/{id:guid}/resolve", ResolveAsync).InHandover(Permissions.ApproveAgentTransfers);
     }
 
     private static bool CanOpen(ClaimsPrincipal user) => MayOpen.Any(user.Can);
@@ -48,7 +48,7 @@ internal static class DisputeEndpoints
     /// <summary>The deputy or the CEO settle any dispute; the sales manager one inside the sales team.</summary>
     private static bool CanResolve(ClaimsPrincipal user, DisputeAuthority authority) =>
         user.Can(Permissions.ApproveAgentTransfers)
-        || (authority == DisputeAuthority.SalesManager && user.Position() == Positions.SalesManager);
+        || (authority == DisputeAuthority.SalesManager && user.Position() == Positions.SalesManager && !user.InHandover());
 
     /// <summary>An application with an open source dispute: its agent commission waits (R03-03).</summary>
     public static IQueryable<Guid> DisputedEnrollments(EverestDbContext db) =>

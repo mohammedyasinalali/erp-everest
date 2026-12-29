@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Infrastructure.Audit;
@@ -345,7 +346,8 @@ internal static class UserEndpoints
     /// sessions, clears any lockout, and makes them choose their own password on next sign-in.
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> ResetPasswordAsync(
-        Guid id, ResetPasswordRequest request, HttpContext http, UserManager<ApplicationUser> userManager)
+        Guid id, ResetPasswordRequest request, HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db,
+        AuditLog audit)
     {
         var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null)
@@ -375,17 +377,23 @@ internal static class UserEndpoints
             return TypedResults.ValidationProblem(IdentityResult.Failed([.. errors]).ToErrorDictionary("newPassword"));
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync();
         user.PasswordHash = userManager.PasswordHasher.HashPassword(user, request.NewPassword);
         user.MustChangePassword = true;
         user.LockoutEnd = null;
         user.AccessFailedCount = 0;
         await userManager.UpdateAsync(user);
         await userManager.UpdateSecurityStampAsync(user);
+        // R10-03: whoever sets a password could sign in as that person until they change it. The log keeps who did it,
+        // when and to which account, with nothing of the password; the change itself is one of the fields the log
+        // never copies.
+        await audit.WriteAsync(AuditActions.PasswordReset, "User", user.Id, About(user));
+        await tx.CommitAsync();
         return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> UnlockAsync(
-        Guid id, HttpContext http, UserManager<ApplicationUser> userManager)
+        Guid id, HttpContext http, UserManager<ApplicationUser> userManager, EverestDbContext db, AuditLog audit)
     {
         var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null)
@@ -398,8 +406,11 @@ internal static class UserEndpoints
             return CeoOnly;
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync();
         await userManager.SetLockoutEndDateAsync(user, null);
         await userManager.ResetAccessFailedCountAsync(user);
+        await audit.WriteAsync(AuditActions.AccountUnlocked, "User", user.Id, About(user));
+        await tx.CommitAsync();
         return TypedResults.NoContent();
     }
 
@@ -471,18 +482,23 @@ internal static class UserEndpoints
         await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
         // Ends their sessions everywhere.
         await userManager.UpdateSecurityStampAsync(user);
-        await audit.WriteAsync(AuditActions.TwoFactorReset, "User", user.Id);
+        await audit.WriteAsync(AuditActions.TwoFactorReset, "User", user.Id, About(user));
         return TypedResults.NoContent();
     }
 
-    private static readonly ProblemHttpResult CeoOnly = TypedResults.Problem(
+    /// <summary>Whose account a log line is about, for whoever reads the log: the actor is someone else here.</summary>
+    private static object About(ApplicationUser user) => new { account = user.Email };
+
+    internal static readonly ProblemHttpResult CeoOnly = TypedResults.Problem(
         title: "Only the CEO can change accounts of managers and management.",
         statusCode: StatusCodes.Status403Forbidden,
         extensions: new Dictionary<string, object?> { ["code"] = "ceo_only" });
 
     /// <summary>R11-01: the deputy manages staff accounts; manager and management accounts need the CEO.</summary>
-    private static bool MayManage(HttpContext http, string? position) =>
-        !Positions.IsManager(position) || http.User.Can(Permissions.ManageManagerAccounts);
+    private static bool MayManage(HttpContext http, string? position) => MayManage(http.User, position);
+
+    internal static bool MayManage(ClaimsPrincipal user, string? position) =>
+        !Positions.IsManager(position) || user.Can(Permissions.ManageManagerAccounts);
 
     /// <summary>
     /// The role and position a request asks for. A position decides the role; an agent account has

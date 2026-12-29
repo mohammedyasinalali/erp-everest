@@ -42,6 +42,12 @@ internal static class LeaveChain
     {
         var me = user.UserId();
         var position = user.Position();
+        // An account kept for a handover has no step in the chain (R09-04).
+        if (user.InHandover())
+        {
+            return null;
+        }
+
         if (position == Positions.Ceo)
         {
             return LeaveReviewer.Ceo;

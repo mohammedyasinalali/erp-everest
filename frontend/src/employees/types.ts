@@ -100,6 +100,11 @@ export interface EmployeeProfile {
   awayToday: AwayInfo | null
   balance: LeaveBalance
   leave: LeaveRow[]
+  /**
+   * The signed-in user may start, decide, close or call off this employee's leaving: not their own, and a manager's or
+   * the CEO's only by the CEO.
+   */
+  canHandleLeaving: boolean
 }
 
 export interface PendingLeave {

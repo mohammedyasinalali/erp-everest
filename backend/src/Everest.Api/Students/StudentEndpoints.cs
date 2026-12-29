@@ -31,8 +31,8 @@ internal static class StudentEndpoints
         students.MapGet("/summary", SummaryAsync);
         students.MapGet("/{id:guid}", GetAsync).AuditView("Student");
         // Who opens a student's file and who changes one is decided in the handlers (R01-02, R11-02).
-        students.MapPost("/", CreateAsync);
-        students.MapPut("/{id:guid}", UpdateAsync);
+        students.MapPost("/", CreateAsync).InHandover(Permissions.EditStudents, Permissions.ManageLeads);
+        students.MapPut("/{id:guid}", UpdateAsync).InHandover(Permissions.EditStudents);
         // Removing a student record that has nothing on it is a correction before registration: admissions (R01-04).
         students.MapDelete("/{id:guid}", DeleteAsync).RequireAuthorization(Policies.For(Permissions.ProcessAdmissions));
         students.MapPut("/{id:guid}/responsible", SetResponsibleAsync).RequireAuthorization(Policies.For(Permissions.AssignStudents));
@@ -43,7 +43,8 @@ internal static class StudentEndpoints
         // A registration is changed or removed by the deputy and the CEO only (R01-04).
         enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
         enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
-        enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync);
+        enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync)
+            .InHandover(Permissions.ReviewCommissions, Permissions.ManageAgents);
         enrollments.MapPost("/{id:guid}/commission/approve", ApproveCommissionAsync)
             .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
         enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync)

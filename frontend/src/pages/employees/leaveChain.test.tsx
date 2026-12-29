@@ -74,6 +74,7 @@ const profile: EmployeeProfile = {
   awayToday: null,
   balance: { year: 2026, allowance: 14, taken: 0, pending: 0, remaining: 14 },
   leave: [],
+  canHandleLeaving: true,
 }
 
 type Post = { url: string; body: unknown }

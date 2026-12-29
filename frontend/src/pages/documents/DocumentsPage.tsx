@@ -50,11 +50,14 @@ export default function DocumentsPage() {
           <h1>{t('library.title')}</h1>
           <p>{t('library.subtitle')}</p>
         </div>
-        <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setUploading(true)}>
-            + {t('library.upload')}
-          </button>
-        </div>
+        {/* An account kept for a handover reads the documents and adds none. */}
+        {!state.user?.handoverUntil && (
+          <div className="actions">
+            <button type="button" className="btn primary" onClick={() => setUploading(true)}>
+              + {t('library.upload')}
+            </button>
+          </div>
+        )}
       </div>
 
       <section className={`card ${styles.filters}`}>

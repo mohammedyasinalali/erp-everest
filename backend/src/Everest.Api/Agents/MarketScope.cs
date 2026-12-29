@@ -23,6 +23,8 @@ internal sealed class MarketScope
 
     private MarketScope(ClaimsPrincipal user)
     {
+        // By the role, not by being the management: a deputy's handover keeps the reach of what was named for it,
+        // and seeing changes nothing.
         IsLimited = !user.IsInRole(Roles.Admin);
         _me = user.UserId();
         _markets = user.FindAll(EverestClaims.Market).Select(c => Guid.Parse(c.Value)).ToList();

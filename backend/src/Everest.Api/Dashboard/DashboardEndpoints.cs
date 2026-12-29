@@ -69,7 +69,7 @@ internal static class DashboardEndpoints
         HttpContext http, EverestDbContext db, CompanyClock clock, Everest.Api.Calendar.CalendarService calendars)
     {
         var today = clock.Today;
-        var isAdmin = http.User.IsInRole(Infrastructure.Identity.Roles.Admin);
+        var isAdmin = http.User.IsManagement();
         var missing = AgentQueries.MissingReceipt(today);
         var contractLimit = today.AddDays(ContractWarningDays);
 

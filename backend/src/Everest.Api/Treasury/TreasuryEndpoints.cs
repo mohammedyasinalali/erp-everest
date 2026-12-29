@@ -35,13 +35,16 @@ internal static class TreasuryEndpoints
         treasury.MapPost("/locations", CreateLocationAsync).RequireAuthorization(supervise);
         treasury.MapGet("/locations/{id:guid}", LocationAsync).AuditView("CashLocation");
         treasury.MapPut("/locations/{id:guid}", UpdateLocationAsync).RequireAuthorization(supervise);
-        treasury.MapPost("/locations/{id:guid}/counts", CountAsync);
-        treasury.MapPost("/movements", RecordAsync).DisableAntiforgery();
-        treasury.MapPost("/movements/{id:guid}/confirm", ConfirmAsync);
-        treasury.MapPost("/movements/{id:guid}/decline", DeclineAsync);
+        // Open to every employee for the custody they hold, which a leaving employee closes before they go (R09-04):
+        // counting it, funding it, confirming or declining what was sent to it, proof of what they entered. For
+        // anything more each handler asks a permission.
+        treasury.MapPost("/locations/{id:guid}/counts", CountAsync).OwnInHandover();
+        treasury.MapPost("/movements", RecordAsync).DisableAntiforgery().OwnInHandover();
+        treasury.MapPost("/movements/{id:guid}/confirm", ConfirmAsync).OwnInHandover();
+        treasury.MapPost("/movements/{id:guid}/decline", DeclineAsync).OwnInHandover();
         treasury.MapPost("/movements/{id:guid}/approve", ApproveAsync).RequireAuthorization(supervise);
         treasury.MapPost("/movements/{id:guid}/reverse", ReverseAsync).RequireAuthorization(supervise);
-        treasury.MapPost("/movements/{id:guid}/evidence", EvidenceAsync).DisableAntiforgery();
+        treasury.MapPost("/movements/{id:guid}/evidence", EvidenceAsync).DisableAntiforgery().OwnInHandover();
         treasury.MapPost("/counts/{id:guid}/resolve", ResolveAsync).RequireAuthorization(supervise);
         treasury.MapGet("/closes", ClosesAsync).RequireAuthorization(view);
         treasury.MapPost("/closes", CloseAsync).RequireAuthorization(supervise);

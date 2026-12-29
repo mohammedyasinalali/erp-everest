@@ -19,7 +19,7 @@ internal static class NotificationEndpoints
 
     public static void MapNotificationEndpoints(this IEndpointRouteBuilder api)
     {
-        var group = api.MapGroup("/notifications").WithTags("Notifications");
+        var group = api.MapGroup("/notifications").WithTags("Notifications").OwnInHandover();
         group.MapGet("/", ListAsync);
         group.MapPost("/{id:guid}/read", ReadAsync);
         group.MapPost("/read-all", ReadAllAsync);

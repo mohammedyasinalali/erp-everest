@@ -52,7 +52,8 @@ internal static class AuditEndpoints
     public static void MapAuditEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/audit", ListAsync).WithTags("Audit").RequireAuthorization(Policies.For(Permissions.ViewAudit));
-        api.MapPost("/audit/print", PrintedAsync).WithTags("Audit").RequireAuthorization();
+        // What someone printed is logged whatever their account may still change.
+        api.MapPost("/audit/print", PrintedAsync).WithTags("Audit").RequireAuthorization().OwnInHandover();
     }
 
     /// <summary>

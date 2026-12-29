@@ -27,15 +27,18 @@ internal static class ApplicationEndpoints
     public static void MapApplicationEndpoints(this IEndpointRouteBuilder api)
     {
         var students = api.MapGroup("/students").WithTags("Applications").RequireAuthorization(Policies.Staff)
-            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfStudent));
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfStudent))
+            .InHandover(StudentRecords.FileWork);
         students.MapPost("/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
         students.MapDelete("/{id:guid}/files/{fileId:guid}", RemoveStudentFileAsync);
         students.MapGet("/{id:guid}/papers.zip", DownloadPapersAsync).AuditView("Student", AuditActions.Download);
         students.MapPost("/{id:guid}/applications", CreateAsync);
         students.MapPost("/{id:guid}/applications/batch", ApplyAsync);
 
+        // Each change is admissions' work, checked by its handler: in a handover it goes on when that was named.
         var applications = api.MapGroup("/applications").WithTags("Applications").RequireAuthorization(Policies.Staff)
-            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfApplication));
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfApplication))
+            .InHandover(Permissions.ProcessAdmissions, Permissions.EditRegistered);
         applications.MapGet("/", ListAsync);
         applications.MapGet("/{id:guid}", GetAsync).AuditView("Application");
         applications.MapPut("/{id:guid}", UpdateAsync);

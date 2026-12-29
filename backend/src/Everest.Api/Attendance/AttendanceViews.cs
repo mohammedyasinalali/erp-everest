@@ -21,6 +21,12 @@ internal static class AttendanceViews
     public static IQueryable<Employee> TeamOf(this EverestDbContext db, ClaimsPrincipal user)
     {
         var me = user.UserId();
+        // Nobody's manager any more while their account is only kept for a handover (R09-04).
+        if (user.InHandover())
+        {
+            return db.Employees.Where(e => false);
+        }
+
         return user.Position() switch
         {
             Positions.Ceo => db.Employees,
