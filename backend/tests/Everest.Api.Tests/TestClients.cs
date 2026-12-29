@@ -58,6 +58,10 @@ internal static class TestClients
     public static Task<HttpClient> NewAgentsStaffAsync(this ApiFactory factory) =>
         factory.NewUserAsync("Staff", position: "AdmissionsManager");
 
+    /// <summary>Someone who keeps the fees catalog (the university relations manager): universities, programs, the import.</summary>
+    public static Task<HttpClient> NewCatalogKeeperAsync(this ApiFactory factory) =>
+        factory.NewUserAsync("Staff", position: "UniversityRelationsManager");
+
     /// <summary>
     /// <paramref name="markets"/> left out: the Arab one for a market manager and all of them for other staff, for the
     /// tests that aren't about who sees what.

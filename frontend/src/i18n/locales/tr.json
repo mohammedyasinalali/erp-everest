@@ -1078,6 +1078,8 @@
       "noAgent": "Acente yok: doğrudan geldi",
       "agentHint": "Öğrenciyi getiren acente. Komisyon ona ait olur.",
       "agentChangeHint": "Önceden kaydedilen komisyonlar eski acentede kalır.",
+      "agentLocked": "Öğrenci başvurduktan sonra başka bir acenteye verilmesine yardımcı veya genel müdür karar verir.",
+      "notAllowed": "Öğrencinin dosyasını kabul birimi, yöneticiler, satış veya sorumlu çalışan açar ve değiştirir.",
       "degree": "Okumak istediği derece",
       "asInPassport": "Pasaporttaki gibi",
       "fatherName": "Baba adı",
@@ -1178,6 +1180,7 @@
   "programs": {
     "portalSubtitle": "Programları bulun ve filtreleyin, ücretleri logonuz ve numaranızla PDF olarak indirip öğrenciye gönderin.",
     "staffSubtitle": "Acentelerin gördüğü programlar ve ücretler. Ekleyin, düzenleyin veya Excel dosyası içe aktarın.",
+    "browseSubtitle": "Acentelerin gördüğü programlar ve ücretler. Arayın, filtreleyin ve PDF indirin.",
     "search": "Bölüm, üniversite veya fakülteye göre ara…",
     "download": "PDF indir",
     "downloading": "Hazırlanıyor…",
@@ -3504,6 +3507,8 @@
     "funding.manage": "Taksit finansmanını yönetme",
     "students.direct": "Doğrudan gelen öğrencileri görme",
     "students.assign": "Öğrencinin sorumlusunu belirleme",
+    "students.edit": "Öğrenci dosyası açma ve bilgilerini düzenleme",
+    "programs.manage": "Üniversiteleri, programları ve ücretlerini yönetme",
     "tasks.assign": "Başkalarına görev verme",
     "founder.account": "Kurucu hesabı"
   },

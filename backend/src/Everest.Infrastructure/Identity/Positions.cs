@@ -125,6 +125,20 @@ public static class Permissions
     /// <summary>Choose the employee responsible for a student: the managers, for the students they see.</summary>
     public const string AssignStudents = "students.assign";
 
+    /// <summary>
+    /// Open a file for a new student and change the details of the students they see (R01-02: the authorized create
+    /// the file; R11-02: seeing isn't editing): the managers and admissions. Without it, the employee responsible for
+    /// a student changes theirs, and whoever works inquiries (<see cref="ManageLeads"/>) opens the file of a student
+    /// who came to them.
+    /// </summary>
+    public const string EditStudents = "students.edit";
+
+    /// <summary>
+    /// Keep the fees catalog: universities with their protection days and logos, programs and their fees, and the
+    /// Excel import. The prices agents and students are quoted come from it.
+    /// </summary>
+    public const string ManagePrograms = "programs.manage";
+
     /// <summary>Ask to move an agent's account to another employee (R03-04: the department manager).</summary>
     public const string TransferAgents = "agents.transfer";
 
@@ -274,7 +288,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury, FounderAccount,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms,
         ],
         [Positions.Deputy] =
         [
@@ -285,24 +299,27 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms,
         ],
         [Positions.MarketManager] =
         [
             CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants, AssignTasks,
-            AssignStudents,
+            AssignStudents, EditStudents,
         ],
         [Positions.AdmissionsManager] =
         [
             CreateAgents, ManageAgents, Export, ProcessAdmissions, ManageEnrollments, ChangePassport, SeeStudentOwner, ManageServices, AssignTasks,
-            SeeDirectStudents, AssignStudents,
+            SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms,
         ],
         [Positions.FollowUpOfficer] = [ManageServices],
         [Positions.Hospitality] = [ManageServices],
-        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport, ManageEnrollments, SeeDirectStudents],
-        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants, AssignTasks, SeeDirectStudents, AssignStudents],
+        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport, ManageEnrollments, SeeDirectStudents, EditStudents],
+        [Positions.SalesManager] =
+        [
+            Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents,
+        ],
         [Positions.SalesConsultant] = [ManageLeads],
-        [Positions.UniversityRelationsManager] = [Export, ManageAgreements, AssignTasks],
+        [Positions.UniversityRelationsManager] = [Export, ManageAgreements, AssignTasks, ManagePrograms],
         [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ManageEnrollments, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding, SeeDirectStudents],
     };
 

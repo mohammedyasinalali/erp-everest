@@ -163,11 +163,12 @@ internal static class DocumentEndpoints
             return TypedResults.NotFound();
         }
 
-        var details = await FindAgentPaperAsync(id, db, clock);
+        var details = await FindAgentPaperAsync(id, http.User, db, clock);
         return details is null ? TypedResults.NotFound() : TypedResults.Ok(details);
     }
 
-    public static async Task<DocumentDetails?> FindAgentPaperAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    public static async Task<DocumentDetails?> FindAgentPaperAsync(
+        Guid id, System.Security.Claims.ClaimsPrincipal user, EverestDbContext db, CompanyClock clock)
     {
         var asked = await db.AgentDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id);
         if (asked is null)
@@ -196,7 +197,8 @@ internal static class DocumentEndpoints
             false,
             null)
         {
-            CanEdit = true,
+            // Renewing a paper files a new one on the agent: for those who manage agents (R03-01).
+            CanEdit = user.Can(Permissions.ManageAgents),
         };
     }
 

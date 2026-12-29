@@ -27,6 +27,8 @@ const student: StudentProfile = {
   files: [],
   applications: [],
   canChangePassport: false,
+  canEdit: true,
+  canMoveAgent: true,
   canSetCommission: false,
   enrollments: [],
 }

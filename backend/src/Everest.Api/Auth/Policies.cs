@@ -34,7 +34,7 @@ public static class Policies
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
         Permissions.ManageServices, Permissions.ManageFunding, Permissions.AssignTasks,
-        Permissions.SeeDirectStudents, Permissions.AssignStudents,
+        Permissions.SeeDirectStudents, Permissions.AssignStudents, Permissions.EditStudents, Permissions.ManagePrograms,
     ];
 }
 

@@ -30,6 +30,7 @@ internal static class StudentEndpoints
         students.MapGet("/", ListAsync);
         students.MapGet("/summary", SummaryAsync);
         students.MapGet("/{id:guid}", GetAsync).AuditView("Student");
+        // Who opens a student's file and who changes one is decided in the handlers (R01-02, R11-02).
         students.MapPost("/", CreateAsync);
         students.MapPut("/{id:guid}", UpdateAsync);
         // Removing a student record that has nothing on it is a correction before registration: admissions (R01-04).
@@ -57,8 +58,9 @@ internal static class StudentEndpoints
 
         var universities = api.MapGroup("/universities").WithTags("Universities").RequireAuthorization(Policies.Staff);
         universities.MapGet("/", UniversitiesAsync);
-        universities.MapPost("/", CreateUniversityAsync);
-        universities.MapPut("/{id:guid}", UpdateUniversityAsync);
+        // Universities are the catalog's, with the protection days a source dispute is judged by (R03-03).
+        universities.MapPost("/", CreateUniversityAsync).RequireAuthorization(Policies.For(Permissions.ManagePrograms));
+        universities.MapPut("/{id:guid}", UpdateUniversityAsync).RequireAuthorization(Policies.For(Permissions.ManagePrograms));
     }
 
     // ---- Students ----
@@ -147,7 +149,10 @@ internal static class StudentEndpoints
             await students.CountAsync(),
             await students.CountAsync(s => s.AgentId == null),
             await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
-            await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending)));
+            // For whoever reviews them (R11-02).
+            http.User.Can(Permissions.ManageEnrollments)
+                ? await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending)
+                : 0));
     }
 
     private static async Task<Results<Ok<StudentProfile>, NotFound>> GetAsync(
@@ -163,6 +168,11 @@ internal static class StudentEndpoints
     private static async Task<Results<Created<StudentProfile>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         SaveStudentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
+        if (!StudentRecords.StaffMayOpenFile(http.User))
+        {
+            return Problems.Forbidden("student_create_not_allowed", "A student's file is opened by admissions, the managers or sales.");
+        }
+
         var scope = MarketScope.For(http.User);
         var agent = request.AgentId is { } agentId ? await scope.Agents(db.Agents).SingleOrDefaultAsync(a => a.Id == agentId) : null;
         if (request.AgentId is not null && agent is null)
@@ -194,8 +204,9 @@ internal static class StudentEndpoints
             return Problems.Validation("student", ex);
         }
 
-        // Whoever registers a direct student they wouldn't see otherwise (a sales consultant) is responsible for them.
-        if (agent is null && !scope.SeesDirectStudents)
+        // Whoever opens a file they couldn't change afterwards, or a direct student's they wouldn't see (a sales
+        // consultant), is responsible for the student.
+        if (!http.User.Can(Permissions.EditStudents) || (agent is null && !scope.SeesDirectStudents))
         {
             student.SetResponsible(http.User.UserId(), http.User.UserId(), clock.Now);
         }
@@ -223,6 +234,12 @@ internal static class StudentEndpoints
             return TypedResults.NotFound();
         }
 
+        if (!StudentRecords.StaffMayEdit(http.User, student))
+        {
+            return Problems.Forbidden("student_edit_not_allowed",
+                "A student's details are changed by admissions, the managers or the employee responsible for them.");
+        }
+
         // R01-01: a passport on file is changed by admissions after checking it; the old one stays in the activity log.
         if (student.ChangesPassport(request.PassportNumber, request.PassportCountry) && !http.User.Can(Permissions.ChangePassport))
         {
@@ -236,6 +253,12 @@ internal static class StudentEndpoints
 
         if (request.AgentId != student.AgentId)
         {
+            if (!StudentRecords.StaffMayMoveAgent(http.User, student, await StudentRecords.HasAppliedAsync(db, id)))
+            {
+                return Problems.Forbidden("agent_move_needs_management",
+                    "Once a student has applied, only the deputy or the CEO gives them to another agent.");
+            }
+
             var scope = MarketScope.For(http.User);
             var agent = request.AgentId is { } agentId ? await scope.Agents(db.Agents).SingleOrDefaultAsync(a => a.Id == agentId) : null;
             if (request.AgentId is not null && agent is null)

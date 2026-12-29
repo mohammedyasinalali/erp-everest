@@ -6,6 +6,9 @@ import type { ProgramRow } from '../../programs/types'
 import type { StudentProfile } from '../../students/types'
 import { agent, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
+/** Someone who opens students' files. */
+const registrar = { ...staff, permissions: ['students.edit' as const] }
+
 type Call = { url: string; method: string; body: unknown }
 const slow = { timeout: 5000 }
 
@@ -37,6 +40,8 @@ const student: StudentProfile = {
   applications: [],
   enrollments: [],
   canChangePassport: true,
+  canEdit: true,
+  canMoveAgent: true,
   canSetCommission: false,
   applicant: { degree: 'Bachelor', gender: null, fatherName: null, motherName: null },
 }
@@ -92,7 +97,7 @@ describe('Registering a student', () => {
 
   it('saves the details first and goes on to the papers', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls, () => student) })
+    mockApi({ signedIn: registrar, routes: routes(calls, () => student) })
     const { router } = await renderApp('/students/new')
 
     fireEvent.change(await screen.findByLabelText('الاسم', {}, slow), { target: { value: ' هادي ' } })
@@ -114,7 +119,7 @@ describe('Registering a student', () => {
 
   it('says under each field what is wrong, all at once', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls, () => student) })
+    mockApi({ signedIn: registrar, routes: routes(calls, () => student) })
     await renderApp('/students/new')
 
     const passport = await screen.findByLabelText('رقم الجواز', {}, slow)

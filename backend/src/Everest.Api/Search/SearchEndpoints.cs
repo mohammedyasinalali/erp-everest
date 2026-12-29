@@ -97,7 +97,10 @@ internal static class SearchEndpoints
         var installments = MarketScope.For(http.User).Installments(db.Installments, db);
         var team = db.TeamOf(http.User).Where(e => e.Status == EmployeeStatus.Active);
         return TypedResults.Ok(new NavCounts(
-            await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending),
+            // For whoever reviews them (R11-02).
+            http.User.Can(Permissions.ManageEnrollments)
+                ? await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending)
+                : 0,
             await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
             http.User.IsInRole(Roles.Admin) ? await db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.Pending) : null,
             myTasks,

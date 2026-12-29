@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
+import { can } from '../auth/types'
 import { useAddHoliday, useCalendar, useDeleteHoliday, useSetWeekend, weekDays, type DayOfWeek } from '../calendar/api'
 import Dialog from '../components/Dialog'
 import Form, { type FormProblem } from '../components/Form'
@@ -285,9 +286,10 @@ function HolidaysCard({ holidays, canEdit }: { holidays: { id: string; name: str
   )
 }
 
-/** Universities students are enrolled at. Any staff member can add or rename them. */
+/** Universities students are enrolled at. Those who keep the fees catalog add and change them. */
 function UniversitiesCard() {
   const { t } = useTranslation()
+  const mayKeep = can(useAuth().state.user, 'programs.manage')
   const universities = useUniversities()
   const [editing, setEditing] = useState<University | 'new' | null>(null)
 
@@ -300,9 +302,11 @@ function UniversitiesCard() {
             {t('settings.universities.subtitle')}
           </p>
         </div>
-        <button type="button" className="btn primary" onClick={() => setEditing('new')}>
-          + {t('settings.universities.add')}
-        </button>
+        {mayKeep && (
+          <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+            + {t('settings.universities.add')}
+          </button>
+        )}
       </div>
       <QueryState query={universities}>
         {(rows) =>
@@ -316,9 +320,11 @@ function UniversitiesCard() {
                     <th>{t('settings.universities.name')}</th>
                     <th>{t('settings.universities.place')}</th>
                     <th>{t('settings.universities.students')}</th>
-                    <th>
-                      <span className="sr-only">{t('common.actions')}</span>
-                    </th>
+                    {mayKeep && (
+                      <th>
+                        <span className="sr-only">{t('common.actions')}</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -327,16 +333,18 @@ function UniversitiesCard() {
                       <td dir="auto">{u.name}</td>
                       <td>{[u.city, u.country].filter(Boolean).join('، ')}</td>
                       <td>{u.students}</td>
-                      <td className="act">
-                        <button
-                          type="button"
-                          className="btn sm"
-                          aria-label={t('settings.universities.editNamed', { name: u.name })}
-                          onClick={() => setEditing(u)}
-                        >
-                          {t('common.edit')}
-                        </button>
-                      </td>
+                      {mayKeep && (
+                        <td className="act">
+                          <button
+                            type="button"
+                            className="btn sm"
+                            aria-label={t('settings.universities.editNamed', { name: u.name })}
+                            onClick={() => setEditing(u)}
+                          >
+                            {t('common.edit')}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -345,7 +353,7 @@ function UniversitiesCard() {
           )
         }
       </QueryState>
-      <UniversityDialog university={editing} onClose={() => setEditing(null)} />
+      {mayKeep && <UniversityDialog university={editing} onClose={() => setEditing(null)} />}
     </section>
   )
 }

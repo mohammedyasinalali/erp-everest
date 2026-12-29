@@ -36,6 +36,7 @@ internal static class StudentViews
             .OrderByDescending(r => r.StartedAt).ThenBy(r => r.EndedAt != null).ToListAsync();
         var people = await Agents.AgentEndpoints.OwnerNamesAsync(
             db, responsibles.SelectMany(r => new[] { (Guid?)r.UserId, r.SetById }));
+        var applications = await Applications.StudentRecords.ApplicationsAsync(db, s.Id);
         var history = responsibles
             .Select(r => new ResponsibleRow(
                 new NamedRef(r.UserId, people.GetValueOrDefault(r.UserId, "")), r.StartedAt, r.EndedAt,
@@ -65,7 +66,7 @@ internal static class StudentViews
             s.PassportCountry,
             s.BirthDate,
             await Applications.StudentRecords.FilesAsync(db, s.Id, mayRemove: f => Applications.StudentRecords.StaffMayRemove(f, user)),
-            await Applications.StudentRecords.ApplicationsAsync(db, s.Id),
+            applications,
             user.Can(Everest.Infrastructure.Identity.Permissions.ChangePassport),
             s.LegacyCode,
             Applications.ApplicantDetails.Of(s),
@@ -75,7 +76,9 @@ internal static class StudentViews
             history.FirstOrDefault(r => r.EndedAt is null)?.Employee,
             history,
             user.Can(Everest.Infrastructure.Identity.Permissions.AssignStudents),
-            s.Agent is { } a && MarketScope.For(user).SeesFully(a.MarketId, a.OwnerId));
+            s.Agent is { } a && MarketScope.For(user).SeesFully(a.MarketId, a.OwnerId),
+            Applications.StudentRecords.StaffMayEdit(user, s),
+            Applications.StudentRecords.StaffMayMoveAgent(user, s, hasApplied: applications.Count > 0 || enrollments.Count > 0));
     }
 
     /// <summary>Registrations made from an application, which only the application cancels (R01-04).</summary>

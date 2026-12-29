@@ -276,6 +276,18 @@ describe('Uploading a document', () => {
     expect(screen.getByLabelText('تاريخ البداية')).toBeInTheDocument()
   })
 
+  it("offers an agent's papers only to those who manage agents", async () => {
+    mockApi({ signedIn: staff, routes: documentRoutes() })
+    await renderApp('/documents')
+    fireEvent.click(await screen.findByRole('button', { name: /رفع مستند/ }))
+
+    const type = screen.getByLabelText('النوع')
+    expect(within(type).queryByRole('option', { name: 'عقود وأوراق الوكلاء' })).not.toBeInTheDocument()
+    // The form opens on the first kind they may file.
+    expect(type).toHaveValue('University')
+    expect(screen.queryByLabelText('نوع الورقة')).not.toBeInTheDocument()
+  })
+
   it('has no party for company information', async () => {
     await openForm()
     fill('النوع', 'CompanyInfo')
@@ -454,6 +466,15 @@ describe('Document page', () => {
       startsOn: '2027-03-02',
     })
     await waitFor(() => expect(router.state.location.pathname).toBe('/documents/agent/ahmad2'))
+  })
+
+  it("shows an agent's paper without a way to renew it to someone who doesn't manage agents", async () => {
+    const paper: DocumentDetails = { ...details, item: contract, partyId: 'a1', agentDocumentType: 'AgencyContract', canEdit: false }
+    mockApi({ signedIn: staff, routes: documentRoutes({ doc: paper }) })
+    await renderApp('/documents/agent/ahmad')
+
+    expect(await screen.findByRole('heading', { name: 'عقد وكالة' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'رفع نسخة جديدة' })).not.toBeInTheDocument()
   })
 
   it('shows a message when the document is not there', async () => {

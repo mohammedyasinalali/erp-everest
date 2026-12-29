@@ -61,6 +61,8 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'students.see_owner'
   | 'students.direct'
   | 'students.assign'
+  | 'students.edit'
+  | 'programs.manage'
   | 'tasks.assign'
 
 export interface CurrentUser {
@@ -92,6 +94,11 @@ export function isManager(user: CurrentUser | null | undefined): boolean {
 
 export function can(user: CurrentUser | null | undefined, permission: Permission): boolean {
   return user?.permissions?.includes(permission) ?? false
+}
+
+/** Opening a file for a new student: whoever changes students' files, and sales, whose inquiries become students. */
+export function mayOpenStudentFile(user: CurrentUser | null | undefined): boolean {
+  return can(user, 'students.edit') || can(user, 'leads.manage')
 }
 
 export type LoginError = 'invalid_credentials' | 'locked_out' | 'rate_limited' | 'network'

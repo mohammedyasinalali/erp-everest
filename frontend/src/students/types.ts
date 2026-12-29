@@ -89,6 +89,10 @@ export interface StudentProfile {
   files: StudentFile[]
   applications: ApplicationRow[]
   canChangePassport: boolean
+  /** The viewer changes the student's details: those allowed to, or the employee responsible for the student. */
+  canEdit: boolean
+  /** The viewer gives the student to another agent: before the first application, then the deputy and the CEO. */
+  canMoveAgent: boolean
   /** The viewer enters the agent's share when registering the student (the agent's account owner). */
   canSetCommission: boolean
   /** The student's ID in the old Excel files, when they came from an import. */

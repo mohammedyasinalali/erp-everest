@@ -53,6 +53,10 @@ export function studentRefusal(err: unknown, t: TFunction): FormProblem & { stud
   const duplicate = duplicateMessage(err, t)
   if (duplicate) return { ...duplicate, fields: { passportNumber: t('students.form.errors.passportTaken') } }
   if (err instanceof ApiError && err.code === 'passport_change_needs_review') return { fields: { passportNumber: t('applications.passportLocked') } }
+  // The form doesn't offer what these refuse: they only show when the rights changed while it was open.
+  if (err instanceof ApiError && err.code === 'agent_move_needs_management') return { text: t('students.form.agentLocked') }
+  if (err instanceof ApiError && (err.code === 'student_edit_not_allowed' || err.code === 'student_create_not_allowed'))
+    return { text: t('students.form.notAllowed') }
   return refused(err, t, {
     passportNumber: t('students.form.errors.passportNumber'),
     passportCountry: t('applications.passportCountryRequired'),

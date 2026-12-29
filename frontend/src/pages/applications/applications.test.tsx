@@ -133,7 +133,7 @@ describe('Admissions queue', () => {
 
   it('tells staff whose file a duplicate passport is', async () => {
     mockApi({
-      signedIn: staff,
+      signedIn: { ...staff, permissions: ['students.edit'] },
       routes: [
         (url, method) =>
           url === '/api/students' && method === 'POST'

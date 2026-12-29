@@ -73,10 +73,12 @@ public class ApplicationsTests(ApiFactory factory)
         return form;
     }
 
-    private static async Task<ProgramRow> ProgramAsync(HttpClient staff)
+    /// <summary>A program in the catalog, put there by someone who keeps it.</summary>
+    private async Task<ProgramRow> ProgramAsync()
     {
-        var universityId = await ProgramsTests.UniversityAsync(staff);
-        return await ProgramsTests.CreateAsync(staff, ProgramsTests.Body(universityId, annualFee: 5000));
+        var keeper = await factory.AdminAsync();
+        var universityId = await ProgramsTests.UniversityAsync(keeper);
+        return await ProgramsTests.CreateAsync(keeper, ProgramsTests.Body(universityId, annualFee: 5000));
     }
 
     private static async Task<Guid> AgentAsync(HttpClient staff)
@@ -103,7 +105,8 @@ public class ApplicationsTests(ApiFactory factory)
     public async Task Same_passport_from_same_country_is_one_student_and_owner_is_shown_only_to_those_allowed()
     {
         var manager = await factory.NewAgentsStaffAsync();
-        var employee = await factory.NewUserAsync("Staff", position: "Employee");
+        // Sales open students' files without being told whose a student is, or changing a passport on file.
+        var consultant = await factory.NewUserAsync("Staff", position: "SalesConsultant");
         var agentId = await AgentAsync(manager);
         var passport = Passport();
 
@@ -121,10 +124,10 @@ public class ApplicationsTests(ApiFactory factory)
         Assert.True(seenByManager.TryGetProperty("owner", out var owner));
         Assert.Equal(first.Agent!.Name, owner.GetString());
 
-        var seenByEmployee = await ProblemAsync(
-            await employee.PostAsJsonAsync("/api/students", StudentBody(passport)), HttpStatusCode.Conflict);
-        Assert.Equal(first.Code, seenByEmployee.GetProperty("studentCode").GetString());
-        Assert.False(seenByEmployee.TryGetProperty("owner", out _));
+        var seenByConsultant = await ProblemAsync(
+            await consultant.PostAsJsonAsync("/api/students", StudentBody(passport)), HttpStatusCode.Conflict);
+        Assert.Equal(first.Code, seenByConsultant.GetProperty("studentCode").GetString());
+        Assert.False(seenByConsultant.TryGetProperty("owner", out _));
 
         // The same number from another country is another passport.
         await ReadAsync<StudentProfile>(
@@ -146,20 +149,21 @@ public class ApplicationsTests(ApiFactory factory)
     [Fact]
     public async Task Changing_a_passport_on_file_is_for_admissions_and_the_old_one_stays_in_the_log()
     {
-        var employee = await factory.NewUserAsync("Staff", position: "Employee");
+        // Sales open students' files without being told whose a student is, or changing a passport on file.
+        var consultant = await factory.NewUserAsync("Staff", position: "SalesConsultant");
         var admissions = await AdmissionsAsync();
         var admin = await factory.AdminAsync();
         var student = await ReadAsync<StudentProfile>(
-            await employee.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+            await consultant.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
         Assert.False(student.CanChangePassport);
 
         var newPassport = Passport();
         var refused = await ProblemAsync(
-            await employee.PutAsJsonAsync($"/api/students/{student.Id}", StudentBody(newPassport)), HttpStatusCode.Forbidden);
+            await consultant.PutAsJsonAsync($"/api/students/{student.Id}", StudentBody(newPassport)), HttpStatusCode.Forbidden);
         Assert.Equal("passport_change_needs_review", refused.GetProperty("code").GetString());
 
         // Other details still change without touching the passport.
-        await ReadAsync<StudentProfile>(await employee.PutAsJsonAsync(
+        await ReadAsync<StudentProfile>(await consultant.PutAsJsonAsync(
             $"/api/students/{student.Id}", StudentBody(student.PassportNumber, lastName: "الحسن الجديدة")));
 
         var changed = await ReadAsync<StudentProfile>(
@@ -183,7 +187,7 @@ public class ApplicationsTests(ApiFactory factory)
         var programs = new List<ProgramRow>();
         for (var i = 0; i < 5; i++)
         {
-            programs.Add(await ProgramAsync(admissions));
+            programs.Add(await ProgramAsync());
         }
 
         await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
@@ -232,7 +236,7 @@ public class ApplicationsTests(ApiFactory factory)
     public async Task Paying_before_the_letter_keeps_the_visa_status_and_cancelling_needs_a_reason()
     {
         var admissions = await AdmissionsAsync();
-        var program = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
         await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
@@ -274,7 +278,7 @@ public class ApplicationsTests(ApiFactory factory)
     public async Task The_history_keeps_the_order_things_happened_in_when_two_steps_share_a_time()
     {
         var admissions = await AdmissionsAsync();
-        var program = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
         await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
@@ -304,7 +308,7 @@ public class ApplicationsTests(ApiFactory factory)
         var admissions = await AdmissionsAsync();
         var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
         var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
-        var program = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
         await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
@@ -342,8 +346,8 @@ public class ApplicationsTests(ApiFactory factory)
         var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
         var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
         var employee = await factory.NewUserAsync("Staff", position: "Employee");
-        var program = await ProgramAsync(admissions);
-        var other = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
+        var other = await ProgramAsync();
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
         await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
@@ -396,7 +400,7 @@ public class ApplicationsTests(ApiFactory factory)
         var agentId = await AgentAsync(manager);
         var agent = await factory.NewUserAsync("Agent", agentId);
         var otherAgent = await factory.NewUserAsync("Agent", await AgentAsync(manager));
-        var program = await ProgramAsync(admissions);
+        var program = await ProgramAsync();
 
         var student = await ReadAsync<PortalStudentProfile>(
             await agent.PostAsJsonAsync("/api/portal/students", StudentBody(Passport())), HttpStatusCode.Created);
