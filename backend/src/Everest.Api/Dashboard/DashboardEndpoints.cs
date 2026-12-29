@@ -69,7 +69,7 @@ internal static class DashboardEndpoints
         HttpContext http, EverestDbContext db, CompanyClock clock, Everest.Api.Calendar.CalendarService calendars)
     {
         var today = clock.Today;
-        var isAdmin = http.User.IsInRole(Infrastructure.Identity.Roles.Admin);
+        var isAdmin = http.User.IsManagement();
         var missing = AgentQueries.MissingReceipt(today);
         var contractLimit = today.AddDays(ContractWarningDays);
 
@@ -85,8 +85,10 @@ internal static class DashboardEndpoints
             .ToListAsync();
 
         // ── Receipts and commissions waiting ──────────────────────────────────
+        // A receipt waits for whoever records payments (R11-02): nobody else is told they have some to review.
+        var mayReview = http.User.Can(Infrastructure.Identity.Permissions.ManageEnrollments);
         var toReview = await scope.Receipts(db.PaymentReceipts, db)
-            .Where(r => r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null)
+            .Where(r => mayReview && r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null)
             .OrderByDescending(r => r.SubmittedAt)
             .Select(r => new
             {

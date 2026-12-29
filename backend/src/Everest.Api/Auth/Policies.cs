@@ -7,6 +7,7 @@ public static class Policies
     /// <summary>Company users: Admin or Staff.</summary>
     public const string Staff = "staff";
 
+    /// <summary>The management, the CEO and the deputy: not one of them whose account is only kept for a handover.</summary>
     public const string Admin = "admin";
 
     public const string Agent = "agent";
@@ -17,8 +18,10 @@ public static class Policies
     /// <summary>Admins and Human Resources staff (see <see cref="HrRequirement"/>).</summary>
     public const string Hr = "hr";
 
+    public const string PermissionPrefix = "permission:";
+
     /// <summary>The policy for one of <see cref="Permissions"/>: allowed when the user's position has it.</summary>
-    public static string For(string permission) => "permission:" + permission;
+    public static string For(string permission) => PermissionPrefix + permission;
 
     public static readonly string[] AllPermissions =
     [
@@ -34,7 +37,8 @@ public static class Policies
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
         Permissions.ManageServices, Permissions.ManageFunding, Permissions.AssignTasks,
-        Permissions.SeeDirectStudents, Permissions.AssignStudents, Permissions.OpenDepartures,
+        Permissions.SeeDirectStudents, Permissions.AssignStudents, Permissions.EditStudents, Permissions.ManagePrograms,
+        Permissions.OpenDepartures,
     ];
 }
 
@@ -75,8 +79,19 @@ internal static class ClaimsPrincipalExtensions
     public static string? Position(this System.Security.Claims.ClaimsPrincipal user) =>
         user.FindFirst(EverestClaims.Position)?.Value;
 
+    /// <summary>
+    /// The account belongs to a leaving employee in their handover time (R09-04): it does what the management named
+    /// and nothing that only its role, its department or its place in a chain would allow.
+    /// </summary>
+    public static bool InHandover(this System.Security.Claims.ClaimsPrincipal user) =>
+        user.HasClaim(c => c.Type == EverestClaims.Handover);
+
+    /// <summary>The CEO or the deputy, still in the job. Ask this, not the role, wherever the management gets more.</summary>
+    public static bool IsManagement(this System.Security.Claims.ClaimsPrincipal user) =>
+        user.IsInRole(Roles.Admin) && !user.InHandover();
+
     public static bool Can(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
-        user.HasClaim(c => c.Type == EverestClaims.Handover)
+        user.InHandover()
             ? user.HasClaim(EverestClaims.HandoverPermission, permission)
             : Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.ExtraPermission, permission);
 

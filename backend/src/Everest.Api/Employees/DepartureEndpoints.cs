@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
 using Everest.Api.Students;
 using Everest.Api.Tasks;
+using Everest.Api.Users;
 using Everest.Domain.Access;
 using Everest.Domain.Common;
 using Everest.Domain.Employees;
@@ -193,6 +195,12 @@ internal static class DepartureEndpoints
             return Problems.Conflict("already_returned", "It was already given back.");
         }
 
+        // The checklist a departure closes on: someone else confirms what one gave back.
+        if (await db.Employees.AnyAsync(e => e.Id == asset.EmployeeId && e.UserId == http.User.UserId()))
+        {
+            return Problems.Forbidden("own_asset", "Someone else confirms what you gave back.");
+        }
+
         var on = request.ReturnedOn ?? clock.Today;
         if (on > clock.Today)
         {
@@ -244,13 +252,27 @@ internal static class DepartureEndpoints
     /// Whose departure can be started: employees still with the company and with none in progress. Names only, for
     /// whoever was given the permission and doesn't open the employees' pages.
     /// </summary>
-    private static async Task<Ok<List<DepartureCandidate>>> CandidatesAsync(EverestDbContext db) =>
-        TypedResults.Ok(await db.Employees.AsNoTracking()
+    private static async Task<Ok<List<DepartureCandidate>>> CandidatesAsync(HttpContext http, EverestDbContext db)
+    {
+        var people = await db.Employees.AsNoTracking()
             .Where(e => e.Status != EmployeeStatus.Left
                 && !db.Departures.Any(d => d.EmployeeId == e.Id && d.Status == DepartureStatus.Open))
             .OrderBy(e => e.FullName).ThenBy(e => e.Id)
-            .Select(e => new DepartureCandidate(e.Id, e.FullName, e.Department, e.HiredOn))
-            .ToListAsync());
+            .Select(e => new { e.Id, e.FullName, e.Department, e.HiredOn, e.UserId })
+            .ToListAsync();
+
+        // Not their own leaving, nor one that is the CEO's to handle: starting it would be refused.
+        List<DepartureCandidate> offered = [];
+        foreach (var e in people)
+        {
+            if (await MayHandleAsync(http.User, db, e.UserId))
+            {
+                offered.Add(new DepartureCandidate(e.Id, e.FullName, e.Department, e.HiredOn));
+            }
+        }
+
+        return TypedResults.Ok(offered);
+    }
 
     private static async Task<Results<Created<DepartureView>, NotFound, ValidationProblem, ProblemHttpResult>> OpenAsync(
         Guid id, OpenDepartureRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
@@ -259,6 +281,11 @@ internal static class DepartureEndpoints
         if (employee is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (await RefusalAsync(http.User, db, employee.UserId) is { } refusal)
+        {
+            return refusal;
         }
 
         if (employee.Status == EmployeeStatus.Left)
@@ -315,9 +342,9 @@ internal static class DepartureEndpoints
 
         var userId = await db.Employees.Where(e => e.Id == departure.EmployeeId).Select(e => e.UserId).SingleAsync();
         var user = userId is { } uid ? await userManager.FindByIdAsync(uid.ToString()) : null;
-        if (user is not null && user.Id == http.User.UserId())
+        if (await RefusalAsync(http.User, db, userId) is { } refusal)
         {
-            return Problems.Forbidden("own_departure", "Someone else decides on your own account.");
+            return refusal;
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -470,6 +497,12 @@ internal static class DepartureEndpoints
         }
 
         var employee = await db.Employees.SingleAsync(e => e.Id == departure.EmployeeId);
+        // Closing stops the account for good.
+        if (await RefusalAsync(http.User, db, employee.UserId) is { } refusal)
+        {
+            return refusal;
+        }
+
         var checklist = await ChecklistAsync(db, employee.Id, employee.UserId, clock.Now);
         if (!checklist.Settled)
         {
@@ -536,6 +569,13 @@ internal static class DepartureEndpoints
             return Problems.Conflict("departure_closed", "This departure is already closed.");
         }
 
+        // Calling it off gives a stopped or narrowed account everything back.
+        var userId = await db.Employees.Where(e => e.Id == departure.EmployeeId).Select(e => e.UserId).SingleAsync();
+        if (await RefusalAsync(http.User, db, userId) is { } refusal)
+        {
+            return refusal;
+        }
+
         var stopped = departure.Decision == DepartureDecision.Stop;
         try
         {
@@ -548,7 +588,6 @@ internal static class DepartureEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.SaveChangesAsync();
-        var userId = await db.Employees.Where(e => e.Id == departure.EmployeeId).Select(e => e.UserId).SingleAsync();
         if (stopped && userId is { } uid && await userManager.FindByIdAsync(uid.ToString()) is { IsActive: false } user)
         {
             user.IsActive = true;
@@ -582,6 +621,31 @@ internal static class DepartureEndpoints
         var extra = await db.ExtraPermissions.CountAsync(p => p.UserId == uid && p.RevokedAt == null);
         var students = await db.Students.CountAsync(s => s.ResponsibleId == uid);
         return new DepartureChecklist(assets, tasks, cash, extra, students, assets.Count == 0 && tasks.Count == 0 && cash.Count == 0);
+    }
+
+    /// <summary>
+    /// Whether the user handles the leaving of the employee with this account: starting it, the decision on the
+    /// account, closing it, calling it off. Never the employee themself, whatever their position; and what happens to
+    /// a manager's account or the CEO's is the CEO's to decide, here as on the accounts page (R11-01). An employee
+    /// without an account has none to protect.
+    /// </summary>
+    internal static async Task<bool> MayHandleAsync(ClaimsPrincipal user, EverestDbContext db, Guid? accountId) =>
+        await RefusalAsync(user, db, accountId) is null;
+
+    private static async Task<ProblemHttpResult?> RefusalAsync(ClaimsPrincipal user, EverestDbContext db, Guid? accountId)
+    {
+        if (accountId is not { } id)
+        {
+            return null;
+        }
+
+        if (id == user.UserId())
+        {
+            return Problems.Forbidden("own_departure", "Someone else handles your own leaving.");
+        }
+
+        var position = await db.Users.Where(u => u.Id == id).Select(u => u.Position).SingleOrDefaultAsync();
+        return UserEndpoints.MayManage(user, position) ? null : UserEndpoints.CeoOnly;
     }
 
     private static async Task<DepartureView> ViewAsync(EverestDbContext db, Departure d, DateTimeOffset now)

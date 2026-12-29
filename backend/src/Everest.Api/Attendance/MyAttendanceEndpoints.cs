@@ -24,7 +24,7 @@ internal static class MyAttendanceEndpoints
 
     public static void MapMyAttendanceEndpoints(this IEndpointRouteBuilder api)
     {
-        var me = api.MapGroup("/me/attendance").WithTags("My attendance").RequireAuthorization(Policies.Staff);
+        var me = api.MapGroup("/me/attendance").WithTags("My attendance").RequireAuthorization(Policies.Staff).OwnInHandover();
         me.MapGet("/", GetAsync);
         me.MapPost("/check-in", CheckInAsync);
         me.MapPost("/check-out", (HttpContext http, EverestDbContext db, CompanyClock clock) =>

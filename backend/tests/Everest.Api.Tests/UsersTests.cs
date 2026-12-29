@@ -190,6 +190,33 @@ public class UsersTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Resetting_a_password_and_unlocking_an_account_are_written_to_the_activity_log()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var deputyId = (await deputy.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!.Id;
+        var (_, email) = await factory.NewUserWithEmailAsync("Staff");
+        var id = (await ceo.GetFromJsonAsync<List<UserSummary>>("/api/users"))!.Single(u => u.Email == email).Id;
+        async Task<List<Everest.Api.Audit.AuditEntryDto>> LogAsync(string action) =>
+            (await ceo.GetFromJsonAsync<Everest.Api.Audit.AuditPage>($"/api/audit?entityType=User&entityId={id}&action={action}"))!.Items;
+
+        // R10-03: whoever resets a password could sign in as that person, so the log says who did it and when.
+        Assert.Equal(HttpStatusCode.BadRequest, (await deputy.PostAsJsonAsync($"/api/users/{id}/reset-password", new { newPassword = "short" })).StatusCode);
+        Assert.Empty(await LogAsync("password_reset"));
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await deputy.PostAsJsonAsync($"/api/users/{id}/reset-password", new { newPassword = "fresh-temp-pass2" })).StatusCode);
+        var reset = Assert.Single(await LogAsync("password_reset"));
+        Assert.Equal((deputyId, "Deputy"), (reset.UserId, reset.UserPosition));
+        // The line names the account and nothing of the password.
+        Assert.Equal(email, reset.Details!.Value.GetProperty("account").GetString());
+        Assert.DoesNotContain("fresh-temp-pass2", System.Text.Json.JsonSerializer.Serialize(reset));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await deputy.PostAsync($"/api/users/{id}/unlock", null)).StatusCode);
+        var unlocked = Assert.Single(await LogAsync("account_unlocked"));
+        Assert.Equal((deputyId, email), (unlocked.UserId, unlocked.Details!.Value.GetProperty("account").GetString()));
+    }
+
+    [Fact]
     public async Task Admin_cannot_reset_their_own_password_here()
     {
         var admin = await factory.AdminAsync();

@@ -190,6 +190,20 @@ describe('Documents list', () => {
     expect(screen.queryByLabelText('المؤرشفة')).not.toBeInTheDocument()
   })
 
+  it('lets an account kept for a handover read the documents and add none', async () => {
+    mockApi({ signedIn: staff, routes: documentRoutes() })
+    const view = await renderApp('/documents')
+    expect(await screen.findByRole('button', { name: '+ رفع مستند' })).toBeInTheDocument()
+    expect(screen.queryByText(/حسابك بفترة تسليم/)).not.toBeInTheDocument()
+    view.unmount()
+
+    mockApi({ signedIn: { ...staff, handoverUntil: '2026-12-31T20:59:59Z' }, routes: documentRoutes() })
+    await renderApp('/documents')
+    await screen.findByRole('button', { name: 'عقود الشركات' })
+    expect(screen.getByText(/حسابك بفترة تسليم لحد/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ رفع مستند' })).not.toBeInTheDocument()
+  })
+
   it('shows employee contracts to human resources and the archive to admins', async () => {
     const seen: string[] = []
     mockApi({ signedIn: { ...admin, isHr: true }, routes: documentRoutes({ seen }) })
@@ -274,6 +288,18 @@ describe('Uploading a document', () => {
     expect(screen.queryByLabelText('تاريخ البداية')).not.toBeInTheDocument()
     fill('نوع الورقة', 'AgencyContract')
     expect(screen.getByLabelText('تاريخ البداية')).toBeInTheDocument()
+  })
+
+  it("offers an agent's papers only to those who manage agents", async () => {
+    mockApi({ signedIn: staff, routes: documentRoutes() })
+    await renderApp('/documents')
+    fireEvent.click(await screen.findByRole('button', { name: /رفع مستند/ }))
+
+    const type = screen.getByLabelText('النوع')
+    expect(within(type).queryByRole('option', { name: 'عقود وأوراق الوكلاء' })).not.toBeInTheDocument()
+    // The form opens on the first kind they may file.
+    expect(type).toHaveValue('University')
+    expect(screen.queryByLabelText('نوع الورقة')).not.toBeInTheDocument()
   })
 
   it('has no party for company information', async () => {
@@ -454,6 +480,15 @@ describe('Document page', () => {
       startsOn: '2027-03-02',
     })
     await waitFor(() => expect(router.state.location.pathname).toBe('/documents/agent/ahmad2'))
+  })
+
+  it("shows an agent's paper without a way to renew it to someone who doesn't manage agents", async () => {
+    const paper: DocumentDetails = { ...details, item: contract, partyId: 'a1', agentDocumentType: 'AgencyContract', canEdit: false }
+    mockApi({ signedIn: staff, routes: documentRoutes({ doc: paper }) })
+    await renderApp('/documents/agent/ahmad')
+
+    expect(await screen.findByRole('heading', { name: 'عقد وكالة' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'رفع نسخة جديدة' })).not.toBeInTheDocument()
   })
 
   it('shows a message when the document is not there', async () => {

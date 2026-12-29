@@ -28,18 +28,21 @@ public sealed class Notifier(EverestDbContext db, ILogger<Notifier> logger)
         await SendAsync(userIds, type, data, link);
     }
 
-    /// <summary>Active company accounts that hold this permission, by position or given to them; about a student, those who see them.</summary>
+    /// <summary>
+    /// Active company accounts that hold this permission, by position or given to them; about a student, those who see
+    /// them. In a handover, an account holds only what was named for it.
+    /// </summary>
     public Task ToHoldersAsync(
         string permission, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null, Guid? studentId = null) =>
         ToAsync(db.HoldersOf(permission), type, data, link, except, studentId);
 
     /// <summary>
     /// Active company accounts holding one of these positions; about a student (<paramref name="studentId"/>), only
-    /// those who see them.
+    /// those who see them. An account whose leaving was decided isn't told what goes to its position.
     /// </summary>
     public Task ToPositionsAsync(
         string[] positions, NotificationType type, Dictionary<string, string> data, string? link, Guid? except = null, Guid? studentId = null) =>
-        ToAsync(db.Users.Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position)), type, data, link, except, studentId);
+        ToAsync(db.InPositions(positions), type, data, link, except, studentId);
 
     private async Task ToAsync(
         IQueryable<ApplicationUser> users, NotificationType type, Dictionary<string, string> data, string? link, Guid? except, Guid? studentId)

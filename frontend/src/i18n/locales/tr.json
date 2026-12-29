@@ -819,10 +819,6 @@
     "history": "İzin geçmişi",
     "recordLeave": "İzin kaydet",
     "recordLeaveHint": "{{name}} için kaydettiğiniz izin doğrudan onaylı sayılır.",
-    "markLeft": "Şirketten ayrıldı",
-    "markLeftTitle": "{{name}} şirketten ayrıldı mı?",
-    "markLeftBody": "Kaydı ve izin geçmişi saklanır ama mevcut çalışanlar arasında görünmez. Varsa giriş hesabını Kullanıcılar ekranından pasifleştirin.",
-    "leftOnLabel": "Son iş günü",
     "reinstate": "Göreve geri al",
     "balance": {
       "remaining": "{{year}} kalan yıllık izin",
@@ -848,6 +844,7 @@
     },
     "errors": {
       "leftOn": "Ayrılış tarihi işe giriş tarihinden sonra olmalı.",
+      "departure_open": "Ayrılma süreci açıkken çalışanın hesabı değiştirilemez. Önce süreci kapatın veya iptal edin.",
       "hiredOn": "Ayrılış tarihinden önce olmalı.",
       "login": "Bu hesap başka bir çalışana bağlı veya şirket hesabı değil.",
       "manager": "Çalışanın kendi hesabı dışında, etkin bir şirket hesabı seçin."
@@ -1079,6 +1076,8 @@
       "noAgent": "Acente yok: doğrudan geldi",
       "agentHint": "Öğrenciyi getiren acente. Komisyon ona ait olur.",
       "agentChangeHint": "Önceden kaydedilen komisyonlar eski acentede kalır.",
+      "agentLocked": "Öğrenci başvurduktan sonra başka bir acenteye verilmesine yardımcı veya genel müdür karar verir.",
+      "notAllowed": "Öğrencinin dosyasını kabul birimi, yöneticiler, satış veya sorumlu çalışan açar ve değiştirir.",
       "degree": "Okumak istediği derece",
       "asInPassport": "Pasaporttaki gibi",
       "fatherName": "Baba adı",
@@ -1179,6 +1178,7 @@
   "programs": {
     "portalSubtitle": "Programları bulun ve filtreleyin, ücretleri logonuz ve numaranızla PDF olarak indirip öğrenciye gönderin.",
     "staffSubtitle": "Acentelerin gördüğü programlar ve ücretler. Ekleyin, düzenleyin veya Excel dosyası içe aktarın.",
+    "browseSubtitle": "Acentelerin gördüğü programlar ve ücretler. Arayın, filtreleyin ve PDF indirin.",
     "search": "Bölüm, üniversite veya fakülteye göre ara…",
     "download": "PDF indir",
     "downloading": "Hazırlanıyor…",
@@ -1468,6 +1468,8 @@
       "two_factor_disabled": "İki adımlı girişi kapattı",
       "two_factor_reset": "İki adımlı giriş sıfırlandı",
       "recovery_codes_renewed": "Yeni kurtarma kodları",
+      "password_reset": "Bir hesaba yeni parola verildi",
+      "account_unlocked": "Hesap kilidi açıldı",
       "print": "Yazdırma"
     },
     "types": {
@@ -3505,9 +3507,15 @@
     "funding.manage": "Taksit finansmanını yönetme",
     "students.direct": "Doğrudan gelen öğrencileri görme",
     "students.assign": "Öğrencinin sorumlusunu belirleme",
+    "students.edit": "Öğrenci dosyası açma ve bilgilerini düzenleme",
+    "programs.manage": "Üniversiteleri, programları ve ücretlerini yönetme",
     "tasks.assign": "Başkalarına görev verme",
     "departures.open": "Çalışanın ayrılma sürecini başlatma",
     "founder.account": "Kurucu hesabı"
+  },
+  "handover": {
+    "banner": "Hesabınız {{date}} tarihine kadar devir sürecinde. İşlerinizi devretmek için görürsünüz; yalnızca yönetimin belirlediklerini değiştirirsiniz.",
+    "refused": "Hesabınız devir sürecinde: bu değişiklik yönetimin belirledikleri arasında değil."
   },
   "departure": {
     "startTitle": "Çalışanın ayrılma sürecini başlat",
@@ -3519,6 +3527,8 @@
     "title": "İşten ayrılma",
     "open": "Ayrılma sürecini başlat",
     "none": "Bu çalışan için ayrılma süreci yok.",
+    "notYours": "Kendi ayrılışınızı yönetimden başka biri yürütür.",
+    "ceoHandles": "Bir yöneticinin veya yönetimden birinin ayrılışını CEO yürütür.",
     "status": {
       "Open": "Sürüyor",
       "Completed": "Tamamlandı",
@@ -3622,7 +3632,9 @@
       "already_left": "Bu çalışan zaten ayrılmış.",
       "departure_open": "Ayrılma süreci zaten sürüyor.",
       "departure_closed": "Bu ayrılma kapalı.",
-      "own_departure": "Kendi hesabınız için başkası karar verir.",
+      "own_departure": "Kendi ayrılışınızı başkası yürütür.",
+      "own_asset": "Sizin teslim ettiğinizi başka biri onaylar.",
+      "ceo_only": "Bir yöneticinin veya yönetimin hesabı: kararı yalnızca CEO verir.",
       "last_admin": "En az bir etkin yönetici kalmalı.",
       "no_account": "Bu çalışanın devir için tutulacak hesabı yok.",
       "not_decided": "Önce yönetim hesap için karar verir.",

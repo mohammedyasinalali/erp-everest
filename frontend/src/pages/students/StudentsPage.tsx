@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can, mayOpenStudentFile } from '../../auth/types'
 import ContactButtons from '../../components/ContactButtons'
 import ExportButton from '../../components/ExportButton'
 import QueryState from '../../components/QueryState'
@@ -14,6 +16,10 @@ const filters: StudentListFilter[] = ['All', 'MissingPapers', 'MissingReceipts',
 export default function StudentsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { user } = useAuth().state
+  const mayAdd = mayOpenStudentFile(user)
+  // Receipts wait for whoever records payments.
+  const mayReview = can(user, 'enrollments.manage')
   const [filter, setFilter] = useState<StudentListFilter>('All')
   const [search, setSearch] = useState('')
   const summary = useStudentsSummary()
@@ -28,9 +34,11 @@ export default function StudentsPage() {
         </div>
         <div className="actions">
           <ExportButton table="students" params={{ filter, search }} />
-          <Link to="/students/new" className="btn primary">
-            + {t('students.add')}
-          </Link>
+          {mayAdd && (
+            <Link to="/students/new" className="btn primary">
+              + {t('students.add')}
+            </Link>
+          )}
         </div>
       </div>
 
@@ -47,11 +55,13 @@ export default function StudentsPage() {
             alert={summary.data.withMissingReceipts > 0}
             note={<span className="pill warn">{t('students.stats.missingNote')}</span>}
           />
-          <StatBox
-            label={t('students.stats.toReview')}
-            value={summary.data.receiptsToReview}
-            note={<span className="pill info">{t('students.stats.toReviewNote')}</span>}
-          />
+          {mayReview && (
+            <StatBox
+              label={t('students.stats.toReview')}
+              value={summary.data.receiptsToReview}
+              note={<span className="pill info">{t('students.stats.toReviewNote')}</span>}
+            />
+          )}
         </div>
       )}
 

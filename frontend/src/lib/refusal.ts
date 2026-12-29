@@ -7,6 +7,8 @@ import { ApiError } from './api'
  * only marked as not accepted (the server's own texts are in English).
  */
 export function refused(err: unknown, t: TFunction, known: Record<string, string> = {}): FormProblem {
+  // An account kept for a handover changes only what the management named for it.
+  if (err instanceof ApiError && err.code === 'handover_scope') return { text: t('handover.refused') }
   if (!(err instanceof ApiError) || err.status !== 400) return { text: t('common.saveError') }
   const names = Object.keys(err.errors).map(fieldName)
   if (names.length === 0) return { text: t('form.refused') }

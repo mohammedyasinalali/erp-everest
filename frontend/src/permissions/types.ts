@@ -35,6 +35,7 @@ const areaOf: Record<string, (typeof permissionAreas)[number]> = {
   services: 'students',
   funding: 'students',
   agents: 'agents',
+  programs: 'partners',
   agreements: 'partners',
   commissions: 'partners',
   payouts: 'partners',

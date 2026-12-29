@@ -113,6 +113,7 @@ describe('Dashboard', () => {
 
     const decisions = screen.getByRole('heading', { name: 'بتحتاج قرارك' }).closest('section')!
     expect(within(decisions).getByText('$6,250')).toBeInTheDocument()
+    expect(within(decisions).getByText('ديكونتات للمراجعة')).toBeInTheDocument()
   })
 
   it('lists reminders with the right action, and approves leave in place', async () => {
@@ -153,6 +154,8 @@ describe('Dashboard', () => {
     const departments = (await screen.findByRole('heading', { name: 'الأقسام' })).closest('section')!
     expect(within(departments).queryByText('الموظفين')).not.toBeInTheDocument()
     expect(screen.getByText('ما في شي بيحتاجك هلأ 👌')).toBeInTheDocument()
+    // Receipts wait for whoever records payments: no line about them for anyone else.
+    expect(screen.queryByText('ديكونتات للمراجعة')).not.toBeInTheDocument()
   })
 })
 

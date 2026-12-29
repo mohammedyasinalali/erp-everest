@@ -256,7 +256,8 @@ public class AgentsTests(ApiFactory factory)
     public async Task Rejecting_needs_a_reason_and_marks_the_installment_rejected()
     {
         var scenario = await AgentScenario.CreateAsync(factory);
-        var staff = await factory.NewUserAsync("Staff");
+        // Receipts are reviewed by those who record payments: here the manager of the agent's market.
+        var staff = await factory.NewMarketManagerAsync();
 
         var noReason = await staff.PostAsJsonAsync($"/api/receipts/{scenario.PendingReceiptId}/reject", new { reason = "   " });
         Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { missingPapers, optionalPapers, requiredPapers } from './papers'
 import PapersChecklist from './PapersChecklist'
@@ -21,21 +21,27 @@ export default function RegisterStudent({ student, portal = false }: { student?:
   const root = portal ? '/portal/students' : '/students'
   const degree = student?.applicant.degree ?? null
   const missing = degree && student ? missingPapers([degree], student.papersOnFile) : []
+  // An agent corrects their own student; among staff, seeing a student isn't changing their file.
+  const mayEdit = portal || !student || !!student.canEdit
 
   // How far the file allows going: no programs before the papers, no papers before the degree is known.
   const last: Step = !degree ? 'details' : missing.length > 0 ? 'papers' : 'programs'
   const asked = steps.find((s) => s === params.get('step')) ?? last
-  const step = steps.indexOf(asked) > steps.indexOf(last) ? last : asked
+  const reachable = steps.indexOf(asked) > steps.indexOf(last) ? last : asked
+  // Someone who can't change the details starts at the papers, and has nothing to do here until the degree is known.
+  const step = reachable === 'details' && !mayEdit ? (last === 'details' ? null : 'papers') : reachable
 
   // The step stays put once shown: uploading the last paper must not jump ahead by itself.
   const settled = params.get('step') === step
   useEffect(() => {
-    if (student && !settled) setParams({ step }, { replace: true })
+    if (student && step && !settled) setParams({ step }, { replace: true })
   }, [student, settled, step, setParams])
 
   useEffect(() => {
     document.documentElement.scrollTop = 0
   }, [step])
+
+  if (!step) return <Navigate to={`${root}/${student!.id}`} replace />
 
   return (
     <>
@@ -58,7 +64,7 @@ export default function RegisterStudent({ student, portal = false }: { student?:
             <li key={s} className={s === step ? 'now' : passed ? 'done' : ''}>
               <button
                 type="button"
-                disabled={i > steps.indexOf(last)}
+                disabled={i > steps.indexOf(last) || (s === 'details' && !mayEdit)}
                 aria-current={s === step ? 'step' : undefined}
                 onClick={() => setParams({ step: s })}
               >
@@ -94,9 +100,11 @@ export default function RegisterStudent({ student, portal = false }: { student?:
             <PapersChecklist student={student} kinds={optionalPapers} base={`${root}/${student.id}`} />
           </section>
           <footer className="register-foot">
-            <button type="button" className="btn" onClick={() => setParams({ step: 'details' })}>
-              {t('applications.register.back')}
-            </button>
+            {mayEdit && (
+              <button type="button" className="btn" onClick={() => setParams({ step: 'details' })}>
+                {t('applications.register.back')}
+              </button>
+            )}
             <span className="muted">{missing.length > 0 && t('applications.register.papersFirst')}</span>
             <button type="button" className="btn primary" disabled={missing.length > 0} onClick={() => setParams({ step: 'programs' })}>
               {t('applications.register.toPrograms')}

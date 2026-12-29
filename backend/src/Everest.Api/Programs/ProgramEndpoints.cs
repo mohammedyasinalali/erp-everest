@@ -3,6 +3,7 @@ using Everest.Api.Common;
 using Everest.Api.Students;
 using Everest.Domain.Common;
 using Everest.Domain.Universities;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,9 @@ using Npgsql;
 
 namespace Everest.Api.Programs;
 
-/// <summary>The university fees catalog: agents and staff browse it, staff maintain it.</summary>
+/// <summary>
+/// The university fees catalog: agents and staff browse it; those with <see cref="Permissions.ManagePrograms"/> keep it.
+/// </summary>
 internal static class ProgramEndpoints
 {
     public const int PageSize = 50;
@@ -21,9 +24,10 @@ internal static class ProgramEndpoints
         var programs = api.MapGroup("/programs").WithTags("Programs").RequireAuthorization(Policies.StaffOrAgent);
         programs.MapGet("/", ListAsync);
         programs.MapGet("/filters", FilterOptionsAsync);
-        programs.MapPost("/", CreateAsync).RequireAuthorization(Policies.Staff);
-        programs.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(Policies.Staff);
-        programs.MapDelete("/{id:guid}", DeleteAsync).RequireAuthorization(Policies.Staff);
+        var keep = Policies.For(Permissions.ManagePrograms);
+        programs.MapPost("/", CreateAsync).RequireAuthorization(keep);
+        programs.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(keep);
+        programs.MapDelete("/{id:guid}", DeleteAsync).RequireAuthorization(keep);
         return programs;
     }
 

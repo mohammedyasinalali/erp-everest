@@ -40,12 +40,15 @@ export default function Shell({
   nav,
   search,
   userSubtitle,
+  notice,
 }: {
   tag?: string
   nav: ReactNode
   /** Shown above the menu (the staff quick search). */
   search?: ReactNode
   userSubtitle?: string
+  /** Shown above every page. */
+  notice?: ReactNode
 }) {
   const { t } = useTranslation()
   const drawerId = useId()
@@ -93,6 +96,7 @@ export default function Shell({
           <LanguageSwitcher />
         </header>
         <main className={styles.content}>
+          {notice}
           <Outlet />
         </main>
       </div>

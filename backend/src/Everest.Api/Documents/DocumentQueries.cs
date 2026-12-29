@@ -9,7 +9,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Documents;
 
-/// <summary>What one user may do with documents, read once per request.</summary>
+/// <summary>
+/// What one user may do with documents, read once per request. An account kept for a handover reads what an employee of
+/// its department reads and changes nothing (R09-04): it is not the management, not HR, not the CEO for the secret
+/// archive, and no department's manager.
+/// </summary>
 /// <param name="ManagedDepartment">The department this user manages, whose documents they may archive (R10-02).</param>
 internal sealed record DocumentAccess(
     Guid UserId, bool IsAdmin, bool IsHr, bool IsCeo, Department? OwnDepartment, Department? ManagedDepartment, DateTimeOffset Now)
@@ -19,11 +23,11 @@ internal sealed record DocumentAccess(
         var position = Positions.Find(user.Position());
         return new DocumentAccess(
             user.UserId(),
-            user.IsInRole(Roles.Admin),
+            user.IsManagement(),
             await HrHandler.IsHrAsync(db, user),
-            user.Position() == Positions.Ceo,
+            user.Position() == Positions.Ceo && !user.InHandover(),
             position?.Department,
-            position is { IsManager: true } ? position.Department : null,
+            position is { IsManager: true } && !user.InHandover() ? position.Department : null,
             now);
     }
 

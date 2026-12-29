@@ -93,13 +93,32 @@ describe('Settings: work calendar', () => {
   })
 })
 
+/** Someone who keeps the fees catalog, universities included. */
+const keeper = { ...staff, position: 'UniversityRelationsManager' as const, permissions: ['programs.manage' as const] }
+
 describe('Settings: universities', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists universities and lets staff add one', async () => {
-    const calls: { url: string; method: string; body: unknown }[] = []
+  it('shows other staff the universities with nothing to change', async () => {
     mockApi({
       signedIn: staff,
+      routes: [
+        (url) =>
+          url.endsWith('/api/universities')
+            ? json([{ id: 'u1', name: 'Istanbul Medipol University', country: 'تركيا', city: 'إسطنبول', students: 3 }])
+            : undefined,
+      ],
+    })
+    await renderApp('/settings')
+    const card = (await screen.findByRole('heading', { name: 'الجامعات' })).closest('section')!
+    expect(await within(card).findByText('Istanbul Medipol University')).toBeInTheDocument()
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('lists universities and lets those who keep the catalog add one', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = []
+    mockApi({
+      signedIn: keeper,
       routes: [
         (url, method, init) => {
           if (method !== 'POST' || !url.endsWith('/api/universities')) return undefined
@@ -138,7 +157,7 @@ describe('Settings: university logo', () => {
     URL.createObjectURL = vi.fn(() => 'blob:logo')
     const calls: { url: string; method: string }[] = []
     mockApi({
-      signedIn: staff,
+      signedIn: keeper,
       routes: [
         (url, method) => {
           if (method === 'GET') return undefined

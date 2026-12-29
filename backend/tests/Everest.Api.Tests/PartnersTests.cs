@@ -60,9 +60,15 @@ public class PartnersTests(ApiFactory factory)
         return await ReadAsync<PartnerDetail>(await ceo.PostAsync($"/api/agreements/{draft.Id}/activate", null));
     }
 
-    internal static async Task<ApplicationDetail> ApplicationAsync(HttpClient staff, Guid universityId, decimal fee = 10000, string program = "Computer Engineering", Guid? agentId = null)
+    /// <summary>
+    /// A student of <paramref name="staff"/> applying to a new program of the university. The program is put in the
+    /// catalog by <paramref name="catalog"/> when the one applying doesn't keep it.
+    /// </summary>
+    internal static async Task<ApplicationDetail> ApplicationAsync(
+        HttpClient staff, Guid universityId, decimal fee = 10000, string program = "Computer Engineering", Guid? agentId = null,
+        HttpClient? catalog = null)
     {
-        var created = await ProgramsTests.CreateAsync(staff, ProgramsTests.Body(universityId, name: program, annualFee: fee));
+        var created = await ProgramsTests.CreateAsync(catalog ?? staff, ProgramsTests.Body(universityId, name: program, annualFee: fee));
         var student = await ReadAsync<StudentProfile>(await staff.PostAsJsonAsync("/api/students", new
         {
             firstName = "طالب",
@@ -128,7 +134,7 @@ public class PartnersTests(ApiFactory factory)
         var direct = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
         var company = await InForceAsync(ceo, new { kind = "Company", name = $"شركة {Guid.NewGuid():N}"[..14], country = "Turkey" },
             Terms(10, universities: [universityId]));
-        var application = await ApplicationAsync(admissions, universityId);
+        var application = await ApplicationAsync(admissions, universityId, catalog: ceo);
         Assert.Null(application.Route);
         Assert.False(application.CanChooseRoute);
 

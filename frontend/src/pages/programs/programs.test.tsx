@@ -1,7 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CurrentUser } from '../../auth/types'
 import type { ProgramRow } from '../../programs/types'
 import { json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+/** Someone who keeps the fees catalog. */
+const keeper: CurrentUser = { ...staff, position: 'UniversityRelationsManager', permissions: ['programs.manage'] }
 
 const row: ProgramRow = {
   id: 'p1',
@@ -74,7 +78,7 @@ describe('Staff: programs and fees', () => {
 
   it('staff see notes and can add, edit and delete a program', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: keeper, routes: routes(calls) })
     await renderApp('/programs')
 
     expect(await screen.findByText('call the office first')).toBeInTheDocument()
@@ -110,9 +114,19 @@ describe('Staff: programs and fees', () => {
     expect(calls[2]).toMatchObject({ url: '/api/programs/p1', method: 'DELETE' })
   })
 
+  it('lets staff who do not keep the catalog only browse it', async () => {
+    mockApi({ signedIn: staff, routes: routes([]) })
+    await renderApp('/programs')
+
+    expect(await screen.findByText('call the office first')).toBeInTheDocument()
+    for (const name of ['+ إضافة برنامج', 'استيراد Excel', 'تعديل Computer Engineering', 'حذف Computer Engineering']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
   it('keeps the delete dialog open and shows the error when deleting fails', async () => {
     const failing: Route = (_url, method) => (method === 'DELETE' ? json({ title: 'x' }, 500) : undefined)
-    mockApi({ signedIn: staff, routes: [failing, ...routes([])] })
+    mockApi({ signedIn: keeper, routes: [failing, ...routes([])] })
     await renderApp('/programs')
     const del = await screen.findByRole('button', { name: 'حذف Computer Engineering' })
     await act(async () => fireEvent.click(del))
@@ -123,7 +137,7 @@ describe('Staff: programs and fees', () => {
   })
 
   it('thesis only shows for masters', async () => {
-    mockApi({ signedIn: staff, routes: routes([]) })
+    mockApi({ signedIn: keeper, routes: routes([]) })
     await renderApp('/programs')
     await screen.findByText('call the office first')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ إضافة برنامج' })))
@@ -140,7 +154,7 @@ describe('Staff: programs and fees', () => {
       calls.push({ url, method, body: JSON.parse(String(init?.body)) })
       return json({ title: 'x', errors: { feesNote: ['The fees note is at most 300 characters.'] } }, 400)
     }
-    mockApi({ signedIn: staff, routes: [refuse, ...routes([])] })
+    mockApi({ signedIn: keeper, routes: [refuse, ...routes([])] })
     await renderApp('/programs')
     await screen.findByText('call the office first')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ إضافة برنامج' })))
@@ -173,7 +187,7 @@ describe('Staff: programs and fees', () => {
 
   it('import shows the preview and applies', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: keeper, routes: routes(calls) })
     await renderApp('/programs')
     await screen.findByText('call the office first')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'استيراد Excel' })))

@@ -80,6 +80,8 @@ function StudentFields({
   // The student's own agent may be one the viewer doesn't see.
   const hiddenAgent = student?.agent && agents.data && !pickable.some((a) => a.id === student.agent!.id) ? student.agent : null
   const agentChanged = student && (student.agent?.id ?? '') !== form.agentId
+  // Once the student has applied, whose student this is isn't a correction any more (R03-03).
+  const agentLocked = !!student && !student.canMoveAgent
 
   return (
     <>
@@ -185,7 +187,15 @@ function StudentFields({
             <option value="Female">{t('students.form.genders.Female')}</option>
           </select>
         </label>
-        {!portal && (
+        {!portal && agentLocked && (
+          <div className="field">
+            <span>{t('students.form.agent')}</span>
+            <p className="field-text" aria-describedby={hintId}>
+              {student.agent?.name ?? t('students.form.noAgent')}
+            </p>
+          </div>
+        )}
+        {!portal && !agentLocked && (
           <label className="field">
             <span>{t('students.form.agent')}</span>
             <select name="agentId" required={needsAgent} value={form.agentId} onChange={set('agentId')} aria-describedby={hintId}>
@@ -205,7 +215,13 @@ function StudentFields({
       </div>
       {!portal && (
         <small id={hintId} className="muted">
-          {agentChanged ? t('students.form.agentChangeHint') : needsAgent ? t('students.form.agentNeeded') : t('students.form.agentHint')}
+          {agentLocked
+            ? t('students.form.agentLocked')
+            : agentChanged
+              ? t('students.form.agentChangeHint')
+              : needsAgent
+                ? t('students.form.agentNeeded')
+                : t('students.form.agentHint')}
         </small>
       )}
     </>

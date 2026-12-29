@@ -69,6 +69,7 @@ const profile: EmployeeProfile = {
   loginEmail: 'sara@everest.local',
   awayToday: null,
   balance: { year: 2026, allowance: 14, taken: 5, pending: 2, remaining: 9 },
+  canHandleLeaving: true,
   leave: [
     {
       id: 'req1',
@@ -173,6 +174,8 @@ describe('Employees (admin)', () => {
     expect(screen.getByText('من أصل 14 يوم')).toBeInTheDocument()
     expect(screen.getByText('sara@everest.local')).toBeInTheDocument()
     expect(screen.getByText('الراتب ₺42,000 شهرياً')).toBeInTheDocument()
+    // Leaving goes through the departure, with its decision on the account: no shortcut beside it.
+    expect(screen.queryByRole('button', { name: 'ترك الشركة' })).not.toBeInTheDocument()
 
     const record = screen.getByRole('button', { name: 'تسجيل إجازة' })
     await act(async () => fireEvent.click(record))

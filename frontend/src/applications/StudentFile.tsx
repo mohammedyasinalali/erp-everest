@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { fileUrl } from '../agents/api'
+import { useAuth } from '../auth/context'
+import { mayWorkOnStudentFile } from '../auth/types'
 import ContactButtons from '../components/ContactButtons'
 import { PICTURE_TYPES } from '../lib/files'
 import { formatDate } from '../lib/format'
@@ -19,6 +21,7 @@ import { usePaperUpload } from './usePaperUpload'
 /** The last picture uploaded as the student's photo; another one takes its place here and the old one stays on file. */
 function StudentPhoto({ student: s, base }: { student: RegisteredStudent; base: string }) {
   const { t } = useTranslation()
+  const mayAdd = mayWorkOnStudentFile(useAuth().state.user)
   const { accept, send, error, pending } = usePaperUpload(base, 'Photo')
   const photo = s.files.filter((f) => f.kind === 'Photo' && PICTURE_TYPES.split(',').includes(f.file.contentType)).at(-1)
   // A picture that doesn't open (gone from storage, say) shows the initial, not its description in large type.
@@ -40,20 +43,22 @@ function StudentPhoto({ student: s, base }: { student: RegisteredStudent; base: 
           {s.fullName.trim().charAt(0)}
         </span>
       )}
-      <label className="link-btn paper-pick">
-        {pending ? t('applications.papersList.uploading') : t(photo ? 'applications.photo.change' : 'applications.photo.add')}
-        <input
-          type="file"
-          className="sr-only"
-          accept={accept}
-          disabled={pending}
-          onChange={(e) => {
-            send(e.target.files?.[0])
-            // The same file can be picked again after an error.
-            e.target.value = ''
-          }}
-        />
-      </label>
+      {mayAdd && (
+        <label className="link-btn paper-pick">
+          {pending ? t('applications.papersList.uploading') : t(photo ? 'applications.photo.change' : 'applications.photo.add')}
+          <input
+            type="file"
+            className="sr-only"
+            accept={accept}
+            disabled={pending}
+            onChange={(e) => {
+              send(e.target.files?.[0])
+              // The same file can be picked again after an error.
+              e.target.value = ''
+            }}
+          />
+        </label>
+      )}
       {error && (
         <small className="paper-error" role="alert">
           {error}
@@ -117,6 +122,8 @@ export function StudentInfoCard({ student: s, portal = false }: { student: Regis
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const [editing, setEditing] = useState(false)
+  // An agent corrects their own student; among staff, seeing a student isn't changing their file.
+  const mayEdit = portal || !!s.canEdit
   const { degree, gender, fatherName, motherName } = s.applicant
   const ltr = (value: string | null) => value && <bdi dir="ltr">{value}</bdi>
   const facts: [label: string, value: ReactNode][] = [
@@ -146,9 +153,11 @@ export function StudentInfoCard({ student: s, portal = false }: { student: Regis
     <section className="card" aria-labelledby="student-info">
       <div className="pane-head">
         <h2 id="student-info">{t('applications.info.title')}</h2>
-        <button type="button" className="btn sm" onClick={() => setEditing(true)}>
-          {t('applications.info.edit')}
-        </button>
+        {mayEdit && (
+          <button type="button" className="btn sm" onClick={() => setEditing(true)}>
+            {t('applications.info.edit')}
+          </button>
+        )}
       </div>
       <dl className="app-facts student-facts">
         {facts.map(([label, value]) => (
@@ -158,7 +167,7 @@ export function StudentInfoCard({ student: s, portal = false }: { student: Regis
           </div>
         ))}
       </dl>
-      <EditStudentDialog portal={portal} open={editing} student={s} onClose={() => setEditing(false)} />
+      {mayEdit && <EditStudentDialog portal={portal} open={editing} student={s} onClose={() => setEditing(false)} />}
     </section>
   )
 }

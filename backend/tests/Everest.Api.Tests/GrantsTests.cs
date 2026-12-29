@@ -19,9 +19,9 @@ namespace Everest.Api.Tests;
 [Collection(ApiCollection.Name)]
 public class GrantsTests(ApiFactory factory)
 {
-    private static async Task<Guid> AgentAsync(HttpClient client)
+    private static async Task<Guid> AgentAsync(HttpClient client, Guid? marketId = null)
     {
-        var created = await client.PostAsJsonAsync("/api/agents", new { marketId = Everest.Domain.Agents.Market.ArabId, fullName = $"Agent {Guid.NewGuid():N}"[..20], country = "Turkey", city = "Istanbul", phone = "+90 1" });
+        var created = await client.PostAsJsonAsync("/api/agents", new { marketId = marketId ?? Everest.Domain.Agents.Market.ArabId, fullName = $"Agent {Guid.NewGuid():N}"[..20], country = "Turkey", city = "Istanbul", phone = "+90 1" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("id").GetGuid();
@@ -282,7 +282,7 @@ public class GrantsTests(ApiFactory factory)
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
-        var application = await ApplicationAsync(admissions, universityId);
+        var application = await ApplicationAsync(admissions, universityId, catalog: ceo);
         await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync(
             $"/api/applications/{application.Application.Id}/route", new { agreementId = partner.Versions[0].Id }));
         var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!
@@ -420,6 +420,59 @@ public class GrantsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsJsonAsync($"{url}/attempts", attempt)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsJsonAsync($"/api/grants/attempts/{second.Id}/answer", new { accepted = true })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await seller.DeleteAsync($"/api/grants/attempts/{second.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_market_manager_learns_nothing_of_another_markets_agent_through_grants()
+    {
+        var ceo = await factory.AdminAsync();
+        var manager = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var own = await AgentAsync(ceo);
+        var iranian = await AgentAsync(ceo, Everest.Domain.Agents.Market.IranianId);
+        var founders = await AgentAsync(ceo, Everest.Domain.Agents.Market.FounderId);
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+
+        // What the company owes an agent is their account: only for those who see the agent in full (R03-02).
+        var owedOwn = await OweAgentAsync(ceo, own, 2000);
+        var owedIranian = await OweAgentAsync(ceo, iranian, 2000);
+        await OweAgentAsync(ceo, founders, 2000);
+        var offsets = await ReadAsync<List<GrantOffsetOption>>(await manager.GetAsync($"/api/grants/offsets?agentId={own}&currency=USD"));
+        Assert.Equal(owedOwn.Id, Assert.Single(offsets).Id);
+        foreach (var agentId in new[] { iranian, founders })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await manager.GetAsync($"/api/grants/offsets?agentId={agentId}&currency=USD")).StatusCode);
+        }
+
+        async Task<GrantRow> SoldToAsync(Guid agentId, Guid offsetId)
+        {
+            var grant = (await GrantAsync(ceo, universityId)).Grant;
+            await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+            return (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+            {
+                kind = "Offset", buyer = "Agent", buyerId = agentId, price = 1900, directCosts = 0, offsetObligationId = offsetId,
+            }))).Grant;
+        }
+
+        var ownGrant = await SoldToAsync(own, owedOwn.Id);
+        var otherGrant = await SoldToAsync(iranian, owedIranian.Id);
+
+        // The stock and its result are the company's, so the sale shows; who bought it and what they owe don't.
+        var list = (await ReadAsync<GrantsView>(await manager.GetAsync("/api/grants"))).Rows;
+        var shown = list.Single(g => g.Id == ownGrant.Id).Sale!;
+        Assert.Equal((own, ownGrant.Sale!.BuyerName, ownGrant.Sale.ObligationId), (shown.BuyerId, shown.BuyerName, shown.ObligationId));
+        var hidden = list.Single(g => g.Id == otherGrant.Id).Sale!;
+        Assert.Equal((1900m, 300m), (hidden.Price, hidden.Result));
+        Assert.Null(hidden.BuyerId);
+        Assert.Equal("", hidden.BuyerName);
+        Assert.Null(hidden.ObligationId);
+        Assert.Null(hidden.Owed);
+        var detail = (await ReadAsync<GrantDetail>(await manager.GetAsync($"/api/grants/{otherGrant.Id}"))).Sales.Single();
+        Assert.Null(detail.BuyerId);
+        Assert.Equal("", detail.BuyerName);
+
+        // The management sees every market.
+        var full = (await ReadAsync<GrantDetail>(await ceo.GetAsync($"/api/grants/{otherGrant.Id}"))).Grant.Sale!;
+        Assert.Equal((iranian, otherGrant.Sale!.ObligationId), (full.BuyerId, full.ObligationId));
     }
 
     [Fact]

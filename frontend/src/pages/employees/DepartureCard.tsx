@@ -29,6 +29,8 @@ const codes = [
   'departure_open',
   'departure_closed',
   'own_departure',
+  'own_asset',
+  'ceo_only',
   'last_admin',
   'no_account',
   'not_decided',
@@ -64,6 +66,9 @@ export default function DepartureCard({ employee }: { employee: EmployeeProfile 
 
 function AssetsCard({ employee: e }: { employee: EmployeeProfile }) {
   const { t, i18n } = useTranslation()
+  const me = useAuth().state.user?.id
+  // What one gave back is confirmed by someone else.
+  const own = e.userId !== null && e.userId === me
   const assets = useAssets(e.id)
   const [adding, setAdding] = useState(false)
   const [returning, setReturning] = useState<AssetRow | null>(null)
@@ -120,7 +125,7 @@ function AssetsCard({ employee: e }: { employee: EmployeeProfile }) {
                         )}
                       </td>
                       <td>
-                        {!a.returnedOn && (
+                        {!a.returnedOn && !own && (
                           <button
                             type="button"
                             className="btn"
@@ -258,6 +263,7 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
   const { t, i18n } = useTranslation()
   const query = useDeparture(e.id)
   const me = useAuth().state.user?.id
+  const own = e.userId !== null && e.userId === me
   const [opening, setOpening] = useState(false)
   const [step, setStep] = useState<Step | null>(null)
   const date = (d: string) => formatDate(d, i18n.language, { withYear: true })
@@ -272,12 +278,14 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
             <>
               <div className="pane-head">
                 <h2 id="employee-departure">{t('departure.title')}</h2>
-                {!open && e.status !== 'Left' && (
+                {!open && e.status !== 'Left' && e.canHandleLeaving && (
                   <button type="button" className="btn" onClick={() => setOpening(true)}>
                     {t('departure.open')}
                   </button>
                 )}
               </div>
+              {/* Why there is nothing to press: it is someone else's to handle. */}
+              {!e.canHandleLeaving && e.status !== 'Left' && <p className="muted">{t(own ? 'departure.notYours' : 'departure.ceoHandles')}</p>}
               {!d ? (
                 <p className="empty">{t('departure.none')}</p>
               ) : (
@@ -313,8 +321,7 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
                   )}
                   {open && (
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
-                      {/* Someone else decides on one's own account. */}
-                      {d.userId !== me && (
+                      {e.canHandleLeaving && (
                         <button type="button" className={`btn ${d.decision === 'Pending' ? 'primary' : ''}`} onClick={() => setStep('decide')}>
                           {t(d.decision === 'Pending' ? 'departure.decide' : 'departure.changeDecision')}
                         </button>
@@ -329,17 +336,21 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
                           {t('departure.reassignStudents')}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="btn primary"
-                        disabled={d.decision === 'Pending' || !d.checklist.settled}
-                        onClick={() => setStep('complete')}
-                      >
-                        {t('departure.complete')}
-                      </button>
-                      <button type="button" className="btn danger" onClick={() => setStep('cancel')}>
-                        {t('departure.cancel')}
-                      </button>
+                      {e.canHandleLeaving && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn primary"
+                            disabled={d.decision === 'Pending' || !d.checklist.settled}
+                            onClick={() => setStep('complete')}
+                          >
+                            {t('departure.complete')}
+                          </button>
+                          <button type="button" className="btn danger" onClick={() => setStep('cancel')}>
+                            {t('departure.cancel')}
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                   {open && <StepDialogs employeeId={e.id} departure={d} step={step} onClose={() => setStep(null)} />}

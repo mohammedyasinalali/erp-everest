@@ -24,6 +24,7 @@ const profile: EmployeeProfile = {
   awayToday: null,
   balance: { year: 2026, allowance: 14, taken: 0, pending: 0, remaining: 14 },
   leave: [],
+  canHandleLeaving: true,
 } as unknown as EmployeeProfile
 
 const laptop: AssetRow = {
@@ -204,13 +205,30 @@ describe('Employee departure (R09-04)', () => {
     expect(calls[0]).toEqual({ url: '/api/departures/dep1/reassign-students', body: { toUserId: 'u9' } })
   })
 
-  it("doesn't offer an admin to decide on their own account", async () => {
-    mockApi({ signedIn: admin, routes: routes([], { ...departure, userId: admin.id }) })
+  it("leaves a manager's leaving to the CEO: the deputy only moves the work on", async () => {
+    const deputy = { ...admin, id: '9', position: 'Deputy' as const, permissions: admin.permissions!.filter((p) => p !== 'users.manage_managers') }
+    const record: Route = (url) => (url.endsWith('/employees/sara') ? json({ ...profile, canHandleLeaving: false }) : undefined)
+    mockApi({ signedIn: deputy, routes: [record, ...routes([], departure)] })
     await renderApp('/employees/sara')
 
     const card = (await screen.findByRole('heading', { name: 'المغادرة' }, slow)).closest('section')!
     expect(within(card).getByText('بانتظار قرار الإدارة')).toBeInTheDocument()
-    expect(within(card).queryByRole('button', { name: 'قرار الإدارة على الحساب' })).not.toBeInTheDocument()
-    expect(within(card).getByRole('button', { name: 'إلغاء المغادرة' })).toBeInTheDocument()
+    expect(within(card).getByText('مغادرة مدير أو حدا من الإدارة بيتابعها المدير التنفيذي.')).toBeInTheDocument()
+    for (const name of ['قرار الإدارة على الحساب', 'إغلاق المغادرة', 'إلغاء المغادرة', 'بدء إجراءات المغادرة'])
+      expect(within(card).queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'نقل المهام المفتوحة' })).toBeInTheDocument()
+  })
+
+  it("doesn't let anyone start their own leaving or confirm what they gave back", async () => {
+    const record: Route = (url) =>
+      url.endsWith('/employees/sara') ? json({ ...profile, userId: admin.id, canHandleLeaving: false }) : undefined
+    mockApi({ signedIn: admin, routes: [record, ...routes([], null)] })
+    await renderApp('/employees/sara')
+
+    const held = (await screen.findByRole('heading', { name: 'العهدة: أجهزة وحسابات ومفاتيح' }, slow)).closest('section')!
+    expect(await within(held).findByText('لابتوب Dell')).toBeInTheDocument()
+    expect(within(held).queryByRole('button', { name: 'استلام لابتوب Dell' })).not.toBeInTheDocument()
+    expect(await screen.findByText('مغادرتك بيتابعها حدا غيرك من الإدارة.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'بدء إجراءات المغادرة' })).not.toBeInTheDocument()
   })
 })

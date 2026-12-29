@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
-import { can } from '../../auth/types'
+import { can, mayWorkOnStudentFile } from '../../auth/types'
 import { fileUrl } from '../../agents/api'
 import AppliedNotice from '../../applications/AppliedNotice'
 import { StudentPapersCard } from '../../applications/PapersChecklist'
@@ -50,7 +50,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const navigate = useNavigate()
   const { state } = useAuth()
   // What the server allows (R01-04): admissions remove an empty record; admissions, agent affairs and finance run
-  // the installment plan; only the deputy and the CEO change or remove a registration.
+  // the installment plan and review the receipts agents send; only the deputy and the CEO change or remove a registration.
   // Admissions: removes a file, and downloads all its papers at once to submit them.
   const mayDeleteStudent = can(state.user, 'admissions.process')
   const mayManageEnrollments = can(state.user, 'enrollments.manage')
@@ -130,9 +130,12 @@ function Profile({ student: s }: { student: StudentProfile }) {
                 + {t('students.enroll')}
               </button>
             )}
-            <Link to={`/students/${s.id}/register`} className="btn primary">
-              {s.applications.length + s.enrollments.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
-            </Link>
+            {/* Registering starts at the details until the degree is known: not for someone who can't change them. */}
+            {mayWorkOnStudentFile(state.user) && (s.canEdit || s.applicant.degree) && (
+              <Link to={`/students/${s.id}/register`} className="btn primary">
+                {s.applications.length + s.enrollments.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
+              </Link>
+            )}
           </>
         }
       />
@@ -270,7 +273,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                             {t('receipts.view')}
                           </a>
                         )}
-                        {i.status === 'PendingReview' && i.latestReceipt && (
+                        {mayManageEnrollments && i.status === 'PendingReview' && i.latestReceipt && (
                           <>
                             <button
                               type="button"

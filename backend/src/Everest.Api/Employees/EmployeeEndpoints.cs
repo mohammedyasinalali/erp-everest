@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Calendar;
@@ -30,7 +31,7 @@ internal static class EmployeeEndpoints
         employees.MapGet("/{id:guid}", GetAsync).AuditView("Employee");
         employees.MapPost("/", CreateAsync);
         employees.MapPut("/{id:guid}", UpdateAsync);
-        employees.MapPost("/{id:guid}/left", MarkLeftAsync);
+        // An employee leaves through their departure, with its decision on the account (R09-04): see DepartureEndpoints.
         employees.MapPost("/{id:guid}/reinstate", ReinstateAsync);
         employees.MapPost("/{id:guid}/leave", RecordLeaveAsync);
 
@@ -101,15 +102,16 @@ internal static class EmployeeEndpoints
     }
 
     private static async Task<Results<Ok<EmployeeProfile>, NotFound>> GetAsync(
-        Guid id, EverestDbContext db, CompanyClock clock, CalendarService calendars)
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         var employee = await db.Employees.AsNoTracking().WithLeave().SingleOrDefaultAsync(e => e.Id == id);
         return employee is null
             ? TypedResults.NotFound()
-            : TypedResults.Ok(await ProfileAsync(db, employee, clock.Today, await calendars.GetAsync()));
+            : TypedResults.Ok(await ProfileAsync(http.User, db, employee, clock.Today, await calendars.GetAsync()));
     }
 
-    private static async Task<EmployeeProfile> ProfileAsync(EverestDbContext db, Employee e, DateOnly today, WorkCalendar calendar) => new(
+    private static async Task<EmployeeProfile> ProfileAsync(
+        ClaimsPrincipal user, EverestDbContext db, Employee e, DateOnly today, WorkCalendar calendar) => new(
         e.Id,
         e.FullName,
         e.JobTitle,
@@ -129,10 +131,11 @@ internal static class EmployeeEndpoints
             : null,
         EmployeeViews.Away(e, today),
         EmployeeViews.Balance(e, today.Year, calendar),
-        await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests));
+        await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests),
+        await DepartureEndpoints.MayHandleAsync(user, db, e.UserId));
 
     private static async Task<Results<Created<EmployeeProfile>, ValidationProblem>> CreateAsync(
-        SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock, CalendarService calendars)
+        SaveEmployeeRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         if ((await CheckUserAsync(db, request.UserId, null) ?? await CheckManagerAsync(db, request.ManagerId)) is { } problem)
         {
@@ -162,11 +165,11 @@ internal static class EmployeeEndpoints
         db.Employees.Add(employee);
         await db.SaveChangesAsync();
         return TypedResults.Created(
-            $"/api/employees/{employee.Id}", await ProfileAsync(db, employee, clock.Today, await calendars.GetAsync()));
+            $"/api/employees/{employee.Id}", await ProfileAsync(http.User, db, employee, clock.Today, await calendars.GetAsync()));
     }
 
-    private static async Task<Results<Ok<EmployeeProfile>, NotFound, ValidationProblem>> UpdateAsync(
-        Guid id, SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock, CalendarService calendars)
+    private static async Task<Results<Ok<EmployeeProfile>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
+        Guid id, SaveEmployeeRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, CalendarService calendars)
     {
         var employee = await db.Employees.WithLeave().SingleOrDefaultAsync(e => e.Id == id);
         if (employee is null)
@@ -177,6 +180,14 @@ internal static class EmployeeEndpoints
         if ((await CheckUserAsync(db, request.UserId, id) ?? await CheckManagerAsync(db, request.ManagerId)) is { } problem)
         {
             return problem;
+        }
+
+        // A decided departure acts on the account its employee record names (R09-04), and who may decide depends on
+        // whose account that is (R11-01): so the record keeps its account while the departure is open.
+        if (request.UserId != employee.UserId
+            && await db.Departures.AnyAsync(d => d.EmployeeId == id && d.Status == DepartureStatus.Open))
+        {
+            return Problems.Conflict("departure_open", "The account stays as it is while this employee's departure is open.");
         }
 
         try
@@ -198,7 +209,7 @@ internal static class EmployeeEndpoints
         }
 
         await db.SaveChangesAsync();
-        return TypedResults.Ok(await ProfileAsync(db, employee, clock.Today, await calendars.GetAsync()));
+        return TypedResults.Ok(await ProfileAsync(http.User, db, employee, clock.Today, await calendars.GetAsync()));
     }
 
     /// <summary>Only company accounts, and each one for a single employee.</summary>
@@ -257,28 +268,6 @@ internal static class EmployeeEndpoints
             .Select(u => new ManagerOption(u.Id, u.FullName, u.Position))
             .ToListAsync();
         return TypedResults.Ok(rows);
-    }
-
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> MarkLeftAsync(
-        Guid id, MarkLeftRequest request, EverestDbContext db)
-    {
-        var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == id);
-        if (employee is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        try
-        {
-            employee.MarkLeft(request.LeftOn);
-        }
-        catch (DomainException ex)
-        {
-            return Problems.Validation("leftOn", ex);
-        }
-
-        await db.SaveChangesAsync();
-        return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, NotFound>> ReinstateAsync(Guid id, EverestDbContext db)
@@ -352,7 +341,7 @@ internal static class EmployeeEndpoints
         var calendar = await calendars.GetAsync();
         var me = http.User.UserId();
         var query = db.LeaveRequests.AsNoTracking().Where(r => r.Status == LeaveStatus.Pending);
-        if (!http.User.IsInRole(Roles.Admin))
+        if (!http.User.IsManagement())
         {
             query = query.Where(r => r.Step == LeaveStep.Manager && r.Employee.ManagerId == me);
         }
@@ -366,7 +355,7 @@ internal static class EmployeeEndpoints
             .SelectMany(e => e.LeaveRequests
                 .Where(r => r.Status == LeaveStatus.Pending)
                 .Select(r => (e, r, reviewer: LeaveChain.ReviewerFor(http.User, e))))
-            .Where(x => http.User.IsInRole(Roles.Admin) || x.reviewer == LeaveReviewer.Manager && x.r.Step == LeaveStep.Manager)
+            .Where(x => http.User.IsManagement() || x.reviewer == LeaveReviewer.Manager && x.r.Step == LeaveStep.Manager)
             .Select(x => new PendingLeave(
                 x.r.Id, x.e.Id, x.e.FullName, x.e.Department, x.r.Type, x.r.StartsOn, x.r.EndsOn, x.r.WorkingDayCount, x.r.Reason,
                 x.r.RequestedAt, x.e.AnnualLeaveRemaining(x.r.StartsOn.Year, calendar), x.r.Step!.Value,
@@ -406,7 +395,7 @@ internal static class EmployeeEndpoints
         var role = LeaveChain.ReviewerFor(http.User, employee);
         if (role is null)
         {
-            return http.User.IsInRole(Roles.Admin)
+            return http.User.IsManagement()
                 ? Problems.Forbidden("own_request", "Your own leave is decided by the next step of the chain.")
                 : TypedResults.NotFound();
         }

@@ -48,13 +48,13 @@ internal static class ExtraPermissionEndpoints
 
     /// <summary>A manager still in their job: not one whose account is only kept for the handover.</summary>
     private static bool Manages(ClaimsPrincipal user) =>
-        Positions.IsManager(user.Position()) && !user.HasClaim(c => c.Type == EverestClaims.Handover);
+        Positions.IsManager(user.Position()) && !user.InHandover();
 
     /// <summary>What's in force: all of it for the deputy and the CEO, what they gave for any other manager.</summary>
     private static IQueryable<ExtraPermission> Visible(EverestDbContext db, ClaimsPrincipal user)
     {
         var me = user.UserId();
-        var all = user.IsInRole(Roles.Admin);
+        var all = user.IsManagement();
         return db.ExtraPermissions.Where(p => p.RevokedAt == null && (all || p.GrantedById == me));
     }
 

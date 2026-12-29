@@ -66,6 +66,8 @@ public static class AuditActions
     public const string TwoFactorDisabled = "two_factor_disabled";
     public const string TwoFactorReset = "two_factor_reset";
     public const string RecoveryCodesRenewed = "recovery_codes_renewed";
+    public const string PasswordReset = "password_reset";
+    public const string AccountUnlocked = "account_unlocked";
 }
 
 /// <summary>Who is acting: the signed-in user of the current request, or the system.</summary>

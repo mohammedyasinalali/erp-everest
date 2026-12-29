@@ -107,6 +107,7 @@ app.Use(async (context, next) =>
 });
 app.UseAuthorization();
 app.UsePasswordChangeGate();
+app.UseHandoverGate();
 app.UseRateLimiter();
 
 var api = app.MapGroup("/api");

@@ -258,10 +258,15 @@ public class EmployeesTests(ApiFactory factory)
         Assert.All(await GetAsync<List<EmployeeListItem>>(admin, "/api/employees?department=IT"), e => Assert.Equal(Department.IT, e.Department));
         Assert.Contains(await GetAsync<List<EmployeeListItem>>(admin, $"/api/employees?search={Uri.EscapeDataString(it.FullName)}"), e => e.Id == it.Id);
 
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostAsJsonAsync($"/api/employees/{it.Id}/left", new { leftOn = "2020-01-01" })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent,
+        // R09-04: an employee leaves through a departure, with its decision on the account; the old shortcut is gone.
+        Assert.Equal(HttpStatusCode.NotFound,
             (await admin.PostAsJsonAsync($"/api/employees/{it.Id}/left", new { leftOn = "2026-11-30" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await admin.PostAsJsonAsync($"/api/employees/{it.Id}/departure", new { lastDay = "2020-01-01" })).StatusCode);
+        var departure = await PartnersTests.ReadAsync<DepartureView>(
+            await admin.PostAsJsonAsync($"/api/employees/{it.Id}/departure", new { lastDay = "2026-11-30" }), HttpStatusCode.Created);
+        await PartnersTests.ReadAsync<DepartureView>(await admin.PostAsJsonAsync($"/api/departures/{departure.Id}/decide", new { decision = "Stop" }));
+        await PartnersTests.ReadAsync<DepartureView>(await admin.PostAsJsonAsync($"/api/departures/{departure.Id}/complete", new { }));
         Assert.DoesNotContain(await GetAsync<List<EmployeeListItem>>(admin, "/api/employees"), e => e.Id == it.Id);
         Assert.Contains(await GetAsync<List<EmployeeListItem>>(admin, "/api/employees?status=Left"), e => e.Id == it.Id);
         Assert.Equal(HttpStatusCode.BadRequest, (await RecordAsync(admin, it.Id, "Annual", Today, Today)).StatusCode);

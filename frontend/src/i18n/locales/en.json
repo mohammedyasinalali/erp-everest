@@ -849,10 +849,6 @@
     "history": "Leave history",
     "recordLeave": "Record leave",
     "recordLeaveHint": "Leave you record for {{name}} counts as approved right away.",
-    "markLeft": "Left the company",
-    "markLeftTitle": "Did {{name}} leave the company?",
-    "markLeftBody": "Their record and leave history are kept, but they no longer show among current employees. Deactivate their login (if any) from Users.",
-    "leftOnLabel": "Last working day",
     "reinstate": "Reinstate",
     "balance": {
       "remaining": "Annual leave left in {{year}}",
@@ -878,6 +874,7 @@
     },
     "errors": {
       "leftOn": "The leaving date must be after the hire date.",
+      "departure_open": "The employee's account can't change while their departure is open. Close or cancel the departure first.",
       "hiredOn": "It must be before the leaving date.",
       "login": "This account is linked to another employee, or is not a company account.",
       "manager": "Choose an active company account, not the employee's own."
@@ -1121,6 +1118,8 @@
       "noAgent": "No agent: came directly",
       "agentHint": "The agent who brought the student. Commissions go to them.",
       "agentChangeHint": "Commissions already recorded stay with the previous agent.",
+      "agentLocked": "Once a student has applied, giving them to another agent is decided by the deputy or the CEO.",
+      "notAllowed": "A student's file is opened and changed by admissions, the managers, sales or the employee responsible for them.",
       "degree": "Degree they want to study",
       "asInPassport": "As in the passport",
       "fatherName": "Father's name",
@@ -1222,6 +1221,7 @@
   "programs": {
     "portalSubtitle": "Find and filter programs, then download the fees as a PDF with your logo and number to send to the student.",
     "staffSubtitle": "The programs and fees agents see. Add and edit them, or import an Excel file.",
+    "browseSubtitle": "The programs and fees agents see. Search, filter and download a PDF.",
     "search": "Search by major, university or faculty…",
     "download": "Download PDF",
     "downloading": "Preparing…",
@@ -1513,6 +1513,8 @@
       "two_factor_disabled": "Turned off two-step sign-in",
       "two_factor_reset": "Two-step sign-in reset",
       "recovery_codes_renewed": "New recovery codes",
+      "password_reset": "New password set for an account",
+      "account_unlocked": "Account unlocked",
       "print": "Print"
     },
     "types": {
@@ -3552,9 +3554,15 @@
     "funding.manage": "Manage installment funding",
     "students.direct": "See direct students",
     "students.assign": "Set who is responsible for a student",
+    "students.edit": "Open a student's file and change their details",
+    "programs.manage": "Keep universities, programs and their fees",
     "tasks.assign": "Give tasks to others",
     "departures.open": "Start an employee's departure",
     "founder.account": "The founder's account"
+  },
+  "handover": {
+    "banner": "Your account is in a handover until {{date}}. You see your work to hand it over, and change only what the management named.",
+    "refused": "Your account is in a handover: this change isn't part of what the management named."
   },
   "departure": {
     "startTitle": "Start an employee's departure",
@@ -3566,6 +3574,8 @@
     "title": "Leaving",
     "open": "Start the departure",
     "none": "No departure for this employee.",
+    "notYours": "Someone else in the management handles your own leaving.",
+    "ceoHandles": "A manager's leaving, or the management's, is handled by the CEO.",
     "status": {
       "Open": "In progress",
       "Completed": "Completed",
@@ -3669,7 +3679,9 @@
       "already_left": "This employee has already left.",
       "departure_open": "Their departure is already in progress.",
       "departure_closed": "This departure is closed.",
-      "own_departure": "Someone else decides on your own account.",
+      "own_departure": "Someone else handles your own leaving.",
+      "own_asset": "Someone else confirms what you gave back.",
+      "ceo_only": "A manager's account, or the management's: only the CEO decides on it.",
       "last_admin": "At least one active admin must remain.",
       "no_account": "This employee has no account to keep for a handover.",
       "not_decided": "The management decides on the account first.",

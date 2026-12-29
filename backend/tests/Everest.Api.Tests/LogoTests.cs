@@ -88,7 +88,7 @@ public class LogoTests(ApiFactory factory)
     [Fact]
     public async Task Agents_read_university_logos_and_only_their_own_logo()
     {
-        var staff = await factory.NewMarketManagerAsync();
+        var staff = await factory.NewAgentsStaffAsync();
         var mine = await AgentAsync(staff);
         var other = await AgentAsync(staff);
         var universityId = await UniversityAsync(staff);

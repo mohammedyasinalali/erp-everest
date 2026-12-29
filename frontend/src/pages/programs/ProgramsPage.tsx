@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
@@ -10,9 +12,13 @@ import type { ImportResult } from '../../programs/api'
 import ImportDialog from './ImportDialog'
 import ProgramFormDialog from './ProgramFormDialog'
 
-/** Staff keep the fees catalog: add, edit, delete, import from Excel; and download PDFs like agents. */
+/**
+ * The fees catalog for staff: everyone browses it and downloads PDFs like agents; those who keep it add, edit, delete
+ * and import from Excel.
+ */
 export default function ProgramsPage() {
   const { t } = useTranslation()
+  const mayKeep = can(useAuth().state.user, 'programs.manage')
   const [editing, setEditing] = useState<ProgramRow | 'new' | null>(null)
   const [deleting, setDeleting] = useState<ProgramRow | null>(null)
   const [importing, setImporting] = useState(false)
@@ -30,16 +36,18 @@ export default function ProgramsPage() {
       <div className="page-head">
         <div>
           <h1>{t('nav.programs')}</h1>
-          <p>{t('programs.staffSubtitle')}</p>
+          <p>{t(mayKeep ? 'programs.staffSubtitle' : 'programs.browseSubtitle')}</p>
         </div>
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setImporting(true)}>
-            {t('programs.import.open')}
-          </button>
-          <button type="button" className="btn primary" onClick={() => setEditing('new')}>
-            + {t('programs.form.addTitle')}
-          </button>
-        </div>
+        {mayKeep && (
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setImporting(true)}>
+              {t('programs.import.open')}
+            </button>
+            <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+              + {t('programs.form.addTitle')}
+            </button>
+          </div>
+        )}
       </div>
 
       {done && (
@@ -49,7 +57,7 @@ export default function ProgramsPage() {
       )}
 
       <ProgramsCatalog
-        rowActions={(row) => (
+        rowActions={!mayKeep ? undefined : (row) => (
           <span className="program-actions">
             <button type="button" className="btn sm" aria-label={t('programs.editNamed', { name: row.name })} onClick={() => setEditing(row)}>
               {t('common.edit')}

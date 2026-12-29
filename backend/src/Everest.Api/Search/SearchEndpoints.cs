@@ -45,7 +45,7 @@ internal static class SearchEndpoints
         var text = q?.Trim() ?? "";
         if (text.Length < 2)
         {
-            return TypedResults.Ok(new SearchResults([], [], [], [], http.User.IsInRole(Roles.Admin) ? [] : null));
+            return TypedResults.Ok(new SearchResults([], [], [], [], http.User.IsManagement() ? [] : null));
         }
 
         var p = StudentViews.LikePattern(text);
@@ -75,7 +75,7 @@ internal static class SearchEndpoints
             .ToListAsync();
 
         List<SearchHit>? employees = null;
-        if (http.User.IsInRole(Roles.Admin))
+        if (http.User.IsManagement())
         {
             employees = await db.Employees.AsNoTracking()
                 .Where(e => EF.Functions.ILike(e.FullName, p) || EF.Functions.ILike(e.JobTitle, p) || EF.Functions.ILike(e.Phone, p))
@@ -97,9 +97,12 @@ internal static class SearchEndpoints
         var installments = MarketScope.For(http.User).Installments(db.Installments, db);
         var team = db.TeamOf(http.User).Where(e => e.Status == EmployeeStatus.Active);
         return TypedResults.Ok(new NavCounts(
-            await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending),
+            // For whoever reviews them (R11-02).
+            http.User.Can(Permissions.ManageEnrollments)
+                ? await installments.SelectMany(i => i.Receipts).CountAsync(r => r.Status == ReceiptStatus.Pending)
+                : 0,
             await installments.Where(missing).Select(i => i.Enrollment.StudentId).Distinct().CountAsync(),
-            http.User.IsInRole(Roles.Admin) ? await db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.Pending) : null,
+            http.User.IsManagement() ? await db.LeaveRequests.CountAsync(r => r.Status == LeaveStatus.Pending) : null,
             myTasks,
             await team.AnyAsync()
                 ? await db.AttendanceRequests.CountAsync(r => r.Status == AttendanceDecision.Pending && team.Any(e => e.Id == r.EmployeeId))

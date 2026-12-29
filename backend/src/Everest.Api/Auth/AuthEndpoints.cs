@@ -213,9 +213,13 @@ internal static class AuthEndpoints
         var access = me.Role == Roles.Agent
             ? new ExtraPermissions.AccessNow(false, null, [], [])
             : await ExtraPermissions.AccessNow.ReadAsync(db, user.Id, now);
+        // In a handover the account is nobody's management and not HR: the app shows it what a plain employee sees,
+        // plus what was named for it.
+        var role = access.InHandover && me.Role == Roles.Admin ? Roles.Staff : me.Role;
         return me with
         {
-            IsHr = await IsHrAsync(db, user, me.Role),
+            Role = role,
+            IsHr = !access.InHandover && await IsHrAsync(db, user, me.Role),
             Position = user.Position,
             Permissions = access.Effective(user.Position),
             HandoverUntil = access.HandoverUntil,

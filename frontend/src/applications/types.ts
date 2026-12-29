@@ -192,6 +192,8 @@ export interface RegisteredStudent {
   /** Staff only. */
   agent?: NamedRef | null
   canChangePassport?: boolean
+  canEdit?: boolean
+  canMoveAgent?: boolean
 }
 
 export interface PortalStudentRow {

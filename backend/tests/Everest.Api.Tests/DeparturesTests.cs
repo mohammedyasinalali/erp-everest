@@ -5,6 +5,8 @@ using Everest.Api.Employees;
 using Everest.Api.ExtraPermissions;
 using Everest.Api.Users;
 using Everest.Domain.Employees;
+using Everest.Domain.Notifications;
+using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,12 +29,12 @@ public class DeparturesTests(ApiFactory factory)
         return body.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 
-    private static async Task<EmployeeProfile> EmployeeAsync(HttpClient admin, Guid? userId) =>
+    private static async Task<EmployeeProfile> EmployeeAsync(HttpClient admin, Guid? userId, string department = "Admissions") =>
         await ReadAsync<EmployeeProfile>(await admin.PostAsJsonAsync("/api/employees", new
         {
             fullName = $"موظف {Guid.NewGuid():N}"[..14],
             jobTitle = "موظف",
-            department = "Admissions",
+            department,
             phone = "+90 555 000 00 00",
             hiredOn = "2025-01-01",
             annualLeaveDays = 14,
@@ -162,6 +164,188 @@ public class DeparturesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_managers_leaving_is_the_ceos_to_handle_and_nobody_handles_their_own()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
+        var otherCeo = await factory.NewUserAsync("Admin", position: "Ceo");
+        var managerRecord = await EmployeeAsync(ceo, (await MeAsync(manager)).Id);
+        var ceoRecord = await EmployeeAsync(ceo, (await MeAsync(otherCeo)).Id);
+        var deputyRecord = await EmployeeAsync(ceo, (await MeAsync(deputy)).Id);
+        var plain = await EmployeeAsync(ceo, (await MeAsync(await factory.NewUserAsync("Staff", position: "Marketing"))).Id);
+        var leaving = new { lastDay = "2026-11-30", reason = "استقالة" };
+        Task<HttpResponseMessage> Open(HttpClient by, Guid employeeId) => by.PostAsJsonAsync($"/api/employees/{employeeId}/departure", leaving);
+        async Task<bool> MayHandle(HttpClient by, Guid employeeId) =>
+            (await ReadAsync<EmployeeProfile>(await by.GetAsync($"/api/employees/{employeeId}"))).CanHandleLeaving;
+
+        // R11-01: what happens to a manager's account, or the CEO's, is the CEO's alone, here as on the accounts page.
+        Assert.Equal("ceo_only", await CodeAsync(await Open(deputy, managerRecord.Id)));
+        Assert.Equal("ceo_only", await CodeAsync(await Open(deputy, ceoRecord.Id)));
+        Assert.False(await MayHandle(deputy, managerRecord.Id));
+        Assert.True(await MayHandle(ceo, managerRecord.Id));
+        Assert.True(await MayHandle(deputy, plain.Id));
+
+        var opened = await OpenAsync(ceo, managerRecord.Id);
+        var url = $"/api/departures/{opened.Id}";
+        Assert.Equal("ceo_only", await CodeAsync(await deputy.PostAsJsonAsync($"{url}/decide", new { decision = "Stop" })));
+        Assert.Equal("ceo_only", await CodeAsync(await deputy.PostAsJsonAsync($"{url}/decide",
+            new { decision = "Handover", handoverUntil = Now.AddDays(3), permissions = Array.Empty<string>() })));
+        Assert.Equal("ceo_only", await CodeAsync(await deputy.PostAsJsonAsync($"{url}/cancel", new { note = "تراجع" })));
+        Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync("/api/auth/me")).StatusCode);
+
+        // Once the CEO stopped it, the deputy neither closes it nor gives the account back by calling it off.
+        await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/decide", new { decision = "Stop" }));
+        Assert.Equal("ceo_only", await CodeAsync(await deputy.PostAsJsonAsync($"{url}/complete", new { })));
+        Assert.Equal("ceo_only", await CodeAsync(await deputy.PostAsJsonAsync($"{url}/cancel", new { note = "تراجع" })));
+        Assert.False((await ceo.GetFromJsonAsync<List<UserSummary>>("/api/users", Json))!.Single(u => u.Id == opened.UserId).IsActive);
+        await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/complete", new { }));
+
+        // Nor by the back door: a departure decided on a record without an account, and the manager's account put on
+        // it afterwards. The record keeps its account while its departure is open.
+        var free = await factory.NewUserAsync("Staff", position: "SalesManager");
+        var freeId = (await MeAsync(free)).Id;
+        var empty = await EmployeeAsync(ceo, null);
+        var parked = await OpenAsync(deputy, empty.Id);
+        await ReadAsync<DepartureView>(await deputy.PostAsJsonAsync($"/api/departures/{parked.Id}/decide", new { decision = "Stop" }));
+        var swap = await deputy.PutAsJsonAsync($"/api/employees/{empty.Id}", new
+        {
+            fullName = empty.FullName, jobTitle = "موظف", department = "Admissions", phone = "+90 555 000 00 00",
+            hiredOn = "2025-01-01", annualLeaveDays = 14, userId = freeId,
+        });
+        Assert.Equal(HttpStatusCode.Conflict, swap.StatusCode);
+        Assert.Equal("departure_open", await CodeAsync(swap));
+        Assert.Equal(HttpStatusCode.OK, (await free.GetAsync("/api/auth/me")).StatusCode);
+        // And with the account on the record first, the deputy doesn't get to start it.
+        var linked = await EmployeeAsync(ceo, freeId);
+        Assert.Equal("ceo_only", await CodeAsync(await Open(deputy, linked.Id)));
+
+        // Nobody starts, decides, closes or calls off their own leaving.
+        Assert.Equal("own_departure", await CodeAsync(await Open(deputy, deputyRecord.Id)));
+        Assert.False(await MayHandle(deputy, deputyRecord.Id));
+        var own = await OpenAsync(ceo, deputyRecord.Id);
+        var mine = $"/api/departures/{own.Id}";
+        var laptop = await ReadAsync<AssetRow>(await ceo.PostAsJsonAsync($"/api/employees/{deputyRecord.Id}/assets",
+            new { kind = "Device", name = "Laptop" }), HttpStatusCode.Created);
+        Assert.Equal("own_asset", await CodeAsync(await deputy.PostAsJsonAsync($"/api/employee-assets/{laptop.Id}/return", new { })));
+        Assert.Equal("own_departure", await CodeAsync(await deputy.PostAsJsonAsync($"{mine}/decide", new { decision = "Stop" })));
+        Assert.Equal("own_departure", await CodeAsync(await deputy.PostAsJsonAsync($"{mine}/cancel", new { note = "باقي" })));
+        await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{mine}/decide",
+            new { decision = "Handover", handoverUntil = Now.AddDays(3), permissions = Array.Empty<string>() }));
+        Assert.Equal(DepartureStatus.Open, (await ReadAsync<DepartureView>(await ceo.GetAsync($"/api/employees/{deputyRecord.Id}/departure"))).Status);
+        await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{mine}/cancel", new { note = "باقي بالشركة" }));
+    }
+
+    [Fact]
+    public async Task A_leaving_deputy_in_a_handover_is_no_longer_the_management()
+    {
+        var ceo = await factory.AdminAsync();
+        var (deputy, email) = await factory.NewUserWithEmailAsync("Admin", position: "Deputy");
+        var record = await EmployeeAsync(ceo, (await MeAsync(deputy)).Id);
+        var someone = await EmployeeAsync(ceo, null);
+        var opened = await OpenAsync(ceo, record.Id);
+        var url = $"/api/departures/{opened.Id}";
+        Assert.Equal(("Admin", true), ((await MeAsync(deputy)).Role, (await MeAsync(deputy)).IsHr));
+        Task<Everest.Api.Dashboard.DashboardResponse?> HomeAsync(HttpClient client) =>
+            client.GetFromJsonAsync<Everest.Api.Dashboard.DashboardResponse>("/api/dashboard", Json);
+        Assert.NotNull((await HomeAsync(deputy))!.Employees);
+        // What is announced to the management, or to whoever holds a permission, reaches the deputy.
+        var deputyId = (await MeAsync(deputy)).Id;
+        async Task<bool> ToldOfLeavingAsync(Guid employeeId) =>
+            (await deputy.GetFromJsonAsync<Everest.Api.Notifications.NotificationsResponse>("/api/notifications", Json))!.Items
+                .Any(n => n.Type == NotificationType.DepartureOpened && n.Link == $"/employees/{employeeId}");
+        Task<(bool Agents, bool Reports)> HoldsAsync() => factory.WithDbAsync(async db => (
+            await db.HoldersOf(Permissions.ManageAgents).AnyAsync(u => u.Id == deputyId),
+            await db.HoldersOf(Permissions.ViewReports).AnyAsync(u => u.Id == deputyId)));
+        var before = await EmployeeAsync(ceo, null);
+        await OpenAsync(ceo, before.Id);
+        Assert.True(await ToldOfLeavingAsync(before.Id));
+        Assert.Equal((true, true), await HoldsAsync());
+
+        await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/decide",
+            new { decision = "Handover", handoverUntil = Now.AddDays(3), permissions = new[] { "agents.manage" } }));
+        deputy = await factory.SignInAsync(email, TestClients.UserPassword);
+
+        // R09-04: the handover leaves what the CEO named and nothing of the role: no management screens, no HR.
+        var me = await MeAsync(deputy);
+        Assert.Equal(["agents.manage"], me.Permissions!);
+        Assert.Equal(("Staff", false), (me.Role, me.IsHr));
+        Assert.Equal(HttpStatusCode.Forbidden, (await deputy.GetAsync("/api/employees")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await deputy.GetAsync($"/api/employees/{someone.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await deputy.GetAsync("/api/departures")).StatusCode);
+        Assert.Empty((await deputy.GetFromJsonAsync<List<PendingLeave>>("/api/leave-requests/pending", Json))!);
+        // The home page has the employees' numbers and their leave for the management only.
+        Assert.Null((await HomeAsync(deputy))!.Employees);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await deputy.PostAsJsonAsync($"/api/employees/{someone.Id}/departure", new { lastDay = "2026-11-30" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await deputy.PutAsJsonAsync("/api/calendar/weekend", new { weekendDays = new[] { "Friday", "Saturday" } })).StatusCode);
+
+        // Nor are they told what the management is told, or what goes to a permission that wasn't named.
+        var after = await EmployeeAsync(ceo, null);
+        await OpenAsync(ceo, after.Id);
+        Assert.False(await ToldOfLeavingAsync(after.Id));
+        Assert.Equal((true, false), await HoldsAsync());
+
+        // They don't get it all back by calling off their own leaving.
+        Assert.Equal(HttpStatusCode.Forbidden, (await deputy.PostAsJsonAsync($"{url}/cancel", new { note = "باقي" })).StatusCode);
+        Assert.Equal(DepartureStatus.Open, (await ReadAsync<DepartureView>(await ceo.GetAsync($"/api/employees/{record.Id}/departure"))).Status);
+
+        // What the CEO named still works, across the company as before.
+        Assert.Equal(HttpStatusCode.OK, (await deputy.GetAsync("/api/agents")).StatusCode);
+        await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/cancel", new { note = "باقي بالشركة" }));
+    }
+
+    [Fact]
+    public async Task In_a_handover_an_account_changes_only_what_was_named_and_its_own_things()
+    {
+        var ceo = await factory.AdminAsync();
+        var (leaving, email) = await factory.NewUserWithEmailAsync("Staff", position: "AdmissionsOfficer");
+        var record = await EmployeeAsync(ceo, (await MeAsync(leaving)).Id, department: "HumanResources");
+        var details = new { firstName = "طالب", lastName = "تسليم", nationality = (string?)null, passportNumber = (string?)null, phone = "+90 100", email = (string?)null, agentId = (Guid?)null };
+        var student = await ReadAsync<Everest.Api.Students.StudentProfile>(await ceo.PostAsJsonAsync("/api/students", details), HttpStatusCode.Created);
+        await factory.MakeResponsibleAsync(leaving, student.Id);
+        var opened = await OpenAsync(ceo, record.Id);
+        var url = $"/api/departures/{opened.Id}";
+        var weekend = new { weekendDays = new[] { "Friday", "Saturday" } };
+        // Before the decision the account is as it was: HR by its department.
+        Assert.True((await MeAsync(leaving)).IsHr);
+
+        async Task<HttpClient> HandoverAsync(params string[] permissions)
+        {
+            await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/decide",
+                new { decision = "Handover", handoverUntil = Now.AddDays(3), permissions }));
+            return await factory.SignInAsync(email, TestClients.UserPassword);
+        }
+
+        // Named: changing students' details. It works, on a route that checks it inside.
+        leaving = await HandoverAsync("students.edit");
+        Assert.Equal(HttpStatusCode.OK, (await leaving.PutAsJsonAsync($"/api/students/{student.Id}", details with { phone = "+90 200" })).StatusCode);
+
+        // Not named: nothing is changed, whatever the role, the department or being responsible for the student allowed.
+        leaving = await HandoverAsync();
+        var me = await MeAsync(leaving);
+        Assert.Empty(me.Permissions!);
+        Assert.False(me.IsHr);
+        Assert.Equal("handover_scope", await CodeAsync(await leaving.PutAsJsonAsync($"/api/students/{student.Id}", details with { phone = "+90 300" })));
+        Assert.Equal("handover_scope", await CodeAsync(await leaving.PostAsJsonAsync("/api/students", details)));
+        Assert.Equal("handover_scope", await CodeAsync(await leaving.PostAsJsonAsync($"/api/students/{student.Id}/applications/batch", new { })));
+        Assert.Equal("handover_scope", await CodeAsync(await leaving.PostAsJsonAsync("/api/documents", new { })));
+        Assert.Equal("handover_scope", await CodeAsync(await leaving.PostAsJsonAsync("/api/tasks", new { })));
+        Assert.Equal(HttpStatusCode.Forbidden, (await leaving.PutAsJsonAsync("/api/calendar/weekend", weekend)).StatusCode);
+        Assert.Equal("+90 200", (await ReadAsync<Everest.Api.Students.StudentProfile>(await ceo.GetAsync($"/api/students/{student.Id}"))).Phone);
+
+        // They still see their work, and their own things go on: attendance, leave, notifications.
+        Assert.Equal(HttpStatusCode.OK, (await leaving.GetAsync($"/api/students/{student.Id}")).StatusCode);
+        Assert.False((await ReadAsync<Everest.Api.Students.StudentProfile>(await leaving.GetAsync($"/api/students/{student.Id}"))).CanEdit);
+        Assert.Equal(HttpStatusCode.NoContent, (await leaving.PostAsync("/api/notifications/read-all", null)).StatusCode);
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await leaving.PostAsync("/api/me/attendance/check-in", null)).StatusCode);
+        Assert.NotEqual(HttpStatusCode.Forbidden,
+            (await leaving.PostAsJsonAsync("/api/me/leave", new { type = "Annual", startsOn = "2026-11-20", endsOn = "2026-11-20" })).StatusCode);
+        await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/cancel", new { note = "باقي بالشركة" }));
+    }
+
+    [Fact]
     public async Task Starting_a_departure_is_a_permission_the_management_gives_and_takes_back_at_any_time()
     {
         var ceo = await factory.AdminAsync();
@@ -185,10 +369,18 @@ public class DeparturesTests(ApiFactory factory)
         var opened = await ReadAsync<DepartureView>(await hr.PostAsJsonAsync($"/api/employees/{first.Id}/departure", open), HttpStatusCode.Created);
         Assert.Equal((hrId, DepartureDecision.Pending), (opened.OpenedBy.Id, opened.Decision));
 
+        // Their own leaving and a manager's aren't theirs to start (R11-01), so neither is offered.
+        var own = await EmployeeAsync(ceo, hrId);
+        var boss = await EmployeeAsync(ceo, (await MeAsync(await factory.NewUserAsync("Staff", position: "SalesManager"))).Id);
+        Assert.Equal("own_departure", await CodeAsync(await hr.PostAsJsonAsync($"/api/employees/{own.Id}/departure", open)));
+        Assert.Equal("ceo_only", await CodeAsync(await hr.PostAsJsonAsync($"/api/employees/{boss.Id}/departure", open)));
+
         // One in progress is no longer offered, and the rest of the file stays with the management.
         candidates = (await hr.GetFromJsonAsync<List<DepartureCandidate>>("/api/departures/candidates", Json))!;
         Assert.DoesNotContain(candidates, c => c.Id == first.Id);
         Assert.Contains(candidates, c => c.Id == second.Id);
+        Assert.DoesNotContain(candidates, c => c.Id == own.Id || c.Id == boss.Id);
+        Assert.Contains((await ceo.GetFromJsonAsync<List<DepartureCandidate>>("/api/departures/candidates", Json))!, c => c.Id == boss.Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync("/api/departures")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync($"/api/employees/{first.Id}/assets")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsJsonAsync($"/api/departures/{opened.Id}/decide", new { decision = "Stop" })).StatusCode);

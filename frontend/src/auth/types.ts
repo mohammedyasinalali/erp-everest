@@ -61,6 +61,8 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'students.see_owner'
   | 'students.direct'
   | 'students.assign'
+  | 'students.edit'
+  | 'programs.manage'
   | 'tasks.assign'
   | 'departures.open'
 
@@ -93,6 +95,19 @@ export function isManager(user: CurrentUser | null | undefined): boolean {
 
 export function can(user: CurrentUser | null | undefined, permission: Permission): boolean {
   return user?.permissions?.includes(permission) ?? false
+}
+
+/** Opening a file for a new student: whoever changes students' files, and sales, whose inquiries become students. */
+export function mayOpenStudentFile(user: CurrentUser | null | undefined): boolean {
+  return can(user, 'students.edit') || can(user, 'leads.manage')
+}
+
+/**
+ * Adding papers to a student's file and applying for them: for whoever sees the student, except an account kept for a
+ * handover, which goes on with them only when students' files, sales or admissions were named for it (R09-04).
+ */
+export function mayWorkOnStudentFile(user: CurrentUser | null | undefined): boolean {
+  return !user?.handoverUntil || can(user, 'students.edit') || can(user, 'leads.manage') || can(user, 'admissions.process')
 }
 
 export type LoginError = 'invalid_credentials' | 'locked_out' | 'rate_limited' | 'network'

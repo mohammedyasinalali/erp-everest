@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentListItem, AgentProfile, AgentsSummary, InstallmentRow } from '../../agents/types'
-import { admin, json, mockApi, renderApp, type Route } from '../../test/utils'
+import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 const ahmad: AgentListItem = {
   id: 'ahmad',
@@ -245,6 +245,24 @@ describe('Agent profile', () => {
     const rejected = screen.getByText('رهف منصور').closest('tr')!
     expect(within(rejected).getByText('مرفوض: الصورة مو واضحة')).toBeInTheDocument()
     expect(within(rejected).getByText('€1,900')).toBeInTheDocument()
+  })
+
+  it("shows receipts and papers to someone who only sees the agent, with nothing to decide or add", async () => {
+    mockApi({ signedIn: { ...staff, position: 'Marketing' }, routes: agentRoutes([]) })
+    await renderApp('/agents/ahmad')
+
+    // The receipt opens; confirming or rejecting it is for those who record payments.
+    const pending = (await screen.findByText('عمر الشامي')).closest('tr')!
+    expect(within(pending).getByText('بانتظار التأكيد')).toBeInTheDocument()
+    expect(within(pending).getByRole('link', { name: 'عرض' })).toBeInTheDocument()
+    expect(within(pending).queryByRole('button')).not.toBeInTheDocument()
+
+    // The papers are listed, the missing one too; filing one is for those who manage agents.
+    await act(async () => fireEvent.click(screen.getByRole('tab', { name: /الأوراق/ })))
+    const missing = (await screen.findByText('معلومات الحساب البنكي')).closest('.doc')!
+    expect(within(missing as HTMLElement).getByText('ناقصة')).toBeInTheDocument()
+    expect(within(missing as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'رفع ورقة' })).not.toBeInTheDocument()
   })
 
   it('confirms a receipt', async () => {
