@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Everest.Api.Auth;
+using Everest.Api.Common;
+using Everest.Infrastructure.Audit;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -21,13 +23,56 @@ public record AuditEntryDto(
 
 public record AuditPage(List<AuditEntryDto> Items, bool HasMore);
 
+/// <param name="Path">The app's page, such as /payroll/payslips/{id}.</param>
+public record PrintedRequest(string? Path);
+
 /// <summary>The activity log, read-only (R10-03). Nobody can change or delete it, through the API or the database.</summary>
 internal static class AuditEndpoints
 {
     public const int PageSize = 50;
 
-    public static void MapAuditEndpoints(this IEndpointRouteBuilder api) =>
+    /// <summary>The records behind the app's pages, by the page's address.</summary>
+    private static readonly Dictionary<string, string> Pages = new()
+    {
+        ["students"] = "Student",
+        ["applications"] = "Application",
+        ["agents"] = "Agent",
+        ["partners"] = "Partner",
+        ["commissions"] = "PartnerCommission",
+        ["grants"] = "Grant",
+        ["sales"] = "Lead",
+        ["employees"] = "Employee",
+        ["documents"] = "Document",
+        ["documents/agent"] = "AgentDocument",
+        ["treasury/locations"] = "CashLocation",
+        ["treasury/obligations"] = "Obligation",
+        ["payroll/payslips"] = "Payslip",
+    };
+
+    public static void MapAuditEndpoints(this IEndpointRouteBuilder api)
+    {
         api.MapGet("/audit", ListAsync).WithTags("Audit").RequireAuthorization(Policies.For(Permissions.ViewAudit));
+        api.MapPost("/audit/print", PrintedAsync).WithTags("Audit").RequireAuthorization();
+    }
+
+    /// <summary>
+    /// The browser printed a page (R10-03): printing never reaches the server by itself, so the app reports it. The
+    /// address only, never what was searched for on it.
+    /// </summary>
+    private static async Task<Results<NoContent, ValidationProblem>> PrintedAsync(PrintedRequest request, AuditLog audit)
+    {
+        if (request.Path is not { Length: > 0 and <= 200 } path || path[0] != '/' || path.AsSpan().ContainsAny("?#\r\n"))
+        {
+            return Problems.Validation("path", "Say which page was printed.");
+        }
+
+        var at = path.LastIndexOf('/');
+        var page = path[..at].TrimStart('/');
+        page = page.StartsWith("portal/", StringComparison.Ordinal) ? page["portal/".Length..] : page;
+        var isRecord = Guid.TryParse(path[(at + 1)..], out var id) && Pages.ContainsKey(page);
+        await audit.WriteAsync(AuditActions.Print, isRecord ? Pages[page] : null, isRecord ? id : null, new { page = path });
+        return TypedResults.NoContent();
+    }
 
     /// <summary>Newest first, <see cref="PageSize"/> lines a page (page 1 is the newest).</summary>
     private static async Task<Ok<AuditPage>> ListAsync(

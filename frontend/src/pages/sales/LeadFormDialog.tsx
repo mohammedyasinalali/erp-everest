@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import { useConsultants } from '../../sales/api'
+import { leadProblem } from '../../sales/text'
 import { leadSources, type LeadDetail, type LeadSource, type SaveLead } from '../../sales/types'
 
 /** A new inquiry, or its details: who, how to reach them, where they came from and when to follow up (R02-01). */
@@ -10,7 +12,6 @@ export default function LeadFormDialog({
   lead,
   canReassign,
   saving,
-  error,
   onSave,
   onClose,
 }: {
@@ -18,14 +19,13 @@ export default function LeadFormDialog({
   lead?: LeadDetail
   canReassign: boolean
   saving: boolean
-  error: string | null
-  onSave: (body: SaveLead) => void
+  onSave: (body: SaveLead, onError: (err: unknown) => void) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
   const consultants = useConsultants(open && canReassign)
   const [form, setForm] = useState<SaveLead>(blank())
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
   if (open !== wasOpen) {
@@ -52,13 +52,15 @@ export default function LeadFormDialog({
   const set = (patch: Partial<SaveLead>) => setForm({ ...form, ...patch })
 
   function submit() {
-    if (!form.fullName.trim() || !form.phone.trim()) return setProblem(t('sales.errors.required'))
-    onSave({
-      ...form,
-      interest: form.interest?.trim() || null,
-      broadcastRef: form.source === 'Broadcast' ? form.broadcastRef?.trim() || null : null,
-      referrerName: form.source === 'Referral' ? form.referrerName?.trim() || null : null,
-    })
+    onSave(
+      {
+        ...form,
+        interest: form.interest?.trim() || null,
+        broadcastRef: form.source === 'Broadcast' ? form.broadcastRef?.trim() || null : null,
+        referrerName: form.source === 'Referral' ? form.referrerName?.trim() || null : null,
+      },
+      (err) => setProblem(leadProblem(err, t)),
+    )
   }
 
   return (
@@ -67,25 +69,21 @@ export default function LeadFormDialog({
       title={lead ? t('sales.form.editTitle') : t('sales.form.newTitle')}
       submitLabel={t('common.save')}
       submitting={saving}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {(problem ?? error) && (
-        <p className="notice" role="alert">
-          {problem ?? error}
-        </p>
-      )}
       <label className="field">
         <span>{t('sales.fields.name')}</span>
-        <input value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} maxLength={200} />
+        <input name="fullName" required value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} maxLength={200} />
       </label>
       <label className="field">
         <span>{t('sales.fields.phone')}</span>
-        <input dir="ltr" value={form.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={40} />
+        <input name="phone" required dir="ltr" value={form.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={40} />
       </label>
       <label className="field">
         <span>{t('sales.fields.source')}</span>
-        <select value={form.source} onChange={(e) => set({ source: e.target.value as LeadSource })}>
+        <select name="source" value={form.source} onChange={(e) => set({ source: e.target.value as LeadSource })}>
           {leadSources.map((s) => (
             <option key={s} value={s}>
               {t(`sales.source.${s}`)}
@@ -97,7 +95,7 @@ export default function LeadFormDialog({
         <>
           <label className="field">
             <span>{t('sales.fields.broadcastRef')}</span>
-            <input dir="ltr" value={form.broadcastRef ?? ''} onChange={(e) => set({ broadcastRef: e.target.value })} maxLength={100} />
+            <input name="broadcastRef" dir="ltr" value={form.broadcastRef ?? ''} onChange={(e) => set({ broadcastRef: e.target.value })} maxLength={100} />
           </label>
           <p className="muted" style={{ fontSize: 13, margin: '-6px 0 10px' }}>
             {t('sales.form.broadcastHint')}
@@ -107,21 +105,21 @@ export default function LeadFormDialog({
       {form.source === 'Referral' && (
         <label className="field">
           <span>{t('sales.fields.referrer')}</span>
-          <input value={form.referrerName ?? ''} onChange={(e) => set({ referrerName: e.target.value })} maxLength={200} />
+          <input name="referrerName" value={form.referrerName ?? ''} onChange={(e) => set({ referrerName: e.target.value })} maxLength={200} />
         </label>
       )}
       <label className="field">
         <span>{t('sales.fields.interest')}</span>
-        <input value={form.interest ?? ''} onChange={(e) => set({ interest: e.target.value })} maxLength={500} />
+        <input name="interest" value={form.interest ?? ''} onChange={(e) => set({ interest: e.target.value })} maxLength={500} />
       </label>
       <label className="field">
         <span>{t('sales.fields.followUpOn')}</span>
-        <input type="date" value={form.followUpOn ?? ''} onChange={(e) => set({ followUpOn: e.target.value || null })} />
+        <input name="followUpOn" type="date" value={form.followUpOn ?? ''} onChange={(e) => set({ followUpOn: e.target.value || null })} />
       </label>
       {canReassign && (
         <label className="field">
           <span>{t('sales.fields.consultant')}</span>
-          <select value={form.consultantId ?? ''} onChange={(e) => set({ consultantId: e.target.value || null })}>
+          <select name="consultantId" value={form.consultantId ?? ''} onChange={(e) => set({ consultantId: e.target.value || null })}>
             <option value="">{t('sales.form.me')}</option>
             {(consultants.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>

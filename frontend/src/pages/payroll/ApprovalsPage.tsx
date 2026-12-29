@@ -5,6 +5,7 @@ import { formatDate, formatMoney, formatMonth } from '../../lib/format'
 import { usePayrollApprovals } from '../../payroll/api'
 import type { ApprovalsView } from '../../payroll/types'
 import Decide from './Decide'
+import { ShareTerms, ShareWorking } from './ShareNotes'
 
 /** Everything with a financial effect on pay that waits for the CEO: contracts, the month's items and adjustments. */
 export default function ApprovalsPage() {
@@ -59,8 +60,9 @@ function Pending({ view }: { view: ApprovalsView }) {
                       {c.createdBy && ` · ${c.createdBy}`}
                     </small>
                   </div>
+                  <ShareTerms contract={c} />
                 </div>
-                <Decide what="contracts" id={c.id} label={employee} />
+                {c.canDecide && <Decide what="contracts" id={c.id} label={employee} />}
               </li>
             ))}
           </ul>
@@ -79,8 +81,9 @@ function Pending({ view }: { view: ApprovalsView }) {
                       {t(`payroll.itemKinds.${i.kind}`)} · {formatMoney({ amount: i.amount, currency: i.currency }, lang)} · {month(i.month)} · {i.note}
                     </small>
                   </div>
+                  {i.calculation && <ShareWorking calculation={i.calculation} currency={i.currency} />}
                 </div>
-                <Decide what="items" id={i.id} label={`${i.employee} · ${t(`payroll.itemKinds.${i.kind}`)}`} />
+                {i.canDecide && <Decide what="items" id={i.id} label={`${i.employee} · ${t(`payroll.itemKinds.${i.kind}`)}`} />}
               </li>
             ))}
           </ul>
@@ -101,7 +104,7 @@ function Pending({ view }: { view: ApprovalsView }) {
                     </small>
                   </div>
                 </div>
-                <Decide what="adjustments" id={a.id} label={`${a.employee} · ${a.reason}`} />
+                {a.canDecide && <Decide what="adjustments" id={a.id} label={`${a.employee} · ${a.reason}`} />}
               </li>
             ))}
           </ul>

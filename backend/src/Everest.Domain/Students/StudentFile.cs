@@ -6,10 +6,18 @@ namespace Everest.Domain.Students;
 public enum StudentFileKind
 {
     Passport,
+    NationalId,
     Photo,
+    /// <summary>The high school diploma.</summary>
     Diploma,
+    /// <summary>The high school grades.</summary>
     Transcript,
+    BachelorDiploma,
+    MasterDiploma,
+    RecommendationLetter,
     LanguageCertificate,
+    /// <summary>A sworn translation of any of the papers; never required.</summary>
+    Translation,
     Other,
 }
 

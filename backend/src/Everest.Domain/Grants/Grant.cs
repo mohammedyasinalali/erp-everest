@@ -95,6 +95,9 @@ public class Grant : Entity
     /// <summary>The last day it can be used.</summary>
     public DateOnly? ValidUntil { get; private set; }
 
+    /// <summary>How many times its agreement lets it be tried at the university; nothing means it doesn't say.</summary>
+    public int? AllowedAttempts { get; private set; }
+
     public Currency Currency { get; private set; }
 
     /// <summary>Its face value: the tuition it takes off (القيمة الاسمية).</summary>
@@ -170,7 +173,8 @@ public class Grant : Entity
         string? exceptions = null,
         string? language = null,
         string? note = null,
-        DateTimeOffset? at = null)
+        DateTimeOffset? at = null,
+        int? allowedAttempts = null)
     {
         Number = number;
         Source = source;
@@ -179,7 +183,7 @@ public class Grant : Entity
         _ = new Money(nominalValue, currency);
         if (nominalValue <= 0)
         {
-            throw new DomainException("Enter the grant's face value.");
+            throw new DomainException("Enter the grant's face value.", "nominalValue");
         }
 
         NominalValue = nominalValue;
@@ -188,17 +192,17 @@ public class Grant : Entity
         {
             if (cashCost <= 0)
             {
-                throw new DomainException("Enter what the grant was bought for.");
+                throw new DomainException("Enter what the grant was bought for.", "cashCost");
             }
 
             if (partnerId is null)
             {
-                throw new DomainException("Choose who the grant is bought from.");
+                throw new DomainException("Choose who the grant is bought from.", "partnerId");
             }
         }
         else if (cashCost != 0)
         {
-            throw new DomainException("Only a bought grant has a cash cost.");
+            throw new DomainException("Only a bought grant has a cash cost.", "cashCost");
         }
 
         CashCost = cashCost;
@@ -212,7 +216,7 @@ public class Grant : Entity
 
         if (validUntil is { } until && until < receivedOn)
         {
-            throw new DomainException("It can't expire before it was received.");
+            throw new DomainException("It can't expire before it was received.", "validUntil");
         }
 
         PartnerId = partnerId;
@@ -223,6 +227,7 @@ public class Grant : Entity
         Exceptions = Text(exceptions, "The exceptions");
         Language = Text(language, "The language");
         Note = Text(note, "The note", MaxNoteLength);
+        AllowedAttempts = Allowed(allowedAttempts);
         ReceivedOn = receivedOn;
         CreatedById = createdById;
         Status = GrantStatus.InStock;
@@ -280,7 +285,7 @@ public class Grant : Entity
         _ = new Money(valuation, Currency);
         if (valuation <= 0)
         {
-            throw new DomainException("Enter the grant's capital.");
+            throw new DomainException("Enter the grant's capital.", "valuation");
         }
 
         Valuation = valuation;
@@ -295,7 +300,7 @@ public class Grant : Entity
             _ = new Money(p, Currency);
             if (p <= 0)
             {
-                throw new DomainException("Enter the market price, or clear it.");
+                throw new DomainException("Enter the market price, or clear it.", "price");
             }
         }
 
@@ -303,8 +308,12 @@ public class Grant : Entity
         MarketPriceOn = price is null ? null : on;
     }
 
-    /// <summary>Corrects what the grant covers and when it ends (R06-03). The capital isn't touched here.</summary>
-    public void UpdateTerms(string? faculties, string? exceptions, string? language, DateOnly? validUntil, string? sourceReference, string? note)
+    /// <summary>
+    /// Corrects where the grant came from, what it covers and when it ends (R06-03). The capital isn't touched here. Who a
+    /// bought grant came from, or one received as commission, is settled by the money.
+    /// </summary>
+    public void UpdateTerms(Guid? partnerId, Guid? agreementId, string? faculties, string? exceptions, string? language, DateOnly? validUntil,
+        int? allowedAttempts, string? sourceReference, string? note)
     {
         if (Status is GrantStatus.Replaced or GrantStatus.Withdrawn)
         {
@@ -313,9 +322,17 @@ public class Grant : Entity
 
         if (validUntil is { } until && until < ReceivedOn)
         {
-            throw new DomainException("It can't expire before it was received.");
+            throw new DomainException("It can't expire before it was received.", "validUntil");
         }
 
+        if (Source is GrantSource.Purchased or GrantSource.CommissionInKind && partnerId != PartnerId)
+        {
+            throw new DomainException("Who it came from can't change: the money was settled with them.", "partnerId");
+        }
+
+        PartnerId = partnerId;
+        AgreementId = agreementId;
+        AllowedAttempts = Allowed(allowedAttempts);
         Faculties = Text(faculties, "The faculties");
         Exceptions = Text(exceptions, "The exceptions");
         Language = Text(language, "The language");
@@ -343,12 +360,12 @@ public class Grant : Entity
         _ = new Money(floor, Currency);
         if (floor <= 0)
         {
-            throw new DomainException("Enter the lowest price allowed.");
+            throw new DomainException("Enter the lowest price allowed.", "floor");
         }
 
         if (floor > capital)
         {
-            throw new DomainException("A price above the capital needs no approval.");
+            throw new DomainException("A price above the capital needs no approval.", "floor");
         }
 
         LossFloor = floor;
@@ -389,13 +406,13 @@ public class Grant : Entity
 
         if (IsExpired(on))
         {
-            throw new DomainException("The grant has expired.");
+            throw new DomainException("The grant has expired.", "soldOn");
         }
 
         _ = new Money(price, Currency);
         if (price <= 0)
         {
-            throw new DomainException("Enter the sale price.");
+            throw new DomainException("Enter the sale price.", "price");
         }
 
         if (price <= capital && (LossFloor is not { } floor || price < floor))
@@ -407,6 +424,48 @@ public class Grant : Entity
         Status = GrantStatus.Sold;
         return sale;
     }
+
+    /// <summary>
+    /// Tries it for a student at the university (R06-03), once sold: trying an unsold grant would reserve it for free.
+    /// One attempt waits at a time, none follows one that was accepted, and there are no more than the agreement allows.
+    /// </summary>
+    public GrantAttempt Attempt(GrantSale sale, IReadOnlyCollection<GrantAttempt> before, Guid applicationId, DateOnly on, string? note, Guid byId, DateTimeOffset at)
+    {
+        if (Status != GrantStatus.Sold || sale.GrantId != Id || sale.Status != GrantSaleStatus.Active)
+        {
+            throw new DomainException("Only a sold grant is used for a student.");
+        }
+
+        if (sale.Issuance == GrantIssuance.Issued)
+        {
+            throw new DomainException("The university already issued this grant.");
+        }
+
+        if (before.Any(a => a.Outcome == GrantAttemptOutcome.Waiting))
+        {
+            throw new DomainException("An attempt still waits for the university's answer.");
+        }
+
+        if (AllowedAttempts is { } allowed && Used(before) >= allowed)
+        {
+            throw new DomainException("The agreement allows no more attempts.");
+        }
+
+        if (on < sale.SoldOn)
+        {
+            throw new DomainException("It can't be tried before it was sold.", "on");
+        }
+
+        if (IsExpired(on))
+        {
+            throw new DomainException("The grant has expired.", "on");
+        }
+
+        return new GrantAttempt(Id, sale.Id, applicationId, on, note, byId, at);
+    }
+
+    /// <summary>The attempts that count against what the agreement allows: a dropped one had no answer.</summary>
+    public static int Used(IEnumerable<GrantAttempt> attempts) => attempts.Count(a => a.Outcome != GrantAttemptOutcome.Dropped);
 
     /// <summary>A cancelled sale gives the grant back to the stock, unless it was swapped meanwhile.</summary>
     internal void Restock()
@@ -422,7 +481,8 @@ public class Grant : Entity
     /// its sale over and records the face value difference. Nothing is collected or sold a second time.
     /// </summary>
     public Grant SwapFor(int number, Guid universityId, decimal nominalValue, DateOnly on, Guid byId, GrantSale? activeSale,
-        DateOnly? validUntil = null, string? faculties = null, string? exceptions = null, string? language = null, string? note = null)
+        DateOnly? validUntil = null, string? faculties = null, string? exceptions = null, string? language = null, string? note = null,
+        int? allowedAttempts = null)
     {
         if (Status is not (GrantStatus.InStock or GrantStatus.Sold))
         {
@@ -436,11 +496,11 @@ public class Grant : Entity
 
         if (on < ReceivedOn)
         {
-            throw new DomainException("It can't be swapped before it was received.");
+            throw new DomainException("It can't be swapped before it was received.", "on");
         }
 
         var replacement = new Grant(number, GrantSource.Free, universityId, Currency, nominalValue, on, byId, PartnerId, AgreementId,
-            SourceReference, 0, validUntil, faculties, exceptions, language, note)
+            SourceReference, 0, validUntil, faculties, exceptions, language, note, allowedAttempts: allowedAttempts)
         {
             Source = Source,
             CommissionCollectionId = CommissionCollectionId,
@@ -474,7 +534,7 @@ public class Grant : Entity
 
         if (on < ReceivedOn)
         {
-            throw new DomainException("It can't leave before it was received.");
+            throw new DomainException("It can't leave before it was received.", "on");
         }
 
         WithdrawnFor = reason;
@@ -482,6 +542,10 @@ public class Grant : Entity
         Note = Text(note, "The note", MaxNoteLength) ?? Note;
         Status = GrantStatus.Withdrawn;
     }
+
+    private static int? Allowed(int? attempts) => attempts is null or (> 0 and <= 100)
+        ? attempts
+        : throw new DomainException("The attempts allowed are a number above zero, or empty.", "allowedAttempts");
 
     internal static string? Text(string? value, string name, int max = MaxTextLength)
     {

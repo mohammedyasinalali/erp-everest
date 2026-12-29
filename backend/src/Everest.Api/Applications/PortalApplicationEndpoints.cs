@@ -28,7 +28,9 @@ internal static class PortalApplicationEndpoints
         portal.MapGet("/students/{id:guid}", GetStudentAsync).AuditView("Student");
         portal.MapPut("/students/{id:guid}", UpdateStudentAsync);
         portal.MapPost("/students/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
+        portal.MapDelete("/students/{id:guid}/files/{fileId:guid}", RemoveStudentFileAsync);
         portal.MapPost("/students/{id:guid}/applications", CreateApplicationAsync);
+        portal.MapPost("/students/{id:guid}/applications/batch", ApplyAsync);
         portal.MapGet("/applications", ListApplicationsAsync);
         portal.MapGet("/applications/{id:guid}", GetApplicationAsync).AuditView("Application");
         portal.MapPost("/applications/{id:guid}/receipt", ReceiptAsync).DisableAntiforgery();
@@ -44,18 +46,23 @@ internal static class PortalApplicationEndpoints
         var rows = await db.Students.AsNoTracking()
             .Where(s => s.AgentId == agentId)
             .OrderByDescending(s => s.CreatedAt)
-            .Select(s => new PortalStudentRow(
-                s.Id,
-                s.Code,
-                s.FullName,
-                s.PassportNumber,
-                s.PassportCountry,
-                db.Applications.Count(a => a.StudentId == s.Id && a.AgentId == agentId),
-                db.Applications.Where(a => a.StudentId == s.Id && a.AgentId == agentId)
-                    .OrderByDescending(a => a.StageChangedAt).Select(a => (ApplicationStage?)a.Stage).FirstOrDefault(),
-                s.CreatedAt))
+            .Select(s => new
+            {
+                Student = s,
+                Stages = db.Applications.Where(a => a.StudentId == s.Id && a.AgentId == agentId)
+                    .OrderByDescending(a => a.StageChangedAt).Select(a => a.Stage).ToList(),
+                Papers = db.StudentFiles.Where(f => f.StudentId == s.Id).Select(f => f.Kind).ToList(),
+            })
             .ToListAsync();
-        return TypedResults.Ok(rows);
+        return TypedResults.Ok(rows.Select(r => new PortalStudentRow(
+            r.Student.Id,
+            r.Student.Code,
+            r.Student.FullName,
+            r.Student.PassportNumber,
+            r.Student.PassportCountry,
+            r.Stages,
+            r.Student.CreatedAt,
+            r.Student.Degree is { } degree ? StudentPapers.Missing(degree, r.Papers).Count : 0)).ToList());
     }
 
     private static async Task<PortalStudentProfile> ProfileAsync(EverestDbContext db, Student s, Guid agentId) =>
@@ -70,7 +77,11 @@ internal static class PortalApplicationEndpoints
             s.Phone,
             s.Email,
             await StudentRecords.FilesAsync(db, s.Id, agentId),
-            await StudentRecords.ApplicationsAsync(db, s.Id, agentId));
+            await StudentRecords.ApplicationsAsync(db, s.Id, agentId),
+            ApplicantDetails.Of(s),
+            await StudentRecords.PapersOnFileAsync(db, s.Id),
+            s.FirstName,
+            s.LastName);
 
     private static async Task<Results<Created<PortalStudentProfile>, ValidationProblem, ProblemHttpResult>> CreateStudentAsync(
         PortalSaveStudentRequest request, HttpContext http, EverestDbContext db)
@@ -84,13 +95,14 @@ internal static class PortalApplicationEndpoints
         Student student;
         try
         {
-            student = new Student(request.FullName, agent);
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student = new Student(request.FirstName, request.LastName, agent);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
+            student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("student", ex.Message);
+            return Problems.Validation("student", ex);
         }
 
         db.Students.Add(student);
@@ -115,7 +127,7 @@ internal static class PortalApplicationEndpoints
 
     /// <summary>The agent fixes their student's details; a passport already on file is changed only by admissions.</summary>
     private static async Task<Results<Ok<PortalStudentProfile>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateStudentAsync(
-        Guid id, PortalSaveStudentRequest request, HttpContext http, EverestDbContext db)
+        Guid id, PortalSaveStudentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id && s.AgentId == Agent(http));
         if (student is null)
@@ -135,13 +147,16 @@ internal static class PortalApplicationEndpoints
 
         try
         {
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetName(request.FirstName, request.LastName);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
+            student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
+            await Commissions.CommissionHooks.NationalityChangedAsync(db, student, clock.Today);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("student", ex.Message);
+            return Problems.Validation("student", ex);
         }
         catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
         {
@@ -188,9 +203,57 @@ internal static class PortalApplicationEndpoints
         var created = (await ApplicationViews.LoadAsync(db, result.Application!.Id))!;
         await notifier.ToPositionsAsync(
             ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationSubmitted,
-            ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created));
+            ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created), studentId: created.StudentId);
         return TypedResults.Created(
             $"/api/portal/applications/{created.Id}", await ApplicationViews.DetailAsync(db, created, http.User, Agent(http)));
+    }
+
+    /// <summary>Several programs in one step: all are applied to, or none.</summary>
+    private static async Task<Results<Created<List<ApplicationRow>>, NotFound, ValidationProblem, ProblemHttpResult>> ApplyAsync(
+        Guid id, ApplyRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id && s.AgentId == Agent(http));
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // Agents apply at the catalog fee; a different fee is agreed with admissions.
+        var atCatalogFee = request with { Programs = request.Programs?.Select(p => p with { Fee = null }).ToList()! };
+        var result = await StudentRecords.CreateApplicationsAsync(db, student, atCatalogFee, http.User.UserId(), clock.Now);
+        if (result.Invalid is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (result.Conflict is { } conflict)
+        {
+            return conflict;
+        }
+
+        foreach (var created in result.Applications!)
+        {
+            await notifier.ToPositionsAsync(
+                ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationSubmitted,
+                ApplicationEndpoints.Data(created), ApplicationEndpoints.Link(created), studentId: created.StudentId);
+        }
+
+        return TypedResults.Created($"/api/portal/students/{id}", await ApplicationViews.RowsAsync(db, result.Applications));
+    }
+
+    /// <summary>The agent removes a paper they uploaded by mistake, before any application.</summary>
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> RemoveStudentFileAsync(
+        Guid id, Guid fileId, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        var agentId = Agent(http);
+        var file = await db.StudentFiles.Include(f => f.File).SingleOrDefaultAsync(f =>
+            f.Id == fileId && f.StudentId == id && f.AgentId == agentId && f.Student.AgentId == agentId);
+        if (file is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return await StudentRecords.RemoveFileAsync(db, storage, file) is { } problem ? problem : TypedResults.NoContent();
     }
 
     private static async Task<Ok<List<ApplicationRow>>> ListApplicationsAsync(HttpContext http, EverestDbContext db)
@@ -274,7 +337,7 @@ internal static class PortalApplicationEndpoints
 
         await notifier.ToPositionsAsync(
             ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationStageChanged,
-            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application));
+            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application), studentId: application.StudentId);
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
     }
 
@@ -305,7 +368,7 @@ internal static class PortalApplicationEndpoints
 
         await notifier.ToPositionsAsync(
             ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationStageChanged,
-            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application));
+            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application), studentId: application.StudentId);
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
     }
 }

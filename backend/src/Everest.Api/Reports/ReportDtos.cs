@@ -30,6 +30,18 @@ public record CollectionLine(Currency Currency, decimal Cash, decimal Restricted
 /// </summary>
 public record ProfitLine(Currency Currency, decimal Partner, decimal Confirmed, decimal AgentShares, decimal Cashback, decimal Services, decimal Profit);
 
+/// <summary>
+/// What the company owns less what it owes, per currency (R08-03), before the founder's own account: money held for others
+/// isn't in it, and neither is a commission not confirmed yet.
+/// </summary>
+/// <param name="Cash">In its safes, custodies and banks, with what is on its way to them.</param>
+/// <param name="OwedToUs">Debts and advances still open.</param>
+/// <param name="Commissions">Confirmed by the partners and not collected.</param>
+/// <param name="Grants">In stock, at their capital.</param>
+/// <param name="OwedByUs">What it owes, agents and salaries included.</param>
+public record NetAssetsLine(
+    Currency Currency, decimal Cash, decimal OwedToUs, decimal Commissions, decimal Grants, decimal Assets, decimal OwedByUs, decimal Total);
+
 /// <param name="Applicants">Distinct students behind the applications.</param>
 /// <param name="RegisteredPeople">Distinct students behind the registrations.</param>
 public record CountsView(int Applications, int Applicants, int Registrations, int RegisteredPeople);
@@ -59,6 +71,7 @@ public record ManagementSummary(
     List<SeasonRow> Seasons,
     DateOnly? DataSince,
     LiquidityView Liquidity,
+    List<NetAssetsLine> NetAssets,
     List<CommitmentLine> Commitments,
     List<ApprovalItem> Approvals,
     ReceivablesView Receivables,
@@ -66,9 +79,30 @@ public record ManagementSummary(
     List<ProfitLine> Profit,
     CountsView Counts,
     TargetView? Target,
-    List<ComparisonView> Comparisons);
+    List<ComparisonView> Comparisons,
+    List<AgingLine>? Aging = null);
 
-public record DetailRow(string Title, string? Subtitle, DateOnly? Date, MoneyDto? Amount, string Link);
+public enum AgingGroup
+{
+    /// <summary>Debts and advances owed to the company.</summary>
+    OwedToUs,
+
+    /// <summary>What partners still owe on open commissions, by the day it is expected.</summary>
+    Commissions,
+
+    /// <summary>What the company owes.</summary>
+    OwedByUs,
+}
+
+/// <summary>
+/// How late what is still open is, in one currency (R08-03). Each amount is in exactly one column: not due yet (or due
+/// today), 1 to 30 days late, 31 to 60, 61 to 90, older, or with no date set.
+/// </summary>
+public record AgingLine(
+    AgingGroup Group, Currency Currency, decimal NotDue, decimal Late30, decimal Late60, decimal Late90, decimal Older, decimal NoDate, decimal Total);
+
+/// <param name="Part">Which part of the figure it belongs to, when it has several.</param>
+public record DetailRow(string Title, string? Subtitle, DateOnly? Date, MoneyDto? Amount, string Link, string? Part = null);
 
 /// <param name="Count">How many rows there are in all (only the first ones are listed).</param>
 /// <param name="Sums">Per currency: equals the card with the same filters.</param>

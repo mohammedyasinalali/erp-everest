@@ -1,21 +1,36 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can, type Permission } from '../../auth/types'
 import StatBox from '../../components/StatBox'
-import { formatDate, formatMoneyList, type Money } from '../../lib/format'
-import type { Comparison, ManagementSummary, Metric, Pace } from '../../reports/types'
+import { formatDate, formatMoney, formatMoneyList, type Money } from '../../lib/format'
+import { agingColumns, filterQuery, type Comparison, type ManagementSummary, type Metric, type Pace, type PeriodFilter } from '../../reports/types'
+
+/** A figure as a link to its rows, under the dashboard's filters or others in their place. */
+type Open = (metric: Metric, children: ReactNode, over?: PeriodFilter) => ReactNode
 
 /**
  * The management figures (R12-01, R12-02), in the spec's order: liquidity, commitments and approvals first, then
- * collections, profit, registrations and the target. With `query`, every figure opens the rows behind it; a saved
+ * collections, profit, registrations and the target. With `filter`, every figure opens the rows behind it; a saved
  * daily report shows the figures as they were, without links.
  */
-export default function ManagementView({ summary, query }: { summary: ManagementSummary; query: string | null }) {
+/** What opens the page behind each waiting item; without it the item is a number, not a link. */
+const opens: Partial<Record<string, Permission>> = {
+  CommissionsToReview: 'commissions.manage',
+  ClaimsOpen: 'commissions.manage',
+  OffersPending: 'leads.manage',
+  PersonalFunding: 'treasury.view',
+  CashDifferences: 'treasury.view',
+  PayrollApprovals: 'payroll.approve',
+}
+
+export default function ManagementView({ summary, filter }: { summary: ManagementSummary; filter: PeriodFilter | null }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const money = (list: Money[]) => formatMoneyList(list, lang)
-  const open = (metric: Metric, children: ReactNode) =>
-    query === null ? children : <Link to={`/management/${metric}?${query}`}>{children}</Link>
+  const open: Open = (metric, children, over) =>
+    filter === null ? children : <Link to={`/management/${metric}?${filterQuery({ ...filter, ...over })}`}>{children}</Link>
 
   const due = summary.commitments.filter((c) => c.status === 'Due').map((c) => c.amount)
   const requested = summary.commitments.filter((c) => c.status === 'PayoutRequested').map((c) => c.amount)
@@ -23,6 +38,8 @@ export default function ManagementView({ summary, query }: { summary: Management
   const cash = summary.collections.map((c) => ({ amount: c.cash, currency: c.currency }))
   const profit = summary.profit.map((p) => ({ amount: p.profit, currency: p.currency }))
   const waiting = summary.approvals.filter((a) => a.count > 0)
+  const user = useAuth().state.user
+  const mayOpen = (kind: string) => !opens[kind] || can(user, opens[kind])
   const liquidity = summary.liquidity.lines ?? []
   const available = liquidity.map((l) => ({ amount: l.available, currency: l.currency }))
 
@@ -36,9 +53,7 @@ export default function ManagementView({ summary, query }: { summary: Management
             alert={liquidity.some((l) => l.warning)}
             value={
               summary.liquidity.available
-                ? query === null
-                  ? money(available)
-                  : <Link to="/treasury">{money(available)}</Link>
+                ? open('liquidity', money(available))
                 : t('reports.unavailable')
             }
             note={
@@ -71,6 +86,34 @@ export default function ManagementView({ summary, query }: { summary: Management
             value={open('receivables', money(summary.receivables.confirmed))}
             note={<small className="muted">{t('reports.receivablesNote', { expected: money(summary.receivables.expected) })}</small>}
           />
+          {(summary.netAssets ?? []).map((n) => {
+            const part = (amount: number) => money([{ amount, currency: n.currency }])
+            return (
+              <StatBox
+                key={n.currency}
+                label={t('reports.cards.netAssets', { currency: n.currency })}
+                alert={n.total < 0}
+                value={open('netAssets', part(n.total))}
+                note={
+                  <small className="muted">
+                    {(
+                      [
+                        ['Cash', n.cash],
+                        ['OwedToUs', n.owedToUs],
+                        ['Commissions', n.commissions],
+                        ['Grants', n.grants],
+                        ['Assets', n.assets],
+                        ['OwedByUs', n.owedByUs],
+                      ] as const
+                    )
+                      .filter(([, amount]) => amount !== 0)
+                      .map(([k, amount]) => `${t(`reports.netParts.${k}`)} ${part(amount)}`)
+                      .join(' · ')}
+                  </small>
+                }
+              />
+            )
+          })}
         </div>
         <h3>{t('reports.cards.approvals')}</h3>
         {waiting.length === 0 ? (
@@ -79,7 +122,7 @@ export default function ManagementView({ summary, query }: { summary: Management
           <ul className="approvals" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
             {waiting.map((a) => (
               <li key={a.kind}>
-                {query === null ? (
+                {filter === null || !mayOpen(a.kind) ? (
                   t(`reports.approvals.${a.kind}`, { count: a.count })
                 ) : (
                   <Link to={a.link}>{t(`reports.approvals.${a.kind}`, { count: a.count })}</Link>
@@ -89,6 +132,44 @@ export default function ManagementView({ summary, query }: { summary: Management
           </ul>
         )}
       </section>
+
+      {summary.aging && (
+        <section className="card" aria-labelledby="mgmt-aging">
+          <h2 id="mgmt-aging">{t('reports.aging.title')}</h2>
+          <p className="muted">{t('reports.aging.hint')}</p>
+          {summary.aging.length === 0 ? (
+            <p className="empty">{t('reports.aging.none')}</p>
+          ) : (
+            <>
+              <div className="table-wrap">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>{t('reports.aging.group')}</th>
+                      {agingColumns.map((c) => (
+                        <th key={c}>{t(`reports.aging.columns.${c}`)}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.aging.map((a) => (
+                      <tr key={`${a.group}-${a.currency}`}>
+                        <th scope="row">
+                          {t(`reports.aging.groups.${a.group}`)} <small className="muted">{a.currency}</small>
+                        </th>
+                        {agingColumns.map((c) => (
+                          <td key={c}>{a[c] === 0 ? '—' : formatMoney({ amount: a[c], currency: a.currency }, lang)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {filter !== null && <p>{open('aging', t('reports.aging.details'))}</p>}
+            </>
+          )}
+        </section>
+      )}
 
       <section className="card" aria-labelledby="mgmt-period">
         <h2 id="mgmt-period">
@@ -121,8 +202,18 @@ export default function ManagementView({ summary, query }: { summary: Management
               : t('reports.target.daysLeft', { count: summary.target.daysLeft, day: summary.season.day, length: summary.season.length })}
           </p>
           <div className="boxes">
-            <PaceBox label={t('reports.metrics.people')} pace={summary.target.people} />
-            <PaceBox label={t('reports.metrics.registrations')} pace={summary.target.registrations} />
+            {/* Everyone since the season's first day, whatever the period above. */}
+            {(['people', 'registrations'] as const).map((m) => {
+              const pace = summary.target![m]
+              return (
+                <PaceBox
+                  key={m}
+                  label={t(`reports.metrics.${m}`)}
+                  pace={pace}
+                  value={summary.season!.day > 0 ? open(m, pace.achieved, { period: 'season', season: summary.season!.id }) : pace.achieved}
+                />
+              )
+            })}
           </div>
           <p className="muted">{t('reports.target.undecided')}</p>
         </section>
@@ -142,7 +233,7 @@ export default function ManagementView({ summary, query }: { summary: Management
             </thead>
             <tbody>
               {summary.comparisons.map((c) => (
-                <ComparisonRow key={c.span} comparison={c} />
+                <ComparisonRow key={c.span} comparison={c} open={open} />
               ))}
             </tbody>
           </table>
@@ -152,17 +243,19 @@ export default function ManagementView({ summary, query }: { summary: Management
   )
 }
 
-function PaceBox({ label, pace }: { label: string; pace: Pace }) {
+function PaceBox({ label, pace, value }: { label: string; pace: Pace; value: ReactNode }) {
   const { t } = useTranslation()
   const note = pace.reached
     ? t('reports.target.reached')
     : pace.requiredDaily === null
       ? t('reports.target.shortfall', { count: pace.shortfall })
       : t('reports.target.perDay', { count: pace.requiredDaily, remaining: pace.remaining })
-  return <StatBox label={label} value={pace.achieved} note={<small className="muted">{note}</small>} alert={!pace.reached && pace.requiredDaily === null} />
+  return <StatBox label={label} value={value} note={<small className="muted">{note}</small>} alert={!pace.reached && pace.requiredDaily === null} />
 }
 
-function ComparisonRow({ comparison: c }: { comparison: Comparison }) {
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
+
+function ComparisonRow({ comparison: c, open }: { comparison: Comparison; open: Open }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const range = (from: string, to: string) =>
@@ -180,14 +273,20 @@ function ComparisonRow({ comparison: c }: { comparison: Comparison }) {
       </td>
       {c.metrics.map((m) => (
         <td key={m.metric}>
-          <strong>{m.current}</strong>
+          <strong>{c.unavailable === 'notStarted' ? m.current : open(m.metric, m.current, { period: 'custom', from: c.from, to: c.to })}</strong>
           <div>
             <small className="muted">
-              {c.unavailable
-                ? t(`reports.compare.unavailable.${c.unavailable}`)
-                : m.percent !== null
-                  ? t('reports.compare.change', { previous: m.previous, percent: `${m.percent > 0 ? '+' : ''}${m.percent}%` })
-                  : t('reports.compare.difference', { previous: m.previous, difference: `${(m.difference ?? 0) > 0 ? '+' : ''}${m.difference}` })}
+              {c.unavailable || !c.previousFrom || !c.previousTo ? (
+                t(`reports.compare.unavailable.${c.unavailable}`)
+              ) : (
+                <>
+                  {t('reports.compare.was')} {open(m.metric, m.previous, { period: 'custom', from: c.previousFrom, to: c.previousTo })}
+                  {' · '}
+                  {m.percent === null && `${t('reports.compare.difference')} `}
+                  {/* Left to right, so the sign stays before the number in Arabic. */}
+                  <bdi dir="ltr">{m.percent !== null ? `${signed(m.percent)}%` : signed(m.difference ?? 0)}</bdi>
+                </>
+              )}
             </small>
           </div>
         </td>

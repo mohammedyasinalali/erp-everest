@@ -6,6 +6,7 @@ using Everest.Api.Applications;
 using Everest.Api.Sales;
 using Everest.Api.Students;
 using Everest.Domain.Sales;
+using Microsoft.EntityFrameworkCore;
 using static Everest.Api.Tests.PartnersTests;
 
 namespace Everest.Api.Tests;
@@ -98,6 +99,58 @@ public class SalesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_manager_is_told_of_a_waiting_offer_and_an_offer_past_its_date_is_made_again()
+    {
+        var ceo = await factory.AdminAsync();
+        var consultant = await ConsultantAsync();
+        var manager = await ManagerAsync();
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var program = await ProgramsTests.CreateAsync(ceo, ProgramsTests.Body(universityId, annualFee: 10000));
+        await ReadAsync<ProgramPrice>(await manager.PutAsJsonAsync($"/api/leads/program-price/{program.Id}", new { minimumPrice = 9000 }));
+        var lead = await LeadAsync(consultant, new { fullName = "هادي", phone = "+90 7", source = "Website" });
+        var url = $"/api/leads/{lead.Id}/offer";
+        async Task<List<System.Text.Json.JsonElement>> NoticesAsync(HttpClient user, string type)
+        {
+            var notes = System.Text.Json.JsonDocument.Parse(await user.GetStringAsync("/api/notifications"));
+            return notes.RootElement.GetProperty("items").EnumerateArray()
+                .Where(n => n.GetProperty("type").GetString() == type && n.GetProperty("link").GetString() == $"/sales/{lead.Id}").ToList();
+        }
+
+        // An offer already past its date isn't an offer.
+        var past = await consultant.PutAsJsonAsync(url, new { programId = program.Id, price = 9500, validUntil = "2026-11-10" });
+        Assert.Equal(HttpStatusCode.BadRequest, past.StatusCode);
+        Assert.Contains("validUntil", await past.Content.ReadAsStringAsync());
+
+        // Inside the limits nobody needs to decide, so nobody is told.
+        await ReadAsync<LeadDetail>(await consultant.PutAsJsonAsync(url, new { programId = program.Id, price = 9500, validUntil = "2026-11-20" }));
+        Assert.Empty(await NoticesAsync(manager, "OfferApprovalNeeded"));
+
+        // R02-02: below the minimum it waits, and whoever approves offers hears of it. Marketing doesn't.
+        await ReadAsync<LeadDetail>(await consultant.PutAsJsonAsync(url, new { programId = program.Id, price = 8500, validUntil = "2026-11-20" }));
+        Assert.Single(await NoticesAsync(manager, "OfferApprovalNeeded"));
+        Assert.Single(await NoticesAsync(ceo, "OfferApprovalNeeded"));
+        Assert.Empty(await NoticesAsync(marketing, "OfferApprovalNeeded"));
+        Assert.Empty(await NoticesAsync(consultant, "OfferApprovalNeeded"));
+
+        // Its date passes while it waits: it can't be approved as it is, and it comes back to the follow-ups.
+        await factory.WithDbAsync(async db =>
+            await db.Offers.Where(o => o.LeadId == lead.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.ValidUntil, new DateOnly(2026, 11, 15))));
+        var expired = await manager.PostAsJsonAsync($"{url}/approve", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, expired.StatusCode);
+        Assert.Contains("validity", await expired.Content.ReadAsStringAsync());
+        Assert.Contains("\"expired\":true", await consultant.GetStringAsync($"/api/leads/{lead.Id}"));
+        Assert.Contains((await consultant.GetFromJsonAsync<LeadsPage>("/api/leads?view=followups", Json))!.Items, l => l.Id == lead.Id);
+
+        // Made again with a new date, it is decided, and the consultant is told how.
+        await ReadAsync<LeadDetail>(await consultant.PutAsJsonAsync(url, new { programId = program.Id, price = 8500, validUntil = "2026-11-30" }));
+        Assert.Contains("\"expired\":false", await consultant.GetStringAsync($"/api/leads/{lead.Id}"));
+        await ReadAsync<LeadDetail>(await manager.PostAsJsonAsync($"{url}/approve", new { note = "موافق" }));
+        var decided = Assert.Single(await NoticesAsync(consultant, "OfferDecided"));
+        Assert.Equal("Approved", decided.GetProperty("data").GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task An_offer_below_the_minimum_waits_for_the_manager_and_the_first_price_is_kept()
     {
         var ceo = await factory.AdminAsync();
@@ -153,9 +206,10 @@ public class SalesTests(ApiFactory factory)
         var ceo = await factory.AdminAsync();
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var consultant = await ConsultantAsync();
-        var owner = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
         var agent = await ReadAsync<AgentProfile>(await owner.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12], country = "Turkey", city = "Istanbul", phone = "+90 500 000 00 00",
         }), HttpStatusCode.Created);
 

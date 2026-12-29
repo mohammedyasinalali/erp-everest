@@ -29,9 +29,10 @@ public class AgentShareTests(ApiFactory factory)
         var ceo = await factory.AdminAsync();
         var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
-        var owner = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
         var agent = await ReadAsync<AgentProfile>(await owner.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12],
             country = "Turkey",
             city = "Istanbul",
@@ -50,11 +51,18 @@ public class AgentShareTests(ApiFactory factory)
         // Everest's commission: 1500 by the agreement, confirmed at 1200.
         var everest = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!.Items.Single();
         var everestUrl = $"/api/commissions/{everest.Id}";
-        await ReadAsync<CommissionDetail>(await finance.PutAsJsonAsync($"{everestUrl}/conditions", new { met = new[] { "PaymentProof", "EnrollmentConfirmed" } }));
+        await TestMoney.ProveAsync(finance, $"{everestUrl}", "PaymentProof", "EnrollmentConfirmed");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{everestUrl}/confirm", new { amount = 1200, note = "الجامعة أكدت 1200" }));
 
-        // Only the agent's account owner (or the deputy and the CEO) enters the share.
+        // Only the agent's account owner (or the deputy and the CEO) enters the share, and only they are offered it.
         Assert.Equal(HttpStatusCode.Forbidden, (await finance.PutAsJsonAsync(share, Share(500))).StatusCode);
+        var studentUrl = $"/api/students/{application.Application.Student.Id}";
+        foreach (var (user, may) in new[] { (finance, false), (admissions, false), (owner, true), (ceo, true) })
+        {
+            var profile = (await user.GetFromJsonAsync<StudentProfile>(studentUrl, Json))!;
+            Assert.Equal(may, profile.CanSetCommission);
+            Assert.Equal(may, profile.Enrollments.Single().CanSetCommission);
+        }
 
         // R05-02: never above Everest's commission, and in its currency.
         var over = await owner.PutAsJsonAsync(share, Share(1300));
@@ -80,8 +88,7 @@ public class AgentShareTests(ApiFactory factory)
         await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{appId}/stage", Letter("Completed")));
 
         // A review claim on Everest's commission holds the payout.
-        var claimed = await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{everestUrl}/claims",
-            new { reason = "PartnerDisputed", details = "الجامعة بتعترض على جزء" }));
+        var claimed = await TestMoney.ClaimAsync(finance, $"{everestUrl}", "PartnerDisputed", "الجامعة بتعترض على جزء");
         var held = await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/request-payout", new { }));
         Assert.Equal((0, 1), (held.Count, held.Held));
 
@@ -100,7 +107,7 @@ public class AgentShareTests(ApiFactory factory)
         var asked = await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/request-payout", new { }));
         Assert.Equal((1, 0), (asked.Count, asked.Held));
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(share, Share(700))).StatusCode);
-        var paid = await ReadAsync<PayoutResult>(await ceo.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/approve-payout", new { }));
+        var paid = await ReadAsync<PayoutResult>(await ceo.PostAsJsonAsync($"/api/agents/{agent.Id}/commissions/approve-payout", await TestMoney.PayoutAsync(factory)));
         Assert.Equal(800m, Assert.Single(paid.Total).Amount);
     }
 
@@ -113,7 +120,7 @@ public class AgentShareTests(ApiFactory factory)
         var before = (await agent.GetFromJsonAsync<Everest.Api.Portal.PortalCommissions>("/api/portal/commissions", Json))!;
 
         var student = await ReadAsync<StudentProfile>(await admin.PostAsJsonAsync("/api/students",
-            new { fullName = "طالب الحصة", agentId = scenario.AgentId }), HttpStatusCode.Created);
+            new { firstName = "طالب", lastName = "الحصة", agentId = scenario.AgentId }), HttpStatusCode.Created);
         var universityId = await ProgramsTests.UniversityAsync(admin);
         var enrollment = await ReadAsync<EnrollmentView>(await admin.PostAsJsonAsync($"/api/students/{student.Id}/enrollments",
             new { universityId, enrolledOn = "2026-10-01", program = "Medicine", installments = Array.Empty<object>() }), HttpStatusCode.Created);
@@ -122,8 +129,9 @@ public class AgentShareTests(ApiFactory factory)
         var portal = (await agent.GetFromJsonAsync<Everest.Api.Portal.PortalCommissions>("/api/portal/commissions", Json))!;
         Assert.Equal(before.Rows.Count, portal.Rows.Count);
 
-        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
-        (await finance.PostAsync($"/api/enrollments/{enrollment.Id}/commission/approve", null)).EnsureSuccessStatusCode();
+        // Registered directly, with no commission of Everest's to cap it: the deputy approves.
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        (await deputy.PostAsync($"/api/enrollments/{enrollment.Id}/commission/approve", null)).EnsureSuccessStatusCode();
         portal = (await agent.GetFromJsonAsync<Everest.Api.Portal.PortalCommissions>("/api/portal/commissions", Json))!;
         Assert.Equal(before.Rows.Count + 1, portal.Rows.Count);
     }

@@ -1,5 +1,6 @@
 using Everest.Api.Agents;
 using Everest.Api.Audit;
+using Everest.Infrastructure.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -28,7 +29,10 @@ internal static class ApplicationEndpoints
         var students = api.MapGroup("/students").WithTags("Applications").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfStudent));
         students.MapPost("/{id:guid}/files", UploadStudentFileAsync).DisableAntiforgery();
+        students.MapDelete("/{id:guid}/files/{fileId:guid}", RemoveStudentFileAsync);
+        students.MapGet("/{id:guid}/papers.zip", DownloadPapersAsync).AuditView("Student", AuditActions.Download);
         students.MapPost("/{id:guid}/applications", CreateAsync);
+        students.MapPost("/{id:guid}/applications/batch", ApplyAsync);
 
         var applications = api.MapGroup("/applications").WithTags("Applications").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfApplication));
@@ -78,6 +82,67 @@ internal static class ApplicationEndpoints
         return TypedResults.Created($"/api/applications/{created.Id}", await ApplicationViews.DetailAsync(db, created, http.User));
     }
 
+    /// <summary>Several programs in one step: all are applied to, or none.</summary>
+    private static async Task<Results<Created<List<ApplicationRow>>, NotFound, ValidationProblem, ProblemHttpResult>> ApplyAsync(
+        Guid id, ApplyRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var result = await StudentRecords.CreateApplicationsAsync(db, student, request, http.User.UserId(), clock.Now);
+        if (result.Invalid is { } invalid)
+        {
+            return invalid;
+        }
+
+        if (result.Conflict is { } conflict)
+        {
+            return conflict;
+        }
+
+        return TypedResults.Created($"/api/students/{id}", await ApplicationViews.RowsAsync(db, result.Applications!));
+    }
+
+    /// <summary>A paper uploaded by mistake: removed by who uploaded it or by admissions, before any application.</summary>
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> RemoveStudentFileAsync(
+        Guid id, Guid fileId, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        var file = await db.StudentFiles.Include(f => f.File).SingleOrDefaultAsync(f => f.Id == fileId && f.StudentId == id);
+        if (file is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!StudentRecords.StaffMayRemove(file, http.User))
+        {
+            return Problems.Forbidden("admissions_only", "Only admissions or whoever uploaded a paper can remove it.");
+        }
+
+        return await StudentRecords.RemoveFileAsync(db, storage, file) is { } problem ? problem : TypedResults.NoContent();
+    }
+
+    /// <summary>Every paper on the file in one zip, named by the student's code: for admissions to submit them.</summary>
+    private static async Task<Results<FileStreamHttpResult, NotFound, ProblemHttpResult>> DownloadPapersAsync(
+        Guid id, HttpContext http, EverestDbContext db, IFileStorage storage)
+    {
+        if (!http.User.Can(Permissions.ProcessAdmissions))
+        {
+            return Problems.Forbidden("admissions_only", "Only admissions downloads a student's papers together.");
+        }
+
+        var student = await db.Students.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null || await PaperArchive.BuildAsync(student, db, storage, http.RequestAborted) is not { } zip)
+        {
+            return TypedResults.NotFound();
+        }
+
+        http.Response.Headers.XContentTypeOptions = "nosniff";
+        return TypedResults.File(zip, "application/zip", $"{student.Code}.zip");
+    }
+
     /// <summary>
     /// The admissions queue: open applications oldest-waiting first (R01-05), or any stage on request.
     /// Search by application code, student code, name or passport.
@@ -86,32 +151,16 @@ internal static class ApplicationEndpoints
         HttpContext http, EverestDbContext db, ApplicationStage? stage = null, string? search = null, Guid? agentId = null, int page = 1)
     {
         page = Math.Clamp(page, 1, 10_000);
-        var query = MarketScope.For(http.User).Applications(db.Applications.AsNoTracking(), db);
+        var query = Matching(db, MarketScope.For(http.User), search);
         if (agentId is { } agent)
         {
             query = query.Where(a => a.AgentId == agent);
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var pattern = StudentViews.LikePattern(search);
-            var key = Passports.Key(search);
-            query = query.Where(a =>
-                EF.Functions.ILike(a.Code, pattern)
-                || EF.Functions.ILike(a.Student.Code, pattern)
-                || EF.Functions.ILike(a.Student.FullName, pattern)
-                || (key.Length > 0 && a.Student.PassportKey == key));
-        }
-
         var counts = await query.GroupBy(a => a.Stage).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count);
 
-        query = stage is { } s
-            ? query.Where(a => a.Stage == s)
-            : query.Where(a => StudentApplication.OpenStages.Contains(a.Stage));
-
-        var items = await query.WithParts()
-            .OrderBy(a => a.StageChangedAt).ThenBy(a => a.Id)
+        var items = await InStage(query, stage)
             .Skip((page - 1) * ApplicationViews.PageSize)
             .Take(ApplicationViews.PageSize + 1)
             .ToListAsync();
@@ -119,6 +168,34 @@ internal static class ApplicationEndpoints
         var rows = await ApplicationViews.RowsAsync(db, items.Take(ApplicationViews.PageSize).ToList());
         return TypedResults.Ok(new ApplicationsPage(rows, items.Count > ApplicationViews.PageSize, counts));
     }
+
+    /// <summary>The applications this user sees that match the search.</summary>
+    private static IQueryable<StudentApplication> Matching(EverestDbContext db, MarketScope scope, string? search)
+    {
+        var query = scope.Applications(db.Applications.AsNoTracking(), db);
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return query;
+        }
+
+        var pattern = StudentViews.LikePattern(search);
+        var key = Passports.Key(search);
+        return query.Where(a =>
+            EF.Functions.ILike(a.Code, pattern)
+            || EF.Functions.ILike(a.Student.Code, pattern)
+            || EF.Functions.ILike(a.Student.FullName, pattern)
+            || (key.Length > 0 && a.Student.PassportKey == key));
+    }
+
+    /// <summary>One stage, or every open one; the longest waiting first (R01-05).</summary>
+    private static IQueryable<StudentApplication> InStage(IQueryable<StudentApplication> query, ApplicationStage? stage) =>
+        (stage is { } s ? query.Where(a => a.Stage == s) : query.Where(a => StudentApplication.OpenStages.Contains(a.Stage)))
+            .WithParts()
+            .OrderBy(a => a.StageChangedAt).ThenBy(a => a.Id);
+
+    /// <summary>Every page of the list on screen, for its export.</summary>
+    public static async Task<List<ApplicationRow>> RowsAsync(EverestDbContext db, MarketScope scope, ApplicationStage? stage, string? search) =>
+        await ApplicationViews.RowsAsync(db, await InStage(Matching(db, scope, search), stage).ToListAsync());
 
     private static async Task<Results<Ok<ApplicationDetail>, NotFound>> GetAsync(Guid id, HttpContext http, EverestDbContext db)
     {
@@ -160,15 +237,22 @@ internal static class ApplicationEndpoints
             return StudentRecords.OpenApplicationExists();
         }
 
+        // Another degree may need more papers than the file was opened with.
+        if (program.Degree != application.Program.Degree
+            && await StudentRecords.MissingPapersAsync(db, application.StudentId, [program.Degree]) is { } missing)
+        {
+            return missing;
+        }
+
         try
         {
             application.Change(program, request.IntakeYear, request.IntakeTerm, new Money(request.Fee, program.Currency));
-            await Commissions.CommissionHooks.FeeChangedAsync(db, application, clock.Today);
+            await Commissions.CommissionHooks.ApplicationChangedAsync(db, application, clock.Today);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("application", ex.Message);
+            return Problems.Validation("application", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -182,7 +266,8 @@ internal static class ApplicationEndpoints
         if (!application.IsRegistered && http.User.Position() != Positions.AdmissionsManager)
         {
             await notifier.ToPositionsAsync(
-                [Positions.AdmissionsManager], NotificationType.ApplicationChanged, Data(application), Link(application), http.User.UserId());
+                [Positions.AdmissionsManager], NotificationType.ApplicationChanged, Data(application), Link(application), http.User.UserId(),
+                application.StudentId);
         }
 
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
@@ -226,6 +311,7 @@ internal static class ApplicationEndpoints
         }
 
         var wasPaid = application.IsPaid;
+        Everest.Domain.Partners.PartnerCommission? claimed = null;
         var stored = default(Everest.Domain.Files.StoredFile);
         if (file is not null && StudentApplication.RequiredFile(stage) is { } kind)
         {
@@ -251,7 +337,13 @@ internal static class ApplicationEndpoints
 
             if (application.IsClosed)
             {
-                await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
+                claimed = await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, note, clock.Now);
+            }
+
+            // The student certificate is in: the agent's approved share is owed now.
+            if (stage == ApplicationStage.Completed && application.Enrollment?.Commission is { } share)
+            {
+                await Commissions.AgentDebts.OpenAsync(db, [share], clock.Today, http.User.UserId());
             }
 
             await db.SaveChangesAsync();
@@ -263,9 +355,7 @@ internal static class ApplicationEndpoints
                 await storage.DeleteAsync(stored.StorageKey);
             }
 
-            return ex is DomainException
-                ? Problems.Validation(StudentApplication.RequiredFile(stage) is not null && ex.Message.StartsWith("Upload") ? "file" : "note", ex.Message)
-                : Changed();
+            return ex is DomainException broken ? Problems.Validation("stage", broken) : Changed();
         }
         catch
         {
@@ -275,6 +365,11 @@ internal static class ApplicationEndpoints
             }
 
             throw;
+        }
+
+        if (claimed is not null)
+        {
+            await Commissions.ClaimNotices.OpenedAsync(notifier, claimed, http.User.UserId());
         }
 
         if (application.AgentId is { } agentId)
@@ -361,20 +456,37 @@ internal static class ApplicationEndpoints
             return refused;
         }
 
+        Everest.Domain.Partners.PartnerCommission? claimed;
+        var beforeRegistration = !application.IsRegistered;
         try
         {
             var wasPaid = application.IsPaid;
             application.Cancel(request.Reason, request.Notes, http.User.UserId(), clock.Now);
-            await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, request.Reason, clock.Now);
+            claimed = await Commissions.CommissionHooks.ApplicationClosedAsync(db, application, wasPaid, request.Reason, clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("reason", ex.Message);
+            return Problems.Validation("reason", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
             return Changed();
+        }
+
+        if (claimed is not null)
+        {
+            await Commissions.ClaimNotices.OpenedAsync(notifier, claimed, http.User.UserId());
+        }
+
+        // R01-04: before registration the admissions manager is told of what their team undid, as with a correction.
+        if (beforeRegistration && http.User.Position() != Positions.AdmissionsManager)
+        {
+            var data = Data(application);
+            data["reason"] = application.CancelReason!;
+            await notifier.ToPositionsAsync(
+                [Positions.AdmissionsManager], NotificationType.ApplicationCancelled, data, Link(application), http.User.UserId(),
+                application.StudentId);
         }
 
         if (application.AgentId is { } agentId)

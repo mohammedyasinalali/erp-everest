@@ -14,7 +14,7 @@ const ahmad: AgentListItem = {
   missingReceipts: 2,
   pendingReview: 1,
   commissionsDue: [{ amount: 1150, currency: 'USD' }],
-  portfolio: 'Arab',
+  market: { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı' },
   owner: { id: 'owner-1', name: 'سمر المسؤولة' },
   limited: false,
 }
@@ -50,7 +50,10 @@ const profile: AgentProfile = {
   contractStartsOn: '2026-07-12',
   contractEndsOn: '2027-06-30',
   notes: null,
-  loginEmail: null,
+  logins: [],
+  contacts: [],
+  parent: null,
+  subAgents: [],
   studentCount: 14,
   newStudentsThisMonth: 2,
   missingReceipts: 2,
@@ -60,7 +63,7 @@ const profile: AgentProfile = {
   installmentCount: 3,
   documentCount: 1,
   commissionCount: 2,
-  portfolio: 'Arab',
+  market: { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı' },
   owner: { id: 'owner-1', name: 'سمر المسؤولة' },
   owners: [
     {
@@ -75,7 +78,7 @@ const profile: AgentProfile = {
   pendingTransfer: null,
   canTransfer: false,
   canApproveTransfer: false,
-  canChangePortfolio: true,
+  canChangeMarket: true, canSeeRates: false,
 }
 
 const file = { id: 'f1', fileName: 'decont.pdf', contentType: 'application/pdf', sizeBytes: 100 }
@@ -143,6 +146,10 @@ function agentRoutes(posts: { url: string; body: unknown }[], overrides: Route[]
       posts.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
       return undefined
     },
+    (url) =>
+      url.endsWith('/api/markets')
+        ? json([{ ...ahmad.market!, isActive: true, isFounder: false, canAddAgents: true, agents: 1, employees: 1 }])
+        : undefined,
     (url) => (url.includes('/agents/summary') ? json(summary) : undefined),
     (url) => (/\/api\/agents\?/.test(url) ? json(url.includes('Suspended') ? [khaled] : [ahmad, khaled]) : undefined),
     (url) => (url.endsWith('/agents/ahmad') ? json(profile) : undefined),
@@ -161,9 +168,9 @@ function agentRoutes(posts: { url: string; body: unknown }[], overrides: Route[]
       url.endsWith('/ahmad/commissions') && method === 'GET'
         ? json({
             rows: [
-              { id: 'c1', enrollmentId: 'e1', studentId: 's1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 450, currency: 'USD' }, status: 'Due', paidOn: null, enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null, everestReducedOn: null, everestUnderReview: false },
-              { id: 'c2', enrollmentId: 'e2', studentId: 's2', studentName: 'يوسف كردي', universityName: 'إستنبول آيدن', amount: { amount: 400, currency: 'USD' }, status: 'Paid', paidOn: '2026-09-01', enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null, everestReducedOn: null, everestUnderReview: false },
-              { id: 'c3', enrollmentId: 'e3', studentId: 's3', studentName: 'ليان حداد', universityName: 'ألتن باش', amount: { amount: 700, currency: 'USD' }, status: 'Entered', paidOn: null, enteredBy: 'مسؤول الوكيل', approvedBy: null, canApprove: true, everestCommission: { amount: 600, currency: 'USD' }, difference: { amount: 100, currency: 'USD' }, everestReducedOn: '2026-11-10', everestUnderReview: false },
+              { id: 'c1', enrollmentId: 'e1', studentId: 's1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 450, currency: 'USD' }, status: 'Due', paidOn: null, enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null, everestReducedOn: null, everestUnderReview: false, remaining: 450, obligationId: 'o1' },
+              { id: 'c2', enrollmentId: 'e2', studentId: 's2', studentName: 'يوسف كردي', universityName: 'إستنبول آيدن', amount: { amount: 400, currency: 'USD' }, status: 'Paid', paidOn: '2026-09-01', enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null, everestReducedOn: null, everestUnderReview: false, remaining: 0, obligationId: null },
+              { id: 'c3', enrollmentId: 'e3', studentId: 's3', studentName: 'ليان حداد', universityName: 'ألتن باش', amount: { amount: 700, currency: 'USD' }, status: 'Entered', paidOn: null, enteredBy: 'مسؤول الوكيل', approvedBy: null, canApprove: true, everestCommission: { amount: 600, currency: 'USD' }, difference: { amount: 100, currency: 'USD' }, everestReducedOn: '2026-11-10', everestUnderReview: false, remaining: 700, obligationId: null },
             ],
             canEnter: true,
             canRequestPayout: true,
@@ -260,8 +267,10 @@ describe('Agent profile', () => {
     const submit = within(dialog).getByRole('button', { name: 'رفض' })
     await act(async () => fireEvent.click(submit))
     expect(posts.some((p) => p.url.includes('/reject'))).toBe(false)
+    const reason = within(dialog).getByRole('textbox', { name: 'سبب الرفض' })
+    expect(reason).toHaveAccessibleDescription('هالحقل لازم.')
 
-    fireEvent.change(within(dialog).getByLabelText('سبب الرفض'), { target: { value: 'المبلغ ناقص' } })
+    fireEvent.change(reason, { target: { value: 'المبلغ ناقص' } })
     await act(async () => fireEvent.click(submit))
     expect(posts).toContainEqual({ url: '/api/receipts/r1/reject', body: { reason: 'المبلغ ناقص' } })
   })
@@ -310,6 +319,77 @@ describe('Agent profile', () => {
 
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إرسال الطلب' })))
     expect(posts.map((p) => p.url)).toContain('/api/agents/ahmad/commissions/request-payout')
+  })
+
+  it('pays what is left of the asked commissions from the safe the CEO chooses', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    const asked = {
+      id: 'c1', enrollmentId: 'e1', studentId: 's1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 1000, currency: 'USD' },
+      status: 'PayoutRequested', paidOn: null, enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null,
+      everestReducedOn: null, everestUnderReview: false, remaining: 600, obligationId: 'o1',
+    }
+    const euros = { ...asked, id: 'c4', enrollmentId: 'e4', studentName: 'رهف منصور', amount: { amount: 300, currency: 'EUR' }, remaining: 300 }
+    const place = (id: string, name: string, currency: string, balance: number) => ({ id, name, currency, balance, closedOn: null })
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes(posts, [
+        (url, method) =>
+          url.endsWith('/ahmad/commissions') && method === 'GET'
+            ? json({ rows: [asked, euros], canEnter: true, canRequestPayout: true, canApprovePayout: true })
+            : undefined,
+        (url) =>
+          url.endsWith('/api/treasury')
+            ? json({ locations: [place('safe', 'الخزنة', 'USD', 5000), place('small', 'عهدة', 'USD', 100), place('eur', 'حساب يورو', 'EUR', 900)] })
+            : undefined,
+      ]),
+    })
+    await renderApp('/agents/ahmad')
+    const tab = await screen.findByRole('tab', { name: /العمولات/ })
+    await act(async () => fireEvent.click(tab))
+    const row = (await screen.findByText('عمر الشامي')).closest('tr')!
+    expect(row).toHaveTextContent('باقي $600 بعد المقاصة')
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'الموافقة على الصرف' })))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('$600')
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: /الخزنة/ })).toBeInTheDocument())
+    // A safe that doesn't hold enough can't be chosen.
+    expect(within(dialog).getByRole('option', { name: /عهدة/ })).toBeDisabled()
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
+    // Everything missing is marked at once, each under its own field.
+    for (const from of within(dialog).getAllByRole('combobox', { name: /^ادفع/ })) {
+      expect(from).toHaveAccessibleDescription('اختار من الخيارات.')
+    }
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/صلّح هالحقول: ادفع .*600 من، ادفع .*300.* من/)
+    expect(posts.some((p) => p.url.endsWith('/approve-payout'))).toBe(false)
+
+    await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: 'ادفع $600 من' }), { target: { value: 'safe' } }))
+    await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: /ادفع .*300.* من/ }), { target: { value: 'eur' } }))
+    await act(async () => fireEvent.change(within(dialog).getByRole('textbox', { name: 'كم EUR بالدولار' }), { target: { value: '0.9' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
+    await waitFor(() =>
+      expect(posts.find((p) => p.url.endsWith('/approve-payout'))?.body).toEqual({
+        from: [
+          { currency: 'USD', locationId: 'safe', usdRate: null },
+          { currency: 'EUR', locationId: 'eur', usdRate: 0.9 },
+        ],
+        note: null,
+      }),
+    )
+  })
+
+  it('says why a share waits: Everest has no commission of its own yet', async () => {
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes([], [
+        (url) => (url.includes('/commission/approve') ? json({ title: 'x', code: 'everest_commission_missing' }, 409) : undefined),
+      ]),
+    })
+    await renderApp('/agents/ahmad')
+    const tab = await screen.findByRole('tab', { name: /العمولات/ })
+    await act(async () => fireEvent.click(tab))
+    await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'اعتماد' })))
+    expect(await screen.findByText(/عمولة إيفرست على هالتسجيل لسا مو معروفة/)).toBeInTheDocument()
   })
 
   it("shows a share above Everest's commission as a difference and lets accounting approve it", async () => {

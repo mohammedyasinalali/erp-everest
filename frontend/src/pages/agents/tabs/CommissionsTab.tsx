@@ -1,13 +1,23 @@
 import { useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useAgentCommissions, useApprovePayout, useApproveShare, useRequestPayout } from '../../../agents/api'
 import { commissionStatusPill, type StaffCommissionRow } from '../../../agents/types'
+import { useAuth } from '../../../auth/context'
+import { can } from '../../../auth/types'
 import Dialog from '../../../components/Dialog'
+import type { FormProblem } from '../../../components/Form'
 import QueryState from '../../../components/QueryState'
-import { formatDate, formatMoney, formatMoneyList, sumByCurrency } from '../../../lib/format'
+import { ApiError } from '../../../lib/api'
+import { formatDate, formatMoney, formatMoneyList, sumByCurrency, type Currency } from '../../../lib/format'
+import { refused } from '../../../lib/refusal'
+import { useTreasury } from '../../../treasury/api'
 
 type Confirming = 'request' | 'approve' | null
+
+/** What's still owed on a share, once grants and advances are set against it. */
+const left = (c: StaffCommissionRow) => ({ amount: c.remaining, currency: c.amount.currency })
 
 /**
  * The agent's share on each student, and its four hands (R05-01): the account owner enters it, accounting approves
@@ -23,15 +33,23 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
   const approveShare = useApproveShare()
   const [confirming, setConfirming] = useState<Confirming>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [from, setFrom] = useState<Partial<Record<Currency, { locationId: string; rate: string }>>>({})
+  const [note, setNote] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  const locations = useTreasury(confirming === 'approve').data?.locations.filter((l) => !l.closedOn) ?? []
   const data = commissions.data
   const due = data?.rows.filter((c) => c.status === 'Due') ?? []
   const asked = data?.rows.filter((c) => c.status === 'PayoutRequested') ?? []
   const pending = confirming === 'request' ? request : approvePayout
   const chosen = confirming === 'request' ? due : asked
+  const totals = sumByCurrency(chosen.map(left))
 
   function close() {
     request.reset()
     approvePayout.reset()
+    setFrom({})
+    setNote('')
+    setProblem(null)
     setConfirming(null)
   }
 
@@ -43,14 +61,26 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
           setNotice(result.held > 0 ? t('commissions.heldNotice', { count: result.count, held: result.held }) : null)
           setConfirming(null)
         },
+        onError: (e) => setProblem(payoutProblem(e, t, totals.length)),
       })
     } else {
-      approvePayout.mutate(undefined, {
-        onSuccess: () => {
-          setNotice(null)
-          setConfirming(null)
+      approvePayout.mutate(
+        {
+          from: totals.map(({ currency }) => ({
+            currency,
+            locationId: from[currency]!.locationId,
+            usdRate: currency === 'USD' ? null : Number(from[currency]!.rate),
+          })),
+          note: note.trim() || null,
         },
-      })
+        {
+          onSuccess: (result) => {
+            setNotice(result.held > 0 ? t('commissions.heldPayout', { count: result.count, held: result.held }) : null)
+            close()
+          },
+          onError: (e) => setProblem(payoutProblem(e, t, totals.length)),
+        },
+      )
     }
   }
 
@@ -77,7 +107,7 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
       )}
       {approveShare.isError && (
         <p className="notice" role="alert">
-          {t('commissions.approveError')}
+          {approveError(approveShare.error, t)}
         </p>
       )}
 
@@ -121,21 +151,85 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
         title={confirming === 'request' ? t('commissions.requestTitle') : t('commissions.payTitle')}
         subtitle={t(confirming === 'request' ? 'commissions.requestBody' : 'commissions.payBody', {
           count: chosen.length,
-          total: formatMoneyList(sumByCurrency(chosen.map((c) => c.amount)), lang),
+          total: formatMoneyList(totals, lang),
         })}
         submitLabel={confirming === 'request' ? t('commissions.requestConfirm') : t('commissions.payConfirm')}
         submitting={pending.isPending}
+        check={() =>
+          Object.fromEntries(
+            totals.map(({ currency }, i) => [
+              `from[${i}].usdRate`,
+              currency !== 'USD' && !(Number(from[currency]?.rate) > 0) && t('treasury.record.rateNeeded', { currency }),
+            ]),
+          )
+        }
+        problem={problem}
         onClose={close}
         onSubmit={submit}
       >
-        {pending.isError && (
-          <p className="notice" role="alert">
-            {t('common.saveError')}
-          </p>
+        {confirming === 'approve' && (
+          <>
+            {totals.map(({ amount, currency }, i) => (
+              <div className="toolbar" key={currency}>
+                <label className="field">
+                  <span>{t('commissions.payFrom', { money: formatMoney({ amount, currency }, lang) })}</span>
+                  <select
+                    name={`from[${i}].locationId`}
+                    required
+                    value={from[currency]?.locationId ?? ''}
+                    onChange={(e) => setFrom({ ...from, [currency]: { rate: from[currency]?.rate ?? '', locationId: e.target.value } })}
+                  >
+                    <option value="">—</option>
+                    {locations
+                      .filter((l) => l.currency === currency)
+                      .map((l) => (
+                        <option key={l.id} value={l.id} disabled={l.balance < amount}>
+                          {l.name} · {formatMoney({ amount: l.balance, currency }, lang)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {currency !== 'USD' && (
+                  <label className="field">
+                    <span>{t('treasury.record.rate', { currency })}</span>
+                    <input
+                      name={`from[${i}].usdRate`}
+                      required
+                      inputMode="decimal"
+                      dir="ltr"
+                      value={from[currency]?.rate ?? ''}
+                      onChange={(e) => setFrom({ ...from, [currency]: { locationId: from[currency]?.locationId ?? '', rate: e.target.value } })}
+                    />
+                  </label>
+                )}
+              </div>
+            ))}
+            <label className="field">
+              <span>{t('commissions.payNote')}</span>
+              <input name="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <small className="muted">{t('commissions.payProof')}</small>
+          </>
         )}
       </Dialog>
     </>
   )
+}
+
+function approveError(e: unknown, t: TFunction) {
+  const code = e instanceof ApiError ? e.code : undefined
+  return code === 'everest_commission_missing' || code === 'deputy_only' ? t(`commissions.errors.${code}`) : t('commissions.approveError')
+}
+
+function payoutProblem(e: unknown, t: TFunction, sources: number): FormProblem {
+  const code = e instanceof ApiError ? e.code : undefined
+  if (code === 'commissions_changed') return { text: t('commissions.errors.commissions_changed') }
+  if (code && ['insufficient', 'period_closed'].includes(code)) return { text: t(`treasury.errors.${code}`) }
+  return refused(e, t, {
+    // A payout in another currency was asked for since the page was opened.
+    from: t('commissions.errors.commissions_changed'),
+    ...Object.fromEntries(Array.from({ length: sources }, (_, i) => [`from[${i}].locationId`, t('treasury.errors.location_closed')])),
+  })
 }
 
 function Row({
@@ -152,6 +246,8 @@ function Row({
   lang: string
 }) {
   const { t } = useTranslation()
+  const { state } = useAuth()
+  const covered = c.amount.amount - c.remaining
   const who = [
     c.enteredBy && t('commissions.enteredBy', { name: c.enteredBy }),
     c.approvedBy && t('commissions.approvedBy', { name: c.approvedBy }),
@@ -167,6 +263,22 @@ function Row({
       <td>{c.universityName}</td>
       <td>
         <span dir="ltr">{formatMoney(c.amount, lang)}</span>
+        {c.status !== 'Paid' && covered > 0 && (
+          <small className="muted" style={{ display: 'block' }}>
+            {t('commissions.remaining', { money: formatMoney(left(c), lang) })}
+          </small>
+        )}
+        {c.obligationId && can(state.user, 'treasury.view') && (
+          <small style={{ display: 'block' }}>
+            <Link to={`/treasury/obligations/${c.obligationId}`}>{t('commissions.inTreasury')}</Link>
+          </small>
+        )}
+        {c.agreed && (c.agreed.amount !== c.amount.amount || c.agreed.currency !== c.amount.currency) && (
+          <small className="muted" style={{ display: 'block' }}>
+            {t('commissions.agreed', { money: formatMoney(c.agreed, lang) })}
+            {c.differenceReason && <span dir="auto"> · {t('commissions.reason', { reason: c.differenceReason })}</span>}
+          </small>
+        )}
         {c.difference && (
           <small className="danger-text" style={{ display: 'block' }}>
             {t('commissions.difference', { amount: formatMoney(c.difference, lang) })}

@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
 import { homeFor } from '../auth/types'
+import Form, { FormAlert, type FormProblem } from '../components/Form'
 import LanguageSwitcher from '../components/LanguageSwitcher'
-import { api, ApiError } from '../lib/api'
+import { api } from '../lib/api'
+import { refused } from '../lib/refusal'
 import styles from './LoginPage.module.css'
 
 interface Setup {
@@ -25,6 +27,7 @@ export default function TwoFactorPage() {
   const [code, setCode] = useState('')
   const [codes, setCodes] = useState<string[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [busy, setBusy] = useState(false)
 
   if (state.status === 'loading') return null
@@ -46,15 +49,14 @@ export default function TwoFactorPage() {
     }
   }
 
-  async function enable(e: FormEvent) {
-    e.preventDefault()
+  async function enable() {
     setBusy(true)
-    setError(null)
+    setProblem(null)
     try {
       const result = await api.post<{ codes: string[] }>('/auth/two-factor/enable', { code: code.trim() })
       setCodes(result.codes)
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 400 ? t('twoFactor.errors.invalid_code') : t('common.saveError'))
+      setProblem(refused(err, t, { code: t('twoFactor.errors.invalid_code') }))
     } finally {
       setBusy(false)
     }
@@ -107,7 +109,7 @@ export default function TwoFactorPage() {
                 </button>
               </>
             ) : (
-              <form onSubmit={(e) => void enable(e)}>
+              <Form onSubmit={() => void enable()} problem={problem} ownAlert>
                 <p>{t('twoFactor.step2')}</p>
                 <p>
                   <a className="btn" href={setup.authenticatorUri}>
@@ -123,6 +125,7 @@ export default function TwoFactorPage() {
                 <label className={styles.field}>
                   <span>{t('twoFactor.step3')}</span>
                   <input
+                    name="code"
                     dir="ltr"
                     required
                     autoComplete="one-time-code"
@@ -132,10 +135,11 @@ export default function TwoFactorPage() {
                     onChange={(e) => setCode(e.target.value)}
                   />
                 </label>
+                <FormAlert className={styles.error} />
                 <button type="submit" className={styles.submit} disabled={busy}>
                   {t('twoFactor.enable')}
                 </button>
-              </form>
+              </Form>
             )}
           </>
         )}

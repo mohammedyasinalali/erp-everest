@@ -24,14 +24,18 @@ public record CreateUserRequest(
     string? Role = null,
     Guid? AgentId = null,
     [RegularExpression("^(ar|en|tr)$")] string PreferredLanguage = "ar",
-    [MaxLength(40)] string? Position = null);
+    [MaxLength(40)] string? Position = null,
+    /// <summary>The markets an employee works with; a market manager needs one at least. The CEO and the deputy see all of them.</summary>
+    List<Guid>? MarketIds = null);
 
 public record UpdateUserRequest(
     [Required, MaxLength(200)] string FullName,
     [Required, EmailAddress, MaxLength(254)] string Email,
     string? Role = null,
     [RegularExpression("^(ar|en|tr)$")] string PreferredLanguage = "ar",
-    [MaxLength(40)] string? Position = null);
+    [MaxLength(40)] string? Position = null,
+    /// <summary>Null leaves the markets as they are.</summary>
+    List<Guid>? MarketIds = null);
 
 public record ResetPasswordRequest([Required] string NewPassword);
 
@@ -49,9 +53,11 @@ public record UserSummary(
     DateTimeOffset CreatedAt,
     DateTimeOffset? LastSignInAt,
     string? Position = null,
-    bool TwoFactorEnabled = false);
+    bool TwoFactorEnabled = false,
+    List<Everest.Api.Agents.MarketRef>? Markets = null);
 
-public record AvailableAgent(Guid Id, string FullName, string City, AgentStatus Status);
+/// <param name="Logins">How many accounts the agent has already: one for each of its staff who uses the portal.</param>
+public record AvailableAgent(Guid Id, string FullName, string City, AgentStatus Status, int Logins);
 
 /// <summary>
 /// Account management: the CEO and the deputy (R11-01). Accounts of managers and management, and
@@ -108,6 +114,14 @@ internal static class UserEndpoints
                 select new { ur.UserId, r.Name })
             .ToDictionaryAsync(x => x.UserId, x => x.Name ?? "");
 
+        var markets = (await (
+                from um in db.UserMarkets
+                join m in db.Markets on um.MarketId equals m.Id
+                where ids.Contains(um.UserId)
+                orderby m.CreatedAt, m.Id
+                select new { um.UserId, Market = m }).AsNoTracking().ToListAsync())
+            .ToLookup(x => x.UserId, x => Everest.Api.Agents.MarketRef.Of(x.Market));
+
         return users.Select(u => new UserSummary(
             u.Id,
             u.FullName,
@@ -122,18 +136,19 @@ internal static class UserEndpoints
             u.CreatedAt,
             u.LastSignInAt,
             u.Position,
-            u.TwoFactorEnabled)).ToList();
+            u.TwoFactorEnabled,
+            // The management isn't limited by market, and an agent only has their own students.
+            roles.GetValueOrDefault(u.Id) == Roles.Staff ? markets[u.Id].ToList() : null)).ToList();
     }
 
     private static async Task<Ok<List<UserSummary>>> ListAsync(EverestDbContext db, CompanyClock clock) =>
         TypedResults.Ok(await SummariesAsync(db, clock.Now));
 
-    /// <summary>Agents that don't have a login yet, for the "new agent account" picker.</summary>
+    /// <summary>The agents, for the "new agent account" picker.</summary>
     private static async Task<Ok<List<AvailableAgent>>> AvailableAgentsAsync(EverestDbContext db) =>
         TypedResults.Ok(await db.Agents
-            .Where(a => !db.Users.Any(u => u.AgentId == a.Id))
             .OrderBy(a => a.FullName)
-            .Select(a => new AvailableAgent(a.Id, a.FullName, a.City, a.Status))
+            .Select(a => new AvailableAgent(a.Id, a.FullName, a.City, a.Status, db.Users.Count(u => u.AgentId == a.Id)))
             .ToListAsync());
 
     private static async Task<Results<Created<UserSummary>, ValidationProblem, ProblemHttpResult>> CreateAsync(
@@ -158,15 +173,13 @@ internal static class UserEndpoints
             {
                 errors["agentId"] = ["An agent account must be linked to an existing agent."];
             }
-            else if (await db.Users.AnyAsync(u => u.AgentId == agentId))
-            {
-                errors["agentId"] = ["This agent already has an account."];
-            }
         }
         else if (request.AgentId is not null)
         {
             errors["agentId"] = ["Only agent accounts can be linked to an agent."];
         }
+
+        var markets = await MarketsAsync(db, role, position, request.MarketIds ?? [], [], errors);
 
         if (errors.Count > 0)
         {
@@ -197,6 +210,8 @@ internal static class UserEndpoints
             return TypedResults.ValidationProblem(result.ToErrorDictionary());
         }
 
+        db.UserMarkets.AddRange(markets.Select(m => new UserMarket { UserId = user.Id, MarketId = m }));
+        await db.SaveChangesAsync();
         await tx.CommitAsync();
         var summary = (await SummariesAsync(db, clock.Now, user.Id)).Single();
         return TypedResults.Created($"/api/users/{user.Id}", summary);
@@ -250,6 +265,21 @@ internal static class UserEndpoints
             return CeoOnly;
         }
 
+        var current = await db.UserMarkets.Where(m => m.UserId == id).ToListAsync();
+        var had = current.Select(m => m.MarketId).ToList();
+        var marketErrors = new Dictionary<string, string[]>();
+        var markets = await MarketsAsync(db, newRole, newPosition, request.MarketIds ?? had, had, marketErrors);
+        if (marketErrors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(marketErrors);
+        }
+
+        // Someone given account management widens nobody's view on their own account.
+        if (IsSelf(http, user) && !markets.ToHashSet().SetEquals(had))
+        {
+            return Problems.Validation("marketIds", "You cannot change your own markets.");
+        }
+
         var roleChanges = newRole != currentRole;
         var positionChanges = newPosition != user.Position;
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -266,7 +296,7 @@ internal static class UserEndpoints
                 await LockAdminsAsync(db);
                 if (await IsLastActiveAdminAsync(userManager, user))
                 {
-                    return Problems.Validation("role", "There must always be at least one active admin.");
+                    return Problems.Validation("position", "There must always be at least one active admin.");
                 }
             }
         }
@@ -302,6 +332,10 @@ internal static class UserEndpoints
             return TypedResults.ValidationProblem(result.ToErrorDictionary());
         }
 
+        // Read on every request, so a change of markets needs no new sign-in.
+        db.UserMarkets.RemoveRange(current.Where(m => !markets.Contains(m.MarketId)));
+        db.UserMarkets.AddRange(markets.Except(had).Select(m => new UserMarket { UserId = id, MarketId = m }));
+        await db.SaveChangesAsync();
         await tx.CommitAsync();
         return TypedResults.Ok((await SummariesAsync(db, clock.Now, id)).Single());
     }
@@ -338,7 +372,7 @@ internal static class UserEndpoints
 
         if (errors.Count > 0)
         {
-            return TypedResults.ValidationProblem(IdentityResult.Failed([.. errors]).ToErrorDictionary());
+            return TypedResults.ValidationProblem(IdentityResult.Failed([.. errors]).ToErrorDictionary("newPassword"));
         }
 
         user.PasswordHash = userManager.PasswordHasher.HashPassword(user, request.NewPassword);
@@ -495,6 +529,36 @@ internal static class UserEndpoints
             errors["position"] = ["Choose a position (or the Agent role for an agent account)."];
             return (null, null);
         }
+    }
+
+    /// <summary>
+    /// The markets an account gets: open ones, or those it <paramref name="had"/> already. A market manager needs one
+    /// and never gets the founder's portfolio (R03-02). Management sees every market and agents have none.
+    /// </summary>
+    private static async Task<List<Guid>> MarketsAsync(
+        EverestDbContext db, string? role, string? position, List<Guid> asked, List<Guid> had, Dictionary<string, string[]> errors)
+    {
+        if (role != Roles.Staff)
+        {
+            return [];
+        }
+
+        var wanted = asked.Distinct().ToList();
+        var markets = await db.Markets.AsNoTracking().Where(m => wanted.Contains(m.Id)).ToListAsync();
+        if (markets.Count != wanted.Count || markets.Any(m => !m.IsActive && !had.Contains(m.Id)))
+        {
+            errors["marketIds"] = ["Choose markets that are open."];
+        }
+        else if (position == Positions.MarketManager && markets.Any(m => m.IsFounder))
+        {
+            errors["marketIds"] = ["A market manager doesn't get the founder's portfolio."];
+        }
+        else if (position == Positions.MarketManager && markets.Count == 0)
+        {
+            errors["marketIds"] = ["Choose at least one market for a market manager."];
+        }
+
+        return wanted;
     }
 
     private static bool IsSelf(HttpContext http, ApplicationUser user) => http.User.UserId() == user.Id;

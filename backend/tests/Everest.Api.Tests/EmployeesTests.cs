@@ -111,6 +111,7 @@ public class EmployeesTests(ApiFactory factory)
         var agentId = await factory.WithDbAsync(async db =>
         {
             var a = new Agent("وكيل", "Turkey", "Istanbul", "+90");
+            a.MoveTo(await db.ArabMarketAsync());
             db.Agents.Add(a);
             await db.SaveChangesAsync();
             return a.Id;

@@ -1,4 +1,5 @@
-using Everest.Api.Delegations;
+using Everest.Api.Exports;
+using Everest.Api.ExtraPermissions;
 using Everest.Api.Disputes;
 using Everest.Api.Partners;
 using Everest.Api.Commissions;
@@ -11,6 +12,7 @@ using Everest.Api.Treasury;
 using Everest.Api.Imports;
 using Everest.Api.Applications;
 using Everest.Api.Agents;
+using Everest.Api.Attendance;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Calendar;
@@ -19,6 +21,7 @@ using Everest.Api.Dashboard;
 using Everest.Api.Documents;
 using Everest.Api.Employees;
 using Everest.Api.Files;
+using Everest.Api.Operations;
 using Everest.Api.Notifications;
 using Everest.Api.Portal;
 using Everest.Api.Programs;
@@ -46,7 +49,7 @@ builder.Services.AddEverestAuth(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CompanyClock>();
 builder.Services.AddScoped<Notifier>();
-builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Everest.Api.Delegations.DelegatedPermissions>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, AccountAccess>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditActorAccessor, HttpAuditActorAccessor>();
 builder.Services.AddScoped<AuditLog>();
@@ -89,6 +92,19 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors(FrontendCors);
 app.UseAuthentication();
+// A leaving employee whose account was stopped, or whose handover time ran out, is signed out whatever their cookie
+// says (R09-04): the anonymous principal the access check leaves is answered like any signed-out request.
+app.Use(async (context, next) =>
+{
+    if (context.Items.ContainsKey(AccountAccess.BlockedItem) && context.GetEndpoint()?.Metadata
+            .GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is null)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    await next(context);
+});
 app.UseAuthorization();
 app.UsePasswordChangeGate();
 app.UseRateLimiter();
@@ -108,14 +124,17 @@ api.MapAuthEndpoints();
 api.MapUserEndpoints();
 api.MapAuditEndpoints();
 var agentsGroup = api.MapAgentEndpoints();
+api.MapMarketEndpoints();
 agentsGroup.MapAgentTabEndpoints(api);
+agentsGroup.MapAgentRateEndpoints();
 agentsGroup.MapAgentOwnerEndpoints(api);
 api.MapFileEndpoints();
 api.MapDocumentEndpoints();
 api.MapPortalEndpoints();
 api.MapEmployeeEndpoints();
 api.MapMyLeaveEndpoints();
-api.MapDepartureEndpoints();
+api.MapMyAttendanceEndpoints();
+api.MapAttendanceEndpoints();
 api.MapNotificationEndpoints();
 api.MapDashboardEndpoints();
 api.MapCalendarEndpoints();
@@ -124,6 +143,7 @@ api.MapApplicationEndpoints();
 api.MapPortalApplicationEndpoints();
 api.MapLogoEndpoints();
 api.MapSearchEndpoints();
+api.MapExportEndpoints();
 api.MapTaskEndpoints();
 api.MapProgramEndpoints().MapProgramPdfEndpoint().MapProgramImportEndpoints();
 api.MapImportEndpoints();
@@ -133,12 +153,16 @@ api.MapLeadEndpoints();
 api.MapReportEndpoints();
 api.MapTreasuryEndpoints();
 api.MapObligationEndpoints();
+api.MapFounderEndpoints();
+api.MapAssetEndpoints();
 api.MapBudgetEndpoints();
 api.MapGrantEndpoints();
 api.MapStudentServiceEndpoints();
 api.MapFundingEndpoints();
 api.MapDisputeEndpoints();
-api.MapDelegationEndpoints();
+api.MapExtraPermissionEndpoints();
+api.MapDepartureEndpoints();
+api.MapBackupEndpoints();
 api.MapPayrollEndpoints();
 
 await app.InitializeDatabaseAsync();

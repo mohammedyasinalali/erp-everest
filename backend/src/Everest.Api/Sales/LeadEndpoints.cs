@@ -1,9 +1,13 @@
 using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Applications;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Students;
+using Everest.Api.Notifications;
 using Everest.Domain.Common;
+using Everest.Domain.Notifications;
 using Everest.Domain.Sales;
 using Everest.Domain.Students;
 using Everest.Infrastructure.Identity;
@@ -26,7 +30,7 @@ internal static class LeadEndpoints
         leads.MapGet("/consultants", ConsultantsAsync);
         leads.MapGet("/program-price/{programId:guid}", ProgramPriceAsync);
         leads.MapPut("/program-price/{programId:guid}", SetFloorAsync).RequireAuthorization(Policies.For(Permissions.ApproveOffers));
-        leads.MapGet("/{id:guid}", GetAsync);
+        leads.MapGet("/{id:guid}", GetAsync).AuditView("Lead");
         leads.MapPut("/{id:guid}", UpdateAsync);
         leads.MapPost("/{id:guid}/notes", AddNoteAsync);
         leads.MapPost("/{id:guid}/lost", LostAsync);
@@ -50,6 +54,17 @@ internal static class LeadEndpoints
         return leads.Where(l => l.ConsultantId == me);
     }
 
+    private static bool IsOpen(LeadStatus status) => status != LeadStatus.Converted && status != LeadStatus.Lost;
+
+    /// <summary>
+    /// What a consultant has to get back to today: a follow-up that fell due, or an offer whose date passed while the
+    /// inquiry is still open (R02-02 keeps the offer's validity).
+    /// </summary>
+    private static System.Linq.Expressions.Expression<Func<Lead, bool>> Due(DateOnly today) => l =>
+        (l.FollowUpOn != null && l.FollowUpOn <= today)
+        || (l.Status != LeadStatus.Converted && l.Status != LeadStatus.Lost
+            && l.Offer != null && l.Offer.Status != OfferStatus.Rejected && l.Offer.ValidUntil < today);
+
     private static async Task<Ok<LeadsPage>> ListAsync(
         HttpContext http, EverestDbContext db, CompanyClock clock, LeadStatus? status, string? view, string? search, int page = 1)
     {
@@ -62,7 +77,7 @@ internal static class LeadEndpoints
         }
         else if (view == "followups")
         {
-            query = query.Where(l => l.FollowUpOn != null && l.FollowUpOn <= clock.Today);
+            query = query.Where(Due(clock.Today));
         }
         else if (view == "offers")
         {
@@ -96,17 +111,19 @@ internal static class LeadEndpoints
             {
                 Lead = l,
                 OfferStatus = l.Offer == null ? (OfferStatus?)null : l.Offer.Status,
+                OfferUntil = l.Offer == null ? null : l.Offer.ValidUntil,
             })
             .ToListAsync();
         var names = await NamesAsync(db, rows.Select(r => r.Lead.ConsultantId));
-        var due = await all.CountAsync(l => l.FollowUpOn != null && l.FollowUpOn <= clock.Today);
+        var due = await all.CountAsync(Due(clock.Today));
         var pending = await all.CountAsync(l => l.Offer != null && l.Offer.Status == OfferStatus.PendingApproval);
 
         return TypedResults.Ok(new LeadsPage(
             rows.Select(r => new LeadRow(
                 r.Lead.Id, r.Lead.FullName, r.Lead.Phone, r.Lead.Source, r.Lead.Status, r.Lead.Interest, r.Lead.FollowUpOn,
                 new NamedRef(r.Lead.ConsultantId, names.GetValueOrDefault(r.Lead.ConsultantId) ?? "—"),
-                r.Lead.IsAttributed, r.OfferStatus, r.Lead.CreatedAt)).ToList(),
+                r.Lead.IsAttributed, r.OfferStatus, r.Lead.CreatedAt,
+                IsOpen(r.Lead.Status) && r.OfferStatus != OfferStatus.Rejected && r.OfferUntil < clock.Today)).ToList(),
             total, page, PageSize, due, pending));
     }
 
@@ -127,7 +144,7 @@ internal static class LeadEndpoints
             return problem;
         }
 
-        var (referrer, referrerProblem) = await ReferrerAsync(db, request.ReferrerStudentId);
+        var (referrer, referrerProblem) = await ReferrerAsync(db, http.User, request.ReferrerStudentId);
         if (referrerProblem is not null)
         {
             return referrerProblem;
@@ -142,21 +159,21 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("lead", ex.Message);
+            return Problems.Validation("lead", ex);
         }
 
         db.Leads.Add(lead);
         await db.SaveChangesAsync();
-        return TypedResults.Created($"/api/leads/{lead.Id}", await DetailAsync(db, lead.Id, http.User));
+        return TypedResults.Created($"/api/leads/{lead.Id}", await DetailAsync(db, lead.Id, http.User, clock.Today));
     }
 
-    private static async Task<Results<Ok<LeadDetail>, NotFound>> GetAsync(Guid id, HttpContext http, EverestDbContext db) =>
+    private static async Task<Results<Ok<LeadDetail>, NotFound>> GetAsync(Guid id, HttpContext http, EverestDbContext db, CompanyClock clock) =>
         await Visible(db, http.User).AnyAsync(l => l.Id == id)
-            ? TypedResults.Ok(await DetailAsync(db, id, http.User))
+            ? TypedResults.Ok(await DetailAsync(db, id, http.User, clock.Today))
             : TypedResults.NotFound();
 
     private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateAsync(
-        Guid id, SaveLeadRequest request, HttpContext http, EverestDbContext db)
+        Guid id, SaveLeadRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var lead = await Visible(db, http.User).SingleOrDefaultAsync(l => l.Id == id);
         if (lead is null)
@@ -172,16 +189,26 @@ internal static class LeadEndpoints
                 return problem;
             }
 
+            // The student that came of it goes with the inquiry, unless someone else was made responsible since.
+            var previous = lead.ConsultantId;
             lead.AssignTo(consultant);
+            if (lead.StudentId is { } studentId)
+            {
+                var student = await db.Students.Include(s => s.Responsibles).SingleAsync(s => s.Id == studentId);
+                if (student.ResponsibleId == previous)
+                {
+                    student.SetResponsible(consultant, http.User.UserId(), clock.Now);
+                }
+            }
         }
 
-        var (referrer, referrerProblem) = await ReferrerAsync(db, request.ReferrerStudentId);
+        var (referrer, referrerProblem) = await ReferrerAsync(db, http.User, request.ReferrerStudentId);
         if (referrerProblem is not null)
         {
             return referrerProblem;
         }
 
-        return await SaveAsync(db, http.User, lead, () => lead.Update(request.FullName, request.Phone, request.Source,
+        return await SaveAsync(db, http.User, clock.Today, lead, () => lead.Update(request.FullName, request.Phone, request.Source,
             request.Interest, request.FollowUpOn, request.BroadcastRef, request.ReferrerName, referrer));
     }
 
@@ -217,18 +244,19 @@ internal static class LeadEndpoints
             if (student is null)
             {
                 student = new Student(lead.FullName);
-                student.UpdateDetails(lead.FullName, request.Nationality, lead.Phone, request.Email, request.BirthDate);
+                student.UpdateDetails(request.Nationality, lead.Phone, request.Email, request.BirthDate);
                 student.SetPassport(request.PassportNumber, request.PassportCountry);
                 db.Students.Add(student);
                 created = true;
             }
 
             lead.ConvertTo(student, clock.Now);
+            GiveToConsultant(student, lead, http.User.UserId(), clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("passportNumber", ex.Message);
+            return Problems.Validation("lead", ex);
         }
         catch (DbUpdateException ex) when (created && StudentRecords.IsPassportClash(ex))
         {
@@ -236,6 +264,7 @@ internal static class LeadEndpoints
             db.Entry(student!).State = EntityState.Detached;
             student = await FindByPassportAsync(db, request.PassportNumber, request.PassportCountry);
             lead.ConvertTo(student!, clock.Now);
+            GiveToConsultant(student!, lead, http.User.UserId(), clock.Now);
             await db.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)
@@ -243,13 +272,27 @@ internal static class LeadEndpoints
             return Problems.Conflict("stale", "The inquiry just changed. Reload and try again.");
         }
 
-        return TypedResults.Ok(await DetailAsync(db, id, http.User));
+        return TypedResults.Ok(await DetailAsync(db, id, http.User, clock.Today));
+    }
+
+    /// <summary>A direct student is their consultant's; an agent's student, or one someone already has, stays where they are.</summary>
+    private static void GiveToConsultant(Student student, Lead lead, Guid byId, DateTimeOffset at)
+    {
+        if (student.AgentId is null && student.ResponsibleId is null)
+        {
+            student.SetResponsible(lead.ConsultantId, byId, at);
+        }
     }
 
     /// <summary>The offer: base and minimum from the program; below the minimum, cashback or an exception wait for approval.</summary>
     private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SaveOfferAsync(
-        Guid id, SaveOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+        Guid id, SaveOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
+        if (request.ValidUntil < clock.Today)
+        {
+            return Problems.Validation("validUntil", "The offer can't be good until a day that already passed.");
+        }
+
         var lead = await Visible(db, http.User).Include(l => l.Offer).SingleOrDefaultAsync(l => l.Id == id);
         if (lead is null)
         {
@@ -269,7 +312,7 @@ internal static class LeadEndpoints
         }
 
         var isNew = lead.Offer is null;
-        return await SaveAsync(db, http.User, lead, () =>
+        var saved = await SaveAsync(db, http.User, clock.Today, lead, () =>
         {
             var offer = lead.MakeOffer(new Money(program.EffectiveFee, program.Currency), program.MinimumPrice,
                 request.Price, request.Cashback, request.ValidUntil, request.Exception, http.User.UserId(), clock.Now);
@@ -279,16 +322,63 @@ internal static class LeadEndpoints
             {
                 db.Add(offer);
             }
-        }, field: "price");
+        });
+
+        // R02-02: whoever approves offers hears of one that waits for them, instead of finding it in a list.
+        if (saved.Result is Ok<LeadDetail> && lead.Offer!.Status == OfferStatus.PendingApproval)
+        {
+            await notifier.ToHoldersAsync(
+                Permissions.ApproveOffers, NotificationType.OfferApprovalNeeded, OfferData(lead, program.Name), $"/sales/{lead.Id}", http.User.UserId());
+        }
+
+        return saved;
+    }
+
+    private static Dictionary<string, string> OfferData(Lead lead, string? program = null)
+    {
+        var data = new Dictionary<string, string> { ["name"] = lead.FullName, ["status"] = lead.Offer!.Status.ToString() };
+        if (program is not null)
+        {
+            data["program"] = program;
+        }
+
+        return data;
     }
 
     private static Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ApproveOfferAsync(
-        Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(id, http, db, (lead, me) => OfferOf(lead).Approve(me, clock.Now, request.Note), includeOffer: true);
+        Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier) =>
+        DecideAsync(id, http, db, notifier, (lead, me) =>
+        {
+            // What is approved is what the customer was told, and that was only good until its date.
+            if (OfferOf(lead).IsPast(clock.Today))
+            {
+                throw new DomainException($"The offer's validity ended on {lead.Offer!.ValidUntil:yyyy-MM-dd}. Make it again with a new date.");
+            }
+
+            lead.Offer!.Approve(me, clock.Now, request.Note);
+        });
 
     private static Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> RejectOfferAsync(
-        Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        ChangeAsync(id, http, db, (lead, me) => OfferOf(lead).Reject(me, clock.Now, request.Note!), includeOffer: true, field: "note");
+        Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier) =>
+        DecideAsync(id, http, db, notifier, (lead, me) => OfferOf(lead).Reject(me, clock.Now, request.Note!));
+
+    /// <summary>The decision, and a word to whoever made the offer.</summary>
+    private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> DecideAsync(
+        Guid id, HttpContext http, EverestDbContext db, Notifier notifier, Action<Lead, Guid> decide)
+    {
+        Lead? decided = null;
+        var result = await ChangeAsync(id, http, db, (lead, me) =>
+        {
+            decide(lead, me);
+            decided = lead;
+        }, includeOffer: true);
+        if (result.Result is Ok<LeadDetail> && decided is not null)
+        {
+            await notifier.ToUsersAsync([decided.Offer!.OfferedById], NotificationType.OfferDecided, OfferData(decided), $"/sales/{decided.Id}");
+        }
+
+        return result;
+    }
 
     private static Offer OfferOf(Lead lead) => lead.Offer ?? throw new DomainException("There is no offer yet.");
 
@@ -311,7 +401,7 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("minimumPrice", ex.Message);
+            return Problems.Validation("minimumPrice", ex);
         }
 
         await db.SaveChangesAsync();
@@ -327,7 +417,7 @@ internal static class LeadEndpoints
     // ---- helpers ----
 
     private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ChangeAsync(
-        Guid id, HttpContext http, EverestDbContext db, Action<Lead, Guid> change, bool includeOffer = false, string field = "lead")
+        Guid id, HttpContext http, EverestDbContext db, Action<Lead, Guid> change, bool includeOffer = false)
     {
         var query = Visible(db, http.User);
         if (includeOffer)
@@ -341,11 +431,12 @@ internal static class LeadEndpoints
             return TypedResults.NotFound();
         }
 
-        return await SaveAsync(db, http.User, lead, () => change(lead, http.User.UserId()), field);
+        var today = http.RequestServices.GetRequiredService<CompanyClock>().Today;
+        return await SaveAsync(db, http.User, today, lead, () => change(lead, http.User.UserId()));
     }
 
     private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SaveAsync(
-        EverestDbContext db, ClaimsPrincipal user, Lead lead, Action change, string field = "lead")
+        EverestDbContext db, ClaimsPrincipal user, DateOnly today, Lead lead, Action change)
     {
         try
         {
@@ -354,14 +445,14 @@ internal static class LeadEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(field, ex.Message);
+            return Problems.Validation("lead", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
             return Problems.Conflict("stale", "The inquiry just changed. Reload and try again.");
         }
 
-        return TypedResults.Ok(await DetailAsync(db, lead.Id, user));
+        return TypedResults.Ok(await DetailAsync(db, lead.Id, user, today));
     }
 
     private static async Task<(Guid Id, ValidationProblem? Problem)> ConsultantAsync(
@@ -382,14 +473,15 @@ internal static class LeadEndpoints
         return ok ? (requested.Value, null) : (me, Problems.Validation("consultantId", "Pick a sales consultant."));
     }
 
-    private static async Task<(Student? Student, ValidationProblem? Problem)> ReferrerAsync(EverestDbContext db, Guid? studentId)
+    private static async Task<(Student? Student, ValidationProblem? Problem)> ReferrerAsync(
+        EverestDbContext db, ClaimsPrincipal user, Guid? studentId)
     {
         if (studentId is not { } id)
         {
             return (null, null);
         }
 
-        var student = await db.Students.SingleOrDefaultAsync(s => s.Id == id);
+        var student = await MarketScope.For(user).Students(db.Students).SingleOrDefaultAsync(s => s.Id == id);
         return student is null ? (null, Problems.Validation("referrerStudentId", "Student not found.")) : (student, null);
     }
 
@@ -414,13 +506,17 @@ internal static class LeadEndpoints
     private static Task<Dictionary<Guid, string>> NamesAsync(EverestDbContext db, IEnumerable<Guid> ids) =>
         NamesAsync(db, ids.Select(i => (Guid?)i));
 
-    internal static async Task<LeadDetail> DetailAsync(EverestDbContext db, Guid id, ClaimsPrincipal user)
+    internal static async Task<LeadDetail> DetailAsync(EverestDbContext db, Guid id, ClaimsPrincipal user, DateOnly today)
     {
         var lead = await db.Leads.AsNoTracking()
             .Include(l => l.Notes).Include(l => l.Offer).Include(l => l.Student).Include(l => l.ReferrerStudent)
             .AsSplitQuery()
             .SingleAsync(l => l.Id == id);
         var offer = lead.Offer;
+        // A student the inquiry led to may belong to someone else (an agent's, another consultant's): only the code shows.
+        var scope = MarketScope.For(user);
+        var linked = new[] { lead.StudentId, lead.ReferrerStudentId }.OfType<Guid>().ToList();
+        var seen = await scope.Students(db.Students).Where(s => linked.Contains(s.Id)).Select(s => s.Id).ToListAsync();
         var names = await NamesAsync(db, lead.Notes.Select(n => (Guid?)n.ById)
             .Append(lead.ConsultantId).Append(lead.CreatedById).Append(offer?.OfferedById).Append(offer?.DecidedById));
         var program = offer?.ProgramId is { } programId
@@ -439,10 +535,10 @@ internal static class LeadEndpoints
             new NamedRef(lead.ConsultantId, names.GetValueOrDefault(lead.ConsultantId) ?? "—"),
             lead.BroadcastRef,
             lead.ReferrerName,
-            lead.ReferrerStudent is { } r ? new NamedRef(r.Id, r.FullName) : null,
+            lead.ReferrerStudent is { } r && seen.Contains(r.Id) ? new NamedRef(r.Id, r.FullName) : null,
             lead.IsAttributed,
             lead.LostReason,
-            lead.Student is { } s ? new NamedRef(s.Id, s.FullName) : null,
+            lead.Student is { } s && seen.Contains(s.Id) ? new NamedRef(s.Id, s.FullName) : null,
             lead.Student?.Code,
             lead.ConvertedAt,
             lead.CreatedAt,
@@ -452,7 +548,8 @@ internal static class LeadEndpoints
                 offer.Id, offer.ProgramId, program?.Name, program?.University, offer.Currency, offer.BasePrice, offer.MinimumPrice,
                 offer.FirstPrice, offer.FirstOfferedAt, offer.FinalPrice, offer.Discount, offer.Cashback, offer.ValidUntil,
                 offer.Exception, offer.Status, offer.NeedsApproval, names.GetValueOrDefault(offer.OfferedById), offer.OfferedAt,
-                offer.DecidedById is { } d ? names.GetValueOrDefault(d) : null, offer.DecidedAt, offer.DecisionNote, offer.ApplicationId),
+                offer.DecidedById is { } d ? names.GetValueOrDefault(d) : null, offer.DecidedAt, offer.DecisionNote, offer.ApplicationId,
+                IsOpen(lead.Status) && offer.IsPast(today)),
             user.Can(Permissions.SeeAllLeads),
             user.Can(Permissions.ApproveOffers) && offer?.Status == OfferStatus.PendingApproval && offer.OfferedById != user.UserId());
     }

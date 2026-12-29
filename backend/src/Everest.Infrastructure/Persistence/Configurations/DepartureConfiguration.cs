@@ -9,8 +9,7 @@ internal sealed class EmployeeAssetConfiguration : IEntityTypeConfiguration<Empl
 {
     public void Configure(EntityTypeBuilder<EmployeeAsset> builder)
     {
-        builder.ToTable("employee_assets", t => t.HasCheckConstraint(
-            "ck_employee_assets_returned", "returned_on IS NULL OR returned_on >= given_on"));
+        builder.ToTable("employee_assets");
         builder.Ignore(a => a.IsHeld);
         builder.Property(a => a.Kind).HasEnumAsString();
         builder.Property(a => a.Name).HasMaxLength(EmployeeAsset.MaxNameLength);
@@ -19,7 +18,6 @@ internal sealed class EmployeeAssetConfiguration : IEntityTypeConfiguration<Empl
         builder.Property(a => a.ReturnNote).HasMaxLength(EmployeeAsset.MaxNoteLength);
         builder.Property<uint>("RowVersion").IsRowVersion();
         builder.HasIndex(a => a.EmployeeId);
-        // An employee with anything on record, given back or not, can't be deleted.
         builder.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.CreatedById).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(a => a.ReturnedToId).OnDelete(DeleteBehavior.Restrict);
@@ -39,8 +37,7 @@ internal sealed class DepartureConfiguration : IEntityTypeConfiguration<Departur
         builder.Property(d => d.DecisionNote).HasMaxLength(Departure.MaxTextLength);
         builder.Property(d => d.SettlementNote).HasMaxLength(Departure.MaxTextLength);
         builder.Property<uint>("RowVersion").IsRowVersion();
-        // One departure in progress per employee; closed ones stay on record. Read on every request of the
-        // employee's account: whether it is stopped or narrowed right now.
+        // One departure in progress per employee; closed ones stay on record.
         builder.HasIndex(d => d.EmployeeId).IsUnique().HasFilter("status = 'Open'");
         builder.HasOne<Employee>().WithMany().HasForeignKey(d => d.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(d => d.OpenedById).OnDelete(DeleteBehavior.Restrict);

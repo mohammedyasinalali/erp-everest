@@ -129,8 +129,7 @@ internal static class EmployeeEndpoints
             : null,
         EmployeeViews.Away(e, today),
         EmployeeViews.Balance(e, today.Year, calendar),
-        await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests),
-        await db.Departures.Where(d => d.EmployeeId == e.Id && d.Status == DepartureStatus.Open).Select(d => (Guid?)d.Id).SingleOrDefaultAsync());
+        await EmployeeViews.LeaveRowsAsync(db, e.LeaveRequests));
 
     private static async Task<Results<Created<EmployeeProfile>, ValidationProblem>> CreateAsync(
         SaveEmployeeRequest request, EverestDbContext db, CompanyClock clock, CalendarService calendars)
@@ -150,7 +149,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("employee", ex.Message);
+            return Problems.Validation("employee", ex);
         }
 
         employee.Notes = Clean(request.Notes);
@@ -188,7 +187,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("employee", ex.Message);
+            return Problems.Validation("employee", ex);
         }
 
         employee.Notes = Clean(request.Notes);
@@ -244,7 +243,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("managerId", ex.Message);
+            return Problems.Validation("managerId", ex);
         }
     }
 
@@ -260,11 +259,7 @@ internal static class EmployeeEndpoints
         return TypedResults.Ok(rows);
     }
 
-    /// <summary>
-    /// The short way, for someone with nothing to settle. Whoever has an account or holds something of the company
-    /// leaves through a departure file, where the management decides on the account (R09-04).
-    /// </summary>
-    private static async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> MarkLeftAsync(
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> MarkLeftAsync(
         Guid id, MarkLeftRequest request, EverestDbContext db)
     {
         var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == id);
@@ -273,21 +268,13 @@ internal static class EmployeeEndpoints
             return TypedResults.NotFound();
         }
 
-        if (employee.UserId is not null
-            || await db.EmployeeAssets.AnyAsync(a => a.EmployeeId == id && a.ReturnedOn == null)
-            || await db.Departures.AnyAsync(d => d.EmployeeId == id && d.Status == DepartureStatus.Open))
-        {
-            return Problems.Conflict(
-                "departure_required", "This employee has an account or holds company property: open a departure file instead.");
-        }
-
         try
         {
             employee.MarkLeft(request.LeftOn);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("leftOn", ex.Message);
+            return Problems.Validation("leftOn", ex);
         }
 
         await db.SaveChangesAsync();
@@ -338,7 +325,7 @@ internal static class EmployeeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("leave", ex.Message);
+            return Problems.Validation("leave", ex);
         }
 
         if (await EmployeeViews.SaveLeaveAsync(db) is { } conflict)
@@ -435,7 +422,7 @@ internal static class EmployeeEndpoints
         catch (DomainException ex)
         {
             return request.Status == LeaveStatus.Pending
-                ? Problems.Validation("note", ex.Message)
+                ? Problems.Validation("note", ex)
                 : Problems.Conflict("already_reviewed", ex.Message);
         }
 
@@ -500,7 +487,7 @@ internal static class EmployeeEndpoints
         catch (DomainException ex)
         {
             return request.Status == LeaveStatus.Pending
-                ? Problems.Validation("note", ex.Message)
+                ? Problems.Validation("note", ex)
                 : Problems.Conflict("already_reviewed", ex.Message);
         }
 

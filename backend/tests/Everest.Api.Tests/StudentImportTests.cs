@@ -121,7 +121,7 @@ public class StudentImportTests(ApiFactory factory)
         Assert.Equal(id1, sami.LegacyCode);
         Assert.Equal("SY", sami.PassportCountry);
         Assert.Equal(new DateOnly(2004, 3, 14), sami.BirthDate);
-        Assert.StartsWith("STU-", sami.Code);
+        Assert.StartsWith("EVR-", sami.Code);
         var lian = (await ceo.GetFromJsonAsync<List<StudentListItem>>($"/api/students?search={id2}", Json))!;
         Assert.Equal(new DateOnly(2005, 3, 14), (await ReadAsync<StudentProfile>(await ceo.GetAsync($"/api/students/{Assert.Single(lian).Id}"))).BirthDate);
 
@@ -147,7 +147,7 @@ public class StudentImportTests(ApiFactory factory)
         var newer = Workbook(Row(id, passport, "مازن العلي"), Row(other, otherPassport, "هادي"), Row(other + "X", null, "x"));
         var next = await ReadAsync<ImportPreview>(await ceo.PostAsync("/api/imports/students/preview", Form(newer)));
         Assert.Equal(ImportOutcome.AlreadyImported, next.Rows[0].Outcome);
-        Assert.StartsWith("STU-", next.Rows[0].StudentCode);
+        Assert.StartsWith("EVR-", next.Rows[0].StudentCode);
 
         var renamed = Workbook(Row(id, passport, "مازن الحسن"));
         var changed = await ReadAsync<ImportPreview>(await ceo.PostAsync("/api/imports/students/preview", Form(renamed)));
@@ -163,7 +163,7 @@ public class StudentImportTests(ApiFactory factory)
         var (id, passport) = Fresh();
         var onFile = await ReadAsync<StudentProfile>(await admissions.PostAsJsonAsync("/api/students", new
         {
-            fullName = "وعد الشامي", nationality = "سوريا", passportNumber = passport, passportCountry = "SY", phone = "+90 1",
+            firstName = "وعد", lastName = "الشامي", nationality = "سوريا", passportNumber = passport, passportCountry = "SY", phone = "+90 1",
         }), HttpStatusCode.Created);
 
         var (otherId, _) = Fresh();
@@ -188,7 +188,7 @@ public class StudentImportTests(ApiFactory factory)
 
         // Same passport, another name: a person decides.
         var (thirdId, thirdPassport) = Fresh();
-        await admissions.PostAsJsonAsync("/api/students", new { fullName = "سلمى", passportNumber = thirdPassport, passportCountry = "SY" });
+        await admissions.PostAsJsonAsync("/api/students", new { firstName = "سلمى", lastName = "الحسن", passportNumber = thirdPassport, passportCountry = "SY" });
         var differs = await ReadAsync<ImportPreview>(
             await ceo.PostAsync("/api/imports/students/preview", Form(Workbook(Row(thirdId, thirdPassport, "سلوى")))));
         Assert.Equal("name_differs", Assert.Single(differs.Rows).Reason);
@@ -218,7 +218,7 @@ public class StudentImportTests(ApiFactory factory)
     {
         var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
         Assert.Equal(HttpStatusCode.OK, (await deputy.GetAsync("/api/imports")).StatusCode);
-        var manager = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var manager = await factory.NewUserAsync("Staff", position: "MarketManager");
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/imports")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await manager.PostAsync("/api/imports/students/preview", Form(Workbook()))).StatusCode);

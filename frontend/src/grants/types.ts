@@ -81,9 +81,40 @@ export interface GrantRow {
   sale: GrantSaleRow | null
 }
 
+export type GrantAttemptOutcome = 'Waiting' | 'Accepted' | 'Refused' | 'Dropped'
+
+/** One attempt to use a sold grant for a student. The student is empty for who doesn't see them. */
+export interface GrantAttempt {
+  id: string
+  on: string
+  applicationCode: string | null
+  student: string | null
+  outcome: GrantAttemptOutcome
+  answeredOn: string | null
+  note: string | null
+  recordedBy: string | null
+}
+
+export interface GrantAgreement {
+  id: string
+  version: number
+  effectiveFrom: string
+  endsOn: string | null
+}
+
+/** Who a grant could have come from, with the agreements that cover its university. */
+export interface GrantOrigin {
+  id: string
+  name: string
+  agreements: GrantAgreement[]
+}
+
 export interface GrantDetail {
   grant: GrantRow
-  agreementId: string | null
+  agreement: GrantAgreement | null
+  allowedAttempts: number | null
+  attemptsUsed: number
+  attempts: GrantAttempt[]
   sourceReference: string | null
   exceptions: string | null
   note: string | null
@@ -196,6 +227,19 @@ export interface SaveGrant {
   language: string | null
   note: string | null
   sale: SellGrant | null
+  allowedAttempts: number | null
+}
+
+export interface GrantTerms {
+  partnerId: string | null
+  agreementId: string | null
+  allowedAttempts: number | null
+  faculties: string | null
+  exceptions: string | null
+  language: string | null
+  validUntil: string | null
+  sourceReference: string | null
+  note: string | null
 }
 
 /** Green for a gain, red for a loss, plain at zero. */

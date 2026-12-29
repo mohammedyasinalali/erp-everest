@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Auth;
 
@@ -50,17 +53,25 @@ internal static class AuthSetup
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
 
-            // A leaving employee whose account was stopped, or whose handover time ran out, isn't signed in any more
-            // (R09-04). Checked on every request, so it holds for a session, a page or a link that was already open.
+            // R11-01: a stopped account stops on every device at its next request. Stopping it (like a new password, or
+            // suspending its agent) changes the account's stamp, so a session carrying another stamp is over. The full
+            // re-reading of the account's claims stays on its interval below.
             options.Events.OnValidatePrincipal = async ctx =>
             {
-                await SecurityStampValidator.ValidatePrincipalAsync(ctx);
-                if (ctx.Principal is { } principal && principal.IsStaff()
-                    && Guid.TryParse(principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId)
-                    && (await AccessNow.ForRequestAsync(ctx.HttpContext, userId)).Blocked)
+                var stamp = ctx.Principal?.FindFirstValue(ctx.HttpContext.RequestServices
+                    .GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>().Value.ClaimsIdentity.SecurityStampClaimType);
+                var current = Guid.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+                    ? await ctx.HttpContext.RequestServices.GetRequiredService<EverestDbContext>().Users.AsNoTracking()
+                        .Where(u => u.Id == userId && u.IsActive).Select(u => u.SecurityStamp).SingleOrDefaultAsync()
+                    : null;
+                if (current is null || current != stamp)
                 {
                     ctx.RejectPrincipal();
+                    await ctx.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                    return;
                 }
+
+                await SecurityStampValidator.ValidatePrincipalAsync(ctx);
             };
 
             // This is an API: answer with status codes instead of redirecting to a login page.
@@ -90,8 +101,7 @@ internal static class AuthSetup
         });
         services.AddSingleton<TwoFactorRules>();
 
-        // Deactivating a user (or suspending an agent) rotates their security stamp;
-        // existing cookies stop working within this interval.
+        // How often a session's claims (position, permissions, markets) are read again from the account.
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 
         services.AddAuthorizationBuilder()

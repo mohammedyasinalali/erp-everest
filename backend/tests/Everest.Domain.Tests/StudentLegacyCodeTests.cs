@@ -19,7 +19,7 @@ public class StudentLegacyCodeTests
     public void An_import_fills_only_what_is_empty()
     {
         var student = new Student("طالب");
-        student.UpdateDetails("طالب", "سوريا", null, null, null);
+        student.UpdateDetails("سوريا", null, null, null);
         student.FillBlanks("Jordan", new DateOnly(2004, 1, 1));
         Assert.Equal("سوريا", student.Nationality);
         Assert.Equal(new DateOnly(2004, 1, 1), student.BirthDate);

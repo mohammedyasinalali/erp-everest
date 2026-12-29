@@ -7,12 +7,8 @@
     "agents": "Agents",
     "employees": "Employees",
     "documents": "Documents",
-    "comingSoon": "Coming soon",
-    "finance": "Finance",
     "admissions": "Admissions",
     "sales": "Sales",
-    "marketing": "Marketing",
-    "it": "IT",
     "system": "System",
     "settings": "Settings",
     "users": "Users",
@@ -27,7 +23,9 @@
       "leave": "{{count}} leave requests waiting",
       "leave_one": "1 leave request waiting",
       "tasks": "{{count}} open tasks for you",
-      "tasks_one": "1 open task for you"
+      "tasks_one": "1 open task for you",
+      "attendance": "{{count}} attendance requests waiting",
+      "attendance_one": "1 attendance request waiting"
     },
     "menu": "Menu",
     "audit": "Activity log",
@@ -43,11 +41,11 @@
     "grants": "Grants",
     "services": "Services follow-up",
     "disputes": "Source disputes",
-    "delegations": "Delegations",
-    "departures": "Departures"
+    "extraPermissions": "Extra permissions",
+    "myAttendance": "My attendance",
+    "attendance": "Staff attendance"
   },
   "common": {
-    "soon": "Soon",
     "notFound": "Page not found",
     "backHome": "Back to home",
     "cancel": "Cancel",
@@ -61,7 +59,32 @@
     "breadcrumb": "Breadcrumb",
     "delete": "Delete",
     "language": "Language",
-    "back": "Back"
+    "back": "Back",
+    "exportExcel": "Export to Excel",
+    "exportFailed": "The file couldn't be prepared. Try again.",
+    "addAnother": "Add another…",
+    "remove": "Remove {{name}}"
+  },
+  "form": {
+    "correct": "Correct these fields: {{fields}}.",
+    "correctMarked": "Correct the marked fields.",
+    "refused": "These details were not accepted. Check them and try again.",
+    "notAccepted": "This value is not accepted.",
+    "required": "This field is required.",
+    "needsChoice": "Choose an option.",
+    "needsCheck": "You need to tick this.",
+    "needsFile": "Upload the file.",
+    "badEmail": "The email is not valid. Example: name@example.com",
+    "badUrl": "The link is not valid. Example: https://example.com",
+    "badDate": "The date is incomplete or not valid.",
+    "badNumber": "Enter a valid number.",
+    "wholeNumber": "Enter a whole number.",
+    "tooEarly": "It must be {{limit}} or later.",
+    "tooLate": "It must be {{limit}} or earlier.",
+    "tooLow": "The lowest allowed is {{limit}}.",
+    "tooHigh": "The highest allowed is {{limit}}.",
+    "tooShort": "At least {{count}} characters.",
+    "amount": "Enter an amount above zero, with at most two decimals and no commas. Example: 1500.50"
   },
   "home": {
     "subtitle": "A quick look at the company today",
@@ -207,8 +230,7 @@
       "explainer": "One file per student, by passport. After uploading the papers, apply to each university.",
       "none": "You haven't added students yet.",
       "added": "Added",
-      "noApplications": "No applications",
-      "applyHint": "No applications yet. Press “New application” and pick the program."
+      "noApplications": "No applications"
     },
     "applications": {
       "steps": {
@@ -301,11 +323,9 @@
       "contractStartsOn": "Contract start",
       "contractEndsOn": "Contract end",
       "notes": "Notes",
-      "contractDatesError": "The contract must end after it starts.",
-      "invalid": "Some details are missing or invalid. Check the fields."
+      "contractDatesError": "The contract must end after it starts."
     },
     "location": "{{city}}, {{country}}",
-    "login": "Login",
     "noLogin": "No login account",
     "createLogin": "Create login",
     "owner": {
@@ -313,16 +333,7 @@
       "owner": "Owner",
       "nobody": "No owner",
       "me": "Me",
-      "portfolio": "Portfolio",
-      "noPortfolio": "No portfolio",
-      "portfolios": {
-        "Arab": "Arab market",
-        "Iranian": "Iranian market",
-        "Founder": "Founder's portfolio",
-        "none": "No portfolio"
-      },
-      "portfolioError": "You can't put the agent in that portfolio.",
-      "otherMarket": "The other market's agent: name and owner only.",
+      "otherMarket": "Another market's agent: name and owner only.",
       "transfer": "Transfer account",
       "transferTitle": "Transfer {{name}}'s account",
       "transferHint": "The deputy reviews the request. Until then the current owner stays.",
@@ -330,9 +341,7 @@
       "send": "Send request",
       "newOwner": "New owner",
       "choose": "Choose…",
-      "pickOwner": "Choose the new owner.",
       "reason": "Reason",
-      "reasonRequired": "Give a reason.",
       "appliesFromLabel": "Split applies from",
       "appliesFromHint": "Students whose first payment came before the transfer stay credited to the old owner.",
       "appliesFrom": "split from {{year}}",
@@ -355,7 +364,69 @@
         "Pending": "pending",
         "Approved": "approved",
         "Rejected": "rejected"
-      }
+      },
+      "inactive": "Choose an employee with an active account.",
+      "badOwner": "Choose an employee with an active account, other than the current owner."
+    },
+    "people": {
+      "title": "Agent's staff",
+      "add": "Add a person",
+      "edit": "Edit person",
+      "none": "No staff recorded.",
+      "jobTitle": "Role (optional)",
+      "editOne": "Edit {{name}}",
+      "removeOne": "Delete {{name}}",
+      "removeTitle": "Delete {{name}}?",
+      "logins": "Portal accounts",
+      "loginOff": "Deactivated"
+    },
+    "sub": {
+      "title": "Sub-agents",
+      "hint": "Each sub-agent has its own students and statement.",
+      "under": "Sub-agent of",
+      "main": "Main agent",
+      "refused": "Choose a main agent from your markets. A sub-agent can't have sub-agents.",
+      "students_one": "{{count}} student",
+      "students_other": "{{count}} students"
+    },
+    "addLogin": "Add a login",
+    "login": "Login",
+    "rates": {
+      "title": "The agent's commission table",
+      "hint": "This agent's own commissions; they apply to nobody else. The most specific line counts: the program, then the university, then all universities.",
+      "none": "No commissions are agreed with this agent. Their share is entered by hand for each registration.",
+      "add": "Commission line",
+      "edit": "Edit the commission line",
+      "editOne": "Edit the commission for {{what}}",
+      "removeOne": "Delete the commission for {{what}}",
+      "removeTitle": "Delete the commission for {{what}}?",
+      "removeHint": "Shares already entered stay as they are.",
+      "university": "University",
+      "allUniversities": "All universities",
+      "program": "Program",
+      "allPrograms": "All the university's programs",
+      "programSearch": "Search the university's programs",
+      "kind": "Kind of commission",
+      "kinds": {
+        "Fixed": "A set amount per registration",
+        "PercentOfEverest": "A percentage of Everest's commission",
+        "PercentOfFee": "A percentage of the tuition fee"
+      },
+      "value": {
+        "PercentOfEverest": "{{percent}}% of Everest's commission",
+        "PercentOfFee": "{{percent}}% of the tuition fee"
+      },
+      "amount": "Amount",
+      "percent": "Percentage %",
+      "percentMax": "A percentage can't be more than 100.",
+      "startsOn": "From registration date",
+      "endsOn": "Until (optional)",
+      "endsBeforeStart": "The end date is before the start date.",
+      "note": "Note",
+      "from": "from {{date}}",
+      "until": "until {{date}}",
+      "ended": "Ended",
+      "upcoming": "Not started yet"
     }
   },
   "receipts": {
@@ -434,7 +505,8 @@
       "University": "University contracts",
       "Company": "Company contracts",
       "Handover": "Handovers and receipts",
-      "CompanyInfo": "Company information"
+      "CompanyInfo": "Company information",
+      "Receipt": "Receipts and proofs"
     },
     "states": {
       "EndingSoon": "Ending soon",
@@ -450,32 +522,76 @@
       "title": "Document name",
       "paperType": "Paper type",
       "choose": "Choose…",
-      "noEnd": "No end date"
+      "noEnd": "No end date",
+      "byLink": "The document is kept at a cloud link (no file upload)",
+      "url": "Link",
+      "secret": "In the secret archive (for you alone)"
     },
     "archive": {
       "title": "Archive document",
-      "text": "The document leaves the list but isn't deleted. An admin can restore it.",
+      "text": "The document leaves the list but is not deleted, and the deputy is told why. The management can restore it.",
       "submit": "Archive",
       "reason": "Reason"
     },
     "errors": {
-      "title": "Enter the document name.",
-      "party": "Choose the party.",
-      "startsOn": "Enter the start date.",
       "endsOn": "Enter the end date, or tick “No end date”.",
       "order": "The end date must be after the start date.",
-      "file": "Choose a file.",
       "tooBig": "The file is larger than 10 MB.",
       "type": "The file must be a PDF or an image.",
       "content": "The file's content doesn't match its type, or it is empty.",
-      "invalid": "Something is wrong. Check the fields and try again.",
       "versionExists": "Someone else uploaded a version at the same time. Check it before uploading again.",
       "archived": "The document is archived and can't be changed.",
       "changed": "Someone else just changed the document. Refresh and try again.",
-      "reason": "Enter the reason.",
-      "gone": "Someone else archived or removed this document while you had it open, so it can't be changed."
+      "gone": "Someone else archived or removed this document while you had it open, so it can't be changed.",
+      "url": "The link must start with https://"
     },
-    "backToList": "Back to documents"
+    "backToList": "Back to documents",
+    "openLink": "Open the link",
+    "cloudLink": "Cloud link",
+    "links": {
+      "title_one": "Linked to {{count}} student",
+      "title_other": "Linked to {{count}} students",
+      "add": "Link students",
+      "none": "The document is not linked to any student.",
+      "code": "Code",
+      "student": "Student",
+      "remove": "Unlink",
+      "removeNamed": "Unlink {{name}}",
+      "hint": "One document covers all the students: paste their codes, one per line or separated by commas.",
+      "codes": "Student codes",
+      "submit_one": "Link {{count}} student",
+      "submit_other": "Link {{count}} students",
+      "required": "Give at least one student code.",
+      "unknown": "Nothing was linked: these codes match no student: {{codes}}",
+      "count": "At most {{max}} codes at a time."
+    },
+    "secret": {
+      "title": "Secret archive",
+      "badge": "Secret",
+      "putIn": "Move to the secret archive",
+      "takeOut": "Take out of the secret archive",
+      "onText": "Nobody sees this document but you, not even the deputy, except whoever you open it for by name and for a set time.",
+      "offText": "The document shows to everyone their permissions allow. In the secret archive only you see it.",
+      "grant": "Open for someone",
+      "grantHint": "They see this document only, to read, and the access ends by itself at the end of the day you choose.",
+      "grantSubmit": "Open it",
+      "person": "Person",
+      "until": "Until",
+      "untilDay": "Access ends at the end of",
+      "reason": "Reason",
+      "noGrants": "You haven't opened it for anyone.",
+      "inForce": "In force",
+      "over": "Ended",
+      "revoked": "Revoked",
+      "revoke": "End",
+      "revokeNamed": "End {{name}}'s access",
+      "invalid": "Check the date: in the future and within 90 days.",
+      "badPerson": "Choose an employee with an active account, other than yourself."
+    },
+    "linked": {
+      "title": "Linked documents",
+      "none": "No documents are linked to this student."
+    }
   },
   "documents": {
     "explainer": "The agent's official papers",
@@ -490,8 +606,6 @@
     "title": "Title",
     "file": "File",
     "fileHint": "PDF or image, up to 10 MB",
-    "fileRequired": "Choose a file.",
-    "tooBig": "The file is larger than 10 MB.",
     "badFile": "The file must be a PDF or an image, up to 10 MB.",
     "types": {
       "AgencyContract": "Agency contract",
@@ -510,8 +624,8 @@
     "Due": "Due",
     "Paid": "Paid",
     "payTitle": "Approve commission payout",
-    "payBody_one": "{{count}} commission will be marked as paid today, totalling {{total}}.",
-    "payBody_other": "{{count}} commissions will be marked as paid today, totalling {{total}}.",
+    "payBody_one": "{{count}} commission will be paid out of the treasury, totalling {{total}}.",
+    "payBody_other": "{{count}} commissions will be paid out of the treasury, totalling {{total}}.",
     "payConfirm": "Confirm payment",
     "AwaitingCertificate": "Awaiting student certificate",
     "Entered": "Awaiting accounting",
@@ -530,7 +644,20 @@
     "underReview": "Claim open",
     "enteredBy": "Entered by {{name}}",
     "approvedBy": "Approved by {{name}}",
-    "heldNotice": "Payout requested for {{count}}. {{held}} held for review: above Everest's commission or with an open claim."
+    "heldNotice": "Payout requested for {{count}}. {{held}} held for review: above Everest's commission or with an open claim.",
+    "remaining": "{{money}} left after offsets",
+    "inTreasury": "Open its debt in the treasury",
+    "payFrom": "Pay {{money}} from",
+    "payNote": "Note (optional)",
+    "payProof": "The payment is entered in the treasury; attach the transfer's proof there.",
+    "heldPayout": "{{count}} paid. {{held}} are held for review and were not paid.",
+    "errors": {
+      "commissions_changed": "The commissions changed meanwhile. Reload and try again.",
+      "everest_commission_missing": "Everest's own commission on this registration is not known yet. Choose the application's route first: the agent's share can't go above it.",
+      "deputy_only": "This registration has no commission of Everest's to compare with: the deputy or the CEO approves it."
+    },
+    "agreed": "Agent's table: {{money}}",
+    "reason": "Reason: {{reason}}"
   },
   "report": {
     "explainer": "The agent's activity since the start of the contract",
@@ -561,14 +688,13 @@
     "sending": "Uploading…",
     "errors": {
       "date": "The payment date must be today or earlier.",
-      "amount": "Enter the amount paid (more than zero, up to two decimals).",
-      "noFile": "Choose the receipt file.",
       "tooBig": "The file is larger than 10 MB.",
       "type": "The file must be a PDF or an image.",
       "exists": "This installment already has a receipt waiting or confirmed. The list has been refreshed.",
       "invalid": "Some details are invalid. Check the fields and try again.",
       "network": "The upload didn't go through. Check your connection and try again."
-    }
+    },
+    "camera": "Take a photo with the phone"
   },
   "users": {
     "title": "Users",
@@ -614,15 +740,16 @@
       "role": "Role",
       "agent": "Agent",
       "pickAgent": "Choose the agent",
-      "noAgents": "Every agent already has an account.",
+      "noAgents": "No agents yet.",
       "language": "Interface language",
       "tempPassword": "Temporary password",
       "generate": "Generate",
       "tempHint": "They change it the first time they sign in.",
-      "ownRole": "You can't change your own role.",
-      "agentRole": "An agent account belongs to its agent; its role can't change.",
       "position": "Position",
-      "agentAccount": "Agent account"
+      "agentAccount": "Agent account",
+      "marketsHint": "They see these markets' agents and students, besides the students they are responsible for. With no market they see no market's agents.",
+      "agentHasLogins_one": "Has {{count}} account. The new one is for another person there, who sees the same statement.",
+      "agentHasLogins_other": "Has {{count}} accounts. The new one is for another person there, who sees the same statement."
     },
     "temp": {
       "title": "Account ready",
@@ -638,14 +765,13 @@
       "tr": "Türkçe"
     },
     "errors": {
-      "emailTaken": "This email is already used by another account.",
+      "emailTaken": "This email is already used by another account, or has symbols that are not accepted.",
       "agent": "This agent already has an account, or no longer exists.",
-      "pickAgent": "Choose the agent.",
-      "invalid": "Some details are missing or invalid.",
       "lastAdmin": "That didn't work: there must always be at least one active admin.",
-      "ceoOnly": "Only the CEO changes accounts of managers and management."
+      "ceoOnly": "Only the CEO changes accounts of managers and management.",
+      "markets": "Choose open markets, and at least one for a market manager.",
+      "marketNeeded": "Choose at least one market for a market manager."
     },
-    "ceoOnlyShort": "CEO only",
     "resetTwoFactor": "Reset two-step",
     "resetTwoFactorTitle": "Reset two-step sign-in for {{name}}?",
     "resetTwoFactorBody": "For a lost phone: two-step sign-in is turned off, the recovery codes stop working, and they are signed out everywhere. If their position requires it, they set it up again at their next sign-in."
@@ -663,7 +789,7 @@
     "rules": "At least 10 characters, with a lowercase letter and a number.",
     "mismatch": "The new passwords don't match.",
     "same": "The new password must be different from the current one.",
-    "wrongCurrent": "The current password is wrong, or the new one doesn't meet the rules."
+    "wrongCurrent": "The current password is wrong."
   },
   "departments": {
     "Management": "Management",
@@ -750,10 +876,10 @@
       "managerHint": "Leave requests go to the manager, then the deputy, then the CEO."
     },
     "errors": {
-      "allowance": "Annual leave must be between 0 and 60 days.",
-      "invalid": "Some details are missing or invalid. Check the fields.",
       "leftOn": "The leaving date must be after the hire date.",
-      "salary": "The salary must be more than zero, with up to two decimals."
+      "hiredOn": "It must be before the leaving date.",
+      "login": "This account is linked to another employee, or is not a company account.",
+      "manager": "Choose an active company account, not the employee's own."
     },
     "salaryLine": "Salary {{amount}} / month",
     "managerIs": "Manager: {{name}}"
@@ -795,14 +921,12 @@
     "rejectReason": "Reason",
     "errors": {
       "overlap": "Another leave already covers some of these days.",
-      "invalid": "The dates or details are not valid.",
-      "past": "You can't ask for leave in the past.",
-      "order": "The end date must be after the start.",
       "weekend": "These dates have no working days (weekly days off or public holidays).",
       "alreadyReviewed": "Someone else already reviewed this request. The list has been refreshed.",
-      "noStart": "Choose a start date.",
-      "noEnd": "Choose an end date.",
-      "notYourStep": "This request is at another step of the approval chain."
+      "notYourStep": "This request is at another step of the approval chain.",
+      "startsOn": "The date is in the past, or the leave has no working days.",
+      "endsOn": "It must be the first day or later, and the leave a year at most.",
+      "left": "This employee is marked as having left, so no leave can be requested."
     },
     "waitingFor": {
       "Manager": "Waiting for the manager",
@@ -876,20 +1000,24 @@
       "AdvanceLate": "{{student}}'s advance ({{money}}) is past its due day, {{date}}",
       "SourceDisputeOpened": "{{by}} opened a source dispute on application {{code}} ({{student}})",
       "SourceDisputeResolved": "The source dispute on {{code}} ({{student}}) was settled for {{winner}}",
-      "DelegationRequested": "{{manager}} asks to delegate to {{employee}} ({{code}})",
-      "DelegationDecided": "Delegation {{code}} from {{manager}} to {{employee}}: {{outcome}}",
-      "DelegationRevoked": "Delegation {{code}} from {{manager}} to {{employee}} was ended early",
-      "DepartureOpened": "{{employee}} is leaving (last day {{date}}): decide what happens to their account",
-      "DepartureDecided_Stop": "{{employee}}'s account was stopped by the management",
-      "DepartureDecided_Handover": "{{employee}}'s account stays for the handover until {{until}}",
-      "DepartureDecided_Handover_mine": "Your account stays, with limited permissions, for the handover until {{until}}, then stops by itself",
-      "DepartureTasksHandedOver": "{{count}} tasks were handed to you from {{employee}}",
-      "DepartureTasksHandedOver_one": "1 task was handed to you from {{employee}}"
+      "DepartureOpened": "{{employee}} is leaving on {{date}}: their account waits for the management's decision",
+      "DocumentArchived": "{{by}} archived the document “{{title}}”: {{reason}}",
+      "DocumentShared": "The CEO opened the secret document “{{title}}” for you until {{until}}",
+      "StudentAssigned": "{{by}} made you responsible for {{student}}",
+      "PermissionsGranted": "{{by}} gave you extra permissions: {{permissions}}",
+      "PermissionsRevoked": "{{by}} took back permissions you had: {{permissions}}",
+      "AttendanceRequested": "{{employee}} sent an attendance request: {{matter}} ({{day}})",
+      "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}",
+      "CommissionClaimOpened": "Review claim on the commission of {{code}} ({{partner}}): {{claimReason}}",
+      "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}",
+      "ApplicationCancelled": "{{student}}'s application ({{code}}) was cancelled before registration: {{reason}}",
+      "OfferApprovalNeeded": "The offer for {{name}} ({{program}}) is waiting for your approval",
+      "OfferDecided_approved": "The offer for {{name}} was approved",
+      "OfferDecided_rejected": "The offer for {{name}} was rejected"
     }
   },
   "settings": {
     "subtitle": "Company settings",
-    "readOnly": "Only admins and Human Resources can change these settings.",
     "weekend": {
       "title": "Weekly days off",
       "subtitle": "Days off each week. They don't count as leave. Changes apply to new requests only.",
@@ -905,8 +1033,7 @@
       "delete": "Delete",
       "deleteNamed": "Delete {{name}}",
       "none": "No public holidays recorded.",
-      "nameRequired": "Enter the name of the occasion.",
-      "invalid": "The dates are not valid (a holiday must be under a month)."
+      "badEnd": "It must be the first day or later, and the holiday under a month."
     },
     "days": {
       "Monday": "Monday",
@@ -931,8 +1058,12 @@
       "none": "No universities yet.",
       "duplicate": "A university with this name already exists.",
       "protection": "First-source protection (days)",
-      "protectionHint": "Within this many days of the first papers, the application stays with whoever sent them. Empty = no limit.",
-      "protectionInvalid": "Protection must be a whole number of days from 1 to 3650."
+      "protectionHint": "Within this many days of the first papers, the application stays with whoever sent them. Empty = no limit."
+    },
+    "companyLogo": {
+      "title": "Company logo",
+      "subtitle": "Shown on the sign-in page, in the menu, on the browser tab and on the PDFs. Kept on the server with the other files, not in the code.",
+      "saved": "Saved ✓"
     }
   },
   "students": {
@@ -952,6 +1083,7 @@
     "filterLabel": "Show",
     "filters": {
       "All": "All",
+      "MissingPapers": "Papers missing",
       "MissingReceipts": "Missing receipts",
       "PendingReview": "To review",
       "Direct": "Came directly"
@@ -979,9 +1111,7 @@
     "enrolledOn": "Enrolled {{date}}",
     "paidOf": "Paid",
     "form": {
-      "addTitle": "Add student",
       "editTitle": "Edit student",
-      "fullName": "Full name",
       "nationality": "Nationality",
       "passport": "Passport number",
       "phone": "Phone",
@@ -990,14 +1120,28 @@
       "noAgent": "No agent: came directly",
       "agentHint": "The agent who brought the student. Commissions go to them.",
       "agentChangeHint": "Commissions already recorded stay with the previous agent.",
-      "invalid": "Some details are invalid. Check the fields and try again."
+      "degree": "Degree they want to study",
+      "asInPassport": "As in the passport",
+      "fatherName": "Father's name",
+      "motherName": "Mother's name",
+      "gender": "Gender",
+      "genders": {
+        "Male": "Male",
+        "Female": "Female"
+      },
+      "errors": {
+        "passportNumber": "The passport number is too short: at least 5 letters and digits.",
+        "passportTaken": "This passport is already registered."
+      },
+      "firstName": "First name",
+      "lastName": "Surname",
+      "agentNeeded": "A market's students come through its agents. Direct students belong to sales."
     },
     "enrollment": {
       "addTitle": "Enroll at a university",
       "editTitle": "Edit enrollment",
       "university": "University",
       "chooseUniversity": "Choose a university",
-      "newUniversityRequired": "Enter the university name and country.",
       "program": "Program (optional)",
       "enrolledOn": "Enrollment date",
       "plan": "Installment plan",
@@ -1007,10 +1151,7 @@
       "months_one": "month",
       "amountEach": "Amount of each installment",
       "firstDue": "First due date",
-      "planTotal": "Total {{total}}. You can change any installment afterwards.",
-      "countInvalid": "Enter between 0 and 60 installments.",
-      "invalid": "Some details are invalid. Check the fields and try again.",
-      "firstDueRequired": "Choose the first due date."
+      "planTotal": "Total {{total}}. You can change any installment afterwards."
     },
     "installment": {
       "add": "Installment",
@@ -1020,10 +1161,11 @@
       "deleteNamed": "Delete installment {{number}}",
       "amount": "Amount",
       "dueOn": "Due date",
-      "dueRequired": "Choose the due date.",
       "renumberHint": "Installments are numbered by due date.",
       "none": "No installments yet.",
-      "locked": "This installment has a receipt waiting or confirmed, so it can't be changed."
+      "locked": "This installment has a receipt waiting or confirmed, so it can't be changed.",
+      "belowSplit": "This installment is split: it can't be less than its parts.",
+      "splitCurrency": "This installment is split: its currency can't change."
     },
     "payment": {
       "record": "Record payment",
@@ -1042,12 +1184,20 @@
       "remove": "Remove commission",
       "set": "Set",
       "none": "not set",
-      "invalid": "Enter the commission (more than zero, up to two decimals).",
       "locked": "The commission was just paid or changed. Reload the page.",
       "paidOn": "Paid {{date}}",
       "cap": "The agent's share is more than Everest's commission on this registration.",
       "currency": "Enter the share in the currency of Everest's commission.",
-      "ownerOnly": "The agent's account owner enters their share."
+      "ownerOnly": "The agent's account owner enters their share.",
+      "agreed": "By the agent's table: {{money}} ({{rule}}).",
+      "agreedFixed": "By the agent's table: {{money}}.",
+      "agreedUnknown": {
+        "everest": "The agent's table: {{rule}}. The amount is worked out once the application's route is chosen.",
+        "fee": "The agent's table: {{rule}}. This registration has no tuition fee, so the amount is entered by hand."
+      },
+      "useAgreed": "Use this amount",
+      "reason": "Why it differs from the agent's table",
+      "reasonNeeded": "The amount isn't what the agent's table gives. Say why."
     },
     "confirm": {
       "student": "Delete {{name}}?",
@@ -1056,7 +1206,17 @@
       "cannotUndo": "This can't be undone."
     },
     "noPlan": "No installments",
-    "legacyCode": "ID in the old Excel files"
+    "legacyCode": "ID in the old Excel files",
+    "responsible": {
+      "title": "Responsible employee",
+      "nobody": "Nobody is responsible",
+      "change": "Change",
+      "set": "Set",
+      "history": "Earlier employees",
+      "setBy": "set by {{name}}",
+      "hint": "The new one is notified and sees the student's file whatever their market. The current one stays on record.",
+      "employee": "Employee"
+    }
   },
   "programs": {
     "portalSubtitle": "Find and filter programs, then download the fees as a PDF with your logo and number to send to the student.",
@@ -1130,7 +1290,7 @@
       "withThesis": "Thesis",
       "withoutThesis": "Non-thesis",
       "both": "Both",
-      "priceInvalid": "\"From\" must be lower than \"To\", and not negative."
+      "priceInvalid": "It can't be lower than \"From\"."
     },
     "editNamed": "Edit {{name}}",
     "deleteNamed": "Delete {{name}}",
@@ -1146,10 +1306,7 @@
       "duration": "Duration in years (optional)",
       "academicYear": "Academic year (optional)",
       "notes": "Internal notes (agents never see them)",
-      "feeRequired": "Enter the fees per year (more than zero).",
-      "feeInvalid": "A fee is not a valid number (at most two decimals).",
       "advanceTooHigh": "The advance payment price can't be more than the fees.",
-      "durationInvalid": "Duration must be between 0.5 and 10 years.",
       "duplicate": "This program is already in the catalog for this university, degree and language."
     },
     "import": {
@@ -1175,8 +1332,11 @@
         "bad_file": "The file isn't an Excel file in the template. Download the template and fill it in.",
         "too_big": "The file is larger than 5 MB.",
         "too_many_rows": "The file has more than 5000 rows. Split it in two."
-      }
-    }
+      },
+      "nothing": "Nothing in this file would be added or updated. Correct it or choose another."
+    },
+    "inUse": "Students applied to this program, so it can't be deleted.",
+    "inAgentRates": "An agent's commission table names this program, so it can't be deleted."
   },
   "logo": {
     "label": "Logo",
@@ -1254,8 +1414,8 @@
       "subjectNone": "Nothing",
       "subjectStudent": "Student",
       "subjectAgent": "Agent",
-      "titleRequired": "Write what the task is.",
-      "subjectRequired": "Choose the student or agent."
+      "badAssignee": "Their account is no longer active. Choose someone else.",
+      "badSubject": "It no longer exists. Choose another."
     },
     "short": "Task"
   },
@@ -1277,7 +1437,8 @@
     "FinanceOfficer": "Finance data entry",
     "Marketing": "Marketing",
     "Hospitality": "Hospitality",
-    "Employee": "Employee"
+    "Employee": "Employee",
+    "MarketManager": "Market manager"
   },
   "twoFactor": {
     "loginTitle": "Two-step sign-in",
@@ -1320,7 +1481,7 @@
   },
   "audit": {
     "title": "Activity log",
-    "subtitle": "Who added, changed, opened or downloaded what, and who signed in. Nobody can change or delete the log.",
+    "subtitle": "Who added, changed, opened, downloaded or printed what, and who signed in. Nobody can change or delete the log.",
     "action": "Action",
     "allActions": "All actions",
     "from": "From",
@@ -1350,7 +1511,8 @@
       "two_factor_enabled": "Turned on two-step sign-in",
       "two_factor_disabled": "Turned off two-step sign-in",
       "two_factor_reset": "Two-step sign-in reset",
-      "recovery_codes_renewed": "New recovery codes"
+      "recovery_codes_renewed": "New recovery codes",
+      "print": "Print"
     },
     "types": {
       "Agent": "Agent",
@@ -1372,7 +1534,73 @@
       "DocumentVersion": "Document version",
       "AgentDocument": "Agent paper",
       "PublicHoliday": "Public holiday",
-      "WorkWeek": "Days off"
+      "WorkWeek": "Days off",
+      "Market": "Market",
+      "UserMarket": "Account's market",
+      "StudentResponsible": "Responsible employee",
+      "ExtraPermission": "Extra permission",
+      "WorkSchedule": "Work schedule",
+      "AttendanceDay": "Attendance day",
+      "AttendanceRequest": "Attendance request",
+      "Application": "Application",
+      "AgentContact": "Agent's staff",
+      "Partner": "Partner",
+      "Agreement": "Agreement",
+      "PartnerCommission": "Everest commission",
+      "CommissionCollection": "Commission collection",
+      "CommissionClaim": "Review claim",
+      "CommissionClaimFile": "Claim attachment",
+      "CommissionEvidence": "Proof of a condition",
+      "Grant": "Grant",
+      "GrantSale": "Grant sale",
+      "GrantAttempt": "Grant usage attempt",
+      "FounderEntry": "Founder's account entry",
+      "CompanyAsset": "Asset",
+      "AgentOwnerPeriod": "Agent owner period",
+      "AgentTransfer": "Agent transfer",
+      "ApplicationFile": "Application file",
+      "ApplicationStageChange": "Application stage",
+      "SourceClaim": "Source claim",
+      "SourceDispute": "Source dispute",
+      "StudentApplication": "Application",
+      "DocumentGrant": "Document access",
+      "DocumentLink": "Document link",
+      "DocumentCustody": "Original paper custody",
+      "Departure": "Departure",
+      "EmployeeAsset": "Employee asset",
+      "ImportBatch": "Import",
+      "ImportReviewRow": "Import row",
+      "BackupRun": "Backup",
+      "CompanyProfile": "Company profile",
+      "PayAdjustment": "Pay adjustment",
+      "PayContract": "Pay contract",
+      "PayItem": "Pay item",
+      "PayrollMonth": "Payroll month",
+      "Payslip": "Payslip",
+      "AlertPolicy": "Alert settings",
+      "DailyReport": "Daily report",
+      "Season": "Season",
+      "Lead": "Lead",
+      "LeadNote": "Lead note",
+      "Offer": "Offer",
+      "InstallmentFunding": "Installment funding",
+      "StudentFile": "Student file",
+      "StudentService": "Student service",
+      "Allocation": "Allocation",
+      "Budget": "Budget",
+      "BudgetOverrun": "Budget overrun",
+      "CashCount": "Cash count",
+      "CashLocation": "Cash location",
+      "CashMovement": "Cash movement",
+      "CostCentre": "Cost centre",
+      "Obligation": "Debt",
+      "SpendingPolicy": "Approved monthly spending",
+      "TreasuryClose": "Treasury close",
+      "ManagementReport": "Management dashboard",
+      "Treasury": "Treasury",
+      "FounderAccount": "Founder's account",
+      "Attendance": "Employee attendance",
+      "AgentRate": "Agent commission line"
     }
   },
   "applications": {
@@ -1381,7 +1609,7 @@
     "search": "Search by application code, student code, name or passport…",
     "open": "Open",
     "none": "No applications here.",
-    "noneForStudent": "No applications yet. Press “New application” to apply to a program.",
+    "noneForStudent": "No applications for this student yet.",
     "cols": {
       "code": "Code",
       "student": "Student",
@@ -1442,15 +1670,17 @@
       "Other": "Other"
     },
     "papers": "Student papers",
-    "noPapers": "Nothing uploaded yet.",
-    "uploadPaper": "Upload a paper",
-    "paperKind": "Kind of paper",
     "paperKinds": {
       "Passport": "Passport",
+      "NationalId": "ID card",
       "Photo": "Photo",
-      "Diploma": "Diploma",
+      "Diploma": "High school diploma",
       "Transcript": "Transcript",
+      "BachelorDiploma": "Bachelor's diploma",
+      "MasterDiploma": "Master's diploma",
+      "RecommendationLetter": "Recommendation letter",
       "LanguageCertificate": "Language certificate",
+      "Translation": "Translations",
       "Other": "Other"
     },
     "visa": {
@@ -1469,7 +1699,6 @@
         "MissingPapers": "What is missing?",
         "Rejected": "Why was it rejected?"
       },
-      "noteRequired": "Say what is missing or why it was rejected.",
       "fileOnFile": "one is on file; you may upload a newer one",
       "finalHint": "Final acceptance creates the registration. After it only the deputy or CEO can change or cancel."
     },
@@ -1483,22 +1712,16 @@
       "title": "Cancel {{code}}",
       "hint": "The application isn't deleted: it stays, with the reason.",
       "reason": "Reason",
-      "notes": "Notes",
-      "reasonRequired": "A reason is required."
+      "notes": "Notes"
     },
     "new": {
       "title": "New application",
-      "subtitle": "Pick the program: university, degree, faculty and language come with it.",
       "submit": "Apply",
-      "search": "Program",
       "searchHint": "Search university or program…",
-      "noPrograms": "No matching programs.",
       "pickProgram": "Pick a program.",
       "term": "Semester",
       "year": "Year",
-      "fee": "Agreed fee (optional)",
-      "feeHint": "Empty = the program's catalog fee.",
-      "badFee": "The fee must be a number above zero."
+      "fee": "Agreed fee (optional)"
     },
     "errors": {
       "openExists": "The student already has an open application at this university. Wait until it is accepted or rejected.",
@@ -1506,7 +1729,8 @@
       "admissionsOnly": "This is for admissions.",
       "changed": "Someone just changed this application. Reload and try again.",
       "stageNotAllowed": "It can't move to that stage from here.",
-      "invalid": "Something is missing or wrong."
+      "invalid": "Something is missing or wrong.",
+      "papersMissing": "Papers for this program's degree are missing. Upload them to the student's file first."
     },
     "birthDate": "Birth date",
     "passportCountry": "Passport issued by",
@@ -1514,14 +1738,13 @@
     "passportRequired": "The passport number is required.",
     "passportCountryRequired": "Choose the country that issued the passport.",
     "passportLocked": "Changing a passport on file is done by admissions after checking it.",
-    "passportLockedHint": "Passport on file: admissions change it after checking; the old one stays in the activity log.",
-    "passportLockedAgent": "To change the passport, contact Everest admissions.",
     "duplicate": {
       "staff": "A student with this passport is already registered: {{name}} ({{code}}).",
       "owner": "Responsible: {{owner}}.",
       "ownerDirect": "Came directly, without an agent.",
       "agent": "This student is already registered with Everest. Contact admissions.",
-      "open": "Open the file"
+      "open": "Open the file",
+      "hidden": "A student with this passport is already registered under code {{code}}. Ask your manager or admissions about them."
     },
     "route": {
       "title": "Route",
@@ -1535,7 +1758,82 @@
       "reason": "Reason for the exception",
       "note": "Note (optional)",
       "reasonRequired": "The student has paid, so write why the route changes.",
-      "notCovered": "That agreement doesn't cover this university or is no longer in force."
+      "notCovered": "That agreement doesn't cover this university or is no longer in force.",
+      "commissionFixed": "This application's commission is confirmed or has an open claim, so its route can't change.",
+      "noRule": "no rule fits the student: commission by hand",
+      "exclusiveHint": "{{partner}} has these students exclusively. Write why this one goes another way.",
+      "exclusiveReason": "Another partner has this student exclusively: write the reason for going another way."
+    },
+    "papersList": {
+      "missing": "Missing",
+      "missingCount": "{{count}} papers missing",
+      "missingCount_one": "1 paper missing",
+      "complete": "Papers complete",
+      "optional": "Optional",
+      "uploading": "Uploading…",
+      "another": "Upload another",
+      "uploadNamed": "Upload {{name}}",
+      "removeNamed": "Delete {{name}}: {{file}}",
+      "removeNotYours": "Only admissions or whoever uploaded a paper can delete it.",
+      "removeLate": "Papers stay on file after applying. Upload a new copy instead.",
+      "withEverest": "On file at Everest",
+      "zip": "Download all papers",
+      "zipHint": "One zip, each paper named {{code}} and what it is, ready for the university's system"
+    },
+    "register": {
+      "title": "Register a student",
+      "steps": {
+        "details": "Student details",
+        "papers": "Papers",
+        "programs": "Programs"
+      },
+      "hints": {
+        "details": "Choose the degree and fill in the details as they are in the passport.",
+        "papers": "Upload each paper in its place. You can leave and come back any time.",
+        "programs": "Choose the semester, then one program or more, each at another university."
+      },
+      "savedAsYouGo": "The student's file is saved from this step on.",
+      "toPapers": "Next: papers",
+      "toPrograms": "Next: programs",
+      "back": "Back",
+      "required": "Required papers: {{degree}}",
+      "papersFirst": "Upload the missing papers to apply.",
+      "continue": "Continue registering",
+      "pickedTitle": "Selected programs",
+      "pickHint": "Nothing yet. Press “Select” next to a program in the list below.",
+      "pick": "Select",
+      "unpick": "Remove",
+      "pickedOne": "Selected",
+      "full": "No seats left",
+      "openHere": "Open application at this university",
+      "pickedHere": "You selected a program at this university",
+      "max": "At most {{count}} programs at once",
+      "otherFee": "Agreed fee",
+      "extraPapers": "More papers for the selected program's degree",
+      "applyMany": "Send {{count}} applications",
+      "applied": "{{count}} applications sent to admissions.",
+      "applied_one": "The application was sent to admissions."
+    },
+    "photo": {
+      "add": "Add a photo",
+      "change": "Change photo",
+      "of": "Photo of {{name}}",
+      "type": "The photo must be a JPG, PNG or WebP image."
+    },
+    "acceptance": {
+      "final": "Final acceptance issued: {{university}}",
+      "preliminary": "Preliminary acceptance issued: {{university}}",
+      "none": "No acceptance yet",
+      "notYet": "Not yet",
+      "letter": "Open the letter"
+    },
+    "info": {
+      "title": "Student details",
+      "edit": "Edit details",
+      "email": "Email",
+      "applied": "Applications",
+      "open": "Open application",
+      "openNamed": "Open application {{code}}: {{university}}"
     }
   },
   "imports": {
@@ -1692,14 +1990,36 @@
     "deleteDraft": "Delete draft",
     "saved": "Draft saved.",
     "errors": {
-      "chooseUniversity": "Choose the university.",
-      "name": "Enter the company's name.",
       "universityTaken": "This university is already a partner.",
       "draftExists": "There's an open draft: finish or delete it first.",
       "notDraft": "A version in force can't be changed: make a new version.",
       "stale": "Someone changed it meanwhile. Reload and try again.",
-      "rate": "Enter the commission as a number.",
-      "invalid": "Check the terms: commission set, percent between 0 and 100, the company's universities chosen, and the version starting after earlier ones."
+      "rate": "Enter a commission above zero; a percent can't be more than 100.",
+      "startsAfterEarlier": "It must start after the earlier versions.",
+      "endBeforeStart": "It can't be before the start date.",
+      "universities": "Choose the universities this company's agreement covers."
+    },
+    "rules": {
+      "same": "The same commission for every student",
+      "byStudent": "By student (rules)",
+      "everyone": "Every student",
+      "all": "All",
+      "hint": "The first rule that fits the student decides, in this order. If none fits, nothing is worked out by itself and finance enters the commission by hand.",
+      "rule": "Rule {{n}}",
+      "nationality": "Nationality (passport country)",
+      "degree": "Degree",
+      "faculty": "Faculty",
+      "language": "Study language",
+      "term": "Semester",
+      "add": "+ Add a rule",
+      "up": "Move up",
+      "remove": "Delete the rule",
+      "exampleOf": "Example of"
+    },
+    "exclusive": {
+      "title": "Exclusive",
+      "yes": "The students it covers apply through this partner only",
+      "label": "The students this agreement covers apply through this partner only"
     }
   },
   "partnerCommissions": {
@@ -1740,12 +2060,28 @@
       "reducedText": "On {{date}} it was",
       "edit": "Edit the amount",
       "hint": "The commission before tax, then tax and additions. Anything different from the agreement needs a reason.",
-      "agreementGives": "The agreement gives"
+      "agreementGives": "The agreement gives",
+      "waitsForPayment": "Waits for the student's first confirmed payment",
+      "onPaid": "on the amount paid",
+      "noRule": "No rule of the agreement fits the student: entered by hand"
     },
     "conditions": {
       "title": "Eligibility conditions",
-      "hint": "Tick the conditions that are met",
-      "none": "The agreement has no conditions: the commission is met."
+      "hint": "Attach the proof or write its reference, with its date. No money is recorded.",
+      "none": "The agreement has no conditions: the commission is met.",
+      "proven": "Proven",
+      "missing": "Missing",
+      "prove": "Record the proof",
+      "withdraw": "Take the proof off",
+      "noProof": "Ticked before proofs were kept",
+      "provenOn": "Date of the proof",
+      "code": "Acceptance code",
+      "reference": "Reference or number",
+      "paper": "A paper on the application",
+      "noPaper": "None",
+      "newFile": "Or upload a new file",
+      "needsProof": "Attach the proof or write its reference.",
+      "futureDate": "The date can't be in the future."
     },
     "review": {
       "title": "Deputy’s review",
@@ -1756,7 +2092,9 @@
       "confirm": "Confirm the commission",
       "waiting": "Every condition is met. Waiting for the deputy’s review.",
       "notYet": "Reviewed once every condition is met.",
-      "hint": "Once confirmed, the amount and conditions are locked and collection starts."
+      "hint": "Once confirmed, the amount and conditions are locked and collection starts.",
+      "changed": "The student paid more since it was confirmed. The agreement now gives",
+      "again": "Confirm the new amount"
     },
     "collect": {
       "title": "Invoice and collection",
@@ -1766,11 +2104,13 @@
       "invoice": "Invoice number",
       "invoiceAction": "Record an invoice",
       "add": "Record a collection",
-      "hint": "Cash, restricted balance or scholarships. Never more than what is outstanding: record any extra as an advance or a difference for review.",
+      "hint": "Cash enters the treasury in the same step. Restricted balances and grants never count as liquidity. No more than what is outstanding.",
       "date": "Date",
       "kind": "Type",
       "amount": "Amount",
-      "note": "Note"
+      "note": "Note",
+      "into": "Where the cash went",
+      "reversed": "Reversed with its receipt"
     },
     "claims": {
       "title": "Review claims",
@@ -1784,7 +2124,7 @@
       "decision": "Decision",
       "decisionNote": "Explain the decision",
       "loss": "Approved loss",
-      "recover": "Recover from the agent per their agreement",
+      "recover": "Part of the loss comes back from the agent",
       "pending": "Waiting for a decision",
       "system": "System",
       "reasons": {
@@ -1795,18 +2135,35 @@
       "decisions": {
         "Restored": "The commission stands",
         "LossApproved": "Loss approved"
-      }
+      },
+      "recovery": "Recovered from the agent",
+      "recoverAmount": "Amount to recover from the agent",
+      "recoverHint": "It's recorded as a debt of the agent in the treasury, for finance to collect or offset. Nothing is deducted by itself.",
+      "recovered": "Back from the agent",
+      "outOf": "of",
+      "recoveryCancelled": "the debt was cancelled in the treasury",
+      "openDebt": "Open the debt",
+      "files": "Attachments",
+      "attach": "Add an attachment",
+      "attachHint": "The partner's letter, their statement, or any paper about the claim.",
+      "file": "Attachment (optional)"
     },
     "errors": {
       "stale": "Someone changed this commission at the same time. Reload and try again.",
       "forbidden": "This step is for the deputy or the CEO.",
       "reason": "The amount differs from the agreement: write the reason.",
       "note": "The confirmed amount differs from the entered one: write the reason.",
-      "invalid": "Check the amounts and details.",
       "tooMuch": "That is more than what is outstanding. Record the extra as an advance or a difference for review.",
-      "details": "Write what happened.",
       "loss": "The loss must be above zero and no more than what is outstanding.",
-      "decision": "Explain the decision."
+      "cashPlace": "This place doesn't fit: choose an open one in the commission's currency.",
+      "financeOnly": "Cash is entered by finance.",
+      "receiptUsed": "That receipt has less than this left.",
+      "file": "The proof must be a PDF or an image, up to 10MB.",
+      "moved": "The commission can't take this step now: it may be confirmed, closed or have an open claim. Reload the page.",
+      "taxTooMuch": "The tax can't be more than the commission with its additions.",
+      "belowCollected": "The amount can't be less than what was collected and the approved losses.",
+      "receiptGone": "This movement no longer fits: it may be reversed or in another currency. Choose another.",
+      "recovery": "The amount to recover must be above zero and within the loss."
     },
     "status": {
       "Expected": "Expected",
@@ -1818,6 +2175,23 @@
       "Collected": "Collected",
       "UnderReview": "Under review",
       "Closed": "Closed with a loss"
+    },
+    "log": {
+      "title": "Claims log",
+      "subtitle": "Every refusal or dispute over Everest's commissions: its reason, decision, loss and what came back from the agent.",
+      "waiting": "Waiting for a decision",
+      "losses": "Approved losses",
+      "toRecover": "To recover from agents",
+      "recovered": "Recovered from agents",
+      "searchHint": "Search by application code, student or partner",
+      "none": "No claims here.",
+      "files_one": "one attachment",
+      "files_other": "{{count}} attachments",
+      "states": {
+        "open": "Waiting for a decision",
+        "decided": "Decided",
+        "all": "All"
+      }
     }
   },
   "sales": {
@@ -1930,18 +2304,21 @@
         "Approved": "Approved",
         "PendingApproval": "Awaiting approval",
         "Rejected": "Rejected"
-      }
+      },
+      "expired": "This offer's validity ended on {{date}}. Make it again with a new date before anything else.",
+      "expiredPill": "Offer expired"
     },
     "errors": {
-      "required": "Enter the name and phone.",
       "stale": "The inquiry just changed. Reload the page.",
       "forbidden": "You can't take this step.",
-      "consultant": "Only the sales manager hands an inquiry to another consultant.",
-      "price": "The price must be above zero and not above the base; cashback must be less than the price.",
-      "passport": "Enter the passport number and its country (2 letters).",
-      "program": "Pick the program.",
+      "consultant": "Choose an active sales consultant. Only the sales manager hands an inquiry to someone else.",
+      "price": "The price must be above zero and not above the base price.",
+      "program": "Choose an existing program in the same currency as the earlier offer.",
       "floor": "The minimum must be above zero and not above the fee.",
-      "invalid": "Something in the details isn't right."
+      "closed": "This can't be done now: the inquiry or the offer is already settled. Reload the page.",
+      "country": "Enter the country's two-letter code, like TR.",
+      "cashback": "The cashback must be less than the price.",
+      "validUntil": "The offer can't be valid until a day that has passed."
     }
   },
   "reports": {
@@ -1967,7 +2344,8 @@
       "receivables": "Owed by partners",
       "approvals": "Waiting for approval",
       "collections": "Collected",
-      "profit": "Commercial profit"
+      "profit": "Commercial profit",
+      "netAssets": "Net assets {{currency}}"
     },
     "approvals": {
       "CommissionsToReview": "{{count}} partner commissions to review",
@@ -2003,7 +2381,10 @@
       "receivables": "Owed by partners",
       "commitments": "Owed to agents",
       "shares": "Shares to approve",
-      "payouts": "Payouts to approve"
+      "payouts": "Payouts to approve",
+      "netAssets": "Net assets (before the founder's account)",
+      "liquidity": "Liquidity",
+      "aging": "Debts and collections by age"
     },
     "target": {
       "title": "Target {{target}} · {{season}}",
@@ -2025,19 +2406,25 @@
         "Season": "Season"
       },
       "against": "vs {{range}}",
-      "change": "was {{previous}} · {{percent}}",
-      "difference": "was {{previous}} · {{difference}}",
+      "difference": "difference",
       "unavailable": {
         "noData": "Not available: nothing recorded back then",
         "noPreviousSeason": "Not available: no earlier season",
         "notStarted": "The season hasn't started"
-      }
+      },
+      "was": "was"
     },
     "filters": {
       "season": "Season",
       "period": "Period",
       "from": "From",
-      "to": "To"
+      "to": "To",
+      "market": "Market",
+      "allMarkets": "All markets",
+      "noMarket": "No market (direct students)",
+      "currency": "Currency",
+      "allCurrencies": "All currencies",
+      "companyWide": "Liquidity, net assets and approvals are the whole company's. The target shows with all markets only."
     },
     "periods": {
       "day": "Today",
@@ -2056,9 +2443,10 @@
       "endsOn": "Last day",
       "target": "Target",
       "targetOf": "target {{target}}",
-      "overlap": "Seasons can't overlap.",
-      "nameTaken": "Another season has this name.",
-      "invalid": "Check the name and dates; the target must be above zero."
+      "overlap": "These dates overlap another season. Change them.",
+      "nameTaken": "Another season has this name. Enter a different one.",
+      "endAfterStart": "The last day must be after the first day.",
+      "targetNumber": "Enter a whole number above zero, without separators."
     },
     "details": {
       "now": "As things stand now",
@@ -2098,7 +2486,6 @@
       "always": "Sensitive changes always alert: a written-off loss, a commission other than the agreement's, an agreement coming into force, a position change, a passport change, a cash count difference, a two-party settlement.",
       "recent": "Latest alerts",
       "none": "No alerts yet.",
-      "invalid": "Each amount must be above zero.",
       "largeIn": "Large amount in {{currency}}",
       "save": "Save thresholds",
       "saved": "Saved as a new version.",
@@ -2121,6 +2508,35 @@
       "short": "{{currency}}: only {{months}} months, under two",
       "noSpending": "{{currency}}: no approved spending",
       "noLocations": "The treasury has no money locations yet."
+    },
+    "netParts": {
+      "Cash": "Cash",
+      "OwedToUs": "Debts and advances owed to us",
+      "Commissions": "Confirmed partner commissions",
+      "Grants": "Grants in stock",
+      "Assets": "Assets",
+      "OwedByUs": "We owe"
+    },
+    "aging": {
+      "title": "Debts and collections by age",
+      "hint": "Every open amount by how late it is past its due day; commissions by the day they are expected.",
+      "none": "No open debts or commissions.",
+      "details": "All items",
+      "group": "Item",
+      "groups": {
+        "OwedToUs": "Debts and advances owed to us",
+        "Commissions": "Commissions owed by partners",
+        "OwedByUs": "Debts we owe"
+      },
+      "columns": {
+        "notDue": "Not due yet",
+        "late30": "1-30 days late",
+        "late60": "31-60 days",
+        "late90": "61-90 days",
+        "older": "Over 90 days",
+        "noDate": "No date",
+        "total": "Total"
+      }
     }
   },
   "treasury": {
@@ -2162,7 +2578,6 @@
       "title": "Approved monthly spending",
       "in": "Per month in {{currency}}",
       "save": "Save spending",
-      "invalid": "Each amount must be above zero.",
       "version": "Version {{version}} · set by {{by}}"
     },
     "locations": {
@@ -2189,7 +2604,6 @@
       "legacyRef": "Old reference",
       "legacyNote": "The balance's reference in the old records, so it can't come in twice.",
       "close": "Close it (it must be empty)",
-      "incomplete": "Fill in the name and who's responsible; the balance is zero or more.",
       "nameTaken": "Another location has this name.",
       "legacyTaken": "This old balance was already brought in.",
       "notEmpty": "Only an empty location with nothing on its way can be closed.",
@@ -2197,7 +2611,8 @@
       "incoming": "Coming in",
       "sending": "Going out",
       "opened": "Opened with {{money}} on {{date}}",
-      "legacy": "old reference {{ref}}"
+      "legacy": "old reference {{ref}}",
+      "holderInactive": "Choose an employee with an active account."
     },
     "record": {
       "title": "Record a movement",
@@ -2211,26 +2626,45 @@
       "receivedIn": "Received in {{currency}}",
       "rate": "{{currency}} per dollar",
       "on": "Day it happened",
-      "todayOnly": "Today. An earlier day needs the deputy or the CEO.",
       "counterparty": "For or from whom (who owes or is owed)",
       "recipient": "Who actually took it",
       "description": "Description",
       "proof": "Proof",
       "exception": "Why there's no proof",
       "exceptionNote": "A movement without proof stays flagged until proof is attached.",
-      "incomplete": "Choose the locations and the amount.",
       "rateNeeded": "Give the {{currency}} rate to the dollar for this operation.",
       "proofNeeded": "Attach the proof or say why there's none.",
       "insufficient": "That location holds only {{money}}. Cash that isn't there isn't recorded.",
       "personalTitle": "I put my own money in",
-      "personalNote": "The company then owes it to you. It counts in the custody once the deputy or the CEO approves."
+      "personalNote": "The company then owes it to you. It counts in the custody once the deputy or the CEO approves.",
+      "purpose": "What it is for",
+      "purposes": {
+        "spending": "Spending",
+        "debt": "Paying a debt we owe",
+        "advance": "An advance"
+      },
+      "purposeNotes": {
+        "spending": "Counts on the cost centre's budget this month.",
+        "debt": "The debt goes down in the same step, and it is not counted as spending again.",
+        "advance": "Not spending: it stays open on whoever took it until it comes back or is set against something."
+      },
+      "debt": "The debt",
+      "noDebts": "We owe nothing open in this currency. Agents' commissions are paid from the agent's page.",
+      "debtExceeds": "Only {{money}} of the debt is left.",
+      "debtChanged": "Part of the debt was settled meanwhile. Reload and try again.",
+      "advanceDueOn": "Due back (optional)"
     },
     "errors": {
       "insufficient": "That location doesn't hold this much.",
       "period_closed": "Those days are closed. Reopening them needs the CEO.",
       "backdate_not_allowed": "An earlier day needs the deputy or the CEO.",
       "future_date": "A movement can't be dated in the future.",
-      "location_closed": "That location is closed."
+      "location_closed": "That location is closed.",
+      "commission_held": "This commission is held for review: nothing is set against it until that is settled.",
+      "commission_payout": "An agent's commission is paid from the agent's page, once the CEO approves the payout.",
+      "commission_debt": "It is an agent's commission: change or remove the share on the registration.",
+      "allocated": "Reverse its allocations and cancel the debts opened from it first.",
+      "founder_exceeds": "That much of the capital or loan isn't left. Record the rest as a drawing."
     },
     "movements": {
       "title": "Movements",
@@ -2323,7 +2757,6 @@
       "dueOn": "Due on",
       "due": "due {{date}}",
       "reason": "Reason",
-      "incomplete": "Choose who it's with and give the amount and the reason.",
       "everyone": "Both",
       "everyKind": "Every kind",
       "showSettled": "Show settled ones too",
@@ -2341,7 +2774,11 @@
       "cancel": "Cancel it",
       "cancelled": "Cancelled: {{reason}}",
       "cannotCancel": "Reverse its allocations first.",
-      "apart": "Advances and debts are kept apart from commissions and never count as liquidity."
+      "apart": "Advances and debts are kept apart from commissions and never count as liquidity.",
+      "commission": "An agent's commission: grants and advances can be set against it, and the CEO approves paying the rest.",
+      "commissionLink": "Open the agent's page",
+      "dueTooEarly": "It must be the opening day or later.",
+      "originGone": "That movement was reversed or booked as spending, so nothing opens from it. Reload the page."
     },
     "allocations": {
       "title": "Allocations",
@@ -2355,14 +2792,14 @@
       "amountIn": "Amount in {{currency}}",
       "most": "At most {{money}}",
       "how": "How",
-      "incomplete": "Choose where it comes from and the amount.",
       "exceeds": "Only {{money}} is left to allocate.",
       "offsetNote": "An offset with the same party: both go down, the treasury doesn't change.",
       "settlementNote": "A settlement between two different parties: both go down by the same amount and the treasury doesn't change. It needs the signed authorization.",
       "authorization": "Authorization",
       "authorizationNeeded": "A settlement between two parties needs the signed authorization.",
       "reversed": "Reversed: {{reason}}",
-      "reverseTitle": "Reverse the allocation"
+      "reverseTitle": "Reverse the allocation",
+      "sourceGone": "This can't be allocated from any more. Reload the page and choose again."
     },
     "directions": {
       "OwedToUs": "Owed to us",
@@ -2388,7 +2825,8 @@
       "Cash": "From a cash movement",
       "Offset": "Offset",
       "Settlement": "Two-party settlement"
-    }
+    },
+    "zeroOrMore": "Enter zero or more, with at most two decimals and no commas. Example: 1500.50"
   },
   "payroll": {
     "title": "Payroll",
@@ -2441,13 +2879,18 @@
       "month_closed": "That month is closed: correct it with an adjustment on the payslip.",
       "duplicate": "Another approved version starts that day.",
       "no_contract": "There's no approved contract for that month.",
-      "currencyDay": "A change of currency starts on the first of a month."
+      "currencyDay": "A change of currency starts on the first of a month.",
+      "changed": "It changed meanwhile. Reload the page and check it.",
+      "share_open": "Close the period's payroll first: the drawings come from its payslips.",
+      "share_taken": "A share was already worked out for some of these months.",
+      "noShare": "No approved contract with a share for that period.",
+      "share_covered": "The drawings already cover the share: nothing is left to pay.",
+      "shareTo": "The period must end before the payslip's month, in the contract's currency."
     },
     "approve": "Approve",
     "refuse": "Refuse",
     "refuseTitle": "Refuse",
     "reason": "Reason",
-    "reasonNeeded": "Say why it's refused.",
     "disputed": "Contested",
     "approvals": {
       "Pending": "Waiting for approval",
@@ -2457,13 +2900,16 @@
     "itemKinds": {
       "Overtime": "Overtime",
       "Incentive": "Incentive",
-      "Deduction": "Deduction"
+      "Deduction": "Deduction",
+      "Share": "Share of profit"
     },
     "lineKinds": {
       "Salary": "Salary",
       "Overtime": "Overtime",
       "Incentive": "Incentive",
-      "Deduction": "Deduction"
+      "Deduction": "Deduction",
+      "Drawing": "Drawing on the share",
+      "Share": "Share of profit"
     },
     "lines": "Lines",
     "salaryLine": "{{days}} of {{of}} days ({{from}} – {{to}}) at {{monthly}} a month",
@@ -2481,8 +2927,7 @@
       "dispute": "Mark as contested",
       "disputeHint": "A contested item isn't carried into the payslip until it's settled.",
       "contestedWhat": "What's contested",
-      "settle": "Settled",
-      "incomplete": "Pick the employee, and give the amount and what it's for."
+      "settle": "Settled"
     },
     "contracts": {
       "title": "{{name}}'s pay contract",
@@ -2502,8 +2947,7 @@
       "decidedBy": "decided by {{by}}",
       "note": "Note",
       "summary": "{{money}} from {{date}} · paid {{count}} days after",
-      "summary_one": "{{money}} from {{date}} · paid 1 day after",
-      "incomplete": "Give the day and the salary, and a pay delay of 1 to 15 days."
+      "summary_one": "{{money}} from {{date}} · paid 1 day after"
     },
     "adjustments": {
       "title": "Adjustments",
@@ -2511,13 +2955,35 @@
       "add": "Adjustment",
       "direction": "Direction",
       "more": "More for the employee",
-      "less": "Recovered from them",
-      "incomplete": "Give the amount and the reason."
+      "less": "Recovered from them"
     },
     "mine": {
       "title": "My payslips",
       "subtitle": "Yours only, once the month is closed.",
       "none": "No payslips yet."
+    },
+    "drawingLine": "{{days}} of {{of}} days ({{from}} – {{to}}) at a drawing of {{monthly}} a month",
+    "share": {
+      "has": "A management contract, with a share of the profit",
+      "percent": "Share %",
+      "basis": "Of which profit, and when it is due (as in the contract)",
+      "drawingField": "Monthly drawing on account (optional)",
+      "drawingHint": "Paid with the salary, and taken off the share when it is worked out.",
+      "guaranteeField": "Guarantee: the least the share comes to for the period (optional)",
+      "guaranteeHint": "Used when the share comes to less, before the drawings are taken off.",
+      "badPercent": "Enter a percentage above 0 and up to 100. Example: 12.5",
+      "terms": "{{percent}}% share of {{basis}}",
+      "drawing": "drawing of {{money}} a month",
+      "guarantee": "guarantee of {{money}}",
+      "itemHint": "Worked out from the contract approved at the period's end: the share of the profit or the guarantee, less the drawings on the payslips. It waits for the CEO's approval.",
+      "from": "From month",
+      "to": "To month",
+      "profitIn": "The period's profit, {{currency}}",
+      "badProfit": "Enter a number, negative for a loss. Example: 25000",
+      "badRange": "The last month is before the first.",
+      "working": "{{percent}}% of {{profit}} = {{share}}",
+      "guaranteed": "the guarantee of {{money}} applies",
+      "drawn": "less {{money}} drawn"
     }
   },
   "budgets": {
@@ -2532,13 +2998,11 @@
     "setNote": "Your budget is in force at once.",
     "proposeNote": "The budget is in force only once the CEO approves it.",
     "note": "Note",
-    "incomplete": "Fill in the required fields.",
     "pending": "Proposed: {{money}} by {{by}}",
     "approve": "Approve",
     "reject": "Reject",
     "rejectTitle": "Reject the proposed budget",
     "reason": "Reason",
-    "reasonNeeded": "Say why it is rejected.",
     "unbudgeted": "No budget",
     "over": "Over",
     "overrunsAllowed": "{{money}} overrun allowed",
@@ -2567,11 +3031,11 @@
     "booking": {
       "title": "Booking the spending",
       "centre": "Cost centre",
-      "none": "Not spending",
       "class": "Class",
       "registration": "Application code (student service)",
       "note": "When it is for one student, enter their application code so it counts on their registration only.",
-      "classNeeded": "Choose the class: fixed, variable, seasonal or exceptional."
+      "centreClosed": "That cost centre is closed. Choose another.",
+      "registrationUnknown": "No registration has that code. Check it, e.g. EVR-00123-1"
     },
     "errors": {
       "overBudget": "This passes the budget by {{money}} and needs the CEO's leave first.",
@@ -2604,7 +3068,8 @@
       "rule": "Allocation rule",
       "ruleNote": "The rule says which registrations the centre's spending is spread over. The code and department stay.",
       "closed": "Closed",
-      "active": "Active"
+      "active": "Active",
+      "codeTaken": "Another cost centre has this code."
     },
     "allocation": {
       "title": "Spending per registration",
@@ -2699,7 +3164,9 @@
       "note": "Note",
       "market": "Market price",
       "age": "In stock for",
-      "lossFloor": "Approved down to"
+      "lossFloor": "Approved down to",
+      "agreement": "Agreement",
+      "allowedAttempts": "Attempts allowed (empty = no limit)"
     },
     "statuses": {
       "InStock": "In stock",
@@ -2758,7 +3225,8 @@
       "withdraw": "Take out of stock",
       "sell": "Sell",
       "track": "Student and issuance",
-      "cancelSale": "Cancel sale"
+      "cancelSale": "Cancel sale",
+      "terms": "Edit terms"
     },
     "sell": {
       "title": "Sell the grant",
@@ -2780,8 +3248,6 @@
       "noOffsets": "The company owes this agent nothing in this currency"
     },
     "errors": {
-      "incomplete": "Fill in what's required.",
-      "saleIncomplete": "Complete the sale: the buyer, the price and how it's paid.",
       "lossApproval": "This price is at or under the capital: it needs the CEO's or the deputy's approval first.",
       "exceeds": "Only {{available}} is left to set against the sale.",
       "stale": "The grant changed meanwhile. Reload and try again.",
@@ -2790,15 +3256,26 @@
       "forbidden": "You can't do this.",
       "invalid": "The grant refused this: it may be sold, expired or closed.",
       "fields": {
-        "movementId": "Choose the receipt that paid it: no reservation without payment.",
-        "offsetObligationId": "Choose what the company owes this agent.",
+        "movementId": "This receipt doesn't fit: it must be posted, in the same currency, and not after the sale date.",
+        "offsetObligationId": "This balance doesn't fit: it must be this agent's, in the same currency, and not after the sale date.",
         "buyerId": "Choose the buyer.",
         "application": "No application with that code at the grant's university.",
-        "sale": "The sale was refused: a grant is sold once, while valid, and only an agent buys on credit (with its document) or against its balance.",
+        "sale": "The grant can't be sold: it must be in stock and have a capital. Reload the page.",
         "source": "This source can't be entered by hand.",
         "universityId": "Choose the university.",
-        "partnerId": "Choose who it came from."
-      }
+        "partnerId": "Choose who it came from.",
+        "soldOn": "The grant has expired by that date. Choose a day before it ends.",
+        "validUntil": "It must be the day it was received or later.",
+        "agreementId": "That agreement isn't with this partner, or doesn't cover this university.",
+        "allowedAttempts": "A number from 1 to 100, or empty.",
+        "attempt": "The grant can't be tried again now. Reload the page."
+      },
+      "aboveCapital": "A price above the capital needs no approval. Enter one at or under it.",
+      "refund": "The refund can't be more than the sale price.",
+      "nameStudent": "Enter the student's application code before marking it issued.",
+      "saleCancelled": "This sale is already cancelled. Reload the page.",
+      "attemptDate": "The date must be after the sale and before the grant expires.",
+      "answerDate": "The answer can't come before the attempt."
     },
     "results": {
       "title": "Grant results",
@@ -2822,6 +3299,32 @@
       "age": "Age",
       "count": "Grants",
       "bucket": "{{range}} days"
+    },
+    "agreementVersion": "Version {{version}}",
+    "noAgreement": "No agreement covers this university",
+    "termsNote": "Where the grant came from, what it covers and until when. The capital isn't changed here, and every change is kept in the activity log.",
+    "attempts": {
+      "title": "Usage attempts",
+      "used": "{{used}} of the {{allowed}} attempts the agreement allows are used.",
+      "noLimit": "No limit on attempts is recorded. If the agreement sets one, enter it from \"Edit terms\".",
+      "none": "Not tried yet.",
+      "on": "Attempt date",
+      "student": "Student",
+      "answer": "University's answer",
+      "record": "Record the answer",
+      "remove": "Delete",
+      "add": "Record an attempt",
+      "noneLeft": "The attempts the agreement allows are used up. Swap the grant or cancel the sale.",
+      "addNote": "The grant was requested from the university in this student's name. One attempt waits for its answer at a time.",
+      "recordNote": "If accepted, the grant is recorded as issued to the student.",
+      "answeredOn": "Date of the answer",
+      "why": "Why it was refused",
+      "outcomes": {
+        "Waiting": "Waiting for the answer",
+        "Accepted": "Accepted",
+        "Refused": "Refused",
+        "Dropped": "Stopped"
+      }
     }
   },
   "services": {
@@ -2893,8 +3396,8 @@
         "heldById": "Choose an active employee.",
         "receivedOn": "It can't be received in the future.",
         "returnDue": "It must be due back after it was received.",
-        "on": "It's given back once, between the day it was received and today.",
-        "reason": "Enter the reason for cancelling.",
+        "on": "It must be between the day it was received and today.",
+        "reason": "Too long together with the note already there. Shorten it.",
         "responsibleId": "Choose an active employee.",
         "advanceDueOn": "An advance can't fall due in the past.",
         "file": "The file must be a PDF or an image, up to 10 MB."
@@ -2931,12 +3434,12 @@
     "attach": "Attach agreement",
     "remove": "Remove split",
     "removeTitle": "Remove the split of installment {{number}} ({{university}})",
-    "removeAdvance": "The student's advance debt is cancelled too, as long as nothing was paid back.",
+    "removeAdvance": "The student's advance is cancelled, as long as nothing was paid back. The payment stays in the treasury: reverse it if the money came back, or pick it in the new split.",
     "dialogTitle": "Split installment {{number}} · {{university}}",
     "dialogSubtitle": "The installment is {{amount}}. What's left for the university is worked out.",
     "cashbackAvailable": "Approved cashback available: {{amount}}",
     "noCashback": "No approved cashback on this registration.",
-    "advanceNote": "The advance is recorded once as the student's debt in the treasury.",
+    "advanceNote": "The advance goes out of the treasury and stays on the student until it is paid back.",
     "advanceFixed": "The student already owes this advance. Remove the split and enter it again to change it.",
     "dueOn": "Advance due back",
     "responsible": "Consultant answerable",
@@ -2945,10 +3448,14 @@
     "remaining": "Left for the university: {{amount}}",
     "errors": {
       "parts": "Check the amounts: the parts can't pass the installment, and an owed advance can't change.",
-      "due": "Set the day the advance is due back.",
       "cashback": "More cashback than approved. Available: {{available}}.",
-      "paid": "The student already paid back part of the advance. Reverse it in the treasury first."
-    }
+      "paid": "The student already paid back part of the advance. Reverse it in the treasury first.",
+      "paymentUsed": "That payment has less than this left.",
+      "over": "The parts add up to more than the installment ({{amount}}).",
+      "movement": "That payment can't be used any more. Choose another."
+    },
+    "from": "Where the advance was paid from",
+    "advanceFinance": "Advances are paid out by finance."
   },
   "disputes": {
     "title": "Source disputes",
@@ -2984,13 +3491,11 @@
     "resolveTitle": "Settle the source dispute",
     "winnerLabel": "Who gets the application?",
     "decision": "Reason for the decision",
-    "decisionRequired": "Give the reason for the decision.",
     "resolveHint": "If a source other than the one on record wins, the application moves to it and the losing agent's unpaid commission is removed.",
     "openTitle": "Dispute the application's source",
     "openSubmit": "Record the claim",
     "openHint": "The claim is kept next to the one on record, and the agent's commission is held until it's settled.",
     "choose": "Choose…",
-    "required": "Choose the source and the day of its first papers.",
     "errors": {
       "no_source": "This application has no agent or consultant on record to dispute.",
       "commission_paid": "The losing agent's commission was paid or asked for. Settle that payment first.",
@@ -2998,7 +3503,7 @@
       "not_your_dispute": "You can't settle this dispute.",
       "stale": "It changed meanwhile. Reload and try again.",
       "forbidden": "You don't have permission for this.",
-      "invalid": "Check the source and the dates (not in the future), and that this source hasn't claimed already."
+      "claimantId": "This source has already claimed the application or no longer exists. Choose another."
     },
     "page": {
       "title": "Source disputes",
@@ -3006,206 +3511,15 @@
       "none": "No open disputes for you."
     }
   },
-  "delegations": {
-    "title": "Delegations",
-    "subtitle": "A manager lends part of their permissions to an employee for a set time, once the deputy or the CEO approves. Approving payouts is never delegated.",
-    "request": "New delegation",
-    "none": "No delegations.",
-    "code": "No.",
-    "manager": "Manager",
-    "employee": "Employee",
-    "scope": "Scope",
-    "until": "Until",
-    "state": "State",
-    "states": {
-      "Pending": "Waiting for approval",
-      "InForce": "In force",
-      "NotStarted": "Approved, not started",
-      "Expired": "Ended",
-      "Rejected": "Refused",
-      "Revoked": "Cancelled"
-    },
-    "approve": "Approve",
-    "reject": "Refuse",
-    "revoke": "End it",
-    "withdraw": "Withdraw",
-    "revokeNamed": "End {{code}}",
-    "revokeTitle": "End delegation {{code}}",
-    "revokeHint": "It stops at once and stays on record with its decision.",
-    "requestTitle": "New delegation",
-    "requestHint_one": "It goes to the deputy or the CEO for approval. {{count}} day at most.",
-    "requestHint_other": "It goes to the deputy or the CEO for approval. {{count}} days at most.",
-    "send": "Send for approval",
-    "choose": "Choose…",
-    "untilDay": "Ends at the end of",
-    "reason": "Reason",
-    "required": "Choose the employee, the scope and the end day, and give the reason.",
-    "approveTitle": "Approve {{code}}",
-    "rejectTitle": "Refuse {{code}}",
-    "decideHint": "{{manager}} delegates to {{employee}}.",
-    "note": "Note (optional)",
-    "rejectReason": "Reason for refusing",
-    "rejectReasonRequired": "Give the reason for refusing.",
-    "errors": {
-      "managers_only": "Only managers delegate part of their work.",
-      "own_delegation": "Someone else decides a delegation you are part of.",
-      "already_decided": "This delegation was already decided.",
-      "already_closed": "This delegation is already closed.",
-      "not_yours": "Only the manager or the management ends a delegation.",
-      "invalid": "Check the scope (within your position), the period and the reason.",
-      "forbidden": "You don't have permission for this."
-    },
-    "outcome": {
-      "Approved": "approved",
-      "Rejected": "refused"
-    }
-  },
-  "departures": {
-    "title": "Departures",
-    "subtitle": "Each employee who leaves has a file: the management decides on their account, and it closes once what they hold is given back and their work handed over.",
-    "filter": "File status",
-    "filters": {
-      "Open": "Open",
-      "Completed": "Completed",
-      "Cancelled": "Cancelled",
-      "All": "All"
-    },
-    "none": "No departure files.",
-    "employee": "Employee",
-    "lastDay": "Last day",
-    "account": "Account",
-    "states": {
-      "Pending": "Waiting for the management",
-      "Handover": "Temporary handover",
-      "HandoverOver": "Handover time is over",
-      "Stopped": "Account stopped",
-      "Completed": "Left",
-      "Cancelled": "Cancelled"
-    },
-    "lastDayIs": "Last day {{date}}",
-    "openedBy": "Opened by {{name}} on {{date}}",
-    "cancel": "Cancel the departure",
-    "complete": "Close the file",
-    "accountTitle": "Login account",
-    "accountHint": {
-      "Pending": "The account works as before until the management decides.",
-      "Handover": "The account works with limited, temporary permissions for the handover, and stops by itself at the set time.",
-      "HandoverOver": "The handover time is over: the account no longer opens, even from a session or a link that was already open.",
-      "Stopped": "The account is stopped: it no longer opens, even from a session or a link that was already open.",
-      "Completed": "The account is turned off, and the employee's name stays on everything they did.",
-      "Cancelled": "The departure was cancelled and the account works as before."
-    },
-    "noAccount": "This employee has no login account.",
-    "handover": "Temporary handover",
-    "changeHandover": "Change the handover",
-    "stop": "Stop the account",
-    "handoverUntil": "Stays until {{date}}, and may only:",
-    "handoverNothing": "No special permission: they sign in and see their own work only.",
-    "decidedBy": "{{name}} · {{date}}",
-    "waitingManagement": "The decision is the management’s (the CEO or the deputy).",
-    "blockersTitle": "What is missing to close the file",
-    "blockers": {
-      "decision_pending": "The management’s decision on the account",
-      "assets_held": "Something they hold was not given back yet",
-      "tasks_open": "Open tasks are still with them",
-      "cash_held": "A cash location is still in their custody"
-    },
-    "closedTitle": {
-      "Completed": "Departure completed",
-      "Cancelled": "Departure cancelled"
-    },
-    "tasksTitle": "Open tasks with them",
-    "tasksHint": "{{count}} tasks to hand to someone else",
-    "tasksHint_one": "1 task to hand to someone else",
-    "reassign": "Hand over the tasks",
-    "cashTitle": "Cash in their custody",
-    "cashHint": "The location must be given to someone else or closed in the treasury before the file closes.",
-    "stopTitle": "Stop {{name}}’s account",
-    "stopHint": "The account stops at once, even the session open right now, and delegations lent by it or to it end.",
-    "stopNote": "Note (optional)",
-    "completeTitle": "Close {{name}}’s file",
-    "completeHint": "The employee is marked as left on their last day and the account is turned off for good. Their record and their name on old operations stay.",
-    "completeNote": "Settlement note (optional)",
-    "cancelTitle": "Cancel {{name}}’s departure",
-    "cancelHint": "The employee stays: the account works again as before.",
-    "cancelNote": "Reason for cancelling",
-    "cancelReasonRequired": "Write the reason for cancelling.",
-    "handoverTitle": "Temporary handover for {{name}}",
-    "handoverHint": "The account stays until the end of the day you choose ({{count}} days at most) and does only what you name here.",
-    "handoverSave": "Save the handover",
-    "untilDay": "Stays until the end of",
-    "untilRequired": "Choose the last day of the handover.",
-    "keeps": "What they may still do",
-    "noOptions": "Their position has no special permissions to keep.",
-    "reassignTitle": "Hand over {{name}}’s tasks",
-    "reassignHint": "{{count}} open tasks go to the person you choose",
-    "reassignHint_one": "1 open task goes to the person you choose",
-    "reassignTo": "To",
-    "chooseSomeone": "Choose who gets the tasks.",
-    "errors": {
-      "own_departure": "Someone else decides on your own departure.",
-      "already_closed": "This file is closed.",
-      "changed": "The file just changed. Reload and try again.",
-      "last_admin": "At least one admin account must stay active.",
-      "not_settled": "Everything must be given back and handed over first.",
-      "invalid": "Some details are missing or invalid.",
-      "forbidden": "You are not allowed to do this.",
-      "departure_open": "This employee already has a departure file open."
-    },
-    "leaving": "Leaving",
-    "file": "Departure file",
-    "start": "Start departure",
-    "startTitle": "{{name}} is leaving",
-    "startHint": "A departure file is opened: the management decides on the account (stop or temporary handover), and the file closes once everything is given back and handed over.",
-    "reason": "Reason (optional)",
-    "handoverBanner": "Your account is in handover: it works with limited permissions until {{date}}, then stops by itself."
-  },
-  "assets": {
-    "title": "Company property",
-    "held": "{{count}} items still with them",
-    "held_one": "1 item still with them",
-    "noneHeld": "Nothing with them now",
-    "add": "Add an item",
-    "none": "Nothing on record.",
-    "name": "Name",
-    "kind": "Kind",
-    "givenOn": "Handed over on",
-    "state": "State",
-    "withThem": "With them",
-    "returnedOn": "Returned {{date}}",
-    "editNamed": "Edit {{name}}",
-    "returnNamed": "Return {{name}}",
-    "return": "Return",
-    "kinds": {
-      "Device": "Device",
-      "Account": "Outside account",
-      "Key": "Key",
-      "Other": "Other"
-    },
-    "nameRequired": "Write the item’s name.",
-    "addTitle": "Add an item",
-    "editTitle": "Edit the item",
-    "formHint": "A device, an account outside this system (company e-mail, a university portal…) or a key. Never write passwords here.",
-    "identifier": "Serial number / user name / key number",
-    "note": "Note",
-    "returnTitle": "Return {{name}}",
-    "returnHint": "If it was not simply handed back (lost, account closed…), write how it was settled.",
-    "returnDay": "Returned on",
-    "returnNote": "Note",
-    "errors": {
-      "already_returned": "It was already given back.",
-      "changed": "Someone just changed it. Reload and try again.",
-      "invalid": "Some details are missing or invalid.",
-      "forbidden": "You are not allowed to do this."
-    }
-  },
   "permissions": {
     "users.manage": "Manage user accounts",
     "users.manage_managers": "Manage managers' accounts",
     "agents.create": "Create agents",
+    "agents.manage": "Edit and suspend agents",
     "data.export": "Export data",
     "audit.view": "View the audit log",
     "admissions.process": "Process admissions",
+    "enrollments.manage": "Manage registrations and installments",
     "applications.edit_registered": "Edit a registered application",
     "students.change_passport": "Change a student's passport",
     "students.see_owner": "See who owns a student",
@@ -3225,16 +3539,424 @@
     "treasury.view": "View the treasury",
     "treasury.record": "Record treasury movements",
     "treasury.supervise": "Supervise the treasury",
-    "treasury.govern": "Govern the treasury and budgets",
+    "treasury.govern": "Reopen closed books and approve budgets",
     "payroll.manage": "Manage payroll",
     "payroll.approve": "Approve payroll",
     "grants.view": "View grants",
     "grants.manage": "Manage the grant stock",
     "grants.sell": "Sell grants",
-    "grants.approve-loss": "Approve grant losses",
-    "grants.value": "See grant values",
+    "grants.approve-loss": "Approve selling a grant at a loss",
+    "grants.value": "Set grants' capital",
     "services.manage": "Manage student services",
     "funding.manage": "Manage installment funding",
-    "delegations.approve": "Approve delegations"
+    "students.direct": "See direct students",
+    "students.assign": "Set who is responsible for a student",
+    "tasks.assign": "Give tasks to others",
+    "founder.account": "The founder's account"
+  },
+  "departure": {
+    "title": "Leaving",
+    "open": "Start the departure",
+    "none": "No departure for this employee.",
+    "status": {
+      "Open": "In progress",
+      "Completed": "Completed",
+      "Cancelled": "Cancelled"
+    },
+    "lastDay": "Last day: {{date}}",
+    "lastDayLabel": "Last working day",
+    "reason": "Reason",
+    "note": "Note",
+    "account": "Account:",
+    "decisions": {
+      "Pending": "Waiting for the management's decision",
+      "Stop": "Stopped",
+      "Handover": "Narrow handover until {{date}}",
+      "HandoverOver": "The handover ended ({{date}}) and the account no longer works"
+    },
+    "decide": "Decide on the account",
+    "changeDecision": "Change the decision",
+    "reassign": "Hand on open tasks",
+    "complete": "Close the departure",
+    "cancel": "Cancel the departure",
+    "openTitle": "{{name}} is leaving",
+    "openHint": "It opens the process and asks the management to decide on the account: stopped at once, or a temporary handover.",
+    "options": {
+      "Stop": "Stop the account now",
+      "Handover": "Temporary handover with a narrow scope"
+    },
+    "untilDay": "The handover ends at the end of",
+    "scope": "What stays allowed",
+    "scopeNone": "The position has no special permissions: only basic access stays.",
+    "successor": "Tasks go to",
+    "choose": "Choose…",
+    "settlement": "Settlement note",
+    "cancelReason": "Reason for cancelling",
+    "steps": {
+      "decide": {
+        "title": "Decide on the account",
+        "hint": "Stop it now, or allow a handover: the account keeps a narrow scope until the day, then stops by itself.",
+        "submit": "Confirm the decision"
+      },
+      "reassign": {
+        "title": "Hand on open tasks",
+        "hint": "All their open tasks move to the employee you choose.",
+        "submit": "Move the tasks"
+      },
+      "complete": {
+        "title": "Close the departure",
+        "hint": "The employee is marked as left on their last day, the account stops and their extra permissions are taken back. Their record stays.",
+        "submit": "Close the departure"
+      },
+      "cancel": {
+        "title": "Cancel the departure",
+        "hint": "The employee stays. An account the decision stopped works again.",
+        "submit": "Cancel the departure"
+      },
+      "students": {
+        "title": "Hand on students",
+        "hint": "Every student they are responsible for moves to the employee you choose.",
+        "submit": "Move the students"
+      }
+    },
+    "checklist": {
+      "title": "To settle before closing",
+      "done": "Done",
+      "pending": "Open",
+      "assets_one": "{{count}} item still with them",
+      "assets_other": "{{count}} items still with them",
+      "tasks_one": "{{count}} open task",
+      "tasks_other": "{{count}} open tasks",
+      "cash_one": "{{count}} custody in their name",
+      "cash_other": "{{count}} custodies in their name",
+      "students_one": "{{count}} student in their name",
+      "students_other": "{{count}} students in their name",
+      "extraPermissions_one": "They hold one extra permission, taken back when this closes.",
+      "extraPermissions_other": "They hold {{count}} extra permissions, taken back when this closes."
+    },
+    "assets": {
+      "title": "Held: devices, accounts and keys",
+      "add": "Add an item",
+      "addHint": "A device, an account outside this system, or a key. Never write passwords.",
+      "none": "Nothing on record.",
+      "name": "Name",
+      "kind": "Kind",
+      "identifier": "Number or identifier",
+      "givenOn": "Handed over on",
+      "state": "State",
+      "held": "With them",
+      "returnedOn": "Back on {{date}}",
+      "kinds": {
+        "Device": "Device",
+        "Account": "Outside account",
+        "Key": "Key",
+        "Other": "Other"
+      },
+      "takeBack": "Take back",
+      "returnNamed": "Take back {{name}}",
+      "returnTitle": "Take back {{name}}",
+      "returnHint": "If it didn't simply come back (lost, account closed), say how it was settled."
+    },
+    "errors": {
+      "already_left": "This employee has already left.",
+      "departure_open": "Their departure is already in progress.",
+      "departure_closed": "This departure is closed.",
+      "own_departure": "Someone else decides on your own account.",
+      "last_admin": "At least one active admin must remain.",
+      "no_account": "This employee has no account to keep for a handover.",
+      "not_decided": "The management decides on the account first.",
+      "not_settled": "Something is still with them: an item, open tasks, or a custody.",
+      "already_returned": "This item was already given back.",
+      "givenOn": "It can't be in the future.",
+      "handoverUntil": "It must be in the future, within 30 days at most.",
+      "permissions": "Their position's permissions changed. Refresh the page and choose again.",
+      "toUserId": "Choose another employee with an active account."
+    },
+    "reassignStudents": "Hand on students"
+  },
+  "backups": {
+    "title": "Backups",
+    "hint": "A daily copy of the data, the files and the permissions. After each one the restore is tried in a separate database; the live data is not touched. Then an encrypted copy is sent to storage off the server.",
+    "backupLate": "No backup has succeeded for more than 36 hours. Check the server.",
+    "testLate": "No restore test has succeeded for more than 36 hours: the backup exists, but it is not proven to restore.",
+    "lastBackup": "Last good backup",
+    "lastTest": "Last good restore test",
+    "never": "Never",
+    "when": "When",
+    "kind": "Run",
+    "result": "Result",
+    "detail": "Details",
+    "ok": "Succeeded",
+    "failed": "Failed",
+    "kinds": {
+      "Backup": "Backup",
+      "RestoreTest": "Restore test",
+      "OffsiteCopy": "Copy off the server"
+    },
+    "lastOffsite": "Last good copy off the server",
+    "offsiteLate": "No encrypted copy has reached storage off the server for more than 36 hours: if the server is lost, the backups are lost with it."
+  },
+  "cashSource": {
+    "locations": "Safe or account",
+    "movements": "Already entered",
+    "none": "There is no safe or account in {{currency}}. Add one in the treasury first."
+  },
+  "markets": {
+    "title": "Markets",
+    "one": "Market",
+    "none": "No market",
+    "notYours": "Choose one of your open markets.",
+    "subtitle": "Every agent has a market, and every employee sees the agents and students of their own markets only. An employee's markets are set on the users page.",
+    "add": "Add market",
+    "name": "Name",
+    "agents": "Agents",
+    "employees": "Employees",
+    "closed": "Closed",
+    "editNamed": "Edit {{name}}",
+    "editTitle": "Edit market",
+    "nameAr": "Name in Arabic",
+    "nameEn": "Name in English",
+    "nameTr": "Name in Turkish",
+    "open": "Open",
+    "closeHint": "A closed market takes no new agents. Its agents and students still show to its employees.",
+    "duplicate": "Another market has this name."
+  },
+  "extraPermissions": {
+    "title": "Extra permissions",
+    "subtitle": "A manager gives any employee permissions their own position holds. They work at once and stay until that manager, the deputy or the CEO takes them back.",
+    "give": "Give permissions",
+    "none": "No extra permissions.",
+    "employee": "Employee",
+    "permission": "Permission",
+    "givenBy": "Given by",
+    "since": "Since",
+    "revoke": "Take back",
+    "revokeNamed": "Take back {{permission}} from {{name}}",
+    "revokeTitle": "Take back a permission",
+    "revokeHint": "“{{permission}}” stops at once for {{name}}, with any extra permission that doesn’t work without it.",
+    "giveTitle": "Give extra permissions",
+    "giveHint": "Only what your position holds and the employee doesn't have is listed.",
+    "giveSubmit": "Give",
+    "choose": "Choose…",
+    "nothingLeft": "{{name}} already has everything you can give.",
+    "areas": {
+      "students": "Students and applications",
+      "agents": "Agents",
+      "partners": "Partners and commissions",
+      "sales": "Sales and grants",
+      "money": "Treasury and payroll",
+      "management": "Management"
+    },
+    "errors": {
+      "userId": "Choose an active employee other than yourself.",
+      "permissions": "Choose at least one permission your position holds.",
+      "already_held": "They already have these permissions. Reload the page.",
+      "gone": "This permission was already taken back."
+    }
+  },
+  "attendance": {
+    "mine": "My attendance",
+    "team": "Staff attendance",
+    "trial": "Attendance is on trial for now and does not affect pay.",
+    "teamHint": "The employees you manage. Accepting or refusing lateness does not change pay by itself.",
+    "noRecord": "Your account isn't linked to an employee record yet. Ask management to link it.",
+    "noTeam": "You don't manage any employees.",
+    "noDays": "No days recorded this month.",
+    "today": "Today",
+    "month": "Month",
+    "review": "Waiting for your decision",
+    "nothingToReview": "Nothing is waiting for your decision.",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "hoursMinutes": "{{hours}} {{minutes}}",
+    "steps": {
+      "CheckIn": "You haven't checked in yet",
+      "Working": "You're at work",
+      "OnBreak": "You're on a break",
+      "Done": "You're done for the day"
+    },
+    "buttons": {
+      "check-in": "Check in",
+      "check-out": "Check out",
+      "break/start": "Start a break",
+      "break/end": "Back from the break"
+    },
+    "shift": "Your shift {{time}}",
+    "inAt": "In at {{time}}",
+    "outAt": "Out at {{time}}",
+    "breakSince": "On a break since {{time}}",
+    "cols": {
+      "employee": "Employee",
+      "day": "Day",
+      "shift": "Shift",
+      "in": "Check-in",
+      "out": "Check-out",
+      "times": "In and out",
+      "break": "Break",
+      "worked": "Time worked",
+      "notes": "Notes",
+      "decide": "Decision"
+    },
+    "states": {
+      "Off": "No shift",
+      "Holiday": "Public holiday",
+      "Expected": "Not in yet"
+    },
+    "matters": {
+      "Late": "Late",
+      "EarlyLeave": "Left early",
+      "Absence": "Absent",
+      "Overtime": "Overtime",
+      "Correction": "Correct the times"
+    },
+    "statuses": {
+      "Pending": "Waiting",
+      "Approved": "Accepted",
+      "Rejected": "Refused"
+    },
+    "explain": {
+      "Late": "Explain lateness",
+      "EarlyLeave": "Explain leaving early",
+      "Absence": "Explain absence"
+    },
+    "claimOvertime": "Claim the overtime",
+    "missingCheckOut": "No check-out",
+    "enteredBy": "Entered by {{name}}",
+    "noExcuse": "No reason given.",
+    "correct": "Correct",
+    "correctDay": "Correct {{day}}",
+    "correctTitle": "Ask to correct the times",
+    "correctHint": "The times change once your manager accepts.",
+    "send": "Send",
+    "reason": "Reason",
+    "breakMinutes": "Break in minutes",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "refuseTitle": "Refuse",
+    "enter": "Enter times",
+    "enterDay": "Edit times of {{day}}",
+    "edit": "Edit",
+    "enterTitle": "Enter {{name}}'s times",
+    "enterHint": "By hand, for whoever forgot or couldn't check in.",
+    "schedule": {
+      "heading": "Work schedule",
+      "mine": "My schedule",
+      "none": "Your manager hasn't set your schedule yet.",
+      "missing": "No schedule",
+      "noShifts": "No working days.",
+      "next": "From {{date}}",
+      "since": "From {{date}}",
+      "current": "current",
+      "break": "Break {{time}}",
+      "set": "+ Set the schedule",
+      "change": "Change the schedule",
+      "title": "{{name}}'s schedule",
+      "hint": "Days before this date keep the shifts they had.",
+      "from": "From",
+      "days": "Working days",
+      "startOf": "{{day}} start",
+      "endOf": "{{day}} end"
+    },
+    "errors": {
+      "checkedInAt": "The check-in must be on that day and not in the future.",
+      "checkedOutAt": "The check-out must be after the check-in and not in the future.",
+      "breakMinutes": "The break is longer than the time at work.",
+      "breakShift": "The break must be shorter than every shift.",
+      "effectiveFrom": "The date must be today or later.",
+      "days": "Check the times: a shift must end at a different time than it starts.",
+      "alreadyDecided": "This was already sent or decided. Refresh the page.",
+      "changed": "Someone changed the schedule just now. Try again.",
+      "pressed": "Your attendance changed somewhere else. This is where it stands now."
+    }
+  },
+  "founder": {
+    "title": "Founder's account",
+    "subtitle": "Capital, loans and the running account, each apart. Only the CEO sees it.",
+    "onlyYou": "Only you see it. It isn't in the dashboard's figures or the daily report.",
+    "add": "Add an entry",
+    "addNote": "Cash goes through the treasury and changes the balance there. Salary, commission and distributions are credited without cash.",
+    "in": "In {{currency}}",
+    "history": "History",
+    "none": "No entries yet.",
+    "on": "Date",
+    "kind": "Entry",
+    "amount": "Amount",
+    "running": "Balance after",
+    "balances": {
+      "Capital": "Capital",
+      "Loans": "Founder's loans",
+      "Current": "Running account"
+    },
+    "afterFounder": "Net assets after the founder's account",
+    "notes": {
+      "capital": "Put into the company and not taken back",
+      "loans": "The company owes it to the founder",
+      "current": "Left to the founder from salary, commission and distributions",
+      "overdrawn": "More was drawn than was owed",
+      "afterFounder": "After the loans and the running account. Capital stays in"
+    },
+    "kinds": {
+      "Capital": "Capital",
+      "Loan": "Loan from the founder",
+      "Drawing": "Drawing",
+      "Salary": "Salary",
+      "Commission": "Commission",
+      "Distribution": "Profit distribution"
+    },
+    "back": {
+      "Capital": "Capital returned",
+      "Loan": "Founder's loan repaid"
+    },
+    "kindNotes": {
+      "Capital": "The company's own money, not a debt.",
+      "Loan": "A debt the company pays back.",
+      "Drawing": "Cash the founder took on the running account.",
+      "Salary": "Credited to the founder. Don't enter it here if they are on the payroll.",
+      "Commission": "Credited without cash. Record a drawing when it's taken.",
+      "Distribution": "Credited without cash. Record a drawing when it's taken."
+    },
+    "direction": "Direction",
+    "fromFounder": "From the founder to the company",
+    "toFounder": "From the company to the founder",
+    "isOpening": "An opening balance from the old records (doesn't move the treasury)",
+    "opening": "Opening balance, reference {{ref}}",
+    "note": "Note",
+    "private": "The note and the kind stay here. The treasury only shows \"Founder's account\".",
+    "cancel": "Cancel entry",
+    "why": "Reason",
+    "undone": "Cancelled: {{reason}}",
+    "changed": "This entry changed meanwhile. Refresh the page and check."
+  },
+  "assets": {
+    "title": "Assets",
+    "subtitle": "What the company owns besides cash, debts and grants, at today's value. It counts in the net assets.",
+    "add": "Add an asset",
+    "addNote": "Buying it is spending, recorded in the treasury. This is only what we have and what it's worth.",
+    "none": "No assets yet.",
+    "total": "Total now: {{money}}",
+    "name": "Asset",
+    "kind": "Kind",
+    "kinds": {
+      "Furniture": "Furniture",
+      "Device": "Devices",
+      "Vehicle": "Vehicle",
+      "Property": "Property",
+      "Software": "Software",
+      "Deposit": "Refundable deposit",
+      "Other": "Other"
+    },
+    "place": "Place",
+    "responsible": "Responsible",
+    "purchasedOn": "Bought on",
+    "cost": "Price paid",
+    "value": "Value now",
+    "note": "Note",
+    "edit": "Edit",
+    "remove": "No longer ours",
+    "removeNote": "{{name}}: sold, lost or entered by mistake. It leaves the net assets and stays in the list.",
+    "removedOn": "Since",
+    "removed": "Gone on {{date}}: {{reason}}",
+    "why": "What happened to it",
+    "changed": "This asset changed meanwhile. Refresh the page and check."
   }
 }

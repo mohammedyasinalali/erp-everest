@@ -38,35 +38,28 @@ export default function ProgramFilterDialog({
   const { t } = useTranslation()
   const [draft, setDraft] = useState(value)
   const [wasOpen, setWasOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open) {
-      setDraft(value)
-      setError(null)
-    }
+    if (open) setDraft(value)
   }
 
   const set = <K extends keyof ProgramFilter>(key: K) => (next: ProgramFilter[K]) => setDraft((d) => ({ ...d, [key]: next }))
   const list = (values: string[] | undefined) => (values ?? []).map((v) => ({ value: v, label: v }))
 
-  function apply() {
-    const from = draft.priceFrom.trim() ? Number(draft.priceFrom) : null
-    const to = draft.priceTo.trim() ? Number(draft.priceTo) : null
-    if ((from !== null && !(from >= 0)) || (to !== null && !(to >= 0)) || (from !== null && to !== null && from > to)) {
-      return setError(t('programs.filter.priceInvalid'))
-    }
-    onApply(draft)
-  }
+  const check = () => ({
+    priceTo: draft.priceFrom.trim() && draft.priceTo.trim() && Number(draft.priceFrom) > Number(draft.priceTo) && t('programs.filter.priceInvalid'),
+  })
 
   return (
-    <Dialog open={open} title={t('programs.filter.title')} submitLabel={t('programs.filter.apply')} onSubmit={apply} onClose={onClose}>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
+    <Dialog
+      open={open}
+      title={t('programs.filter.title')}
+      submitLabel={t('programs.filter.apply')}
+      check={check}
+      onSubmit={() => onApply(draft)}
+      onClose={onClose}
+    >
       <div className="field-row">
         <MultiPick
           label={t('programs.filter.degree')}
@@ -102,6 +95,7 @@ export default function ProgramFilterDialog({
         <span id="price-range">{t('programs.filter.price')}</span>
         <div className="price-range" role="group" aria-labelledby="price-range">
           <input
+            name="priceFrom"
             aria-label={t('programs.filter.from')}
             placeholder={t('programs.filter.from')}
             type="number"
@@ -111,6 +105,7 @@ export default function ProgramFilterDialog({
             onChange={(e) => set('priceFrom')(e.target.value)}
           />
           <input
+            name="priceTo"
             aria-label={t('programs.filter.to')}
             placeholder={t('programs.filter.to')}
             type="number"
@@ -119,7 +114,7 @@ export default function ProgramFilterDialog({
             value={draft.priceTo}
             onChange={(e) => set('priceTo')(e.target.value)}
           />
-          <select aria-label={t('upload.currency')} value={draft.currency} onChange={(e) => set('currency')(e.target.value as Currency)}>
+          <select name="currency" aria-label={t('upload.currency')} value={draft.currency} onChange={(e) => set('currency')(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}

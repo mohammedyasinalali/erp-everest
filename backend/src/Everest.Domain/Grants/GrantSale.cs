@@ -128,31 +128,33 @@ public class GrantSale : Entity
     {
         if ((buyer == GrantBuyer.Other) != (buyerId is null))
         {
-            throw new DomainException(buyer == GrantBuyer.Other ? "Enter the buyer's name only." : "Choose the buyer.");
+            throw buyer == GrantBuyer.Other
+                ? new DomainException("Enter the buyer's name only.", "buyerName")
+                : new DomainException("Choose the buyer.", "buyerId");
         }
 
         BuyerName = Guard.Required(buyerName, "The buyer");
         if (BuyerName.Length > Grant.MaxTextLength)
         {
-            throw new DomainException("The buyer's name is too long.");
+            throw new DomainException("The buyer's name is too long.", "buyerName");
         }
 
         if (kind != GrantSaleKind.Paid && buyer != GrantBuyer.Agent)
         {
             // R06-01: no reservation without payment; only an agent can buy on credit or by offset.
-            throw new DomainException("Only an agent can buy on credit or against its balance. Anyone else pays on the spot.");
+            throw new DomainException("Only an agent can buy on credit or against its balance. Anyone else pays on the spot.", "kind");
         }
 
         DocumentRef = Grant.Text(documentRef, "The document");
         if (kind == GrantSaleKind.Deferred && DocumentRef is null)
         {
-            throw new DomainException("A sale on credit needs the document it rests on.");
+            throw new DomainException("A sale on credit needs the document it rests on.", "documentRef");
         }
 
         _ = new Money(directCosts, grant.Currency);
         if (directCosts < 0)
         {
-            throw new DomainException("Direct costs can't be negative.");
+            throw new DomainException("Direct costs can't be negative.", "directCosts");
         }
 
         GrantId = grant.Id;
@@ -201,12 +203,12 @@ public class GrantSale : Entity
 
         if (issuance == GrantIssuance.Issued && (applicationId ?? ApplicationId) is null)
         {
-            throw new DomainException("Name the student before marking it issued.");
+            throw new DomainException("Name the student before marking it issued.", "application");
         }
 
         if (deliveredOn is { } d && d < SoldOn)
         {
-            throw new DomainException("It can't be delivered before it was sold.");
+            throw new DomainException("It can't be delivered before it was sold.", "deliveredOn");
         }
 
         ApplicationId = applicationId ?? ApplicationId;
@@ -240,7 +242,7 @@ public class GrantSale : Entity
             _ = new Money(r, Currency);
             if (r < 0 || r > Price)
             {
-                throw new DomainException("The refund is between zero and the price.");
+                throw new DomainException("The refund is between zero and the price.", "refund");
             }
         }
 

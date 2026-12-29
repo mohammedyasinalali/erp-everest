@@ -35,7 +35,7 @@ internal static class DocumentScenario
             var document = await db.Documents.Include(d => d.Versions).SingleAsync(d => d.Id == documentId);
             var version = document.AddVersion(Today, null, await FileAsync(services), document.Current.UploadedById);
             await db.SaveChangesAsync();
-            return version.FileId;
+            return version.FileId!.Value;
         });
 
     /// <summary>A staff login linked to an employee in the department.</summary>
@@ -72,7 +72,7 @@ internal static class DocumentScenario
 
             db.Add(document);
             await db.SaveChangesAsync();
-            return new Saved(document.Id, version.FileId, document.Title);
+            return new Saved(document.Id, version.FileId!.Value, document.Title);
         });
 
     private static async Task<StoredFile> FileAsync(IServiceProvider services)

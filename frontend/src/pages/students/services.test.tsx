@@ -10,8 +10,11 @@ const slow = { timeout: 5000 }
 type Call = { url: string; method: string; body: unknown }
 
 const student: StudentProfile = {
+  applicant: { degree: null, gender: null, fatherName: null, motherName: null },
   id: 's1',
   fullName: 'عمر الشامي',
+  firstName: 'عمر',
+  lastName: 'الشامي',
   nationality: null,
   passportNumber: null,
   phone: null,
@@ -24,6 +27,7 @@ const student: StudentProfile = {
   files: [],
   applications: [],
   canChangePassport: false,
+  canSetCommission: false,
   enrollments: [],
 }
 
@@ -217,6 +221,7 @@ describe('Installment funding', () => {
         universityRemaining: 500,
         advanceDueOn: '2026-11-10',
         advanceObligationId: 'o1',
+        advanceMovementId: 'm1',
         advanceOwed: 300,
         advanceLate: true,
         responsible: { id: 'u1', name: 'سارة' },
@@ -230,6 +235,13 @@ describe('Installment funding', () => {
 
   function fundingRoutes(calls: Call[]): Route[] {
     return [
+      (url) =>
+        url.endsWith('/funding/cash')
+          ? json({
+              locations: [{ id: 'safe', name: 'الخزنة الرئيسية' }],
+              payments: [{ id: 'p1', operationOn: '2026-11-10', amount: 300, free: 300, currency: 'USD', counterparty: 'عمر الشامي', description: null }],
+            })
+          : undefined,
       (url, method, init) => {
         if (method === 'GET') return undefined
         calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
@@ -265,19 +277,46 @@ describe('Installment funding', () => {
     const dialog = await screen.findByRole('dialog')
     // All the approved cashback is used on installment 1.
     expect(within(dialog).getByLabelText(/^الكاش باك/)).toBeDisabled()
-    fireEvent.change(within(dialog).getByLabelText('مساهمة الطالب'), { target: { value: '1000' } })
-    fireEvent.change(within(dialog).getByLabelText(/^سلفة إيفرست/), { target: { value: '600' } })
-    expect(within(dialog).getByText(/الباقي للجامعة: ⁨-\$100⁩/)).toBeInTheDocument()
-    fireEvent.change(within(dialog).getByLabelText(/^سلفة إيفرست/), { target: { value: '300' } })
+    const share = within(dialog).getByLabelText('مساهمة الطالب')
+    const advance = within(dialog).getByLabelText(/^سلفة إيفرست/)
+    fireEvent.change(share, { target: { value: '1000' } })
+    fireEvent.change(advance, { target: { value: '600' } })
+    expect(within(dialog).getByText(/الباقي للجامعة: ⁨\u200e-\$100⁩/)).toBeInTheDocument()
+    fireEvent.change(advance, { target: { value: '300' } })
     fireEvent.change(within(dialog).getByLabelText('موعد سداد السلفة'), { target: { value: '2027-02-01' } })
     expect(within(dialog).getByText(/الباقي للجامعة: ⁨\$200⁩/)).toBeInTheDocument()
+    // The advance goes out of the treasury, so it says from where.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    const source = within(dialog).getByRole('combobox', { name: /^السلفة من وين اندفعت/ })
+    expect(source).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(calls).toHaveLength(0)
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'الخزنة الرئيسية' })).toBeInTheDocument())
+    expect(within(dialog).getByRole('option', { name: /عمر الشامي · باقي \$300/ })).toBeInTheDocument()
+    fireEvent.change(source, { target: { value: 'l:safe' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
 
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({
       url: '/api/installments/i2/funding',
       method: 'PUT',
-      body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01' },
+      body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01', locationId: 'safe', movementId: null },
     })
+  })
+
+  it('marks the part of a split the API refuses', slow, async () => {
+    const refuse: Route = (_url, method) =>
+      method === 'PUT' ? json({ title: 'x', errors: { studentShare: ['The parts add up to more than the installment.'] } }, 400) : undefined
+    mockApi({ signedIn: admin, routes: [refuse, ...fundingRoutes([])] })
+    await renderApp('/students/s1')
+    const card = await screen.findByRole('region', { name: 'تمويل الأقساط' })
+    fireEvent.click(await within(card).findByRole('button', { name: 'توزيع' }))
+    const dialog = await screen.findByRole('dialog')
+    const share = within(dialog).getByLabelText('مساهمة الطالب')
+    fireEvent.change(share, { target: { value: '1000' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+
+    await waitFor(() => expect(share).toBeInvalid())
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: مساهمة الطالب.')
+    expect(dialog).not.toHaveTextContent('add up')
   })
 })

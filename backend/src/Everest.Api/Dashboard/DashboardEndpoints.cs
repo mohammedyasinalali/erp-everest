@@ -74,10 +74,10 @@ internal static class DashboardEndpoints
         var contractLimit = today.AddDays(ContractWarningDays);
 
         // ── Agents ────────────────────────────────────────────────────────────
-        // A market manager sees their own market only (R03-02).
+        // Their own markets, and whoever they are responsible for (R03-02).
         var scope = MarketScope.For(http.User);
         var activeAgents = await scope.Agents(db.Agents).CountAsync(a => a.Status == AgentStatus.Active);
-        var overdueByAgent = await scope.Installments(db.Installments)
+        var overdueByAgent = await scope.Installments(db.Installments, db)
             .Where(i => i.Enrollment.Student.AgentId != null)
             .Where(missing)
             .GroupBy(i => i.Enrollment.Student.AgentId!.Value)
@@ -85,7 +85,7 @@ internal static class DashboardEndpoints
             .ToListAsync();
 
         // ── Receipts and commissions waiting ──────────────────────────────────
-        var toReview = await scope.Receipts(db.PaymentReceipts)
+        var toReview = await scope.Receipts(db.PaymentReceipts, db)
             .Where(r => r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null)
             .OrderByDescending(r => r.SubmittedAt)
             .Select(r => new
@@ -95,11 +95,13 @@ internal static class DashboardEndpoints
                 r.SubmittedAt,
             })
             .ToListAsync();
-        var due = await scope.Commissions(db.Commissions).Where(c => Commissions.AgentShares.Owed.Contains(c.Status)).Select(c => c.Amount).ToListAsync();
+        var due = (await scope.Commissions(db.Commissions, db).Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
+                .Select(c => new { c.Amount.Currency, Left = c.Amount.Amount - c.Settled }).ToListAsync())
+            .Select(c => new Everest.Domain.Common.Money(c.Left, c.Currency)).ToList();
 
         // ── Documents / contracts ─────────────────────────────────────────────
         var visible = db.DocumentIndex
-            .VisibleTo(await HrHandler.IsHrAsync(db, http.User))
+            .VisibleTo(db, await DocumentAccess.ForAsync(db, http.User, clock.Now))
             .Where(r => r.ArchivedAt == null);
         var documents = await visible.CountAsync();
         // Agents' contracts come from the agent's record: they count even before the paper is uploaded.
@@ -117,7 +119,7 @@ internal static class DashboardEndpoints
 
         // ── Employees and leave (admins) ──────────────────────────────────────
         DashboardEmployees? employees = null;
-        var leaveRequests = new List<(Guid Id, Guid EmployeeId, string Name, int Days, DateOnly From, DateOnly To, DateTimeOffset At, int OverBy)>();
+        var leaveRequests = new List<(Guid Id, Guid EmployeeId, string Name, int Days, DateOnly From, DateOnly To, DateTimeOffset At, int OverBy, bool CanReview)>();
         if (isAdmin)
         {
             employees = new DashboardEmployees(
@@ -132,7 +134,8 @@ internal static class DashboardEndpoints
                 .Where(e => asking.Contains(e.Id)).ToListAsync();
             leaveRequests = employeesAsking
                 .SelectMany(e => e.LeaveRequests.Where(r => r.Status == LeaveStatus.Pending)
-                    .Select(r => (r.Id, e.Id, e.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt, e.AnnualLeaveOverBy(r, calendar))))
+                    .Select(r => (r.Id, e.Id, e.FullName, r.WorkingDayCount, r.StartsOn, r.EndsOn, r.RequestedAt, e.AnnualLeaveOverBy(r, calendar),
+                        Employees.LeaveChain.ReviewerFor(http.User, e) is { } role && r.CanBeReviewedBy(role))))
                 .OrderByDescending(r => r.RequestedAt)
                 .ToList();
         }
@@ -147,7 +150,8 @@ internal static class DashboardEndpoints
             LeaveData(r.Name, r.Days, r.From, r.To, r.OverBy),
             r.At,
             $"/employees/{r.EmployeeId}",
-            r.Id)));
+            // Approving from here only for whoever's step it is: never one's own request.
+            r.CanReview ? r.Id : null)));
         reminders.AddRange(toReview
             .GroupBy(r => r.AgentId)
             .Select(g => new Reminder(

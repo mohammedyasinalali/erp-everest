@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
@@ -29,8 +30,9 @@ internal static class PayrollEndpoints
         var manage = Policies.For(Permissions.ManagePayroll);
         var approve = Policies.For(Permissions.ApprovePayroll);
 
-        payroll.MapGet("/months/{month}", MonthAsync).RequireAuthorization(manage);
+        payroll.MapGet("/months/{month}", MonthAsync).RequireAuthorization(manage).AuditView("PayrollMonth", key: "month");
         payroll.MapPost("/months/{month}/close", CloseAsync).RequireAuthorization(manage);
+        payroll.MapGet("/employees/{id:guid}", EmployeeAsync).RequireAuthorization(manage);
         payroll.MapGet("/employees/{id:guid}/contracts", ContractsAsync).RequireAuthorization(manage).AuditView("PayContract");
         payroll.MapPost("/employees/{id:guid}/contracts", AddContractAsync).RequireAuthorization(manage);
         payroll.MapPost("/contracts/{id:guid}/decide", DecideContractAsync).RequireAuthorization(approve);
@@ -52,17 +54,18 @@ internal static class PayrollEndpoints
 
     // ── The month ────────────────────────────────────────────────────────────
 
-    private static async Task<Results<Ok<MonthView>, ValidationProblem>> MonthAsync(string month, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<MonthView>, ValidationProblem>> MonthAsync(
+        string month, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         if (ParseMonth(month) is not { } m)
         {
             return Problems.Validation("month", "Give the month as yyyy-MM.");
         }
 
-        return TypedResults.Ok(await ViewAsync(db, clock, m));
+        return TypedResults.Ok(await ViewAsync(db, http.User, clock, m));
     }
 
-    private static async Task<MonthView> ViewAsync(EverestDbContext db, CompanyClock clock, DateOnly m)
+    private static async Task<MonthView> ViewAsync(EverestDbContext db, ClaimsPrincipal user, CompanyClock clock, DateOnly m)
     {
         var closed = await db.PayrollMonths.AsNoTracking().SingleOrDefaultAsync(p => p.Month == m);
         var employees = await EmployeesInAsync(db, m);
@@ -94,7 +97,7 @@ internal static class PayrollEndpoints
             m, clock.Today, closed is not null, closed?.ClosedAt,
             closed is null ? null : await db.Users.Where(u => u.Id == closed.ClosedById).Select(u => u.FullName).SingleOrDefaultAsync(),
             closed is not null ? null : await CannotCloseAsync(db, m, clock.Today),
-            lastClosed, rows, await ItemRowsAsync(db, items));
+            lastClosed, rows, await ItemRowsAsync(db, user, items));
     }
 
     /// <summary>Everyone employed for at least a day of the month.</summary>
@@ -221,7 +224,7 @@ internal static class PayrollEndpoints
                 new Dictionary<string, string> { ["month"] = m.ToString("yyyy-MM", CultureInfo.InvariantCulture) }, $"/payroll/payslips/{payslip.Id}");
         }
 
-        return TypedResults.Ok(await ViewAsync(db, clock, m));
+        return TypedResults.Ok(await ViewAsync(db, http.User, clock, m));
     }
 
     /// <summary>
@@ -268,22 +271,34 @@ internal static class PayrollEndpoints
 
     // ── Contracts ────────────────────────────────────────────────────────────
 
-    private static async Task<Results<Ok<List<ContractRow>>, NotFound>> ContractsAsync(Guid id, EverestDbContext db)
+    private static async Task<Results<Ok<PayrollEmployee>, NotFound>> EmployeeAsync(Guid id, EverestDbContext db) =>
+        await db.Employees.AsNoTracking().Where(e => e.Id == id)
+            .Select(e => new PayrollEmployee(e.Id, e.FullName, e.JobTitle, e.Department, e.HiredOn))
+            .SingleOrDefaultAsync() is { } employee
+            ? TypedResults.Ok(employee)
+            : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<List<ContractRow>>, NotFound>> ContractsAsync(
+        Guid id, HttpContext http, EverestDbContext db)
     {
         if (!await db.Employees.AnyAsync(e => e.Id == id))
         {
             return TypedResults.NotFound();
         }
 
-        return TypedResults.Ok(await ContractRowsAsync(db, db.PayContracts.AsNoTracking().Where(c => c.EmployeeId == id)));
+        return TypedResults.Ok(await ContractRowsAsync(db, http.User, db.PayContracts.AsNoTracking().Where(c => c.EmployeeId == id)));
     }
 
-    private static async Task<List<ContractRow>> ContractRowsAsync(EverestDbContext db, IQueryable<PayContract> query)
+    private static async Task<List<ContractRow>> ContractRowsAsync(
+        EverestDbContext db, ClaimsPrincipal user, IQueryable<PayContract> query)
     {
+        var may = await MayDecideAsync(db, user);
         var list = await query.OrderByDescending(c => c.EffectiveFrom).ThenByDescending(c => c.CreatedAt).ToListAsync();
         var users = await UsersAsync(db, list.SelectMany(c => new[] { c.CreatedById, c.DecidedById ?? Guid.Empty }));
         return list.Select(c => new ContractRow(c.Id, c.EffectiveFrom, c.MonthlyAmount, c.Currency, c.PayDelayDays, c.Note, c.Approval,
-            users.GetValueOrDefault(c.CreatedById), c.DecidedById is { } d ? users.GetValueOrDefault(d) : null, c.DecidedAt, c.DecisionNote)).ToList();
+            users.GetValueOrDefault(c.CreatedById), c.DecidedById is { } d ? users.GetValueOrDefault(d) : null, c.DecidedAt, c.DecisionNote,
+            c.Approval == PayApproval.Pending && may(c.CreatedById, c.EmployeeId), c.MonthlyDrawing, c.SharePercent, c.ShareBasis,
+            c.Guarantee)).ToList();
     }
 
     private static async Task<Dictionary<Guid, string>> UsersAsync(EverestDbContext db, IEnumerable<Guid> ids)
@@ -319,15 +334,15 @@ internal static class PayrollEndpoints
         try
         {
             contract = new PayContract(id, request.EffectiveFrom, request.MonthlyAmount, request.Currency, request.PayDelayDays, request.Note,
-                http.User.UserId());
+                http.User.UserId(), request.MonthlyDrawing, request.SharePercent, request.ShareBasis, request.Guarantee);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("contract", ex.Message);
+            return Problems.Validation("contract", ex);
         }
 
         db.PayContracts.Add(contract);
-        if (http.User.Can(Permissions.ApprovePayroll))
+        if (http.User.ApprovesOwn(Permissions.ApprovePayroll))
         {
             if (await ApproveContractAsync(db, contract, employee, http.User.UserId(), clock) is { } duplicate)
             {
@@ -342,7 +357,7 @@ internal static class PayrollEndpoints
         }
 
         return TypedResults.Created($"/api/payroll/contracts/{contract.Id}",
-            (await ContractRowsAsync(db, db.PayContracts.AsNoTracking().Where(c => c.Id == contract.Id))).Single());
+            (await ContractRowsAsync(db, http.User, db.PayContracts.AsNoTracking().Where(c => c.Id == contract.Id))).Single());
     }
 
     /// <summary>A day already in a closed month can't be touched.</summary>
@@ -377,8 +392,19 @@ internal static class PayrollEndpoints
         return null;
     }
 
+    private static ProblemHttpResult OwnRequest =>
+        Problems.Forbidden("own_request", "Someone else decides on what you entered or on your own pay.");
+
+    /// <summary>Whether the user may approve an entry, by who made it and whose pay it is.</summary>
+    private static async Task<Func<Guid, Guid, bool>> MayDecideAsync(EverestDbContext db, ClaimsPrincipal user)
+    {
+        var me = user.UserId();
+        var mine = await db.Employees.Where(e => e.UserId == me).Select(e => (Guid?)e.Id).FirstOrDefaultAsync();
+        return (createdById, employeeId) => user.MayDecide(Permissions.ApprovePayroll, createdById, employeeId == mine ? me : null);
+    }
+
     private static Task AskCeoAsync(Notifier notifier, string what, string employee, Guid except) =>
-        notifier.ToPositionsAsync(Permissions.PositionsWith(Permissions.ApprovePayroll), NotificationType.PayrollApprovalNeeded,
+        notifier.ToHoldersAsync(Permissions.ApprovePayroll, NotificationType.PayrollApprovalNeeded,
             new Dictionary<string, string> { ["what"] = what, ["employee"] = employee }, "/payroll", except: except);
 
     private static async Task<Results<Ok<ContractRow>, NotFound, ValidationProblem, ProblemHttpResult>> DecideContractAsync(
@@ -388,6 +414,11 @@ internal static class PayrollEndpoints
         if (contract is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (!(await MayDecideAsync(db, http.User))(contract.CreatedById, contract.EmployeeId))
+        {
+            return OwnRequest;
         }
 
         if (request.Approve && await ClosedProblemAsync(db, contract.EffectiveFrom) is { } closed)
@@ -412,22 +443,24 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("decision", ex);
         }
 
         await db.SaveChangesAsync();
-        return TypedResults.Ok((await ContractRowsAsync(db, db.PayContracts.AsNoTracking().Where(c => c.Id == id))).Single());
+        return TypedResults.Ok((await ContractRowsAsync(db, http.User, db.PayContracts.AsNoTracking().Where(c => c.Id == id))).Single());
     }
 
     // ── Items ────────────────────────────────────────────────────────────────
 
-    private static async Task<List<ItemRow>> ItemRowsAsync(EverestDbContext db, List<PayItem> items)
+    private static async Task<List<ItemRow>> ItemRowsAsync(EverestDbContext db, ClaimsPrincipal user, List<PayItem> items)
     {
+        var may = await MayDecideAsync(db, user);
         var employees = await db.Employees.AsNoTracking().Where(e => items.Select(i => i.EmployeeId).Contains(e.Id))
             .ToDictionaryAsync(e => e.Id, e => e.FullName);
         var users = await UsersAsync(db, items.Select(i => i.CreatedById));
         return items.Select(i => new ItemRow(i.Id, i.EmployeeId, employees.GetValueOrDefault(i.EmployeeId) ?? "", i.Month, i.Kind, i.Amount, i.Currency,
-            i.Note, i.Approval, i.Disputed, i.DisputeNote, users.GetValueOrDefault(i.CreatedById), i.DecisionNote, i.PayslipId)).ToList();
+            i.Note, i.Approval, i.Disputed, i.DisputeNote, users.GetValueOrDefault(i.CreatedById), i.DecisionNote, i.PayslipId,
+            i.Approval == PayApproval.Pending && may(i.CreatedById, i.EmployeeId), i.Calculation)).ToList();
     }
 
     private static async Task<Results<Created<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> AddItemAsync(
@@ -457,15 +490,29 @@ internal static class PayrollEndpoints
         PayItem item;
         try
         {
-            item = new PayItem(employee.Id, month, request.Kind, request.Amount, contract.Currency, request.Note, http.User.UserId());
-            if (http.User.Can(Permissions.ApprovePayroll))
+            if (request.Kind == PayItemKind.Share)
+            {
+                var (share, problem) = await ShareAsync(db, employee.Id, month, request, contract.Currency, http.User.UserId());
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
+                item = share!;
+            }
+            else
+            {
+                item = new PayItem(employee.Id, month, request.Kind, request.Amount, contract.Currency, request.Note, http.User.UserId());
+            }
+
+            if (http.User.ApprovesOwn(Permissions.ApprovePayroll))
             {
                 item.Decide(true, http.User.UserId(), clock.Now, null);
             }
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("item", ex.Message);
+            return Problems.Validation("item", ex);
         }
 
         db.PayItems.Add(item);
@@ -475,23 +522,79 @@ internal static class PayrollEndpoints
             await AskCeoAsync(notifier, "item", employee.FullName, http.User.UserId());
         }
 
-        return TypedResults.Created($"/api/payroll/items/{item.Id}", (await ItemRowsAsync(db, [item])).Single());
+        return TypedResults.Created($"/api/payroll/items/{item.Id}", (await ItemRowsAsync(db, http.User, [item])).Single());
     }
 
-    private static Task<Results<Ok<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> DecideItemAsync(
-        Guid id, DecideRequest request, HttpContext http, EverestDbContext db, CompanyClock clock) =>
-        OnItemAsync(id, db, i => i.Decide(request.Approve, http.User.UserId(), clock.Now, request.Note));
+    /// <summary>
+    /// The contract's share of a period's profit (R09-03): by the approved version in force at its end, less the drawings on
+    /// its closed payslips. Each month's profit is shared once.
+    /// </summary>
+    private static async Task<(PayItem? Item, ProblemHttpResult? Problem)> ShareAsync(
+        EverestDbContext db, Guid employeeId, DateOnly month, SaveItemRequest request, Currency currency, Guid by)
+    {
+        if (request.Profit is not { } profit)
+        {
+            throw new DomainException("Give the profit the share is of.", "profit");
+        }
+
+        if (request.ShareFrom is not { } start || request.ShareTo is not { } finish)
+        {
+            throw new DomainException("Give the first and the last month.", "shareFrom");
+        }
+
+        var from = new DateOnly(start.Year, start.Month, 1);
+        var to = new DateOnly(finish.Year, finish.Month, 1);
+        if (await db.PayrollMonths.MaxAsync(p => (DateOnly?)p.Month) is not { } last || last < to)
+        {
+            return (null, Problems.Conflict("share_open", "Close the payroll of the period's months first: the drawings come from their payslips."));
+        }
+
+        var contract = await db.PayContracts.AsNoTracking()
+            .Where(c => c.EmployeeId == employeeId && c.Approval == PayApproval.Approved && c.EffectiveFrom <= End(to))
+            .OrderByDescending(c => c.EffectiveFrom).FirstOrDefaultAsync();
+        if (contract?.SharePercent is null)
+        {
+            throw new DomainException("There's no approved contract with a share for that period.", "employeeId");
+        }
+
+        if (contract.Currency != currency)
+        {
+            throw new DomainException("The contract's currency changed since: the share is paid by an adjustment.", "shareTo");
+        }
+
+        var shared = await db.PayItems.AsNoTracking()
+            .Where(i => i.EmployeeId == employeeId && i.Kind == PayItemKind.Share && i.Approval != PayApproval.Rejected).ToListAsync();
+        if (shared.Any(i => i.Calculation is { } c && c.From <= to && c.To >= from))
+        {
+            return (null, Problems.Conflict("share_taken", "A share was already worked out for some of these months."));
+        }
+
+        var drawn = (await db.Payslips.AsNoTracking().Where(p => p.EmployeeId == employeeId && p.Month >= from && p.Month <= to).ToListAsync())
+            .Where(p => p.Currency == currency)
+            .Sum(p => p.Lines.Where(l => l.Kind == PayLineKind.Drawing).Sum(l => l.Amount));
+        return (PayItem.ShareOf(contract, month, contract.ShareOf(profit, from, to, drawn), request.Note, by), null);
+    }
+
+    private static async Task<Results<Ok<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> DecideItemAsync(
+        Guid id, DecideRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var may = await MayDecideAsync(db, http.User);
+        return await db.PayItems.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id) is { } item && !may(item.CreatedById, item.EmployeeId)
+            ? OwnRequest
+            : await OnItemAsync(id, http, db, i => i.Decide(request.Approve, http.User.UserId(), clock.Now, request.Note));
+    }
 
     /// <summary>Holds an item out of the month while it's contested: a disputed incentive is never carried (R09-03).</summary>
     private static Task<Results<Ok<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> DisputeAsync(
-        Guid id, NoteRequest request, EverestDbContext db) =>
-        OnItemAsync(id, db, i => i.Dispute(request.Note));
+        Guid id, NoteRequest request, HttpContext http, EverestDbContext db) =>
+        OnItemAsync(id, http, db, i => i.Dispute(request.Note));
 
-    private static Task<Results<Ok<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> SettleAsync(Guid id, EverestDbContext db) =>
-        OnItemAsync(id, db, i => i.SettleDispute());
+    private static Task<Results<Ok<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> SettleAsync(
+        Guid id, HttpContext http, EverestDbContext db) =>
+        OnItemAsync(id, http, db, i => i.SettleDispute());
 
     private static async Task<Results<Ok<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> OnItemAsync(
-        Guid id, EverestDbContext db, Action<PayItem> change)
+        Guid id, HttpContext http, EverestDbContext db, Action<PayItem> change)
     {
         var item = await db.PayItems.SingleOrDefaultAsync(i => i.Id == id);
         if (item is null)
@@ -510,11 +613,11 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("item", ex.Message);
+            return Problems.Validation("item", ex);
         }
 
         await db.SaveChangesAsync();
-        return TypedResults.Ok((await ItemRowsAsync(db, [item])).Single());
+        return TypedResults.Ok((await ItemRowsAsync(db, http.User, [item])).Single());
     }
 
     // ── Payslips and adjustments ─────────────────────────────────────────────
@@ -529,7 +632,7 @@ internal static class PayrollEndpoints
             return TypedResults.NotFound();
         }
 
-        var adjustments = await AdjustmentRowsAsync(db, db.PayAdjustments.AsNoTracking().Where(a => a.PayslipId == id));
+        var adjustments = await AdjustmentRowsAsync(db, http.User, db.PayAdjustments.AsNoTracking().Where(a => a.PayslipId == id));
         var approved = adjustments.Where(a => a.Approval == PayApproval.Approved).ToList();
         var paid = (await PaidAsync(db, [payslip]))[payslip.Id];
         // What's left: the payslip's own balance, plus or minus whatever approved adjustments still leave open.
@@ -540,8 +643,10 @@ internal static class PayrollEndpoints
             paid, left, adjustments));
     }
 
-    private static async Task<List<AdjustmentRow>> AdjustmentRowsAsync(EverestDbContext db, IQueryable<PayAdjustment> query)
+    private static async Task<List<AdjustmentRow>> AdjustmentRowsAsync(
+        EverestDbContext db, ClaimsPrincipal user, IQueryable<PayAdjustment> query)
     {
+        var may = await MayDecideAsync(db, user);
         var list = await query.OrderBy(a => a.CreatedAt).ToListAsync();
         var slips = await db.Payslips.AsNoTracking().Where(p => list.Select(a => a.PayslipId).Contains(p.Id))
             .Select(p => new { p.Id, p.Month, p.EmployeeId }).ToDictionaryAsync(p => p.Id);
@@ -552,7 +657,8 @@ internal static class PayrollEndpoints
         var settled = await db.Obligations.AsNoTracking().Where(o => obligations.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Settled);
         return list.Select(a => new AdjustmentRow(a.Id, a.PayslipId, employees.GetValueOrDefault(slips[a.PayslipId].EmployeeId) ?? "",
             slips[a.PayslipId].Month, a.Amount, a.Currency, a.Reason, a.Approval, users.GetValueOrDefault(a.CreatedById), a.DecisionNote,
-            a.ObligationId, a.ObligationId is { } o ? settled.GetValueOrDefault(o) : null)).ToList();
+            a.ObligationId, a.ObligationId is { } o ? settled.GetValueOrDefault(o) : null,
+            a.Approval == PayApproval.Pending && may(a.CreatedById, slips[a.PayslipId].EmployeeId))).ToList();
     }
 
     /// <summary>
@@ -576,11 +682,11 @@ internal static class PayrollEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("adjustment", ex.Message);
+            return Problems.Validation("adjustment", ex);
         }
 
         db.PayAdjustments.Add(adjustment);
-        if (http.User.Can(Permissions.ApprovePayroll))
+        if (http.User.ApprovesOwn(Permissions.ApprovePayroll))
         {
             adjustment.Decide(true, http.User.UserId(), clock.Now, null);
             Open(db, adjustment, employee, payslip, http.User.UserId(), clock, await CentresAsync(db));
@@ -593,7 +699,7 @@ internal static class PayrollEndpoints
         }
 
         return TypedResults.Created($"/api/payroll/adjustments/{adjustment.Id}",
-            (await AdjustmentRowsAsync(db, db.PayAdjustments.AsNoTracking().Where(a => a.Id == adjustment.Id))).Single());
+            (await AdjustmentRowsAsync(db, http.User, db.PayAdjustments.AsNoTracking().Where(a => a.Id == adjustment.Id))).Single());
     }
 
     private static void Open(
@@ -606,7 +712,7 @@ internal static class PayrollEndpoints
         adjustment.LinkObligation(owed.Id);
     }
 
-    private static async Task<Results<Ok<AdjustmentRow>, NotFound, ValidationProblem>> DecideAdjustmentAsync(
+    private static async Task<Results<Ok<AdjustmentRow>, NotFound, ValidationProblem, ProblemHttpResult>> DecideAdjustmentAsync(
         Guid id, DecideRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var adjustment = await db.PayAdjustments.SingleOrDefaultAsync(a => a.Id == id);
@@ -615,13 +721,19 @@ internal static class PayrollEndpoints
             return TypedResults.NotFound();
         }
 
+        var paidTo = await db.Payslips.Where(p => p.Id == adjustment.PayslipId).Select(p => p.EmployeeId).SingleAsync();
+        if (!(await MayDecideAsync(db, http.User))(adjustment.CreatedById, paidTo))
+        {
+            return OwnRequest;
+        }
+
         try
         {
             adjustment.Decide(request.Approve, http.User.UserId(), clock.Now, request.Note);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("note", ex.Message);
+            return Problems.Validation("decision", ex);
         }
 
         if (adjustment.Approval == PayApproval.Approved)
@@ -632,24 +744,24 @@ internal static class PayrollEndpoints
         }
 
         await db.SaveChangesAsync();
-        return TypedResults.Ok((await AdjustmentRowsAsync(db, db.PayAdjustments.AsNoTracking().Where(a => a.Id == id))).Single());
+        return TypedResults.Ok((await AdjustmentRowsAsync(db, http.User, db.PayAdjustments.AsNoTracking().Where(a => a.Id == id))).Single());
     }
 
     // ── For the CEO, and for everyone ────────────────────────────────────────
 
-    private static async Task<Ok<ApprovalsView>> ApprovalsAsync(EverestDbContext db)
+    private static async Task<Ok<ApprovalsView>> ApprovalsAsync(HttpContext http, EverestDbContext db)
     {
         var contracts = await db.PayContracts.AsNoTracking().Where(c => c.Approval == PayApproval.Pending).ToListAsync();
         var employees = await db.Employees.AsNoTracking().Where(e => contracts.Select(c => c.EmployeeId).Contains(e.Id))
             .ToDictionaryAsync(e => e.Id, e => e.FullName);
-        var rows = await ContractRowsAsync(db, db.PayContracts.AsNoTracking().Where(c => c.Approval == PayApproval.Pending));
+        var rows = await ContractRowsAsync(db, http.User, db.PayContracts.AsNoTracking().Where(c => c.Approval == PayApproval.Pending));
         var pending = rows.Select(r =>
         {
             var employeeId = contracts.Single(c => c.Id == r.Id).EmployeeId;
             return new PendingContract(employeeId, employees.GetValueOrDefault(employeeId) ?? "", r);
         }).ToList();
-        var items = await ItemRowsAsync(db, await db.PayItems.AsNoTracking().Where(i => i.Approval == PayApproval.Pending).ToListAsync());
-        var adjustments = await AdjustmentRowsAsync(db, db.PayAdjustments.AsNoTracking().Where(a => a.Approval == PayApproval.Pending));
+        var items = await ItemRowsAsync(db, http.User, await db.PayItems.AsNoTracking().Where(i => i.Approval == PayApproval.Pending).ToListAsync());
+        var adjustments = await AdjustmentRowsAsync(db, http.User, db.PayAdjustments.AsNoTracking().Where(a => a.Approval == PayApproval.Pending));
         return TypedResults.Ok(new ApprovalsView(pending, items, adjustments));
     }
 

@@ -7,6 +7,7 @@ import Icon, { type IconName } from '../components/Icon'
 import QueryState from '../components/QueryState'
 import { useReviewLeave } from '../employees/api'
 import { useTasksSummary } from '../tasks/api'
+import { mayGiveTasks } from '../tasks/types'
 import { api, ApiError } from '../lib/api'
 import { formatMoneyList, type Money } from '../lib/format'
 import { iconFor, messageText, timeAgo } from '../notifications/text'
@@ -30,7 +31,7 @@ function greetingKey(): string {
 
 /** The CEO / staff home page, following design/mockups/ceo-dashboard.html. */
 export default function HomePage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { state } = useAuth()
   const dashboard = useQuery({
     queryKey: ['dashboard'],
@@ -45,13 +46,6 @@ export default function HomePage() {
     <QueryState query={dashboard}>
       {(d) => (
         <>
-          {state.user?.handoverUntil && (
-            <p className="notice" role="status">
-              {t('departures.handoverBanner', {
-                date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(state.user.handoverUntil)),
-              })}
-            </p>
-          )}
           <Banner dashboard={d} />
           <div className="page-head">
             <div>
@@ -268,6 +262,7 @@ function Decisions({ dashboard: d }: { dashboard: Dashboard }) {
 /** "Task distribution", after the mockup: open count, overdue and awaiting approval, progress per department. */
 function TasksCard() {
   const { t } = useTranslation()
+  const mayGive = mayGiveTasks(useAuth().state.user)
   const summary = useTasksSummary()
   const s = summary.data
   return (
@@ -312,9 +307,11 @@ function TasksCard() {
       ) : (
         s && <p className="empty">{t('home.tasks.none')}</p>
       )}
-      <Link to="/tasks?new=1" className="btn primary">
-        + {t('tasks.add')}
-      </Link>
+      {mayGive && (
+        <Link to="/tasks?new=1" className="btn primary">
+          + {t('tasks.add')}
+        </Link>
+      )}
     </section>
   )
 }

@@ -133,6 +133,44 @@ describe('Staff: programs and fees', () => {
     expect(within(dialog).getByLabelText('الرسالة')).toBeInTheDocument()
   })
 
+  it('marks every wrong field of a program, and the one the API refuses', async () => {
+    const calls: Call[] = []
+    const refuse: Route = (url, method, init) => {
+      if (method !== 'POST' || !url.endsWith('/api/programs')) return undefined
+      calls.push({ url, method, body: JSON.parse(String(init?.body)) })
+      return json({ title: 'x', errors: { feesNote: ['The fees note is at most 300 characters.'] } }, 400)
+    }
+    mockApi({ signedIn: staff, routes: [refuse, ...routes([])] })
+    await renderApp('/programs')
+    await screen.findByText('call the office first')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ إضافة برنامج' })))
+    const dialog = screen.getByRole('dialog', { name: 'إضافة برنامج' })
+    await within(dialog).findByRole('option', { name: 'Istanbul Medipol University' })
+    const university = within(dialog).getByLabelText('الجامعة')
+    const name = within(dialog).getByLabelText('الاختصاص')
+    const fee = within(dialog).getByLabelText('القسط بالسنة')
+    const advance = within(dialog).getByLabelText('الدفع المسبق')
+    const save = within(dialog).getByRole('button', { name: 'حفظ' })
+
+    fireEvent.change(fee, { target: { value: '5000' } })
+    fireEvent.change(advance, { target: { value: '6000' } })
+    await act(async () => fireEvent.click(save))
+    expect(university).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(name).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(fee).toBeValid()
+    expect(advance).toBeInvalid()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: الجامعة، الاختصاص، الدفع المسبق')
+    expect(calls).toHaveLength(0)
+
+    fireEvent.change(university, { target: { value: 'u1' } })
+    fireEvent.change(name, { target: { value: 'Law' } })
+    fireEvent.change(advance, { target: { value: '4000' } })
+    await act(async () => fireEvent.click(save))
+    expect(calls).toHaveLength(1)
+    expect(dialog.querySelector('[name=feesNote]')).toBeInvalid()
+    expect(dialog).not.toHaveTextContent('at most')
+  })
+
   it('import shows the preview and applies', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: staff, routes: routes(calls) })

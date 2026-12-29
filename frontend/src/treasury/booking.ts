@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { currencies, type Currency } from '../lib/format'
 import type { Booking } from './types'
 
@@ -27,10 +28,11 @@ export function overrunAsked(params: URLSearchParams): { centreId: string; curre
 
 export const noBooking: Booking = { costCentreId: '', spendingClass: '', registration: '' }
 
-/** A booking missing its class: the API would refuse it, so it's caught before sending. */
-export function bookingIncomplete(b: Booking) {
-  return b.costCentreId !== '' && b.spendingClass === ''
-}
+/** Why the API refuses a complete booking, by field. */
+export const bookingRefusals = (t: TFunction) => ({
+  costCentreId: t('budgets.booking.centreClosed'),
+  registration: t('budgets.booking.registrationUnknown'),
+})
 
 /** Puts a booking on a movement's form; nothing when it isn't booked. */
 export function appendBooking(form: FormData, b: Booking) {

@@ -19,6 +19,8 @@ export function duplicateMessage(err: unknown, t: TFunction): { text: string; st
   if (!(err instanceof ApiError) || err.code !== 'duplicate_passport') return null
   const d = err.details
   if (typeof d.studentCode !== 'string') return { text: t('applications.duplicate.agent') }
+  // Someone else's student: the code is all they learn.
+  if (typeof d.studentName !== 'string') return { text: t('applications.duplicate.hidden', { code: d.studentCode }) }
   const base = t('applications.duplicate.staff', { code: d.studentCode, name: d.studentName })
   const owner =
     d.direct === true

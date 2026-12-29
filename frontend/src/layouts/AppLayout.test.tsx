@@ -76,6 +76,6 @@ describe('Staff app shell', () => {
     mockApi({ signedIn: staff })
     const { router } = await renderApp('/users')
     await screen.findByRole('link', { name: 'الوكلاء' })
-    expect(router.state.location.pathname).toBe('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 })

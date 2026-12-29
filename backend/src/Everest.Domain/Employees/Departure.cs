@@ -140,7 +140,7 @@ public class Departure : Entity
             throw new DomainException("This departure is already closed.");
         }
 
-        Close(DepartureStatus.Cancelled, byId, at, Text(Guard.Required(reason, "The reason"), "The reason"));
+        Close(DepartureStatus.Cancelled, byId, at, Text(Guard.Required(reason, "The reason", "note"), "The reason"));
     }
 
     private void Decide(Guid byId, DateTimeOffset at, string? note)

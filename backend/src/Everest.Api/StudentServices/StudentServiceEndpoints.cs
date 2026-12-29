@@ -43,19 +43,11 @@ internal static class StudentServiceEndpoints
         documents.MapPost("/{id:guid}/return", GiveBackAsync);
     }
 
-    private static async Task<MarketScope.Lookup> OfService(EverestDbContext db, Guid id) =>
-        MarketScope.Lookup.Of(
-            await db.StudentServices.Where(s => s.Id == id)
-                .Select(s => new { Portfolio = db.Students.Where(x => x.Id == s.StudentId).Select(x => x.Agent == null ? null : x.Agent.Portfolio).FirstOrDefault() })
-                .ToListAsync(),
-            r => r.Portfolio);
+    private static Task<bool> OfService(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Students(db.Students).AnyAsync(s => db.StudentServices.Any(x => x.Id == id && x.StudentId == s.Id));
 
-    private static async Task<MarketScope.Lookup> OfDocument(EverestDbContext db, Guid id) =>
-        MarketScope.Lookup.Of(
-            await db.DocumentCustody.Where(d => d.Id == id)
-                .Select(d => new { Portfolio = db.Students.Where(x => x.Id == d.StudentId).Select(x => x.Agent == null ? null : x.Agent.Portfolio).FirstOrDefault() })
-                .ToListAsync(),
-            r => r.Portfolio);
+    private static Task<bool> OfDocument(EverestDbContext db, MarketScope scope, Guid id) =>
+        scope.Students(db.Students).AnyAsync(s => db.DocumentCustody.Any(d => d.Id == id && d.StudentId == s.Id));
 
     // ---- Reading ----
 
@@ -183,7 +175,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("service", ex.Message);
+            return Problems.Validation("service", ex);
         }
 
         await db.SaveChangesAsync();
@@ -225,7 +217,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("service", ex.Message);
+            return Problems.Validation("service", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await RowsAsync(db, clock, [service]))[0]);
@@ -246,7 +238,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("status", ex.Message);
+            return Problems.Validation("status", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await RowsAsync(db, clock, [service]))[0]);
@@ -282,7 +274,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("reason", ex.Message);
+            return Problems.Validation("reason", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await RowsAsync(db, clock, [service]))[0]);
@@ -355,7 +347,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("item", ex.Message);
+            return Problems.Validation("item", ex);
         }
 
         db.DocumentCustody.Add(document);
@@ -383,7 +375,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("returnDue", ex.Message);
+            return Problems.Validation("returnDue", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await DocumentRowsAsync(db, clock, [document]))[0]);
@@ -410,7 +402,7 @@ internal static class StudentServiceEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("on", ex.Message);
+            return Problems.Validation("on", ex);
         }
 
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok((await DocumentRowsAsync(db, clock, [document]))[0]);

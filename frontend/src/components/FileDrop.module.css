@@ -1,4 +1,7 @@
 .drop {
+  /* Holds the hidden file input, which would otherwise make the dialog scroll sideways in Arabic. */
+  position: relative;
+  overflow: hidden;
   border: 2px dashed var(--blue-line);
   border-radius: 12px;
   background: #fbfcfe;

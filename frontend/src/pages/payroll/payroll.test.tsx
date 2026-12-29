@@ -21,6 +21,8 @@ const item = (over: Partial<ItemRow>): ItemRow => ({
   createdBy: 'النائب',
   decisionNote: null,
   payslipId: null,
+  canDecide: (over.approval ?? 'Pending') === 'Pending',
+  calculation: null,
   ...over,
 })
 
@@ -69,6 +71,9 @@ function routes(calls: Call[]): Route[] {
       if (url.includes('/api/payroll/months/2026-10/close')) return json({ ...month, closed: true })
       if (url.includes('/api/payroll/months/2026-10')) return json(month)
       if (url.includes('/api/payroll/payslips/p1')) return json(payslip)
+      if (url.endsWith('/api/payroll/employees/e1/contracts')) return json([])
+      if (url.endsWith('/api/payroll/employees/e1'))
+        return json({ id: 'e1', fullName: 'موظف تجريبي', jobTitle: 'محاسب', department: 'Finance', hiredOn: '2026-01-04' })
       if (url.includes('/api/payroll/approvals')) return json({ contracts: [], items: [item({})], adjustments: [] } satisfies ApprovalsView)
       if (url.includes('/decide')) return json(item({ approval: 'Approved' }))
       return undefined
@@ -96,6 +101,66 @@ describe('Payroll', { timeout: 20000 }, () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/payroll/months/2026-10/close'))).toBe(true))
   })
 
+  it('says under each field of a new item what is wrong', async () => {
+    const calls: Call[] = []
+    const refuse: Route = (url, method) =>
+      method === 'POST' && url.endsWith('/api/payroll/items') ? json({ status: 409, code: 'no_contract' }, 409) : undefined
+    mockApi({ signedIn: admin, routes: [refuse, ...routes(calls)] })
+    await renderApp('/payroll?month=2026-10')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'زيد بند' }, { timeout: 5000 }))
+    const dialog = await screen.findByRole('dialog')
+    const employee = within(dialog).getByLabelText('الموظف')
+    const amount = within(dialog).getByLabelText('المبلغ USD')
+    const note = within(dialog).getByLabelText('شو هو')
+    fireEvent.change(amount, { target: { value: '1,000' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    expect(amount).toHaveAccessibleDescription(/^اكتب مبلغ أكبر من صفر/)
+    expect(note).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(employee).toBeValid()
+
+    fireEvent.change(amount, { target: { value: '1000' } })
+    fireEvent.change(note, { target: { value: 'ساعات' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+    await waitFor(() => expect(employee).toHaveAccessibleDescription('ما في عقد معتمد لهالشهر.'))
+  })
+
+  it('writes a management contract with its share, and asks the profit instead of an amount for the share', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/payroll/employees/e1')
+    fireEvent.click(await screen.findByRole('button', { name: 'نسخة عقد جديدة' }))
+    const contract = screen.getByRole('dialog')
+    const type = (name: string | RegExp, value: string) => fireEvent.change(within(contract).getByRole('textbox', { name }), { target: { value } })
+    type(/الراتب الشهري/, '3000')
+    fireEvent.click(within(contract).getByRole('checkbox', { name: /حصة من الربح/ }))
+    type('الحصة %', '120')
+    type(/من أي ربح/, 'ربح الموسم')
+    type(/سحب شهري/, '500')
+    fireEvent.click(within(contract).getByRole('button', { name: 'حفظ' }))
+    expect(await within(contract).findByText(/اكتب نسبة أكبر من صفر/)).toBeInTheDocument()
+    type('الحصة %', '10')
+    fireEvent.click(within(contract).getByRole('button', { name: 'حفظ' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+        monthlyAmount: 3000, monthlyDrawing: 500, sharePercent: 10, shareBasis: 'ربح الموسم', guarantee: null,
+      }),
+    )
+  })
+
+  it('opens contracts from payroll alone, and the HR file only for an admin', async () => {
+    const given = { ...staff, permissions: ['payroll.manage' as const] }
+    mockApi({ signedIn: given, routes: routes([]) })
+    await renderApp('/payroll/employees/e1')
+    expect(await screen.findByRole('heading', { name: /موظف تجريبي/ }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'ملف الموظف' })).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
+
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/payroll/employees/e1')
+    expect(await screen.findByRole('link', { name: 'ملف الموظف' }, { timeout: 5000 })).toHaveAttribute('href', '/employees/e1')
+  })
+
   it('shows an employee their own payslip: paid 900 of 1500 leaves 600', async () => {
     mockApi({ signedIn: staff, routes: routes([]) })
     await renderApp('/payroll/payslips/p1')
@@ -116,7 +181,7 @@ describe('Payroll', { timeout: 20000 }, () => {
     fireEvent.click(await screen.findByRole('button', { name: 'ارفض · موظف تجريبي · إضافي' }, { timeout: 5000 }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'ارفض' }))
-    expect(await within(dialog).findByText('اكتب سبب الرفض.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('textbox', { name: 'السبب' })).toHaveAccessibleDescription('هالحقل لازم.')
     expect(calls.some((c) => c.url.includes('/decide'))).toBe(false)
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' }))

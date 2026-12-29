@@ -1,4 +1,4 @@
-import type { Currency } from '../lib/format'
+import type { Currency, Money } from '../lib/format'
 
 export type LocationKind = 'Safe' | 'Custody' | 'Bank' | 'ThirdParty'
 export const locationKinds: LocationKind[] = ['Safe', 'Custody', 'Bank', 'ThirdParty']
@@ -54,6 +54,8 @@ export interface MovementRow {
   operationOn: string
   recordedAt: string
   recordedBy: string | null
+  /** Who recorded it: they may refuse it in transit, and may not approve their own funding. */
+  recordedById: string
   counterparty: string | null
   actualRecipient: string | null
   description: string | null
@@ -187,6 +189,8 @@ export interface ObligationRow {
   costCentreId?: string | null
   spendingClass?: SpendingClass | null
   enrollmentId?: string | null
+  /** An agent's commission: paid from the agent's page once the CEO approves the payout. */
+  isCommission?: boolean
 }
 
 export interface AllocationRow {
@@ -225,6 +229,8 @@ export interface ObligationView {
   counterparts: ObligationRow[]
   today: string
   closedThrough: string | null
+  /** The viewer sees the page of the agent it's with. */
+  canOpenAgent?: boolean
 }
 
 export interface ObligationTotal {
@@ -239,6 +245,35 @@ export interface ObligationTotal {
 export interface ObligationsView {
   totals: ObligationTotal[]
   items: ObligationRow[]
+}
+
+/** A posted movement with money not yet set against anything. */
+export interface FreeMovement {
+  id: string
+  operationOn: string
+  amount: number
+  free: number
+  currency: Currency
+  counterparty: string | null
+  description: string | null
+}
+
+/** Where cash goes in or out: a location, or a movement already entered. The rate is for a location not in dollars. */
+export interface CashSourceValue {
+  locationId: string
+  movementId: string
+  rate: string
+}
+export const noCashSource: CashSourceValue = { locationId: '', movementId: '', rate: '' }
+
+/** An amount as typed, where zero counts too: an opening balance, counted cash. */
+export const zeroOrMore = (text: string) => /^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(text.trim())
+
+/** Who a debt or an advance is with, as a form edits it. */
+export interface Party {
+  kind: PartyKind
+  id: string
+  name: string
 }
 
 export interface PartyOption {
@@ -301,6 +336,8 @@ export interface PendingBudget {
   note: string | null
   by: string | null
   at: string
+  /** The reader may decide on it: not on what they asked for themselves. */
+  canDecide: boolean
 }
 
 export interface BudgetRow {
@@ -338,6 +375,7 @@ export interface OverrunRow {
   decidedBy: string | null
   decidedAt: string | null
   decisionNote: string | null
+  canDecide: boolean
 }
 
 export interface BudgetMonthView {
@@ -394,4 +432,87 @@ export function consumptionTone(row: Pick<BudgetRow, 'consumption' | 'over' | 'u
   if (row.consumption === null) return 'muted'
   if (row.consumption > 100) return 'bad'
   return row.consumption >= 80 ? 'warn' : 'ok'
+}
+
+export type FounderEntryKind = 'Capital' | 'Loan' | 'Salary' | 'Commission' | 'Distribution' | 'Drawing'
+export const founderEntryKinds: FounderEntryKind[] = ['Capital', 'Loan', 'Drawing', 'Salary', 'Commission', 'Distribution']
+
+/** Capital and loans go both ways; a drawing only out; the rest is credited without cash. */
+export const founderCash = (kind: FounderEntryKind) => ['Capital', 'Loan', 'Drawing'].includes(kind)
+
+/** The founder's balances in one currency. Capital is the company's own; the loans and the running account are owed. */
+export interface FounderAccountLine {
+  currency: Currency
+  capital: number
+  loans: number
+  current: number
+  netAssets: number
+  afterFounder: number
+}
+
+/** Whether the founder has anything in this currency. */
+export const founderHas = (l: FounderAccountLine) => l.capital !== 0 || l.loans !== 0 || l.current !== 0
+
+export interface FounderEntry {
+  id: string
+  kind: FounderEntryKind
+  out: boolean
+  balance: 'Capital' | 'Loans' | 'Current'
+  amount: number
+  currency: Currency
+  on: string
+  legacyRef: string | null
+  movementId: string | null
+  locationId: string | null
+  location: string | null
+  note: string | null
+  undone: boolean
+  undoneReason: string | null
+  running: number | null
+}
+
+export interface FounderView {
+  today: string
+  lines: FounderAccountLine[]
+  entries: FounderEntry[]
+}
+
+export type AssetKind = 'Furniture' | 'Device' | 'Vehicle' | 'Property' | 'Software' | 'Deposit' | 'Other'
+export const assetKinds: AssetKind[] = ['Furniture', 'Device', 'Vehicle', 'Property', 'Software', 'Deposit', 'Other']
+
+export interface AssetRow {
+  id: string
+  kind: AssetKind
+  name: string
+  place: string | null
+  responsibleId: string | null
+  responsible: string | null
+  purchasedOn: string
+  cost: number
+  value: number
+  currency: Currency
+  legacyRef: string | null
+  note: string | null
+  removedOn: string | null
+  removeReason: string | null
+}
+
+export interface AssetsView {
+  today: string
+  totals: Money[]
+  items: AssetRow[]
+  people: HolderOption[]
+}
+
+export interface SaveAsset {
+  kind: AssetKind
+  name: string
+  place: string | null
+  responsibleId: string | null
+  value: number
+  note: string | null
+  purchasedOn?: string
+  cost?: number
+  currency?: Currency
+  legacyRef?: string | null
 }

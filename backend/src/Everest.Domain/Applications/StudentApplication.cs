@@ -15,7 +15,9 @@ public class StudentApplication : Entity
     private readonly List<ApplicationStageChange> _history = [];
     private readonly List<ApplicationFile> _files = [];
 
-    /// <summary>EVER-000123: given by the database when first saved (or kept from an import).</summary>
+    /// <summary>
+    /// The student's code and this application's number among theirs, EVR-00013-2: given by the database when first saved.
+    /// </summary>
     public string Code { get; private set; } = null!;
 
     public Guid StudentId { get; private set; }
@@ -195,12 +197,12 @@ public class StudentApplication : Entity
         note = Guard.Optional(note);
         if (NeedsNote(stage) && note is null)
         {
-            throw new DomainException("Say what is missing or why it was rejected.");
+            throw new DomainException("Say what is missing or why it was rejected.", "note");
         }
 
         if (RequiredFile(stage) is { } kind && !_files.Any(f => f.Kind == kind))
         {
-            throw new DomainException($"Upload the {kind} file first.");
+            throw new DomainException($"Upload the {kind} file first.", "file");
         }
 
         if (stage == ApplicationStage.FinalAcceptance && Enrollment is null)
@@ -230,16 +232,17 @@ public class StudentApplication : Entity
         return Enrollment;
     }
 
-    public void Cancel(string reason, string? notes, Guid? byUserId, DateTimeOffset now)
+    public void Cancel(string reason, string notes, Guid? byUserId, DateTimeOffset now)
     {
         if (IsClosed)
         {
-            throw new DomainException("The application is already closed.");
+            throw new DomainException("The application is already closed.", "application");
         }
 
-        CancelReason = Guard.Required(reason, "reason");
-        var note = Guard.Optional(notes) is { } n ? $"{CancelReason}\n{n}" : CancelReason;
-        Record(ApplicationStage.Cancelled, note, byUserId, now);
+        var why = Guard.Required(reason, "reason");
+        var what = Guard.Required(notes, "notes");
+        CancelReason = why;
+        Record(ApplicationStage.Cancelled, $"{why}\n{what}", byUserId, now);
     }
 
     /// <summary>
@@ -309,12 +312,12 @@ public class StudentApplication : Entity
     {
         if (intakeYear is < 2000 or > 2100)
         {
-            throw new DomainException("The intake year looks wrong.");
+            throw new DomainException("The intake year looks wrong.", "intakeYear");
         }
 
         if (fee.Amount <= 0)
         {
-            throw new DomainException("The fee must be greater than zero.");
+            throw new DomainException("The fee must be greater than zero.", "fee");
         }
 
         Program = program;

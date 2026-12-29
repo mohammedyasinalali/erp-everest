@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import ContactButtons from '../../components/ContactButtons'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import { fileUrl } from '../../agents/api'
-import { countryName } from '../../applications/text'
-import { ApplicationsTable, NewApplicationDialog, StudentFilesCard } from '../../applications/ui'
+import AppliedNotice from '../../applications/AppliedNotice'
+import { StudentPapersCard } from '../../applications/PapersChecklist'
+import { StudentApplicationsCard, StudentHead, StudentInfoCard } from '../../applications/StudentFile'
 import ReceiptStatusPill from '../../agents/ReceiptStatusPill'
 import { commissionStatusPill } from '../../agents/types'
 import Dialog from '../../components/Dialog'
@@ -18,13 +20,16 @@ import {
   useReviewStudentReceipt,
   useStudent,
 } from '../../students/api'
+import { toRegistered } from '../../students/registered'
 import type { EnrollmentView, StudentInstallment, StudentProfile } from '../../students/types'
 import NotFoundPage from '../NotFoundPage'
 import EnrollmentFormDialog from './EnrollmentFormDialog'
 import { CommissionDialog, InstallmentDialog, RecordPaymentDialog } from './InstallmentDialogs'
-import StudentFormDialog from './StudentFormDialog'
+import StudentDocumentsCard from './StudentDocumentsCard'
 import StudentFundingCard from './StudentFundingCard'
+import StudentResponsibleCard from './StudentResponsibleCard'
 import StudentServicesCard from './StudentServicesCard'
+import { mayGiveTasks } from '../../tasks/types'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 
 export default function StudentProfilePage() {
@@ -43,10 +48,17 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const navigate = useNavigate()
-  const [editing, setEditing] = useState(false)
+  const { state } = useAuth()
+  // What the server allows (R01-04): admissions remove an empty record; admissions, agent affairs and finance run
+  // the installment plan; only the deputy and the CEO change or remove a registration.
+  // Admissions: removes a file, and downloads all its papers at once to submit them.
+  const mayDeleteStudent = can(state.user, 'admissions.process')
+  const mayManageEnrollments = can(state.user, 'enrollments.manage')
+  const mayEditRegistered = can(state.user, 'applications.edit_registered')
   const [addingTask, setAddingTask] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
-  const [applying, setApplying] = useState(false)
+  const location = useLocation()
+  const registered = toRegistered(s)
   const [editingEnrollment, setEditingEnrollment] = useState<EnrollmentView | null>(null)
   const [installmentFor, setInstallmentFor] = useState<{ enrollment: EnrollmentView; installment: StudentInstallment | null } | null>(null)
   const [paying, setPaying] = useState<{ enrollment: EnrollmentView; installment: StudentInstallment } | null>(null)
@@ -81,72 +93,50 @@ function Profile({ student: s }: { student: StudentProfile }) {
         <span>{s.fullName}</span>
       </nav>
 
-      <div className="page-head">
-        <div className="who">
-          <span className="avatar lg" aria-hidden="true">
-            {s.fullName.trim().charAt(0)}
-          </span>
-          <div>
-            <h1 style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              {s.fullName}
-              <small className="muted" dir="ltr" style={{ fontSize: 14 }}>
-                {s.code}
-                {s.legacyCode && <span title={t('students.legacyCode')}> · {s.legacyCode}</span>}
-              </small>
-              {!s.agent && (
-                <span className="pill muted" style={{ fontSize: 13 }}>
-                  {t('students.direct')}
-                </span>
-              )}
-            </h1>
-            <p style={{ display: 'flex', gap: '4px 18px', flexWrap: 'wrap', fontSize: 14 }}>
-              {s.agent && (
-                <span>
-                  {t('students.viaAgent')} <Link to={`/agents/${s.agent.id}`}>{s.agent.name}</Link>
-                </span>
-              )}
-              {s.nationality && <span>{s.nationality}</span>}
-              {s.passportNumber && (
-                <span>
-                  {t('students.passport')}: <span dir="ltr">{s.passportNumber}</span>
-                  {s.passportCountry && <> ({countryName(s.passportCountry, lang)})</>}
-                </span>
-              )}
-              {s.birthDate && (
-                <span>
-                  {t('applications.birthDate')}: {formatDate(s.birthDate, lang, { withYear: true })}
-                </span>
-              )}
-              {s.phone && (
-                <span className="phone-line">
-                  <span dir="ltr">{s.phone}</span>
-                  <ContactButtons phone={s.phone} name={s.fullName} />
-                </span>
-              )}
-              {s.email && <span dir="ltr">{s.email}</span>}
-            </p>
-          </div>
-        </div>
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setAddingTask(true)}>
-            + {t('tasks.short')}
-          </button>
-          <button type="button" className="btn" onClick={() => setEditing(true)}>
-            {t('common.edit')}
-          </button>
-          {s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
-            <button type="button" className="btn danger" onClick={() => setConfirm({ kind: 'student' })}>
-              {t('common.delete')}
-            </button>
-          )}
-          <button type="button" className="btn" onClick={() => setEnrolling(true)}>
-            + {t('students.enroll')}
-          </button>
-          <button type="button" className="btn primary" onClick={() => setApplying(true)}>
-            + {t('applications.new.title')}
-          </button>
-        </div>
-      </div>
+      <StudentHead
+        student={registered}
+        base={`/students/${s.id}`}
+        tags={
+          <>
+            {s.legacyCode && (
+              <span className="muted" dir="ltr" title={t('students.legacyCode')}>
+                {s.legacyCode}
+              </span>
+            )}
+            {!s.agent && <span className="pill muted">{t('students.direct')}</span>}
+          </>
+        }
+        about={
+          s.agent && (
+            <>
+              {t('students.viaAgent')} {s.canOpenAgent ? <Link to={`/agents/${s.agent.id}`}>{s.agent.name}</Link> : s.agent.name}
+            </>
+          )
+        }
+        actions={
+          <>
+            {mayGiveTasks(state.user) && (
+              <button type="button" className="btn" onClick={() => setAddingTask(true)}>
+                + {t('tasks.short')}
+              </button>
+            )}
+            {mayDeleteStudent && s.enrollments.length === 0 && s.applications.length === 0 && s.files.length === 0 && (
+              <button type="button" className="btn danger" onClick={() => setConfirm({ kind: 'student' })}>
+                {t('common.delete')}
+              </button>
+            )}
+            {mayManageEnrollments && (
+              <button type="button" className="btn" onClick={() => setEnrolling(true)}>
+                + {t('students.enroll')}
+              </button>
+            )}
+            <Link to={`/students/${s.id}/register`} className="btn primary">
+              {s.applications.length + s.enrollments.length === 0 ? t('applications.register.continue') : `+ ${t('applications.new.title')}`}
+            </Link>
+          </>
+        }
+      />
+      <AppliedNotice state={location.state} />
 
       {error && (
         <p className="notice" role="alert">
@@ -154,33 +144,23 @@ function Profile({ student: s }: { student: StudentProfile }) {
         </p>
       )}
 
-      <section className="card" aria-labelledby="student-applications">
-        <div className="pane-head">
-          <h2 id="student-applications">{t('applications.title')}</h2>
-        </div>
-        {s.applications.length === 0 ? (
-          <p className="empty">{t('applications.noneForStudent')}</p>
-        ) : (
-          <ApplicationsTable rows={s.applications} showStudent={false} linkTo={(a) => `/applications/${a.id}`} />
-        )}
-      </section>
+      <StudentInfoCard student={registered} />
 
-      <StudentFilesCard files={s.files} base={`/students/${s.id}`} />
+      <StudentResponsibleCard student={s} />
+
+      <StudentApplicationsCard student={registered} linkTo={(a) => `/applications/${a.id}`} />
+
+      <StudentPapersCard
+        student={registered}
+        base={`/students/${s.id}`}
+        zip={mayDeleteStudent ? `/api/students/${s.id}/papers.zip` : undefined}
+      />
 
       <StudentServicesCard studentId={s.id} enrollments={s.enrollments} />
 
       <StudentFundingCard studentId={s.id} enrollments={s.enrollments} />
 
-      <NewApplicationDialog
-        open={applying}
-        base={`/students/${s.id}`}
-        allowFee
-        onClose={() => setApplying(false)}
-        onCreated={(created) => {
-          setApplying(false)
-          void navigate(`/applications/${created.application.id}`)
-        }}
-      />
+      <StudentDocumentsCard studentId={s.id} />
 
       {s.enrollments.length === 0 && (
         <section className="card">
@@ -200,17 +180,21 @@ function Profile({ student: s }: { student: StudentProfile }) {
               </p>
             </div>
             <div className="actions">
-              <button type="button" className="btn sm" onClick={() => setEditingEnrollment(e)}>
-                {t('common.edit')}
-              </button>
-              {e.canDelete && (
+              {mayEditRegistered && (
+                <button type="button" className="btn sm" onClick={() => setEditingEnrollment(e)}>
+                  {t('common.edit')}
+                </button>
+              )}
+              {mayEditRegistered && e.canDelete && (
                 <button type="button" className="btn sm danger" onClick={() => setConfirm({ kind: 'enrollment', enrollment: e })}>
                   {t('common.delete')}
                 </button>
               )}
-              <button type="button" className="btn sm" onClick={() => setInstallmentFor({ enrollment: e, installment: null })}>
-                + {t('students.installment.add')}
-              </button>
+              {mayManageEnrollments && (
+                <button type="button" className="btn sm" onClick={() => setInstallmentFor({ enrollment: e, installment: null })}>
+                  + {t('students.installment.add')}
+                </button>
+              )}
             </div>
           </div>
 
@@ -233,12 +217,20 @@ function Profile({ student: s }: { student: StudentProfile }) {
                         : t(`commissions.${e.commission.status}`)}
                     </span>
                     {e.commission.agent.id !== s.agent?.id && <small className="muted"> · {e.commission.agent.name}</small>}
+                    {e.commission.agreed &&
+                      (e.commission.agreed.amount !== e.commission.amount.amount || e.commission.agreed.currency !== e.commission.amount.currency) && (
+                        <small className="muted">
+                          {' '}
+                          · {t('commissions.agreed', { money: formatMoney(e.commission.agreed, lang) })}
+                          {e.commission.differenceReason && <span dir="auto"> · {t('commissions.reason', { reason: e.commission.differenceReason })}</span>}
+                        </small>
+                      )}
                     {e.creditedTo && <small className="muted"> · {t('agents.owner.creditedTo', { name: e.creditedTo })}</small>}
                   </>
                 ) : (
                   <span className="muted">{t('students.commission.none')}</span>
                 )}{' '}
-                {s.agent && e.commission?.status !== 'Paid' && e.commission?.status !== 'PayoutRequested' && (
+                {e.canSetCommission && e.commission?.status !== 'Paid' && e.commission?.status !== 'PayoutRequested' && (
                   <button type="button" className="link-btn" onClick={() => setCommissionFor(e)}>
                     {e.commission ? t('common.edit') : t('students.commission.set')}
                   </button>
@@ -304,12 +296,12 @@ function Profile({ student: s }: { student: StudentProfile }) {
                             </button>
                           </>
                         )}
-                        {i.canEdit && (
+                        {mayManageEnrollments && i.canEdit && (
                           <button type="button" className="btn sm primary" onClick={() => setPaying({ enrollment: e, installment: i })}>
                             {t('students.payment.record')}
                           </button>
                         )}
-                        {i.canEdit && (
+                        {mayManageEnrollments && i.canEdit && (
                           <button
                             type="button"
                             className="btn sm"
@@ -319,7 +311,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                             {t('common.edit')}
                           </button>
                         )}
-                        {i.canDelete && (
+                        {mayManageEnrollments && i.canDelete && (
                           <button
                             type="button"
                             className="btn sm danger"
@@ -340,7 +332,6 @@ function Profile({ student: s }: { student: StudentProfile }) {
       ))}
 
       <TaskFormDialog open={addingTask} about={{ kind: 'student', id: s.id, name: s.fullName }} onClose={() => setAddingTask(false)} />
-      <StudentFormDialog open={editing} student={s} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       <EnrollmentFormDialog open={enrolling} student={s} onClose={() => setEnrolling(false)} />
       <EnrollmentFormDialog
         open={editingEnrollment !== null}
@@ -376,7 +367,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
         danger
         onClose={() => setRejecting(null)}
         onSubmit={() => {
-          if (!rejecting?.latestReceipt || !reason.trim()) return
+          if (!rejecting?.latestReceipt) return
           review.mutate(
             { receiptId: rejecting.latestReceipt.id, action: 'reject', reason: reason.trim() },
             {
@@ -392,6 +383,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
         <label className="field">
           <span>{t('receipts.reason')}</span>
           <textarea
+            name="reason"
             required
             maxLength={500}
             placeholder={t('receipts.reasonPlaceholder')}

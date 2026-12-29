@@ -194,7 +194,7 @@ internal static class StudentImport
             {
                 case ImportOutcome.New:
                     var student = new Student(row.Name!);
-                    student.UpdateDetails(row.Name!, row.Nationality, null, null, row.BirthDate);
+                    student.UpdateDetails(row.Nationality, null, null, row.BirthDate);
                     if (row.Passport is not null)
                     {
                         student.SetPassport(row.Passport, row.Country);

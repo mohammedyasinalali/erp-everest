@@ -37,9 +37,9 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
   const key = kind === 'Alert' ? `reports.alerts.kinds.${data.kind}`
     // A budget or an overrun the CEO decided reads differently approved or rejected (R08-02).
     : kind === 'BudgetDecided' || kind === 'OverrunDecided' ? `notifications.types.${kind}_${data.approved === 'true' ? 'approved' : 'rejected'}`
-      // The decision on a leaving employee's account, and the employee's own word about their handover (R09-04).
-      : kind === 'DepartureDecided' ? `notifications.types.DepartureDecided_${data.decision}${data.mine === 'true' ? '_mine' : ''}`
-      : `notifications.types.${kind}`
+      // An offer's decision reads differently approved or rejected (R02-02).
+      : kind === 'OfferDecided' ? `notifications.types.OfferDecided_${data.status === 'Approved' ? 'approved' : 'rejected'}`
+        : `notifications.types.${kind}`
   return t(key, {
     ...data,
     money: money(data, lang),
@@ -47,14 +47,20 @@ function sentence(t: TFunction, kind: string, data: Record<string, string>, lang
     dates: dates(data, lang),
     document: data.party ? `${data.title} · ${data.party}` : (data.title ?? ''),
     date: data.date ? formatDate(data.date, lang, { withYear: true }) : '',
+    matter: data.matter ? t(`attendance.matters.${data.matter}`) : '',
+    day: data.day && data.matter ? formatDate(data.day, lang) : (data.day ?? ''),
+    decision: data.decision ? t(`attendance.statuses.${data.decision}`) : '',
+    claimReason: data.claimReason ? t(`partnerCommissions.claims.reasons.${data.claimReason}`) : '',
+    claimDecision: data.claimDecision ? t(`partnerCommissions.claims.decisions.${data.claimDecision}`) : '',
     leaveType: data.type ? t(`leave.types.${data.type}`) : '',
     stage: data.stage ? t(`applications.stages.${data.stage}`) : '',
     collectionKind: data.collectionKind ? t(`partners.collections.${data.collectionKind}`) : '',
     fromPosition: data.from && kind === 'Alert' ? t(`positions.${data.from}`, { defaultValue: data.from }) : '',
     toPosition: data.to && kind === 'Alert' ? t(`positions.${data.to}`, { defaultValue: data.to }) : '',
     transferStatus: data.status ? t(`agents.owner.statuses.${data.status}`) : '',
-    until: data.until ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.until)) : '',
-    outcome: kind === 'DelegationDecided' && data.outcome ? t(`delegations.outcome.${data.outcome}`) : (data.outcome ?? ''),
+    permissions: data.permissions
+      ? new Intl.ListFormat(lang).format(data.permissions.split(' ').map((p) => t(`permissions.${p}`, { defaultValue: p })))
+      : '',
     count: data.count !== undefined ? Number(data.count) : data.days !== undefined ? Number(data.days) : undefined,
     days: data.days !== undefined ? Number(data.days) : undefined,
     daysLeft: data.daysLeft !== undefined ? Number(data.daysLeft) : undefined,
@@ -85,9 +91,13 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   TaskCompleted: { icon: 'check', tone: 'ok' },
   TaskApproved: { icon: 'check', tone: 'ok' },
   TaskReturned: { icon: 'alert', tone: 'warn' },
+  StudentAssigned: { icon: 'file', tone: 'info' },
   ApplicationSubmitted: { icon: 'file', tone: 'info' },
   ApplicationStageChanged: { icon: 'file', tone: 'info' },
   ApplicationChanged: { icon: 'alert', tone: 'warn' },
+  ApplicationCancelled: { icon: 'alert', tone: 'warn' },
+  OfferApprovalNeeded: { icon: 'file', tone: 'warn' },
+  OfferDecided: { icon: 'check', tone: 'info' },
   AgentTransferRequested: { icon: 'alert', tone: 'warn' },
   AgentTransferReviewed: { icon: 'check', tone: 'ok' },
   Alert: { icon: 'alert', tone: 'warn' },
@@ -103,12 +113,15 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   AdvanceLate: { icon: 'alert', tone: 'warn' },
   SourceDisputeOpened: { icon: 'alert', tone: 'warn' },
   SourceDisputeResolved: { icon: 'check', tone: 'ok' },
-  DelegationRequested: { icon: 'alert', tone: 'warn' },
-  DelegationDecided: { icon: 'check', tone: 'info' },
-  DelegationRevoked: { icon: 'alert', tone: 'warn' },
+  CommissionClaimOpened: { icon: 'alert', tone: 'warn' },
+  CommissionClaimDecided: { icon: 'check', tone: 'info' },
+  AttendanceRequested: { icon: 'calendar', tone: 'info' },
+  AttendanceDecided: { icon: 'check', tone: 'info' },
+  PermissionsGranted: { icon: 'check', tone: 'ok' },
+  PermissionsRevoked: { icon: 'alert', tone: 'warn' },
   DepartureOpened: { icon: 'alert', tone: 'warn' },
-  DepartureDecided: { icon: 'check', tone: 'info' },
-  DepartureTasksHandedOver: { icon: 'check', tone: 'info' },
+  DocumentArchived: { icon: 'file', tone: 'warn' },
+  DocumentShared: { icon: 'file', tone: 'info' },
 }
 
 export function iconFor(kind: string) {

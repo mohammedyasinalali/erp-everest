@@ -25,7 +25,7 @@ public static class Passports
     {
         if (country.Length != 2 || !country.All(c => c is >= 'A' and <= 'Z'))
         {
-            throw new DomainException("The issuing country must be a two-letter country code, e.g. SY.");
+            throw new DomainException("The issuing country must be a two-letter country code, e.g. SY.", "passportCountry");
         }
 
         return country;

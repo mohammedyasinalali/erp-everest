@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyPreferredLanguage } from '../i18n'
 import { api, ApiError } from '../lib/api'
 import { AuthContext } from './context'
+import type { NotificationsResponse } from '../notifications/api'
 import type { AuthState, CurrentUser, LoginResult, TwoFactorError } from './types'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -61,9 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.post('/auth/logout')
     } finally {
       setState({ status: 'anonymous', user: null })
-      queryClient.clear()
     }
-  }, [queryClient])
+  }, [])
+
+  // Signed out, by the button or an ended session: forget everything loaded. Only once the pages are gone, since one
+  // still on screen would load its data again.
+  const wasSignedIn = useRef(false)
+  useEffect(() => {
+    if (wasSignedIn.current && state.status === 'anonymous') queryClient.clear()
+    wasSignedIn.current = state.status === 'authenticated'
+  }, [state.status, queryClient])
 
   // A request made with an expired or ended session (401) signs the user out here too, so the app goes to the
   // login page instead of showing load errors. A 403 password_change_required sends them to change it.
@@ -73,14 +81,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!(error instanceof ApiError)) return
       if (error.status === 401) {
         setState({ status: 'anonymous', user: null })
-        queryClient.clear()
       } else if (error.status === 403 && error.code === 'password_change_required') {
         setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustChangePassword: true } } : s))
       } else if (error.status === 403 && error.code === 'two_factor_setup_required') {
         setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustSetUpTwoFactor: true } } : s))
       }
     }
+    // Permissions given or taken back while the app is open: what it shows follows, without signing in again.
+    let latest: string | null | undefined
+    const onNotifications = ({ items }: NotificationsResponse) => {
+      const id = items.find((n) => n.type === 'PermissionsGranted' || n.type === 'PermissionsRevoked')?.id ?? null
+      if (latest !== undefined && id !== null && id !== latest) {
+        api.get<CurrentUser>('/auth/me').then((user) => setState({ status: 'authenticated', user }), () => undefined)
+      }
+      latest = id
+    }
     const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'success' && event.query.queryKey[0] === 'notifications') {
+        onNotifications(event.query.state.data as NotificationsResponse)
+      }
       if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error)
     })
     const unsubscribeMutations = queryClient.getMutationCache().subscribe((event) => {
@@ -91,6 +110,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribeMutations()
     }
   }, [state.status, queryClient])
+
+  // Printing happens in the browser alone, so the app tells the activity log (R10-03).
+  useEffect(() => {
+    if (state.status !== 'authenticated') return
+    const printed = () => void api.post('/audit/print', { path: window.location.pathname }).catch(() => undefined)
+    window.addEventListener('beforeprint', printed)
+    return () => window.removeEventListener('beforeprint', printed)
+  }, [state.status])
 
   const passwordChanged = useCallback(() => {
     setState((s) => (s.status === 'authenticated' ? { ...s, user: { ...s.user, mustChangePassword: false } } : s))

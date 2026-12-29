@@ -12,6 +12,7 @@ import { ApiError } from '../../lib/api'
 import { formatSize } from '../../lib/files'
 import { formatDate } from '../../lib/format'
 import ArchiveDialog from './ArchiveDialog'
+import { LinksCard, SecretCard } from './DocumentExtras'
 import DocumentFormDialog from './DocumentFormDialog'
 import styles from './DocumentsPage.module.css'
 
@@ -56,13 +57,28 @@ function Details({ details }: { details: DocumentDetails }) {
 
       <div className="page-head">
         <div>
-          <h1>{item.title}</h1>
-          {item.party && <p>{item.party}</p>}
+          <h1>
+            {item.title}{' '}
+            {details.secret && <span className="pill rejected">{t('library.secret.badge')}</span>}
+          </h1>
+          <p>
+            {details.code && <bdi>{details.code}</bdi>}
+            {details.code && item.party && ' · '}
+            {item.party}
+          </p>
         </div>
         <div className="actions">
-          <a className="btn" href={fileUrl(details.file.id, true)}>
-            {t('library.download')}
-          </a>
+          {details.file ? (
+            <a className="btn" href={fileUrl(details.file.id, true)}>
+              {t('library.download')}
+            </a>
+          ) : (
+            details.url && (
+              <a className="btn" href={details.url} target="_blank" rel="noreferrer noopener">
+                {t('library.openLink')}
+              </a>
+            )
+          )}
           {details.archived
             ? isAdmin && (
                 <button type="button" className="btn primary" disabled={restore.isPending} onClick={() => restore.mutate(undefined)}>
@@ -71,17 +87,19 @@ function Details({ details }: { details: DocumentDetails }) {
               )
             : !isPaper && (
                 <>
-                  <button type="button" className="btn" onClick={() => setDialog('edit')}>
-                    {t('common.edit')}
-                  </button>
-                  {isAdmin && (
+                  {details.canEdit && (
+                    <button type="button" className="btn" onClick={() => setDialog('edit')}>
+                      {t('common.edit')}
+                    </button>
+                  )}
+                  {details.canArchive && (
                     <button type="button" className="btn" onClick={() => setDialog('archive')}>
                       {t('library.archive.submit')}
                     </button>
                   )}
                 </>
               )}
-          {!details.archived && !standsAlone && (
+          {!details.archived && !standsAlone && details.canEdit && (
             <button type="button" className="btn primary" onClick={() => setDialog('renew')}>
               {t('library.renew')}
             </button>
@@ -117,10 +135,18 @@ function Details({ details }: { details: DocumentDetails }) {
           <dd>{details.agentDocumentType ? t(`documents.types.${details.agentDocumentType}`) : t(`library.categories.${item.category}`)}</dd>
           <dt>{t('library.file')}</dt>
           <dd>
-            <a href={fileUrl(details.file.id)} target="_blank" rel="noreferrer">
-              <bdi>{details.file.fileName}</bdi>
-            </a>{' '}
-            · <bdi>{formatSize(details.file.sizeBytes)}</bdi>
+            {details.file ? (
+              <>
+                <a href={fileUrl(details.file.id)} target="_blank" rel="noreferrer">
+                  <bdi>{details.file.fileName}</bdi>
+                </a>{' '}
+                · <bdi>{formatSize(details.file.sizeBytes)}</bdi>
+              </>
+            ) : (
+              <a href={details.url ?? '#'} target="_blank" rel="noreferrer noopener">
+                {t('library.cloudLink')}
+              </a>
+            )}
           </dd>
           <dt>{t('library.uploadedBy')}</dt>
           <dd>{details.uploadedBy ?? t('library.unknown')}</dd>
@@ -136,12 +162,12 @@ function Details({ details }: { details: DocumentDetails }) {
         ) : (
           <ul className={styles.versions}>
             {details.oldVersions.map((v) => (
-              <li key={v.file.id}>
+              <li key={v.file?.id ?? v.uploadedAt}>
                 <div>
-                  <bdi>{v.file.fileName}</bdi>
+                  <bdi>{v.file?.fileName ?? t('library.cloudLink')}</bdi>
                   <small>{dateRange(t, lang, v.startsOn, v.endsOn) || t('library.uploadedAt', { date: show(v.uploadedAt) })}</small>
                 </div>
-                <a className="btn sm" href={fileUrl(v.file.id)} target="_blank" rel="noreferrer">
+                <a className="btn sm" href={v.file ? fileUrl(v.file.id) : (v.url ?? '#')} target="_blank" rel="noreferrer noopener">
                   {t('documents.open')}
                 </a>
               </li>
@@ -149,6 +175,9 @@ function Details({ details }: { details: DocumentDetails }) {
           </ul>
         )}
       </section>
+
+      {!isPaper && <LinksCard details={details} />}
+      {!isPaper && details.canManageSecret && !details.archived && <SecretCard details={details} />}
 
       <DocumentFormDialog
         open={dialog === 'renew' || dialog === 'edit'}

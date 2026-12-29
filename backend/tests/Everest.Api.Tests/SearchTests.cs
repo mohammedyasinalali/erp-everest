@@ -22,13 +22,14 @@ public class SearchTests(ApiFactory factory)
         var tag = Guid.NewGuid().ToString("N")[..8];
         var agent = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"Agent {tag}", country = "Turkey", city = "Istanbul", phone = "+90 500", email = (string?)null,
             contractStartsOn = (string?)null, contractEndsOn = (string?)null, notes = (string?)null,
         });
         Assert.Equal(HttpStatusCode.Created, agent.StatusCode);
         var student = await staff.PostAsJsonAsync("/api/students", new
         {
-            fullName = $"Student {tag}", nationality = (string?)null, passportNumber = $"P{tag}", passportCountry = "TR", phone = (string?)null,
+            firstName = "Student", lastName = tag, nationality = (string?)null, passportNumber = $"P{tag}", passportCountry = "TR", phone = (string?)null,
             email = (string?)null, agentId = (Guid?)null,
         });
         Assert.Equal(HttpStatusCode.Created, student.StatusCode);
@@ -83,6 +84,7 @@ public class SearchTests(ApiFactory factory)
 
         using var agentJson = JsonDocument.Parse(await (await admin.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = "وكيل", country = "Turkey", city = "Istanbul", phone = "+90 500", email = (string?)null,
             contractStartsOn = (string?)null, contractEndsOn = (string?)null, notes = (string?)null,
         })).Content.ReadAsStringAsync());

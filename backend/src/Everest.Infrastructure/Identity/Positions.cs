@@ -15,9 +15,8 @@ public static class Positions
     /// <summary>Assistant CEO and financial supervisor: accounting, HR and quality.</summary>
     public const string Deputy = "Deputy";
 
-    public const string ArabMarketManager = "ArabMarketManager";
-
-    public const string IranianMarketManager = "IranianMarketManager";
+    /// <summary>Runs one or more markets, chosen on the account.</summary>
+    public const string MarketManager = "MarketManager";
 
     public const string AdmissionsManager = "AdmissionsManager";
 
@@ -50,8 +49,7 @@ public static class Positions
     [
         new(Ceo, Roles.Admin, Department.Management, IsManager: true, RequiresTwoFactor: true),
         new(Deputy, Roles.Admin, Department.Management, IsManager: true, RequiresTwoFactor: true),
-        new(ArabMarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
-        new(IranianMarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
+        new(MarketManager, Roles.Staff, Department.Agents, IsManager: true, RequiresTwoFactor: false),
         new(AdmissionsManager, Roles.Staff, Department.Admissions, IsManager: true, RequiresTwoFactor: false),
         new(AdmissionsOfficer, Roles.Staff, Department.Admissions, IsManager: false, RequiresTwoFactor: false),
         new(SalesManager, Roles.Staff, Department.Sales, IsManager: true, RequiresTwoFactor: false),
@@ -90,6 +88,15 @@ public static class Permissions
     /// <summary>Add agents (R03-01: CEO, deputy, the market managers and the admissions manager).</summary>
     public const string CreateAgents = "agents.create";
 
+    /// <summary>Change an agent's details, suspend and reactivate them: the same people who add agents (R03-01).</summary>
+    public const string ManageAgents = "agents.manage";
+
+    /// <summary>
+    /// Add a registration by hand, change a student's installment plan and record a payment on it: admissions, agent
+    /// affairs and finance. Changing or removing the registration itself is <see cref="EditRegistered"/> (R01-04).
+    /// </summary>
+    public const string ManageEnrollments = "enrollments.manage";
+
     /// <summary>Download tables as files. Seeing a table doesn't allow exporting it (R11-04).</summary>
     public const string Export = "data.export";
 
@@ -108,10 +115,20 @@ public static class Permissions
     /// <summary>See who is responsible for a student found by passport (R01-01: only those allowed).</summary>
     public const string SeeStudentOwner = "students.see_owner";
 
+    /// <summary>
+    /// See the students who came directly, with no agent. They belong to sales: a consultant sees those they are
+    /// responsible for, the sales manager and the management all of them; admissions and finance too, for their
+    /// applications and payments.
+    /// </summary>
+    public const string SeeDirectStudents = "students.direct";
+
+    /// <summary>Choose the employee responsible for a student: the managers, for the students they see.</summary>
+    public const string AssignStudents = "students.assign";
+
     /// <summary>Ask to move an agent's account to another employee (R03-04: the department manager).</summary>
     public const string TransferAgents = "agents.transfer";
 
-    /// <summary>Review account transfers and move agents between portfolios (R03-04: the deputy, and the CEO).</summary>
+    /// <summary>Review account transfers and move agents between markets (R03-04: the deputy, and the CEO).</summary>
     public const string ApproveAgentTransfers = "agents.approve_transfer";
 
     /// <summary>Bring in the old Excel files (CEO and deputy): a one-off move of the company's records.</summary>
@@ -168,6 +185,9 @@ public static class Permissions
     /// <summary>Reopen closed books and set the approved monthly spending (R07-01, R08-03: the CEO alone).</summary>
     public const string GovernTreasury = "treasury.govern";
 
+    /// <summary>The founder's own account with the company (R08-03): the CEO alone, and never given to anyone else.</summary>
+    public const string FounderAccount = "founder.account";
+
     /// <summary>
     /// Payroll (R09-02, R09-03): pay contracts, the month's items, closing the month and payslips. Salaries are for the
     /// management only: the deputy and the CEO.
@@ -204,51 +224,86 @@ public static class Permissions
     /// </summary>
     public const string ManageFunding = "funding.manage";
 
-    /// <summary>Decide a manager's request to delegate to an employee (R11-03): the deputy, or the CEO.</summary>
-    public const string ApproveDelegations = "delegations.approve";
+    /// <summary>
+    /// Give a task to someone else, or to a department for anyone in it to take: the CEO, the deputy and the managers.
+    /// Everyone else only writes tasks for themselves.
+    /// </summary>
+    public const string AssignTasks = "tasks.assign";
 
     /// <summary>
-    /// Never lent to anyone (R11-03): approving what's paid out stays with the CEO, and so do accounts and delegations
-    /// themselves.
+    /// Permissions that only work inside a page another one opens. Whoever is given the first gets the second with it.
+    /// Every position that holds the first holds the second too.
     /// </summary>
-    public static readonly IReadOnlySet<string> NonDelegable = new HashSet<string>
+    private static readonly Dictionary<string, string> Bases = new()
     {
-        ApprovePayouts, ApprovePayroll, GovernTreasury, ApproveGrantLoss, ManageUsers, ManageManagerAccounts, ApproveDelegations,
+        [ManageManagerAccounts] = ManageUsers,
+        [ReviewCommissions] = ManageCommissions,
+        [SeeAllLeads] = ManageLeads,
+        [ApproveOffers] = ManageLeads,
+        [ManageReports] = ViewReports,
+        [RecordCash] = ViewTreasury,
+        [SuperviseTreasury] = ViewTreasury,
+        [GovernTreasury] = ViewTreasury,
+        [FounderAccount] = ViewTreasury,
+        // Whoever approves a payout chooses the safe it's paid from.
+        [ApprovePayouts] = ViewTreasury,
+        [ApprovePayroll] = ManagePayroll,
+        [ManageGrants] = ViewGrants,
+        [SellGrants] = ViewGrants,
+        [ApproveGrantLoss] = ViewGrants,
+        [ValueGrants] = ViewGrants,
     };
+
+    /// <summary>The permission <paramref name="permission"/> doesn't work without, if any.</summary>
+    public static string? BaseOf(string permission) => Bases.GetValueOrDefault(permission);
+
+    /// <summary>
+    /// What this position can give an employee on top of their own: a manager gives what their position holds.
+    /// </summary>
+    public static IReadOnlyList<string> GrantableBy(string? position) =>
+        Positions.IsManager(position) ? For(position).Where(p => p != FounderAccount).ToList() : [];
 
     private static readonly Dictionary<string, string[]> ByPosition = new()
     {
         [Positions.Ceo] =
         [
-            ManageUsers, ManageManagerAccounts, CreateAgents, Export, ViewAudit,
-            ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
+            ManageUsers, ManageManagerAccounts, CreateAgents, ManageAgents, Export, ViewAudit,
+            ProcessAdmissions, EditRegistered, ManageEnrollments, ChangePassport, SeeStudentOwner, TransferAgents, ApproveAgentTransfers, ImportData,
             ManageAgreements, ChooseRoute, ManageCommissions, ReviewCommissions, ApprovePayouts,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports, ManageReports,
-            ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury,
+            ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury, FounderAccount,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices, ManageFunding, ApproveDelegations,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents,
         ],
         [Positions.Deputy] =
         [
-            ManageUsers, CreateAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ChangePassport, SeeStudentOwner,
+            ManageUsers, CreateAgents, ManageAgents, Export, ViewAudit, ProcessAdmissions, EditRegistered, ManageEnrollments,
+            ChangePassport, SeeStudentOwner,
             TransferAgents, ApproveAgentTransfers, ImportData, ManageAgreements, ManageCommissions, ReviewCommissions,
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports,
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices, ManageFunding, ApproveDelegations,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents,
         ],
-        [Positions.ArabMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
-        [Positions.IranianMarketManager] = [CreateAgents, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants],
-        [Positions.AdmissionsManager] = [CreateAgents, Export, ProcessAdmissions, ChangePassport, SeeStudentOwner, ManageServices],
+        [Positions.MarketManager] =
+        [
+            CreateAgents, ManageAgents, ManageEnrollments, Export, SeeStudentOwner, TransferAgents, ViewGrants, SellGrants, AssignTasks,
+            AssignStudents,
+        ],
+        [Positions.AdmissionsManager] =
+        [
+            CreateAgents, ManageAgents, Export, ProcessAdmissions, ManageEnrollments, ChangePassport, SeeStudentOwner, ManageServices, AssignTasks,
+            SeeDirectStudents, AssignStudents,
+        ],
         [Positions.FollowUpOfficer] = [ManageServices],
         [Positions.Hospitality] = [ManageServices],
-        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport],
-        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants],
+        [Positions.AdmissionsOfficer] = [ProcessAdmissions, ChangePassport, ManageEnrollments, SeeDirectStudents],
+        [Positions.SalesManager] = [Export, ManageLeads, SeeAllLeads, ApproveOffers, ViewGrants, SellGrants, AssignTasks, SeeDirectStudents, AssignStudents],
         [Positions.SalesConsultant] = [ManageLeads],
-        [Positions.UniversityRelationsManager] = [Export, ManageAgreements],
-        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding],
+        [Positions.UniversityRelationsManager] = [Export, ManageAgreements, AssignTasks],
+        [Positions.FinanceOfficer] = [ManageAgreements, ManageCommissions, ManageEnrollments, ViewTreasury, RecordCash, ViewGrants, ManageGrants, ManageFunding, SeeDirectStudents],
     };
 
     public static IReadOnlyList<string> For(string? position) =>

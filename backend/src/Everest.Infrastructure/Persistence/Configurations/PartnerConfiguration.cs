@@ -44,6 +44,7 @@ internal sealed class AgreementConfiguration : IEntityTypeConfiguration<Agreemen
         builder.Property(a => a.RateKind).HasEnumAsString();
         builder.Property(a => a.Rate).HasPrecision(18, 2);
         builder.Property(a => a.Collection).HasEnumAsString();
+        builder.Property(a => a.Rules).HasJsonList();
         builder.Property(a => a.Discounts).HasJsonList();
         builder.Property(a => a.Conditions).HasJsonList();
         builder.Property(a => a.UniversityIds).HasJsonList();

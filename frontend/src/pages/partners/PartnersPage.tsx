@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useCreatePartner, usePartners } from '../../partners/api'
 import type { PartnerKind } from '../../partners/types'
 import { useUniversities } from '../../students/api'
@@ -96,7 +98,7 @@ function AddPartnerDialog({ open, onClose }: { open: boolean; onClose: () => voi
   const [name, setName] = useState('')
   const [country, setCountry] = useState('')
   const [contact, setContact] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
   if (open !== wasOpen) {
@@ -107,13 +109,11 @@ function AddPartnerDialog({ open, onClose }: { open: boolean; onClose: () => voi
       setName('')
       setCountry('')
       setContact('')
-      setError(null)
+      setProblem(null)
     }
   }
 
   function submit() {
-    if (kind === 'University' && !universityId) return setError(t('partners.errors.chooseUniversity'))
-    if (kind === 'Company' && !name.trim()) return setError(t('partners.errors.name'))
     create.mutate(
       kind === 'University'
         ? { kind, universityId, contact: contact || null }
@@ -124,19 +124,31 @@ function AddPartnerDialog({ open, onClose }: { open: boolean; onClose: () => voi
           void navigate(`/partners/${p.id}`)
         },
         onError: (err) =>
-          setError(err instanceof ApiError && err.code === 'university_taken' ? t('partners.errors.universityTaken') : t('common.saveError')),
+          setProblem(
+            err instanceof ApiError && err.code === 'university_taken'
+              ? { fields: { universityId: t('partners.errors.universityTaken') } }
+              : refused(err, t),
+          ),
       },
     )
   }
 
   return (
-    <Dialog open={open} title={t('partners.add')} submitLabel={t('common.save')} submitting={create.isPending} onSubmit={submit} onClose={onClose}>
+    <Dialog
+      open={open}
+      title={t('partners.add')}
+      submitLabel={t('common.save')}
+      submitting={create.isPending}
+      problem={problem}
+      onSubmit={submit}
+      onClose={onClose}
+    >
       <fieldset className="field">
         <legend>{t('partners.cols.kind')}</legend>
         <div className="checks">
           {(['University', 'Company'] as const).map((k) => (
             <label key={k}>
-              <input type="radio" name="partner-kind" checked={kind === k} onChange={() => setKind(k)} /> {t(`partners.kinds.${k}`)}
+              <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} /> {t(`partners.kinds.${k}`)}
             </label>
           ))}
         </div>
@@ -144,7 +156,7 @@ function AddPartnerDialog({ open, onClose }: { open: boolean; onClose: () => voi
       {kind === 'University' ? (
         <label className="field">
           <span>{t('partners.university')}</span>
-          <select value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
+          <select name="universityId" required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
             <option value="">—</option>
             {(universities.data ?? []).map((u) => (
               <option key={u.id} value={u.id}>
@@ -157,23 +169,18 @@ function AddPartnerDialog({ open, onClose }: { open: boolean; onClose: () => voi
         <>
           <label className="field">
             <span>{t('partners.cols.name')}</span>
-            <input maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+            <input name="name" required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
             <span>{t('partners.cols.country')}</span>
-            <input maxLength={100} value={country} onChange={(e) => setCountry(e.target.value)} />
+            <input name="country" maxLength={100} value={country} onChange={(e) => setCountry(e.target.value)} />
           </label>
         </>
       )}
       <label className="field">
         <span>{t('partners.contact')}</span>
-        <input maxLength={300} value={contact} onChange={(e) => setContact(e.target.value)} />
+        <input name="contact" maxLength={300} value={contact} onChange={(e) => setContact(e.target.value)} />
       </label>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
     </Dialog>
   )
 }

@@ -58,9 +58,7 @@ public record EmployeeProfile(
     NamedRef? Manager,
     AwayInfo? AwayToday,
     LeaveBalance Balance,
-    List<LeaveRow> Leave,
-    /// <summary>Their departure file in progress, if they are leaving (R09-04).</summary>
-    Guid? OpenDepartureId = null);
+    List<LeaveRow> Leave);
 
 /// <summary>A leave request still going up the chain, with what the reviewer needs to decide.</summary>
 public record PendingLeave(

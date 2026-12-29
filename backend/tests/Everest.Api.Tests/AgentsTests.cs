@@ -73,7 +73,9 @@ public class AgentsTests(ApiFactory factory)
         var clean = await factory.WithDbAsync(async db =>
         {
             var a = new Agent($"نظيف {Guid.NewGuid():N}", "Jordan", "Amman", "+962 7");
+            a.MoveTo(await db.ArabMarketAsync());
             var s = new Agent($"موقوف {Guid.NewGuid():N}", "Iraq", "Baghdad", "+964 7");
+            s.MoveTo(await db.ArabMarketAsync());
             s.Suspend();
             db.Agents.AddRange(a, s);
             await db.SaveChangesAsync();
@@ -146,7 +148,7 @@ public class AgentsTests(ApiFactory factory)
         Assert.Equal(5, profile.InstallmentCount);
         Assert.Equal(1, profile.DocumentCount);
         Assert.Equal(4, profile.CommissionCount);
-        Assert.Null(profile.LoginEmail);
+        Assert.Empty(profile.Logins!);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/agents/{Guid.NewGuid()}")).StatusCode);
     }
 
@@ -156,6 +158,7 @@ public class AgentsTests(ApiFactory factory)
         var admin = await factory.AdminAsync();
         var body = new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = "سلمى ناصر",
             country = "لبنان",
             city = "بيروت",
@@ -372,7 +375,8 @@ public class AgentsTests(ApiFactory factory)
         Assert.False((await GetAsync<StaffCommissions>(finance, url)).CanApprovePayout);
         Assert.Equal(3, (await GetAsync<StaffCommissions>(admin, url)).Rows.Count(c => c.Status == CommissionStatus.PayoutRequested));
 
-        var paid = await PartnersTests.ReadAsync<PayoutResult>(await admin.PostAsJsonAsync($"{url}/approve-payout", new { }));
+        var paid = await PartnersTests.ReadAsync<PayoutResult>(
+            await admin.PostAsJsonAsync($"{url}/approve-payout", await TestMoney.PayoutAsync(factory, eur: 1000)));
         Assert.Equal(3, paid.Count);
 
         var after = (await GetAsync<StaffCommissions>(admin, url)).Rows;

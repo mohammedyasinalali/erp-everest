@@ -15,8 +15,13 @@ internal sealed class PayContractConfiguration : IEntityTypeConfiguration<PayCon
     public void Configure(EntityTypeBuilder<PayContract> builder)
     {
         builder.ToTable("pay_contracts", t =>
-            t.HasCheckConstraint("ck_pay_contracts_terms", "monthly_amount > 0 AND pay_delay_days BETWEEN 1 AND 15"));
+            t.HasCheckConstraint("ck_pay_contracts_terms", "monthly_amount >= 0 AND (monthly_amount > 0 OR share_percent IS NOT NULL) AND monthly_drawing >= 0 "
+                + "AND (share_percent IS NOT NULL OR (monthly_drawing = 0 AND guarantee IS NULL)) AND pay_delay_days BETWEEN 1 AND 15"));
         builder.Property(c => c.MonthlyAmount).HasPrecision(18, 2);
+        builder.Property(c => c.MonthlyDrawing).HasPrecision(18, 2);
+        builder.Property(c => c.SharePercent).HasPrecision(5, 2);
+        builder.Property(c => c.ShareBasis).HasMaxLength(PayContract.MaxNoteLength);
+        builder.Property(c => c.Guarantee).HasPrecision(18, 2);
         builder.Property(c => c.Currency).HasConversion<string>().HasMaxLength(3);
         builder.Property(c => c.Approval).HasEnumAsString();
         builder.Property(c => c.Note).HasMaxLength(PayContract.MaxNoteLength);
@@ -42,6 +47,9 @@ internal sealed class PayItemConfiguration : IEntityTypeConfiguration<PayItem>
         builder.Property(i => i.Note).HasMaxLength(PayContract.MaxNoteLength);
         builder.Property(i => i.DisputeNote).HasMaxLength(PayContract.MaxNoteLength);
         builder.Property(i => i.DecisionNote).HasMaxLength(PayContract.MaxNoteLength);
+        builder.Property(i => i.Calculation).HasColumnType("jsonb").HasConversion(
+            c => JsonSerializer.Serialize(c, JsonSerializerOptions.Default),
+            c => JsonSerializer.Deserialize<ShareCalculation>(c, JsonSerializerOptions.Default));
         builder.Ignore(i => i.Counts);
         builder.Ignore(i => i.Effect);
         builder.Property<uint>("RowVersion").IsRowVersion();

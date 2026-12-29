@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import type { InstallmentRow } from '../../agents/types'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
-import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import { formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
+import { fileProblem, uploadRefused } from '../../lib/uploads'
 import { useSubmitReceipt } from '../../portal/api'
 
 const currencies: Currency[] = ['USD', 'EUR', 'TRY']
@@ -33,7 +34,7 @@ export default function UploadReceiptDialog({
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState<Currency>('USD')
   const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
 
   const selected = installment ?? choices.find((c) => c.id === selectedId) ?? null
@@ -52,7 +53,7 @@ export default function UploadReceiptDialog({
       setPaidOn(todayIso())
       prefill(first)
       setFile(null)
-      setError(null)
+      setProblem(null)
     }
   }
 
@@ -61,23 +62,18 @@ export default function UploadReceiptDialog({
 
   function send() {
     const value = parseAmount(amount)
-    if (!selected) return
-    if (!paidOn || paidOn > todayIso()) return setError(t('upload.errors.date'))
-    if (value === null) return setError(t('upload.errors.amount'))
-    if (!file) return setError(t('upload.errors.noFile'))
-    if (file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
-    if (!isAcceptedFile(file)) return setError(t('upload.errors.type'))
-
-    setError(null)
+    if (!selected || !value || !file) return
+    setProblem(null)
     submit.mutate(
       { installmentId: selected.id, paidOn, amount: value, currency, file },
       {
         onSuccess: onClose,
-        onError: (err) => {
-          if (err instanceof ApiError && err.status === 409) setError(t('upload.errors.exists'))
-          else if (err instanceof ApiError && err.status === 400) setError(t('upload.errors.invalid'))
-          else setError(t('upload.errors.network'))
-        },
+        onError: (err) =>
+          setProblem(
+            err instanceof ApiError && err.status === 409
+              ? { text: t('upload.errors.exists') }
+              : uploadRefused(err, t, { paidOn: t('upload.errors.date'), amount: t('form.amount') }),
+          ),
       },
     )
   }
@@ -88,15 +84,11 @@ export default function UploadReceiptDialog({
       title={t('upload.title')}
       submitLabel={submit.isPending ? t('upload.sending') : t('upload.submit')}
       submitting={submit.isPending}
+      check={() => ({ amount: !parseAmount(amount) && t('form.amount'), file: fileProblem(file, t) })}
+      problem={problem}
       onSubmit={send}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
-
       {installment ? (
         <div className="field">
           <span>{t('upload.installment')}</span>
@@ -108,6 +100,8 @@ export default function UploadReceiptDialog({
         <label className="field">
           <span>{t('upload.installment')}</span>
           <select
+            name="installmentId"
+            required
             value={selectedId}
             onChange={(e) => {
               setSelectedId(e.target.value)
@@ -125,13 +119,14 @@ export default function UploadReceiptDialog({
 
       <label className="field">
         <span>{t('upload.paidOn')}</span>
-        <input type="date" required max={todayIso()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+        <input name="paidOn" type="date" required max={todayIso()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
       </label>
 
       <div className="field">
         <span id="amount-label">{t('upload.amount')}</span>
         <div style={{ display: 'flex', gap: 10 }}>
           <input
+            name="amount"
             aria-labelledby="amount-label"
             dir="ltr"
             type="number"
@@ -144,6 +139,7 @@ export default function UploadReceiptDialog({
             style={{ flex: 1 }}
           />
           <select
+            name="currency"
             aria-label={t('upload.currency')}
             value={currency}
             onChange={(e) => setCurrency(e.target.value as Currency)}
@@ -156,13 +152,7 @@ export default function UploadReceiptDialog({
         </div>
       </div>
 
-      <FileDrop
-        file={file}
-        onChange={(next) => {
-          setFile(next)
-          setError(null)
-        }}
-      />
+      <FileDrop file={file} onChange={setFile} />
     </Dialog>
   )
 }

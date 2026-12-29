@@ -12,12 +12,15 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
     {
         builder.ToTable("students");
         builder.Property(s => s.FullName).HasMaxLength(200);
+        builder.Property(s => s.FirstName).HasMaxLength(200);
+        builder.Property(s => s.LastName).HasMaxLength(200);
         builder.Property(s => s.Nationality).HasMaxLength(100);
         builder.Property(s => s.PassportNumber).HasMaxLength(50);
         builder.Property(s => s.PassportCountry).HasMaxLength(2).IsFixedLength();
         builder.Property(s => s.PassportKey).HasMaxLength(50);
+        // EVR-00013, as in the company's own sheets: EVR for Everest, then the student's number.
         builder.Property(s => s.Code).HasMaxLength(20)
-            .HasDefaultValueSql("'STU-' || lpad(nextval('student_code_seq')::text, 6, '0')")
+            .HasDefaultValueSql("next_student_code()")
             .ValueGeneratedOnAdd();
         builder.HasIndex(s => s.Code).IsUnique();
 
@@ -31,8 +34,29 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.HasIndex(s => s.LegacyCode).IsUnique().HasFilter("legacy_code IS NOT NULL");
         builder.Property(s => s.Phone).HasMaxLength(40);
         builder.Property(s => s.Email).HasMaxLength(254);
+        builder.Property(s => s.Gender).HasEnumAsString();
+        builder.Property(s => s.Degree).HasEnumAsString();
+        builder.Property(s => s.FatherName).HasMaxLength(200);
+        builder.Property(s => s.MotherName).HasMaxLength(200);
         builder.HasOne(s => s.Agent).WithMany().HasForeignKey(s => s.AgentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(s => s.FullName);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.ResponsibleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(s => s.Responsibles).WithOne().HasForeignKey(r => r.StudentId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(s => s.Responsibles).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class StudentResponsibleConfiguration : IEntityTypeConfiguration<StudentResponsible>
+{
+    public void Configure(EntityTypeBuilder<StudentResponsible> builder)
+    {
+        builder.ToTable("student_responsibles", t => t.HasCheckConstraint(
+            "ck_student_responsibles_dates", "ended_at IS NULL OR ended_at >= started_at"));
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.SetById).OnDelete(DeleteBehavior.Restrict);
+
+        // One employee responsible at a time.
+        builder.HasIndex(r => r.StudentId).IsUnique().HasFilter("ended_at IS NULL").HasDatabaseName("ux_student_responsibles_current");
     }
 }
 
@@ -107,10 +131,22 @@ internal sealed class CommissionConfiguration : IEntityTypeConfiguration<Commiss
 {
     public void Configure(EntityTypeBuilder<Commission> builder)
     {
-        builder.ToTable("commissions", t => t.HasCheckConstraint(
-            "ck_commissions_paid_on",
-            "(status = 'Paid') = (paid_on IS NOT NULL)"));
+        builder.ToTable("commissions", t =>
+        {
+            t.HasCheckConstraint("ck_commissions_paid_on", "(status = 'Paid') = (paid_on IS NOT NULL)");
+            t.HasCheckConstraint("ck_commissions_settled", "settled >= 0 AND settled <= amount");
+        });
         builder.MapMoney(c => c.Amount, "amount");
+        builder.Property(c => c.Settled).HasPrecision(18, 2);
+        builder.Ignore(c => c.Remaining);
+        builder.Ignore(c => c.DiffersFromAgreed);
+        builder.Property(c => c.AgreedAmount).HasPrecision(18, 2);
+        builder.Property(c => c.AgreedCurrency).HasEnumAsString();
+        builder.Property(c => c.AgreedKind).HasEnumAsString();
+        builder.Property(c => c.AgreedRate).HasPrecision(18, 2);
+        builder.Property(c => c.DifferenceReason).HasMaxLength(Everest.Domain.Agents.AgentRate.MaxNoteLength);
+        builder.HasIndex(c => c.ObligationId).IsUnique();
+        builder.HasOne<Everest.Domain.Treasury.Obligation>().WithMany().HasForeignKey(c => c.ObligationId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(c => c.Status).HasEnumAsString();
         builder.Property<uint>("Version").IsRowVersion();
         builder.HasOne(c => c.Agent).WithMany().HasForeignKey(c => c.AgentId).OnDelete(DeleteBehavior.Restrict);

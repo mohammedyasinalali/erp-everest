@@ -22,16 +22,19 @@ public static class Policies
 
     public static readonly string[] AllPermissions =
     [
-        Permissions.ManageUsers, Permissions.ManageManagerAccounts, Permissions.CreateAgents, Permissions.Export,
+        Permissions.ManageUsers, Permissions.ManageManagerAccounts, Permissions.CreateAgents, Permissions.ManageAgents,
+        Permissions.ManageEnrollments, Permissions.Export,
         Permissions.ViewAudit, Permissions.ProcessAdmissions, Permissions.EditRegistered, Permissions.ChangePassport,
         Permissions.SeeStudentOwner, Permissions.TransferAgents, Permissions.ApproveAgentTransfers, Permissions.ImportData,
         Permissions.ManageAgreements, Permissions.ChooseRoute, Permissions.ManageCommissions, Permissions.ReviewCommissions,
         Permissions.ApprovePayouts, Permissions.ManageLeads, Permissions.SeeAllLeads, Permissions.ApproveOffers,
         Permissions.ViewReports, Permissions.ManageReports,
         Permissions.ViewTreasury, Permissions.RecordCash, Permissions.SuperviseTreasury, Permissions.GovernTreasury,
+        Permissions.FounderAccount,
         Permissions.ManagePayroll, Permissions.ApprovePayroll,
         Permissions.ViewGrants, Permissions.ManageGrants, Permissions.SellGrants, Permissions.ApproveGrantLoss, Permissions.ValueGrants,
-        Permissions.ManageServices, Permissions.ManageFunding, Permissions.ApproveDelegations,
+        Permissions.ManageServices, Permissions.ManageFunding, Permissions.AssignTasks,
+        Permissions.SeeDirectStudents, Permissions.AssignStudents,
     ];
 }
 
@@ -42,8 +45,11 @@ public static class EverestClaims
     public const string MustChangePassword = "everest:must_change_password";
     public const string Position = "everest:position";
 
-    /// <summary>A permission lent to the user by a delegation in force right now (R11-03); added on each request.</summary>
-    public const string Delegated = "everest:delegated";
+    /// <summary>A permission a manager gave the user on top of their position's; added on each request.</summary>
+    public const string ExtraPermission = "everest:extra_permission";
+
+    /// <summary>The id of a market the employee works with; added on each request.</summary>
+    public const string Market = "everest:market";
 
     /// <summary>The account belongs to a leaving employee in their handover time (R09-04); added on each request.</summary>
     public const string Handover = "everest:handover";
@@ -69,18 +75,19 @@ internal static class ClaimsPrincipalExtensions
     public static string? Position(this System.Security.Claims.ClaimsPrincipal user) =>
         user.FindFirst(EverestClaims.Position)?.Value;
 
-    /// <summary>The account of a leaving employee, kept narrow until the handover ends (R09-04).</summary>
-    public static bool InHandover(this System.Security.Claims.ClaimsPrincipal user) =>
-        user.HasClaim(c => c.Type == EverestClaims.Handover);
-
     public static bool Can(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
-        user.InHandover()
+        user.HasClaim(c => c.Type == EverestClaims.Handover)
             ? user.HasClaim(EverestClaims.HandoverPermission, permission)
-            : Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.Delegated, permission);
+            : Permissions.Has(user.Position(), permission) || user.HasClaim(EverestClaims.ExtraPermission, permission);
 
-    /// <summary>What the user may do right now: their position's permissions and those lent to them.</summary>
-    public static IReadOnlyList<string> AllPermissions(this System.Security.Claims.ClaimsPrincipal user) =>
-        user.InHandover()
-            ? user.FindAll(EverestClaims.HandoverPermission).Select(c => c.Value).ToList()
-            : Permissions.For(user.Position()).Concat(user.FindAll(EverestClaims.Delegated).Select(c => c.Value)).Distinct().ToList();
+    /// <summary>
+    /// Whether the user approves without a second person. Someone who only holds an approval because it was given to
+    /// them never decides on what they entered themselves, or on their own pay.
+    /// </summary>
+    public static bool ApprovesOwn(this System.Security.Claims.ClaimsPrincipal user, string permission) =>
+        user.Can(permission) && Permissions.Has(user.Position(), permission);
+
+    /// <summary>Whether the user may decide on something these people entered or gain from.</summary>
+    public static bool MayDecide(this System.Security.Claims.ClaimsPrincipal user, string permission, params Guid?[] parties) =>
+        user.Can(permission) && (user.ApprovesOwn(permission) || !parties.Contains(user.UserId()));
 }

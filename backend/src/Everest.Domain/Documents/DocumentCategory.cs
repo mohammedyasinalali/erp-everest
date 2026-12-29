@@ -16,4 +16,7 @@ public enum DocumentCategory
     Handover,
 
     CompanyInfo,
+
+    /// <summary>A receipt or proof covering one or many records, which its links name (R10-01).</summary>
+    Receipt,
 }

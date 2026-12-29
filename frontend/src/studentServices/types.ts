@@ -1,4 +1,5 @@
 import type { Currency, Money } from '../lib/format'
+import type { FreeMovement } from '../treasury/types'
 
 export type ServiceKind = 'Visa' | 'Flight' | 'Translation' | 'Residence' | 'Confirmation' | 'StudyService' | 'Other'
 export const serviceKinds: ServiceKind[] = ['Visa', 'Flight', 'Translation', 'Residence', 'Confirmation', 'StudyService', 'Other']
@@ -96,6 +97,8 @@ export interface FundingRow {
   universityRemaining: number
   advanceDueOn: string | null
   advanceObligationId: string | null
+  /** The payment it went out with. */
+  advanceMovementId: string | null
   /** What the student still owes Everest on the advance. */
   advanceOwed: number | null
   advanceLate: boolean
@@ -125,4 +128,14 @@ export interface SaveFunding {
   responsibleId: string | null
   guarantors: string | null
   note: string | null
+  /** A new advance only: the safe or account it's paid from, or a payment already entered. */
+  locationId: string | null
+  movementId: string | null
+  usdRate: number | null
+}
+
+/** Where a student's advance can come from: a location, or a payment already entered and not used. */
+export interface AdvanceCash {
+  locations: Named[]
+  payments: FreeMovement[]
 }

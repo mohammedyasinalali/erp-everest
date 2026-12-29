@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { currencies, formatDate, formatMoney, formatMoneyList, isolated, todayIso, type Currency } from '../../lib/format'
 import {
@@ -14,7 +15,7 @@ import {
   useStudentServices,
   useUpdateService,
 } from '../../studentServices/api'
-import { amountOrZero, serviceError } from '../../studentServices/text'
+import { amountOrZero, serviceError, serviceProblem } from '../../studentServices/text'
 import { movableStatuses, serviceKinds, type DocumentRow, type ServiceKind, type ServiceRow, type ServiceStatus } from '../../studentServices/types'
 import type { EnrollmentView } from '../../students/types'
 import { useAssignees } from '../../tasks/api'
@@ -240,17 +241,14 @@ function ServiceDialog({
   const [cost, setCost] = useState(service ? String(service.cost) : '')
   const [price, setPrice] = useState(service ? String(service.price) : '')
   const [note, setNote] = useState(service?.note ?? '')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const owed = service?.obligationId != null
   const free = amountOrZero(price) === 0
 
   function submit() {
     const c = amountOrZero(cost)
     const p = amountOrZero(price)
-    if (c === null || p === null) {
-      setError(t('services.errors.amount'))
-      return
-    }
+    if (c === null || p === null) return
     const body = {
       enrollmentId: enrollmentId || null,
       kind,
@@ -262,7 +260,7 @@ function ServiceDialog({
       price: p,
       note: note.trim() || null,
     }
-    const options = { onSuccess: onClose, onError: (e: unknown) => setError(serviceError(e, t)) }
+    const options = { onSuccess: onClose, onError: (e: unknown) => setProblem(serviceProblem(e, t)) }
     if (service) update.mutate({ id: service.id, ...body }, options)
     else add.mutate(body, options)
   }
@@ -274,17 +272,17 @@ function ServiceDialog({
       subtitle={t('services.freeHint')}
       submitLabel={t('common.save')}
       submitting={add.isPending || update.isPending}
+      check={() => ({
+        cost: amountOrZero(cost) === null && t('services.errors.amount'),
+        price: amountOrZero(price) === null && t('services.errors.amount'),
+      })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('services.kind')}</span>
-        <select value={kind} disabled={!!service} onChange={(e) => setKind(e.target.value as ServiceKind)}>
+        <select name="kind" value={kind} disabled={!!service} onChange={(e) => setKind(e.target.value as ServiceKind)}>
           {serviceKinds.map((k) => (
             <option key={k} value={k}>
               {t(`services.kinds.${k}`)}
@@ -295,7 +293,7 @@ function ServiceDialog({
       {enrollments.length > 0 && (
         <label className="field">
           <span>{t('services.enrollment')}</span>
-          <select value={enrollmentId} disabled={!!service} onChange={(e) => setEnrollmentId(e.target.value)}>
+          <select name="enrollmentId" value={enrollmentId} disabled={!!service} onChange={(e) => setEnrollmentId(e.target.value)}>
             <option value="">{t('services.noEnrollment')}</option>
             {enrollments.map((e) => (
               <option key={e.id} value={e.id}>
@@ -307,11 +305,11 @@ function ServiceDialog({
       )}
       <label className="field">
         <span>{t('services.description')}</span>
-        <input maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <input name="description" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('services.assignedTo')}</span>
-        <select value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
+        <select name="assignedToId" value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
           <option value="">—</option>
           {(assignees.data ?? []).map((a) => (
             <option key={a.id} value={a.id}>
@@ -322,11 +320,11 @@ function ServiceDialog({
       </label>
       <label className="field">
         <span>{t('services.dueOn')}</span>
-        <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+        <input name="dueOn" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('services.currency')}</span>
-        <select value={currency} disabled={owed} onChange={(e) => setCurrency(e.target.value as Currency)}>
+        <select name="currency" value={currency} disabled={owed} onChange={(e) => setCurrency(e.target.value as Currency)}>
           {currencies.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -336,16 +334,16 @@ function ServiceDialog({
       </label>
       <label className="field">
         <span>{t('services.cost')}</span>
-        <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" />
+        <input name="cost" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" />
       </label>
       <label className="field">
         <span>{t('services.price')}</span>
-        <input inputMode="decimal" value={price} disabled={owed} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
+        <input name="price" inputMode="decimal" value={price} disabled={owed} onChange={(e) => setPrice(e.target.value)} placeholder="0" />
         <small className="muted">{owed ? t('services.priceFixed') : free ? t('services.freeNote') : t('services.chargedNote')}</small>
       </label>
       <label className="field">
         <span>{t('services.note')}</span>
-        <textarea maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -355,7 +353,7 @@ function CancelDialog({ service, onClose }: { service: ServiceRow; onClose: () =
   const { t } = useTranslation()
   const cancel = useCancelService()
   const [reason, setReason] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   return (
     <Dialog
@@ -365,19 +363,15 @@ function CancelDialog({ service, onClose }: { service: ServiceRow; onClose: () =
       subtitle={service.obligationId ? t('services.cancelOwed') : undefined}
       submitLabel={t('services.cancel')}
       submitting={cancel.isPending}
+      problem={problem}
       onClose={onClose}
       onSubmit={() =>
-        cancel.mutate({ id: service.id, reason: reason.trim() }, { onSuccess: onClose, onError: (e) => setError(serviceError(e, t)) })
+        cancel.mutate({ id: service.id, reason: reason.trim() }, { onSuccess: onClose, onError: (e) => setProblem(serviceProblem(e, t)) })
       }
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('services.reason')}</span>
-        <textarea required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea name="reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -392,7 +386,7 @@ function DocumentDialog({ studentId, onClose }: { studentId: string; onClose: ()
   const [heldById, setHeldById] = useState('')
   const [returnDue, setReturnDue] = useState('')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   return (
     <Dialog
@@ -401,6 +395,7 @@ function DocumentDialog({ studentId, onClose }: { studentId: string; onClose: ()
       subtitle={t('services.documentHint')}
       submitLabel={t('common.save')}
       submitting={add.isPending}
+      problem={problem}
       onClose={onClose}
       onSubmit={() =>
         add.mutate(
@@ -411,26 +406,21 @@ function DocumentDialog({ studentId, onClose }: { studentId: string; onClose: ()
             returnDue: returnDue || null,
             note: note.trim() || null,
           },
-          { onSuccess: onClose, onError: (e) => setError(serviceError(e, t)) },
+          { onSuccess: onClose, onError: (e) => setProblem(serviceProblem(e, t)) },
         )
       }
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('services.item')}</span>
-        <input required maxLength={500} value={item} onChange={(e) => setItem(e.target.value)} />
+        <input name="item" required maxLength={500} value={item} onChange={(e) => setItem(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('services.receivedOn')}</span>
-        <input type="date" required max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
+        <input name="receivedOn" type="date" required max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('services.heldBy')}</span>
-        <select value={heldById} onChange={(e) => setHeldById(e.target.value)}>
+        <select name="heldById" value={heldById} onChange={(e) => setHeldById(e.target.value)}>
           <option value="">—</option>
           {(assignees.data ?? []).map((a) => (
             <option key={a.id} value={a.id}>
@@ -441,11 +431,11 @@ function DocumentDialog({ studentId, onClose }: { studentId: string; onClose: ()
       </label>
       <label className="field">
         <span>{t('services.returnDue')}</span>
-        <input type="date" min={receivedOn} value={returnDue} onChange={(e) => setReturnDue(e.target.value)} />
+        <input name="returnDue" type="date" min={receivedOn} value={returnDue} onChange={(e) => setReturnDue(e.target.value)} />
       </label>
       <label className="field">
         <span>{t('services.note')}</span>
-        <textarea maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea name="note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )
@@ -455,7 +445,7 @@ function GiveBackDialog({ document, onClose }: { document: DocumentRow; onClose:
   const { t } = useTranslation()
   const giveBack = useGiveBackDocument()
   const [on, setOn] = useState(todayIso())
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   return (
     <Dialog
@@ -463,17 +453,13 @@ function GiveBackDialog({ document, onClose }: { document: DocumentRow; onClose:
       title={t('services.giveBackTitle', { item: document.item })}
       submitLabel={t('services.giveBack')}
       submitting={giveBack.isPending}
+      problem={problem}
       onClose={onClose}
-      onSubmit={() => giveBack.mutate({ id: document.id, on: on || null }, { onSuccess: onClose, onError: (e) => setError(serviceError(e, t)) })}
+      onSubmit={() => giveBack.mutate({ id: document.id, on: on || null }, { onSuccess: onClose, onError: (e) => setProblem(serviceProblem(e, t)) })}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('services.returnedOn')}</span>
-        <input type="date" required min={document.receivedOn} max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
+        <input name="on" type="date" required min={document.receivedOn} max={todayIso()} value={on} onChange={(e) => setOn(e.target.value)} />
       </label>
     </Dialog>
   )

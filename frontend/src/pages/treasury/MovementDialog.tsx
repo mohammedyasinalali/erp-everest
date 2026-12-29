@@ -2,12 +2,20 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
+import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
-import { formatMoney, parseAmount } from '../../lib/format'
-import { useRecordMovement } from '../../treasury/api'
-import { enteredKinds, type Booking, type LocationRow, type MovementKind } from '../../treasury/types'
+import { formatDate, formatMoney, parseAmount } from '../../lib/format'
+import { fileProblem } from '../../lib/uploads'
+import { useObligations, useRecordMovement } from '../../treasury/api'
+import { appendBooking, bookingRefusals, noBooking } from '../../treasury/booking'
+import { treasuryRefusal } from '../../treasury/refusal'
+import { enteredKinds, type Booking, type LocationRow, type MovementKind, type Party } from '../../treasury/types'
 import BookingFields, { OverBudget } from './BookingFields'
-import { appendBooking, bookingIncomplete, noBooking } from '../../treasury/booking'
+import PartyFields from './PartyFields'
+
+/** What a payment is for (R08-02): spending on a cost centre, a debt the company owes, or an advance someone owes back. */
+type Purpose = 'spending' | 'debt' | 'advance'
+const purposes: Purpose[] = ['spending', 'debt', 'advance']
 
 const needsFrom = (k: MovementKind) => k === 'Payment' || k === 'Transfer' || k === 'Exchange'
 const needsTo = (k: MovementKind) => k !== 'Payment'
@@ -47,8 +55,14 @@ export default function MovementDialog({
   const [description, setDescription] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [exception, setException] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  const [purpose, setPurpose] = useState<Purpose>('spending')
   const [booking, setBooking] = useState<Booking>(noBooking)
+  const [debtId, setDebtId] = useState('')
+  const [party, setParty] = useState<Party>({ kind: 'Agent', id: '', name: '' })
+  const [dueOn, setDueOn] = useState('')
+  const pays = kind === 'Payment' && !personal
+  const owed = useObligations({ direction: 'OwedByUs' }, open && pays && purpose === 'debt')
 
   const open_ = locations.filter((l) => !l.closedOn)
   const from = needsFrom(kind) ? open_.find((l) => l.id === fromId) : undefined
@@ -62,38 +76,35 @@ export default function MovementDialog({
   const currency = from?.currency ?? to?.currency
   const exchangeToUsd = kind === 'Exchange' && to?.currency === 'USD'
   const askRate = currency !== undefined && currency !== 'USD' && !exchangeToUsd
+  // An agent's commission is paid from the agent's page, once the CEO approves the payout.
+  const debts = owed.data?.items.filter((o) => !o.isCommission && (!currency || o.currency === currency)) ?? []
+  const debt = debts.find((o) => o.id === debtId)
+  const settles = pays && purpose === 'debt' ? debt : undefined
+
+  function amountProblem() {
+    const value = parseAmount(amount)
+    if (value === null) return t('form.amount')
+    if (from && value > from.balance)
+      return t('treasury.record.insufficient', { money: formatMoney({ amount: from.balance, currency: from.currency }, i18n.language) })
+    if (settles && value > settles.balance)
+      return t('treasury.record.debtExceeds', { money: formatMoney({ amount: settles.balance, currency: settles.currency }, i18n.language) })
+    return null
+  }
+
+  const check = () => ({
+    amount: amountProblem(),
+    toAmount: kind === 'Exchange' && parseAmount(toAmount) === null && t('form.amount'),
+    usdRate: askRate && !(Number(rate) > 0) && t('treasury.record.rateNeeded', { currency }),
+    file: file && fileProblem(file, t),
+    exceptionReason: !file && !exception.trim() && t('treasury.record.proofNeeded'),
+  })
 
   function submit() {
-    const value = parseAmount(amount)
-    if ((needsFrom(kind) && !from) || (needsTo(kind) && !to) || value === null) {
-      setError(t('treasury.record.incomplete'))
-      return
-    }
-    if (kind === 'Exchange' && parseAmount(toAmount) === null) {
-      setError(t('treasury.record.incomplete'))
-      return
-    }
-    if (askRate && !(Number(rate) > 0)) {
-      setError(t('treasury.record.rateNeeded', { currency }))
-      return
-    }
-    if (!file && !exception.trim()) {
-      setError(t('treasury.record.proofNeeded'))
-      return
-    }
-    if (kind === 'Payment' && bookingIncomplete(booking)) {
-      setError(t('budgets.booking.classNeeded'))
-      return
-    }
-    if (from && value > from.balance) {
-      setError(t('treasury.record.insufficient', { money: formatMoney({ amount: from.balance, currency: from.currency }, i18n.language) }))
-      return
-    }
     const form = new FormData()
     form.append('kind', kind)
     if (from) form.append('fromId', from.id)
     if (to) form.append('toId', to.id)
-    form.append('amount', String(value))
+    form.append('amount', String(parseAmount(amount)))
     if (kind === 'Exchange') form.append('toAmount', toAmount.trim())
     if (askRate) form.append('usdRate', rate.trim())
     form.append('operationOn', on)
@@ -102,17 +113,30 @@ export default function MovementDialog({
     if (description.trim()) form.append('description', description.trim())
     if (exception.trim()) form.append('exceptionReason', exception.trim())
     if (file) form.append('file', file)
-    if (kind === 'Payment') appendBooking(form, booking)
-    setError(null)
+    if (pays && purpose === 'spending') appendBooking(form, booking)
+    if (settles) form.append('settlesId', settles.id)
+    if (pays && purpose === 'advance') {
+      form.append('advanceTo', party.kind)
+      form.append(party.kind === 'Other' ? 'advancePartyName' : 'advancePartyId', party.kind === 'Other' ? party.name.trim() : party.id)
+      if (dueOn) form.append('advanceDueOn', dueOn)
+    }
+    setProblem(null)
     record.reset()
     record.mutate(form, {
       onSuccess: onClose,
       onError: (e) => {
         const code = e instanceof ApiError ? e.code : undefined
         if (code === 'over_budget') return
-        setError(code && ['insufficient', 'period_closed', 'backdate_not_allowed', 'future_date', 'location_closed'].includes(code)
-          ? t(`treasury.errors.${code}`)
-          : e instanceof ApiError && e.status === 400 ? Object.values(e.errors).flat()[0] ?? t('common.saveError') : t('common.saveError'))
+        if (code === 'exceeds') return setProblem({ fields: { settlesId: t('treasury.record.debtChanged') } })
+        if (code === 'insufficient') return setProblem({ fields: { amount: t('treasury.errors.insufficient') } })
+        const known = {
+          ...bookingRefusals(t),
+          settlesId: t('treasury.record.debtChanged'),
+          advancePartyId: t('form.needsChoice'),
+          advanceDueOn: t('treasury.obligations.dueTooEarly'),
+          file: t('documents.badFile'),
+        }
+        setProblem(treasuryRefusal(e, t, known, canBackdate && 'operationOn'))
       },
     })
   }
@@ -124,19 +148,16 @@ export default function MovementDialog({
       subtitle={personal ? t('treasury.record.personalNote') : undefined}
       submitLabel={t('treasury.record.save')}
       submitting={record.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <OverBudget error={record.error} />
       {!personal && (
         <label className="field">
           <span>{t('treasury.record.kind')}</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as MovementKind)}>
+          <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as MovementKind)}>
             {enteredKinds.map((k) => (
               <option key={k} value={k}>
                 {t(`treasury.kinds.${k}`)}
@@ -148,7 +169,7 @@ export default function MovementDialog({
       {needsFrom(kind) && (
         <label className="field">
           <span>{t('treasury.record.from')}</span>
-          <select value={fromId} onChange={(e) => setFromId(e.target.value)}>
+          <select name="fromId" required value={fromId} onChange={(e) => setFromId(e.target.value)}>
             <option value="">—</option>
             {open_.map((l) => (
               <option key={l.id} value={l.id}>
@@ -161,7 +182,7 @@ export default function MovementDialog({
       {needsTo(kind) && !personal && (
         <label className="field">
           <span>{t('treasury.record.to')}</span>
-          <select value={to?.id ?? ''} onChange={(e) => setToId(e.target.value)}>
+          <select name="toId" required value={to?.id ?? ''} onChange={(e) => setToId(e.target.value)}>
             <option value="">—</option>
             {toChoices.map((l) => (
               <option key={l.id} value={l.id}>
@@ -174,40 +195,93 @@ export default function MovementDialog({
       <div className="toolbar">
         <label className="field">
           <span>{currency ? t('treasury.record.amountIn', { currency }) : t('treasury.record.amount')}</span>
-          <input inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input name="amount" required inputMode="decimal" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         {kind === 'Exchange' && (
           <label className="field">
             <span>{to ? t('treasury.record.receivedIn', { currency: to.currency }) : t('treasury.record.received')}</span>
-            <input inputMode="decimal" dir="ltr" value={toAmount} onChange={(e) => setToAmount(e.target.value)} />
+            <input name="toAmount" required inputMode="decimal" dir="ltr" value={toAmount} onChange={(e) => setToAmount(e.target.value)} />
           </label>
         )}
         {askRate && (
           <label className="field">
             <span>{t('treasury.record.rate', { currency })}</span>
-            <input inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} />
+            <input name="usdRate" required inputMode="decimal" dir="ltr" value={rate} onChange={(e) => setRate(e.target.value)} />
           </label>
         )}
-        <label className="field">
-          <span>{t('treasury.record.on')}</span>
-          <input type="date" value={on} max={today} disabled={!canBackdate} onChange={(e) => setOn(e.target.value)} />
-        </label>
+        {canBackdate ? (
+          <label className="field">
+            <span>{t('treasury.record.on')}</span>
+            {/* A debt can't be paid on a day before it opened. */}
+            <input
+              name="operationOn"
+              type="date"
+              required
+              value={on}
+              min={settles?.openedOn}
+              max={today}
+              onChange={(e) => setOn(e.target.value)}
+            />
+          </label>
+        ) : (
+          // An earlier day is the supervisors': everyone else records today's.
+          <div className="field">
+            <span>{t('treasury.record.on')}</span>
+            <p className="field-text">{formatDate(on, i18n.language, { withYear: true })}</p>
+          </div>
+        )}
       </div>
-      {!canBackdate && <small className="muted">{t('treasury.record.todayOnly')}</small>}
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.record.counterparty')}</span>
-          <input value={counterparty} maxLength={200} onChange={(e) => setCounterparty(e.target.value)} />
+          <input name="counterparty" value={counterparty} maxLength={200} onChange={(e) => setCounterparty(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('treasury.record.recipient')}</span>
-          <input value={recipient} maxLength={200} onChange={(e) => setRecipient(e.target.value)} />
+          <input name="actualRecipient" value={recipient} maxLength={200} onChange={(e) => setRecipient(e.target.value)} />
         </label>
       </div>
-      {kind === 'Payment' && !personal && <BookingFields value={booking} onChange={setBooking} />}
+      {pays && (
+        <fieldset className="field">
+          <legend>{t('treasury.record.purpose')}</legend>
+          <div className="checks">
+            {purposes.map((p) => (
+              <label key={p}>
+                <input type="radio" name="purpose" checked={purpose === p} onChange={() => setPurpose(p)} />
+                {t(`treasury.record.purposes.${p}`)}
+              </label>
+            ))}
+          </div>
+          <small className="muted">{t(`treasury.record.purposeNotes.${purpose}`)}</small>
+        </fieldset>
+      )}
+      {pays && purpose === 'spending' && <BookingFields required value={booking} onChange={setBooking} />}
+      {pays && purpose === 'debt' && (
+        <label className="field">
+          <span>{t('treasury.record.debt')}</span>
+          <select name="settlesId" required value={debt?.id ?? ''} onChange={(e) => setDebtId(e.target.value)}>
+            <option value="">—</option>
+            {debts.map((o) => (
+              <option key={o.id} value={o.id}>
+                {[o.partyName, o.reason, t('treasury.allocations.leftOf', { money: formatMoney({ amount: o.balance, currency: o.currency }, i18n.language) })].join(' · ')}
+              </option>
+            ))}
+          </select>
+          {owed.isSuccess && debts.length === 0 && <small className="muted">{t('treasury.record.noDebts')}</small>}
+        </label>
+      )}
+      {pays && purpose === 'advance' && (
+        <>
+          <PartyFields value={party} onChange={setParty} names={{ kind: 'advanceTo', id: 'advancePartyId', name: 'advancePartyName' }} />
+          <label className="field">
+            <span>{t('treasury.record.advanceDueOn')}</span>
+            <input name="advanceDueOn" type="date" value={dueOn} min={on} onChange={(e) => setDueOn(e.target.value)} />
+          </label>
+        </>
+      )}
       <label className="field">
         <span>{t('treasury.record.description')}</span>
-        <input value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
+        <input name="description" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <div className="field">
         <span>{t('treasury.record.proof')}</span>
@@ -217,7 +291,7 @@ export default function MovementDialog({
       {!file && (
         <label className="field">
           <span>{t('treasury.record.exception')}</span>
-          <input value={exception} maxLength={500} onChange={(e) => setException(e.target.value)} />
+          <input name="exceptionReason" value={exception} maxLength={500} onChange={(e) => setException(e.target.value)} />
         </label>
       )}
     </Dialog>

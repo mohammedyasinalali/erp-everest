@@ -2,10 +2,19 @@ import type { Department } from '../employees/types'
 import type { Currency } from '../lib/format'
 
 export type PayApproval = 'Pending' | 'Approved' | 'Rejected'
-export type PayItemKind = 'Overtime' | 'Incentive' | 'Deduction'
-export type PayLineKind = 'Salary' | 'Overtime' | 'Incentive' | 'Deduction'
+export type PayItemKind = 'Overtime' | 'Incentive' | 'Deduction' | 'Share'
+export type PayLineKind = 'Salary' | 'Overtime' | 'Incentive' | 'Deduction' | 'Drawing' | 'Share'
 export type PayProblem = 'no_contract' | 'currency'
 export type CannotClose = 'not_ended' | 'previous_open' | 'later_closed'
+
+/** Who the contracts belong to: enough for the payroll page, without the HR file. */
+export interface PayrollEmployee {
+  id: string
+  fullName: string
+  jobTitle: string
+  department: Department
+  hiredOn: string
+}
 
 export interface ContractRow {
   id: string
@@ -19,6 +28,25 @@ export interface ContractRow {
   decidedBy: string | null
   decidedAt: string | null
   decisionNote: string | null
+  /** It waits, and the reader may decide: not on what they entered or on their own pay. */
+  canDecide: boolean
+  /** Paid with the salary, and taken off the share when it's worked out. */
+  monthlyDrawing: number
+  sharePercent: number | null
+  shareBasis: string | null
+  /** The least the share comes to. */
+  guarantee: number | null
+}
+
+/** How a share was worked out from the contract. */
+export interface ShareCalculation {
+  from: string
+  to: string
+  profit: number
+  percent: number
+  share: number
+  guarantee: number | null
+  drawn: number
 }
 
 export interface ItemRow {
@@ -36,6 +64,8 @@ export interface ItemRow {
   createdBy: string | null
   decisionNote: string | null
   payslipId: string | null
+  canDecide: boolean
+  calculation: ShareCalculation | null
 }
 
 export interface AdjustmentRow {
@@ -51,6 +81,7 @@ export interface AdjustmentRow {
   decisionNote: string | null
   obligationId: string | null
   settled: number | null
+  canDecide: boolean
 }
 
 export interface PayRow {
@@ -139,6 +170,10 @@ export interface SaveContract {
   currency: Currency
   payDelayDays: number
   note: string | null
+  monthlyDrawing: number
+  sharePercent: number | null
+  shareBasis: string | null
+  guarantee: number | null
 }
 
 export interface SaveItem {
@@ -147,6 +182,10 @@ export interface SaveItem {
   kind: PayItemKind
   amount: number
   note: string
+  /** For a share: the amount is worked out from it. */
+  profit?: number
+  shareFrom?: string
+  shareTo?: string
 }
 
 /** "2026-10-01" → "2026-10". */

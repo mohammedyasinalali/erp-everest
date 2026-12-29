@@ -5,6 +5,9 @@ using Everest.Domain.Common;
 namespace Everest.Api.StudentServices;
 
 /// <param name="AdvanceDueOn">Required with an advance: the day the student is due to pay Everest back.</param>
+/// <param name="LocationId">The safe or account a new advance is paid from, posted in the same step.</param>
+/// <param name="MovementId">Or the payment already entered that it went out with.</param>
+/// <param name="PaymentNote">Why the payment has no proof yet; the proof is attached to it in the treasury.</param>
 public record FundingRequest(
     decimal StudentShare,
     decimal Cashback,
@@ -12,7 +15,14 @@ public record FundingRequest(
     DateOnly? AdvanceDueOn,
     Guid? ResponsibleId,
     string? Guarantors,
-    string? Note);
+    string? Note,
+    Guid? LocationId = null,
+    Guid? MovementId = null,
+    decimal? UsdRate = null,
+    string? PaymentNote = null);
+
+/// <summary>Where a student's advance can come from: a location, or a payment already entered and not used.</summary>
+public record AdvanceCash(List<NamedRef> Locations, List<Treasury.FreeMovement> Payments);
 
 public record FundingRow(
     Guid Id,
@@ -35,7 +45,9 @@ public record FundingRow(
     NamedRef? Responsible,
     string? Guarantors,
     FileRef? Agreement,
-    string? Note);
+    string? Note,
+    /// <summary>The treasury payment the advance went out with.</summary>
+    Guid? AdvanceMovementId);
 
 public record FileRef(Guid Id, string FileName);
 

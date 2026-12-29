@@ -4,8 +4,7 @@ export type Role = 'Admin' | 'Staff' | 'Agent'
 export const positions = [
   'Ceo',
   'Deputy',
-  'ArabMarketManager',
-  'IranianMarketManager',
+  'MarketManager',
   'AdmissionsManager',
   'AdmissionsOfficer',
   'SalesManager',
@@ -28,14 +27,13 @@ export function roleOf(position: Position): Role {
 export const managerPositions: Position[] = [
   'Ceo',
   'Deputy',
-  'ArabMarketManager',
-  'IranianMarketManager',
+  'MarketManager',
   'AdmissionsManager',
   'SalesManager',
   'UniversityRelationsManager',
 ]
 
-export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'data.export' | 'audit.view' | 'agents.transfer' | 'agents.approve_transfer' | 'data.import' | 'agreements.manage' | 'applications.route' | 'commissions.manage' | 'commissions.review'
+export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.create' | 'agents.manage' | 'data.export' | 'audit.view' | 'agents.transfer' | 'agents.approve_transfer' | 'data.import' | 'agreements.manage' | 'applications.route' | 'commissions.manage' | 'commissions.review'
   | 'payouts.approve'
   | 'leads.manage'
   | 'leads.all'
@@ -46,6 +44,7 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'treasury.record'
   | 'treasury.supervise'
   | 'treasury.govern'
+  | 'founder.account'
   | 'payroll.manage'
   | 'payroll.approve'
   | 'grants.view'
@@ -57,9 +56,12 @@ export type Permission = 'users.manage' | 'users.manage_managers' | 'agents.crea
   | 'funding.manage'
   | 'admissions.process'
   | 'applications.edit_registered'
+  | 'enrollments.manage'
   | 'students.change_passport'
   | 'students.see_owner'
-  | 'delegations.approve'
+  | 'students.direct'
+  | 'students.assign'
+  | 'tasks.assign'
 
 export interface CurrentUser {
   id: string
@@ -74,8 +76,6 @@ export interface CurrentUser {
   isHr?: boolean
   position?: Position | null
   permissions?: Permission[]
-  /** The part of `permissions` lent by a delegation in force right now (R11-03). */
-  delegatedPermissions?: Permission[]
   /** Set while a leaving employee's account is kept, narrowed, for the handover (R09-04). */
   handoverUntil?: string | null
   twoFactorEnabled?: boolean
@@ -83,6 +83,11 @@ export interface CurrentUser {
   mustSetUpTwoFactor?: boolean
   /** Holds company money (a custody, a safe…): sees "my custody" to confirm what's sent and count it. */
   holdsCash?: boolean
+}
+
+/** Runs a department or the company, and isn't leaving: whoever gives permissions to employees. */
+export function isManager(user: CurrentUser | null | undefined): boolean {
+  return !!user?.position && managerPositions.includes(user.position) && !user.handoverUntil
 }
 
 export function can(user: CurrentUser | null | undefined, permission: Permission): boolean {

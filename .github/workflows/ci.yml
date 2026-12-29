@@ -76,14 +76,20 @@ jobs:
           ADMIN_PASSWORD=ci-admin-pass1
           ADMIN_FULL_NAME=CI Admin
           BACKUP_DIR=./backups
+          HTTP_PORT=8080
+          HTTPS_PORT=8443
           ENV
+      # Not on 80 and 443: some runners keep a program of their own (outbound-proxy) on 443, and the stack can't start.
       - name: Build and start
         run: docker compose up -d --build --wait --wait-timeout 300
       - name: Smoke test
         run: set -a && . ./.env && set +a && ./smoke-test.sh
       - name: Logs
         if: failure()
-        run: docker compose logs --no-color
+        run: |
+          docker compose logs --no-color
+          # The stack can't start when the runner itself holds one of its ports: this names the program.
+          sudo ss -tuanp '( sport = :8080 or sport = :8443 )'
       - name: Stop
         if: always()
         run: docker compose down -v

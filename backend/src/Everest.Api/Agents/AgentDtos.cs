@@ -24,13 +24,15 @@ public record AgentListItem(
     int MissingReceipts,
     int PendingReview,
     List<MoneyDto> CommissionsDue,
-    AgentPortfolio? Portfolio = null,
+    MarketRef? Market = null,
     NamedRef? Owner = null,
     /// <summary>
-    /// True for the other market's agents shown to a market manager: name and owner only (R03-02).
+    /// True for an agent of a market the user doesn't work with: name and owner only (R03-02).
     /// Every other field is blank and the profile can't be opened.
     /// </summary>
-    bool Limited = false);
+    bool Limited = false,
+    /// <summary>The main agent this one works under, when the user sees it.</summary>
+    NamedRef? Parent = null);
 
 public record AgentsSummary(
     int ActiveAgents,
@@ -51,7 +53,6 @@ public record AgentProfile(
     DateOnly? ContractStartsOn,
     DateOnly? ContractEndsOn,
     string? Notes,
-    string? LoginEmail,
     int StudentCount,
     int NewStudentsThisMonth,
     int MissingReceipts,
@@ -62,13 +63,35 @@ public record AgentProfile(
     int DocumentCount,
     int CommissionCount,
     bool HasLogo = false,
-    AgentPortfolio? Portfolio = null,
+    MarketRef? Market = null,
     NamedRef? Owner = null,
     List<AgentOwnerRow>? Owners = null,
     AgentTransferRow? PendingTransfer = null,
     bool CanTransfer = false,
     bool CanApproveTransfer = false,
-    bool CanChangePortfolio = false);
+    bool CanChangeMarket = false,
+    /// <summary>The agent's sign-ins, one for each of its staff who uses the portal; all see the same account.</summary>
+    List<AgentLoginRow>? Logins = null,
+    /// <summary>The agent's staff to call; none has an account of their own (R03-01).</summary>
+    List<AgentContactRow>? Contacts = null,
+    /// <summary>The main agent this one works under, when the user sees it.</summary>
+    NamedRef? Parent = null,
+    /// <summary>The agents under this one that the user sees, each with its own statement.</summary>
+    List<SubAgentRow>? SubAgents = null,
+    /// <summary>The signed-in user sees the agent's own commission table.</summary>
+    bool CanSeeRates = false);
+
+public record AgentLoginRow(Guid Id, string FullName, string Email, bool IsActive);
+
+public record AgentContactRow(Guid Id, string FullName, string? JobTitle, string Phone, string? Email);
+
+public record SubAgentRow(Guid Id, string FullName, AgentStatus Status, int StudentCount);
+
+public record SaveAgentContactRequest(
+    [Required, MaxLength(200)] string FullName,
+    [MaxLength(100)] string? JobTitle,
+    [Required, MaxLength(40)] string Phone,
+    [EmailAddress, MaxLength(254)] string? Email);
 
 /// <summary>One owner's period on an agent's account.</summary>
 public record AgentOwnerRow(
@@ -104,6 +127,9 @@ public record SaveAgentRequest(
     DateOnly? ContractStartsOn,
     DateOnly? ContractEndsOn,
     [MaxLength(4000)] string? Notes,
-    AgentPortfolio? Portfolio = null,
+    /// <summary>Required when adding, unless the user works in one market only. On edit, null leaves it as it is.</summary>
+    Guid? MarketId = null,
     /// <summary>The first owner when adding an agent (the person adding it when empty). Ignored on edit: use a transfer.</summary>
-    Guid? OwnerId = null);
+    Guid? OwnerId = null,
+    /// <summary>The main agent this one works under; null for none.</summary>
+    Guid? ParentId = null);

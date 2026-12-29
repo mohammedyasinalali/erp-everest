@@ -39,6 +39,7 @@ public class ProgramsPdfTests(ApiFactory factory)
     {
         var created = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = name, country = "Turkey", city = "Istanbul", phone, email = "agent@example.com",
             contractStartsOn = (string?)null, contractEndsOn = (string?)null, notes = (string?)null,
         });
@@ -97,6 +98,7 @@ public class ProgramsPdfTests(ApiFactory factory)
         var (staff, universityId) = await CatalogAsync();
         var created = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = "Logo Agent", country = "Turkey", city = "Istanbul", phone = "+90 500", email = (string?)null,
             contractStartsOn = (string?)null, contractEndsOn = (string?)null, notes = (string?)null,
         });

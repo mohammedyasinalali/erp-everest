@@ -47,10 +47,17 @@ const details: DocumentDetails = {
   uploadedBy: 'لينا خليل',
   uploadedAt: '2026-03-01T10:00:00Z',
   oldVersions: [
-    { file: { ...file, id: 'f0', fileName: 'old.pdf' }, startsOn: '2025-03-01', endsOn: '2026-02-28', uploadedAt: '2025-03-01T10:00:00Z' },
+    { file: { ...file, id: 'f0', fileName: 'old.pdf' }, url: null, startsOn: '2025-03-01', endsOn: '2026-02-28', uploadedAt: '2025-03-01T10:00:00Z' },
   ],
   archived: false,
   archiveReason: null,
+  code: 'DOC-000012',
+  url: null,
+  links: [],
+  secret: false,
+  canEdit: true,
+  canArchive: true,
+  canManageSecret: false,
 }
 
 type Sent = { method: string; url: string; body: FormData | Record<string, unknown> | undefined }
@@ -86,6 +93,8 @@ function chooseFile(name = 'contract.pdf', type = 'application/pdf', size = 100)
   fireEvent.change(input, { target: { files: [picked] } })
 }
 
+/** An input of the open dialog, by name: once it has a message its label no longer reads the same. */
+const field = (name: string) => document.querySelector<HTMLInputElement>(`dialog[open] [name="${name}"]`)!
 const submit = (name: string) => fireEvent.click(within(document.querySelector<HTMLElement>('dialog[open]')!).getByRole('button', { name }))
 
 afterEach(() => vi.unstubAllGlobals())
@@ -202,30 +211,36 @@ describe('Uploading a document', () => {
 
   const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
-  it('asks for each missing field in turn', async () => {
+  it('says under every field what is missing or wrong, all at once', async () => {
     const sent: Sent[] = []
     await openForm(sent)
     fill('النوع', 'Company')
+    submit('رفع')
 
-    const expectError = async (text: string) => {
-      submit('رفع')
-      expect(await screen.findByRole('alert')).toHaveTextContent(text)
-    }
-    await expectError('اكتب اسم المستند')
-    fill('اسم المستند', 'عقد')
-    await expectError('حدد الطرف')
-    fill('الطرف', 'شركة')
-    await expectError('حدد تاريخ البداية')
-    fill('تاريخ البداية', '2026-11-20')
-    await expectError('حدد تاريخ النهاية')
-    fill('تاريخ النهاية', '2026-11-19')
-    await expectError('تاريخ النهاية لازم يكون بعد البداية')
-    fill('تاريخ النهاية', '2027-11-19')
-    await expectError('اختار الملف')
+    expect(field('partyName')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(field('startsOn')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(field('endsOn')).toHaveAccessibleDescription(/حدد تاريخ النهاية/)
+    expect(field('file')).toHaveAccessibleDescription('ارفع الملف.')
+    // The name writes itself from the type, the party and the date, so it is never asked for.
+    expect(field('title')).toBeValid()
+    expect(screen.getByRole('alert')).toHaveTextContent('صلّح هالحقول: الطرف، تاريخ البداية، تاريخ النهاية')
+
+    fireEvent.change(field('partyName'), { target: { value: 'شركة' } })
+    fireEvent.change(field('startsOn'), { target: { value: '2026-11-20' } })
+    fireEvent.change(field('endsOn'), { target: { value: '2026-11-19' } })
     chooseFile('a.exe', 'application/x-msdownload')
-    await expectError('PDF أو صورة')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    submit('رفع')
+    expect(field('endsOn')).toHaveAccessibleDescription('لازم يكون 20 تشرين الثاني 2026 أو بعده.')
+    expect(field('file')).toHaveAccessibleDescription(/PDF أو صورة/)
+    expect(field('partyName')).toBeValid()
+
+    // Without an end date there is nothing left to say about it.
+    fireEvent.click(screen.getByLabelText('ما إله تاريخ نهاية'))
+    expect(field('endsOn')).toBeValid()
     chooseFile('big.pdf', 'application/pdf', 10 * 1024 * 1024 + 1)
-    await expectError('أكبر من 10MB')
+    submit('رفع')
+    expect(field('file')).toHaveAccessibleDescription(/أكبر من 10MB/)
     expect(sent).toHaveLength(0)
   })
 
@@ -276,7 +291,7 @@ describe('Uploading a document', () => {
     chooseFile()
     submit('رفع')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('محتوى الملف')
+    await waitFor(() => expect(field('file')).toHaveAccessibleDescription(/محتوى الملف/))
   })
 })
 
@@ -356,8 +371,8 @@ describe('Document page', () => {
     await renderApp('/documents/rent')
     fireEvent.click(await screen.findByRole('button', { name: 'أرشفة' }))
     submit('أرشفة')
-    expect(await screen.findByRole('alert')).toHaveTextContent('اكتب سبب الأرشفة')
-    fireEvent.change(screen.getByLabelText('السبب'), { target: { value: 'رُفع بالغلط' } })
+    expect(field('reason')).toHaveAccessibleDescription('هالحقل لازم.')
+    fireEvent.change(field('reason'), { target: { value: 'رُفع بالغلط' } })
     submit('أرشفة')
 
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -404,7 +419,7 @@ describe('Document page', () => {
   })
 
   it('keeps archiving away from staff', async () => {
-    mockApi({ signedIn: staff, routes: documentRoutes() })
+    mockApi({ signedIn: staff, routes: documentRoutes({ doc: { ...details, canArchive: false } }) })
     await renderApp('/documents/rent')
     await screen.findByRole('button', { name: 'رفع نسخة جديدة' })
     expect(screen.queryByRole('button', { name: 'أرشفة' })).not.toBeInTheDocument()
@@ -474,5 +489,145 @@ describe('Signing out', () => {
 
     expect(await screen.findByText(/ما قدرنا نجيب البيانات/)).toBeInTheDocument()
     expect(screen.queryByText('عقد موظف سري')).not.toBeInTheDocument()
+  })
+})
+
+describe('Links, cloud versions and the secret archive (R10-01, R10-02)', () => {
+  const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const receipt: DocumentDetails = {
+    ...details,
+    item: { ...rent, category: 'Receipt', title: 'إيصال دفعة جماعية', party: null },
+    links: [{ id: 'l1', kind: 'Student', targetId: 's1', code: 'STU-0001', name: 'ليلى حسن' }],
+  }
+
+  it('names the document by itself and keeps it at a cloud link, secret for the CEO', async () => {
+    const sent: Sent[] = []
+    mockApi({ signedIn: admin, routes: documentRoutes({ sent }) })
+    await renderApp('/documents')
+    fireEvent.click(await screen.findByRole('button', { name: /رفع مستند/ }))
+    fill('النوع', 'Receipt')
+    fill('تاريخ البداية', '2026-11-20')
+    fireEvent.click(screen.getByLabelText('ما إله تاريخ نهاية'))
+    // A phone can photograph the paper instead of picking a file.
+    expect(document.querySelector('dialog[open] input[capture]')).not.toBeNull()
+
+    fireEvent.click(screen.getByLabelText(/محفوظ برابط سحابي/))
+    expect(document.querySelector('dialog[open] input[type=file]')).toBeNull()
+    fill('الرابط', 'drive.example.com/x')
+    submit('رفع')
+    expect(field('url')).toHaveAccessibleDescription('الرابط لازم يبلش بـ https://')
+    fireEvent.change(field('url'), { target: { value: 'https://drive.example.com/x' } })
+    fireEvent.click(screen.getByLabelText(/بالأرشيف السري/))
+    submit('رفع')
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(Object.fromEntries((sent[0].body as FormData).entries())).toEqual({
+      category: 'Receipt',
+      title: 'إيصالات وإثباتات · 20 تشرين الثاني 2026',
+      secret: 'true',
+      startsOn: '2026-11-20',
+      url: 'https://drive.example.com/x',
+    })
+  })
+
+  it('does not offer the secret archive to anyone but the CEO', async () => {
+    mockApi({ signedIn: { ...admin, position: 'Deputy' }, routes: documentRoutes() })
+    await renderApp('/documents')
+    fireEvent.click(await screen.findByRole('button', { name: /رفع مستند/ }))
+    fill('النوع', 'Receipt')
+    expect(screen.queryByLabelText(/بالأرشيف السري/)).not.toBeInTheDocument()
+  })
+
+  it('links one receipt to many students by their codes, and says which codes are wrong', async () => {
+    const sent: Sent[] = []
+    let reply: () => Response = () => json({ title: 'x', code: 'unknown_codes', codes: ['NOPE-1'] }, 409)
+    mockApi({ signedIn: staff, routes: documentRoutes({ sent, doc: receipt, reply: () => reply() }) })
+    await renderApp('/documents/rent')
+
+    const card = (await screen.findByRole('heading', { name: 'مرتبط بطالب واحد' })).closest('section')!
+    expect(within(card).getByRole('link', { name: 'ليلى حسن' })).toHaveAttribute('href', '/students/s1')
+    expect(screen.getByText('DOC-000012')).toBeInTheDocument()
+
+    fireEvent.click(within(card).getByRole('button', { name: '+ ربط طلاب' }))
+    submit('ربط')
+    expect(field('codes')).toHaveAccessibleDescription('اكتب كود طالب واحد عالأقل.')
+    fireEvent.change(field('codes'), { target: { value: 'STU-0002\nSTU-0003, NOPE-1  STU-0002' } })
+    submit('ربط 3 طلاب')
+    await waitFor(() => expect(field('codes')).toHaveAccessibleDescription('ما انربط شي: هالأكواد ما إلها طلاب: NOPE-1'))
+    expect(sent[0]).toMatchObject({ url: '/api/documents/rent/links', body: { codes: ['STU-0002', 'STU-0003', 'NOPE-1'] } })
+
+    reply = () => json(receipt)
+    fireEvent.change(field('codes'), { target: { value: 'STU-0002' } })
+    submit('ربط طالب واحد')
+    await waitFor(() => expect(sent).toHaveLength(2))
+
+    fireEvent.click(within(card).getByRole('button', { name: 'فك ربط ليلى حسن' }))
+    await waitFor(() => expect(sent[2]).toMatchObject({ method: 'DELETE', url: '/api/documents/rent/links/l1' }))
+    expect(screen.queryByRole('heading', { name: 'الأرشيف السري' })).not.toBeInTheDocument()
+  })
+
+  it('lets the CEO open one secret document for one person until a day, and end it', async () => {
+    const sent: Sent[] = []
+    const secret: DocumentDetails = { ...receipt, secret: true, canManageSecret: true }
+    const grant = {
+      id: 'g1',
+      user: { id: 'u-dep', name: 'النائب' },
+      grantedAt: '2026-11-16T09:00:00Z',
+      endsAt: '2026-11-20T20:59:59Z',
+      reason: 'مراجعة',
+      inForce: true,
+      revokedAt: null,
+    }
+    mockApi({
+      signedIn: admin,
+      routes: [
+        (url, method) => (method === 'GET' && url.endsWith('/grants') ? json([grant]) : undefined),
+        (url) => (url.endsWith('/api/tasks/assignees') ? json([{ id: 'u-dep', name: 'النائب' }]) : undefined),
+        ...documentRoutes({ sent, doc: secret, reply: () => json([grant]) }),
+      ],
+    })
+    await renderApp('/documents/rent')
+
+    const card = (await screen.findByRole('heading', { name: 'الأرشيف السري' })).closest('section')!
+    expect(screen.getByText('سري')).toBeInTheDocument()
+    expect(await within(card).findByText('مراجعة')).toBeInTheDocument()
+
+    fireEvent.click(within(card).getByRole('button', { name: '+ فتحه لشخص' }))
+    submit('افتحه')
+    expect(field('userId')).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(field('endsAt')).toHaveAccessibleDescription('هالحقل لازم.')
+    await screen.findByRole('option', { name: 'النائب' })
+    fireEvent.change(field('userId'), { target: { value: 'u-dep' } })
+    fireEvent.change(field('endsAt'), { target: { value: '2026-12-25' } })
+    submit('افتحه')
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({
+      url: '/api/documents/rent/grants',
+      body: { userId: 'u-dep', endsAt: '2026-12-25T20:59:59.000Z', reason: null },
+    })
+
+    fireEvent.click(within(card).getByRole('button', { name: 'إنهاء وصول النائب' }))
+    await waitFor(() => expect(sent[1]).toMatchObject({ url: '/api/documents/grants/g1/revoke' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'طلّعه من الأرشيف السري' }))
+    await waitFor(() => expect(sent[2]).toMatchObject({ url: '/api/documents/rent/secret', body: { secret: false } }))
+  })
+
+  it('shows a document opened by a grant as read only, and a cloud version as a link', async () => {
+    const shared: DocumentDetails = {
+      ...receipt,
+      file: null,
+      url: 'https://drive.example.com/x',
+      secret: true,
+      canEdit: false,
+      canArchive: false,
+    }
+    mockApi({ signedIn: { ...admin, position: 'Deputy' }, routes: documentRoutes({ doc: shared }) })
+    await renderApp('/documents/rent')
+
+    expect(await screen.findByRole('link', { name: 'فتح الرابط' })).toHaveAttribute('href', 'https://drive.example.com/x')
+    for (const name of ['تعديل', 'أرشفة', 'رفع نسخة جديدة', '+ ربط طلاب', 'فك ربط ليلى حسن']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole('heading', { name: 'الأرشيف السري' })).not.toBeInTheDocument()
   })
 })

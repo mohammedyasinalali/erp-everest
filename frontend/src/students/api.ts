@@ -81,6 +81,17 @@ export function useSaveStudent(id?: string) {
   })
 }
 
+/** Gives the student to an employee, or to nobody. */
+export function useSetResponsible(studentId: string) {
+  const client = useQueryClient()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (userId: string | null) => api.put<void>(`/students/${studentId}/responsible`, { userId }),
+    // Whoever gives away a student they only saw as theirs stops seeing them: the page then says so by itself.
+    onSuccess: () => Promise.all([refresh(), client.invalidateQueries({ queryKey: ['applications'] })]),
+  })
+}
+
 export function useDeleteStudent() {
   const client = useQueryClient()
   const refresh = useRefresh()
@@ -101,6 +112,8 @@ export interface CreateEnrollment {
   enrolledOn: string
   installments: InstallmentInput[]
   commission: Money | null
+  /** Why the share isn't what the agent's commission table gives. */
+  commissionReason?: string | null
 }
 
 export function useAddEnrollment(studentId: string) {
@@ -131,8 +144,8 @@ export function useDeleteEnrollment() {
 export function useSetCommission() {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: ({ enrollmentId, amount }: { enrollmentId: string; amount: Money | null }) =>
-      api.put<EnrollmentView>(`/enrollments/${enrollmentId}/commission`, { amount }),
+    mutationFn: ({ enrollmentId, amount, reason }: { enrollmentId: string; amount: Money | null; reason?: string | null }) =>
+      api.put<EnrollmentView>(`/enrollments/${enrollmentId}/commission`, { amount, reason: reason ?? null }),
     onSuccess: refresh,
   })
 }

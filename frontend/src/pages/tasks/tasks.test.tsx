@@ -40,6 +40,9 @@ const awaiting: TaskRow = {
   canApprove: true,
 }
 
+/** Gives tasks; plain `staff` doesn't. */
+const manager = { ...staff, position: 'AdmissionsManager' as const, permissions: ['tasks.assign' as const] }
+
 type Call = { url: string; method: string; body: unknown }
 
 function routes(calls: Call[], lists: string[] = []): Route[] {
@@ -66,7 +69,7 @@ describe('Tasks page', () => {
   it('lists my tasks with what matters and finishes one', async () => {
     const calls: Call[] = []
     const lists: string[] = []
-    mockApi({ signedIn: staff, routes: routes(calls, lists) })
+    mockApi({ signedIn: manager, routes: routes(calls, lists) })
     await renderApp('/tasks')
 
     const row = (await screen.findByText('اتصل بأحمد بخصوص الديكونت')).closest('li')!
@@ -82,7 +85,7 @@ describe('Tasks page', () => {
   it('opens on the view and filter from the address, then approves or returns', async () => {
     const calls: Call[] = []
     const lists: string[] = []
-    mockApi({ signedIn: staff, routes: routes(calls, lists) })
+    mockApi({ signedIn: manager, routes: routes(calls, lists) })
     await renderApp('/tasks?view=Created&filter=Awaiting')
 
     const row = (await screen.findByText('تقرير العمولات')).closest('li')!
@@ -104,7 +107,7 @@ describe('Tasks page', () => {
 
   it('keeps the delete dialog open and shows the error when deleting fails', async () => {
     const failing: Route = (_url, method) => (method === 'DELETE' ? json({ title: 'x' }, 500) : undefined)
-    mockApi({ signedIn: staff, routes: [failing, ...routes([])] })
+    mockApi({ signedIn: manager, routes: [failing, ...routes([])] })
     await renderApp('/tasks?view=Created&filter=Awaiting')
     const row = (await screen.findByText('تقرير العمولات')).closest('li')!
     await act(async () => fireEvent.click(within(row).getByRole('button', { name: 'حذف تقرير العمولات' })))
@@ -116,7 +119,7 @@ describe('Tasks page', () => {
 
   it('switching tabs asks for that view', async () => {
     const lists: string[] = []
-    mockApi({ signedIn: staff, routes: routes([], lists) })
+    mockApi({ signedIn: manager, routes: routes([], lists) })
     await renderApp('/tasks')
     await screen.findByText('اتصل بأحمد بخصوص الديكونت')
     await act(async () => fireEvent.click(screen.getByRole('tab', { name: 'الكل' })))
@@ -124,9 +127,27 @@ describe('Tasks page', () => {
     await waitFor(() => expect(lists.at(-1)).toBe('/api/tasks?view=All&filter=Overdue'))
   })
 
+  it('says under each field of a task what is missing', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: manager, routes: routes(calls) })
+    await renderApp('/tasks')
+    await screen.findByText('اتصل بأحمد بخصوص الديكونت')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ أضف مهمة' })))
+    const dialog = screen.getByRole('dialog', { name: 'مهمة جديدة' })
+    fireEvent.change(within(dialog).getByLabelText('مربوطة بـ'), { target: { value: 'student' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+
+    expect(within(dialog).getByRole('textbox', { name: 'المهمة' })).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(within(dialog).getByRole('combobox', { name: 'الطالب' })).toHaveAccessibleDescription('اختار من الخيارات.')
+    // Not about a student after all: nothing to choose any more.
+    fireEvent.change(within(dialog).getByLabelText('مربوطة بـ'), { target: { value: 'none' } })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: المهمة.')
+    expect(calls).toHaveLength(0)
+  })
+
   it('adds a task for a colleague about an agent', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: manager, routes: routes(calls) })
     await renderApp('/tasks')
     await screen.findByText('اتصل بأحمد بخصوص الديكونت')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ أضف مهمة' })))
@@ -152,6 +173,16 @@ describe('Tasks page', () => {
       },
     })
   })
+
+  it('shows an employee no way to give a task, even from a link', async () => {
+    mockApi({ signedIn: staff, routes: routes([]) })
+    await renderApp('/tasks?new=1&view=Created')
+    await screen.findByText('اتصل بأحمد بخصوص الديكونت')
+    expect(screen.queryByRole('button', { name: '+ أضف مهمة' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'يلي عطيتها' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'مهامي' })).toHaveAttribute('aria-selected', 'true')
+  })
 })
 
 describe('Tasks on the home page and menu', () => {
@@ -159,7 +190,7 @@ describe('Tasks on the home page and menu', () => {
 
   it('shows the task distribution card and the menu count', async () => {
     mockApi({
-      signedIn: staff,
+      signedIn: manager,
       routes: [
         (url) =>
           url.endsWith('/api/tasks/summary')

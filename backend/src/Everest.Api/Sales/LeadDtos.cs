@@ -16,7 +16,9 @@ public record LeadRow(
     NamedRef Consultant,
     bool IsAttributed,
     OfferStatus? OfferStatus,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    /// <summary>The offer's date passed while the inquiry is still open: it is made again or the inquiry is closed.</summary>
+    bool OfferExpired = false);
 
 public record LeadsPage(List<LeadRow> Items, int Total, int Page, int PageSize, int FollowUpsDue, int OffersPending);
 
@@ -44,7 +46,9 @@ public record OfferView(
     string? DecidedBy,
     DateTimeOffset? DecidedAt,
     string? DecisionNote,
-    Guid? ApplicationId);
+    Guid? ApplicationId,
+    /// <summary>Its date passed while the inquiry is still open: it is made again with a new date before anything else.</summary>
+    bool Expired = false);
 
 public record LeadDetail(
     Guid Id,

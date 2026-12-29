@@ -72,8 +72,9 @@ internal static class DisputeEndpoints
     /// <summary>Open disputes the signed-in user may settle, oldest first.</summary>
     private static async Task<Ok<List<DisputeView>>> OpenListAsync(HttpContext http, EverestDbContext db)
     {
+        var applications = MarketScope.For(http.User).Applications(db.Applications, db).Select(a => a.Id);
         var open = await db.SourceDisputes.AsNoTracking().Include(d => d.Claims)
-            .Where(d => d.Status == DisputeStatus.Open).OrderBy(d => d.OpenedAt).ToListAsync();
+            .Where(d => d.Status == DisputeStatus.Open && applications.Contains(d.ApplicationId)).OrderBy(d => d.OpenedAt).ToListAsync();
         var views = await ViewsAsync(db, http.User, open);
         return TypedResults.Ok(views.Where(v => v.CanResolve).ToList());
     }
@@ -97,7 +98,8 @@ internal static class DisputeEndpoints
 
         if (request.SubmittedOn > clock.Today || request.IncumbentSubmittedOn > clock.Today)
         {
-            return Problems.Validation("submittedOn", "Papers can't have been sent in the future.");
+            return Problems.Validation(request.SubmittedOn > clock.Today ? "submittedOn" : "incumbentSubmittedOn",
+                "Papers can't have been sent in the future.");
         }
 
         if (!Enum.IsDefined(request.ClaimantKind) || !await ClaimantExistsAsync(db, request.ClaimantKind, request.ClaimantId))
@@ -133,7 +135,7 @@ internal static class DisputeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("claimantId", ex.Message);
+            return Problems.Validation("claimantId", ex);
         }
 
         try
@@ -148,15 +150,17 @@ internal static class DisputeEndpoints
         var view = (await ViewsAsync(db, http.User, [dispute]))[0];
         if (opened)
         {
-            var positions = dispute.Authority == DisputeAuthority.Management
-                ? [Positions.Ceo, Positions.Deputy]
-                : new[] { Positions.SalesManager };
-            await notifier.ToPositionsAsync(positions, NotificationType.SourceDisputeOpened, new Dictionary<string, string>
+            var data = new Dictionary<string, string>
             {
                 ["code"] = view.ApplicationCode,
                 ["student"] = view.Student.Name,
                 ["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "",
-            }, $"/applications/{id}", http.User.UserId());
+            };
+            await (dispute.Authority == DisputeAuthority.Management
+                ? notifier.ToHoldersAsync(Permissions.ApproveAgentTransfers, NotificationType.SourceDisputeOpened, data,
+                    $"/applications/{id}", http.User.UserId(), application.StudentId)
+                : notifier.ToPositionsAsync([Positions.SalesManager], NotificationType.SourceDisputeOpened, data,
+                    $"/applications/{id}", http.User.UserId(), application.StudentId));
         }
 
         return TypedResults.Created($"/api/applications/{id}/disputes", view);
@@ -170,7 +174,7 @@ internal static class DisputeEndpoints
         Guid id, ResolveDisputeRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var dispute = await db.SourceDisputes.Include(d => d.Claims).SingleOrDefaultAsync(d => d.Id == id);
-        if (dispute is null)
+        if (dispute is null || !await MarketScope.OfApplication(db, MarketScope.For(http.User), dispute.ApplicationId))
         {
             return TypedResults.NotFound();
         }
@@ -195,7 +199,7 @@ internal static class DisputeEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation(ex.Message.StartsWith("Choose", StringComparison.Ordinal) ? "winnerClaimId" : "decision", ex.Message);
+            return Problems.Validation(ex.Message.StartsWith("Choose", StringComparison.Ordinal) ? "winnerClaimId" : "decision", ex);
         }
 
         // The winner becomes the application's source; a consultant's win makes it a direct one.
@@ -208,12 +212,13 @@ internal static class DisputeEndpoints
                 var enrollment = await db.Enrollments.Include(e => e.Commission).SingleAsync(e => e.Id == enrollmentId);
                 if (enrollment.Commission is { } share && share.AgentId != source)
                 {
-                    if (share.Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested)
+                    if (share.Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested || share.Settled > 0)
                     {
                         return Problems.Conflict("commission_paid",
                             "The losing agent's share was already paid or asked for. Settle the payment first.");
                     }
 
+                    await Commissions.AgentDebts.WithdrawAsync(db, share, http.User.UserId(), clock.Now);
                     enrollment.ClearCommission();
                 }
             }

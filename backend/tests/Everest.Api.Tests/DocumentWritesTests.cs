@@ -80,7 +80,7 @@ public class DocumentWritesTests(ApiFactory factory)
         Assert.Equal((DocumentCategory.Company, "شركة", 8), (created.Item.Category, created.Item.Party, created.Item.DaysLeft));
         Assert.Equal(userId, await factory.WithDbAsync(db =>
             db.DocumentVersions.Where(v => v.DocumentId == created.Item.Id).Select(v => v.UploadedById).SingleAsync()));
-        Assert.Equal(DocumentScenario.Pdf, await staff.GetByteArrayAsync($"/api/files/{created.File.Id}?download=true"));
+        Assert.Equal(DocumentScenario.Pdf, await staff.GetByteArrayAsync($"/api/files/{created.File!.Id}?download=true"));
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public class DocumentWritesTests(ApiFactory factory)
         var details = await CreatedAsync(await staff.PostAsync(
             $"/api/documents/{saved.Id}/versions", Form(("startsOn", Today), ("endsOn", Today.AddYears(1)))));
 
-        Assert.Equal(saved.FileId, Assert.Single(details.OldVersions).File.Id);
+        Assert.Equal(saved.FileId, Assert.Single(details.OldVersions).File!.Id);
         Assert.Equal(DocumentState.Active, details.Item.State);
     }
 
@@ -251,7 +251,7 @@ public class DocumentWritesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var details = await GetAsync<DocumentDetails>(staff, $"/api/documents/{saved.Id}");
         Assert.Equal(("عنوان صحيح", Today.AddDays(4)), (details.Item.Title, details.Item.EndsOn));
-        Assert.Equal(saved.FileId, details.File.Id);
+        Assert.Equal(saved.FileId, details.File!.Id);
         Assert.Empty(details.OldVersions);
     }
 

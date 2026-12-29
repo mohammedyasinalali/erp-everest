@@ -27,6 +27,7 @@ public class DisputesTests(ApiFactory factory)
     private static async Task<AgentProfile> AgentAsync(HttpClient owner) =>
         await ReadAsync<AgentProfile>(await owner.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12],
             country = "Turkey",
             city = "Istanbul",
@@ -40,7 +41,7 @@ public class DisputesTests(ApiFactory factory)
         var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var salesManager = await factory.NewUserAsync("Staff", position: "SalesManager");
-        var owner = await factory.NewUserAsync("Staff", position: "ArabMarketManager");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
         var first = await AgentAsync(owner);
         var second = await AgentAsync(owner);
 

@@ -1,15 +1,25 @@
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
+using Everest.Domain.Universities;
 
 namespace Everest.Domain.Students;
 
 public class Student : Entity
 {
+    private readonly List<StudentResponsible> _responsibles = [];
+
+    /// <summary>The first name and the surname together, as lists and letters show it.</summary>
     public string FullName { get; private set; } = null!;
+
+    /// <summary>The given names, as in the passport.</summary>
+    public string FirstName { get; private set; } = null!;
+
+    /// <summary>The surname (الكنية). Null only for a name that came as a single word.</summary>
+    public string? LastName { get; private set; }
 
     public string? Nationality { get; private set; }
 
-    /// <summary>STU-000123: given by the database when the student is first saved (or kept from an import).</summary>
+    /// <summary>EVR-00123: given by the database when the student is first saved.</summary>
     public string Code { get; private set; } = null!;
 
     public string? PassportNumber { get; private set; }
@@ -23,7 +33,7 @@ public class Student : Entity
     public DateOnly? BirthDate { get; private set; }
 
     /// <summary>
-    /// The student's ID in the old Excel files (e.g. ST-1043). Links the old ST code to the new STU code, so a
+    /// The student's ID in the old Excel files (e.g. ST-1043). Links the old ST code to the new EVR code, so a
     /// file imported again doesn't make the student twice. Set once.
     /// </summary>
     public string? LegacyCode { get; private set; }
@@ -32,28 +42,69 @@ public class Student : Entity
 
     public string? Email { get; private set; }
 
+    public Gender? Gender { get; private set; }
+
+    public string? FatherName { get; private set; }
+
+    public string? MotherName { get; private set; }
+
+    /// <summary>The degree they want to study: it decides which papers their file needs. Null for older files.</summary>
+    public Degree? Degree { get; private set; }
+
     /// <summary>The agent who brought this student. Null for students who came directly.</summary>
     public Guid? AgentId { get; private set; }
 
     public Agent? Agent { get; private set; }
 
+    /// <summary>
+    /// The employee responsible for the student now, who sees them whatever their market: the sales consultant for one
+    /// who came directly, or whoever the managers chose. Null when nobody was named.
+    /// </summary>
+    public Guid? ResponsibleId { get; private set; }
+
+    /// <summary>Everyone who was responsible, with each one's time.</summary>
+    public IReadOnlyCollection<StudentResponsible> Responsibles => _responsibles;
+
     private Student()
     {
     }
 
+    /// <summary>A student whose name was written in one piece: an old file, an inquiry.</summary>
     public Student(string fullName, Agent? agent = null)
     {
-        FullName = Guard.Required(fullName, nameof(FullName));
+        (FirstName, LastName) = PersonName.Split(Guard.Required(fullName, nameof(FullName)));
+        FullName = LastName is null ? FirstName : $"{FirstName} {LastName}";
         AssignAgent(agent);
     }
 
-    public void UpdateDetails(string fullName, string? nationality, string? phone, string? email, DateOnly? birthDate = null)
+    public Student(string firstName, string lastName, Agent? agent)
     {
-        FullName = Guard.Required(fullName, nameof(FullName));
+        SetName(firstName, lastName);
+        AssignAgent(agent);
+    }
+
+    public void SetName(string firstName, string lastName)
+    {
+        FirstName = Guard.Required(firstName, nameof(FirstName));
+        LastName = Guard.Required(lastName, nameof(LastName));
+        FullName = $"{FirstName} {LastName}";
+    }
+
+    public void UpdateDetails(string? nationality, string? phone, string? email, DateOnly? birthDate = null)
+    {
         Nationality = Guard.Optional(nationality);
         Phone = Guard.Optional(phone);
         Email = Guard.Optional(email);
         BirthDate = birthDate;
+    }
+
+    /// <summary>What the universities' forms ask for beyond the contact details.</summary>
+    public void SetApplicantDetails(Degree? degree, Gender? gender, string? fatherName, string? motherName)
+    {
+        Degree = degree;
+        Gender = gender;
+        FatherName = Guard.Optional(fatherName);
+        MotherName = Guard.Optional(motherName);
     }
 
     /// <summary>Sets the passport and the country that issued it; both or neither.</summary>
@@ -71,13 +122,13 @@ public class Student : Entity
 
         if (country is null)
         {
-            throw new DomainException("The passport's issuing country is required.");
+            throw new DomainException("The passport's issuing country is required.", "passportCountry");
         }
 
         var key = Passports.Key(number);
         if (key.Length < 5)
         {
-            throw new DomainException("The passport number looks too short.");
+            throw new DomainException("The passport number looks too short.", "passportNumber");
         }
 
         PassportNumber = number;
@@ -120,5 +171,29 @@ public class Student : Entity
     {
         Agent = agent;
         AgentId = agent?.Id;
+    }
+
+    /// <summary>
+    /// Gives the student to an employee, or to nobody. The caller loads <see cref="Responsibles"/> first, so that the
+    /// time of whoever had them is closed.
+    /// </summary>
+    public void SetResponsible(Guid? userId, Guid setById, DateTimeOffset at)
+    {
+        if (userId == ResponsibleId)
+        {
+            return;
+        }
+
+        foreach (var open in _responsibles.Where(r => r.EndedAt is null))
+        {
+            open.End(at);
+        }
+
+        if (userId is { } id)
+        {
+            _responsibles.Add(new StudentResponsible(Id, id, setById, at));
+        }
+
+        ResponsibleId = userId;
     }
 }

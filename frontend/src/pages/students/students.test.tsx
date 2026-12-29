@@ -2,7 +2,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addMonths, buildPlan } from '../../students/api'
 import type { StudentProfile } from '../../students/types'
+import type { CurrentUser } from '../../auth/types'
 import { json, mockApi, renderApp, staff, type Route } from '../../test/utils'
+
+/** The admissions officer's real permissions: they run the installment plan but don't change a registration. */
+const officer: CurrentUser = { ...staff, permissions: ['admissions.process', 'enrollments.manage'] }
 
 type Call = { url: string; method: string; body: unknown }
 
@@ -21,6 +25,7 @@ const list = [
     missingReceipts: 0,
     pendingReview: 1,
     nextDueOn: '2026-12-05',
+    missingPapers: 2,
   },
   {
     id: 's2',
@@ -34,6 +39,7 @@ const list = [
     missingReceipts: 1,
     pendingReview: 0,
     nextDueOn: '2026-11-15',
+    missingPapers: 0,
   },
 ]
 
@@ -51,6 +57,8 @@ const receipt = {
 const omar: StudentProfile = {
   id: 's1',
   fullName: 'عمر الشامي',
+  firstName: 'عمر',
+  lastName: 'الشامي',
   nationality: 'سوريا',
   passportNumber: 'N123',
   phone: '+90 500',
@@ -63,6 +71,9 @@ const omar: StudentProfile = {
   files: [],
   applications: [],
   canChangePassport: true,
+  canSetCommission: true,
+  canOpenAgent: true,
+  applicant: { degree: null, gender: null, fatherName: null, motherName: null },
   enrollments: [
     {
       id: 'e1',
@@ -77,6 +88,7 @@ const omar: StudentProfile = {
       total: [{ amount: 4200, currency: 'USD' }],
       paid: [],
       canDelete: false,
+      canSetCommission: true,
     },
   ],
 }
@@ -107,7 +119,7 @@ describe('Students list', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows the summary, agent or direct, and the installment state', async () => {
-    mockApi({ signedIn: staff, routes: routes([]) })
+    mockApi({ signedIn: officer, routes: routes([]) })
     await renderApp('/students')
 
     expect(await screen.findByText('عمر الشامي')).toBeInTheDocument()
@@ -116,39 +128,16 @@ describe('Students list', () => {
     const lana = screen.getByText('لانا خوري').closest('tr')!
     expect(within(lana).getByText('مباشر (بلا وكيل)')).toBeInTheDocument()
     expect(within(lana).getByText('1 ناقص')).toBeInTheDocument()
+    expect(within(lana).queryByText(/ناقص ورق/)).not.toBeInTheDocument()
+    expect(screen.getByText('ناقص ورقتين')).toBeInTheDocument()
     expect(within(screen.getByText('عمر الشامي').closest('tr')!).getByText('1 للمراجعة')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'الطلاب' })).toBeInTheDocument()
   })
 
-  it('adds a student with an agent and opens their page', async () => {
-    const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
-    const { router } = await renderApp('/students')
-
-    const add = await screen.findByRole('button', { name: '+ إضافة طالب' })
-    await act(async () => fireEvent.click(add))
-    const dialog = screen.getByRole('dialog', { name: 'إضافة طالب' })
-    fireEvent.change(within(dialog).getByLabelText('الاسم الكامل'), { target: { value: '  ريم  ' } })
-    const agentSelect = within(dialog).getByLabelText('الوكيل')
-    await within(dialog).findByRole('option', { name: 'أحمد العلي' })
-    fireEvent.change(agentSelect, { target: { value: 'a1' } })
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-
-    expect(calls[0]).toEqual({
-      url: '/api/students',
-      method: 'POST',
-      body: {
-        fullName: 'ريم',
-        nationality: null,
-        passportNumber: null,
-        passportCountry: null,
-        birthDate: null,
-        phone: null,
-        email: null,
-        agentId: 'a1',
-      },
-    })
-    await waitFor(() => expect(router.state.location.pathname).toBe('/students/s9'))
+  it('adds a student from the registration page', async () => {
+    mockApi({ signedIn: officer, routes: routes([]) })
+    await renderApp('/students')
+    expect(await screen.findByRole('link', { name: '+ إضافة طالب' })).toHaveAttribute('href', '/students/new')
   })
 })
 
@@ -156,7 +145,7 @@ describe('Student profile', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows the enrollment, its installments and the commission', async () => {
-    mockApi({ signedIn: staff, routes: routes([]) })
+    mockApi({ signedIn: officer, routes: routes([]) })
     await renderApp('/students/s1')
 
     const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
@@ -175,16 +164,54 @@ describe('Student profile', () => {
 
   it('confirms an agent receipt from the student page', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const confirm = await screen.findByRole('button', { name: 'تأكيد' })
     await act(async () => fireEvent.click(confirm))
     expect(calls[0]).toMatchObject({ url: '/api/receipts/r1/confirm', method: 'POST' })
   })
 
+  it('gives the student to another employee and shows who had them', async () => {
+    const calls: Call[] = []
+    const people: Route = (url) =>
+      url.endsWith('/agents/owners') ? json([{ id: 'u1', name: 'رنا', position: 'SalesConsultant' }, { id: 'u2', name: 'ليلى', position: 'Hospitality' }]) : undefined
+    const assigned: StudentProfile = {
+      ...omar,
+      responsible: { id: 'u1', name: 'رنا' },
+      responsibles: [
+        { employee: { id: 'u1', name: 'رنا' }, startedAt: '2026-12-02T10:00:00Z', endedAt: null, setBy: 'محمد' },
+        { employee: { id: 'u3', name: 'هبة' }, startedAt: '2026-11-01T10:00:00Z', endedAt: '2026-12-02T10:00:00Z', setBy: null },
+      ],
+      canAssign: true,
+      canOpenAgent: true,
+    }
+    mockApi({ signedIn: officer, routes: [people, ...routes(calls, assigned)] })
+    const view = await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'الموظف المسؤول' })).closest('section')!
+    expect(within(card).getByText('هبة')).toBeInTheDocument()
+    expect(within(card).getByText(/حدده محمد/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'أحمد العلي' })).toHaveAttribute('href', '/agents/a1')
+
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'تغيير' })))
+    const dialog = screen.getByRole('dialog')
+    await within(dialog).findByRole('option', { name: /ليلى/ })
+    expect(within(dialog).queryByRole('option', { name: /رنا/ })).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'u2' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(calls).toEqual([{ url: '/api/students/s1/responsible', method: 'PUT', body: { userId: 'u2' } }])
+    view.unmount()
+
+    // Someone who only has this student: no way to pass them on, and no link to an agent they can't open.
+    mockApi({ signedIn: staff, routes: routes([], { ...assigned, canAssign: false, canOpenAgent: false }) })
+    await renderApp('/students/s1')
+    const theirs = (await screen.findByRole('heading', { name: 'الموظف المسؤول' })).closest('section')!
+    expect(within(theirs).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'أحمد العلي' })).not.toBeInTheDocument()
+  })
+
   it('records a payment with its receipt', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const record = await screen.findByRole('button', { name: 'تسجيل دفعة' })
     await act(async () => fireEvent.click(record))
@@ -199,7 +226,7 @@ describe('Student profile', () => {
   })
 
   it('refreshes the menu badges after a payment is recorded', async () => {
-    const fetchMock = mockApi({ signedIn: staff, routes: routes([]) })
+    const fetchMock = mockApi({ signedIn: officer, routes: routes([]) })
     await renderApp('/students/s1')
     const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
     const navCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/nav/counts')).length
@@ -215,9 +242,25 @@ describe('Student profile', () => {
     await waitFor(() => expect(navCalls()).toBeGreaterThan(before))
   })
 
+  it("shows the agent's share to someone who may not enter it without a way to change it", async () => {
+    const notTheirs: StudentProfile = {
+      ...omar,
+      canSetCommission: false,
+      enrollments: omar.enrollments.map((e) => ({ ...e, canSetCommission: false })),
+    }
+    mockApi({ signedIn: officer, routes: [(url, method) => (method === 'GET' && url === '/api/students/s1' ? json(notTheirs) : undefined), ...routes([])] })
+    await renderApp('/students/s1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(within(card).getByText('$450')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'تعديل' })).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ تسجيل بجامعة' })))
+    expect(within(screen.getByRole('dialog', { name: 'تسجيل بجامعة' })).queryByLabelText('عمولة أحمد العلي')).not.toBeInTheDocument()
+  })
+
   it('enrolls at a new university with a generated plan', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
     await act(async () => fireEvent.click(enroll))
@@ -257,7 +300,7 @@ describe('Student profile', () => {
   it('says the commission is locked only when the API says so', async () => {
     let answer = json({ title: 'x' }, 500)
     const commission: Route = (url, method) => (method === 'PUT' && url.endsWith('/commission') ? answer : undefined)
-    mockApi({ signedIn: staff, routes: [commission, ...routes([])] })
+    mockApi({ signedIn: officer, routes: [commission, ...routes([])] })
     await renderApp('/students/s1')
     const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
     const edit = within(card).getAllByRole('button', { name: 'تعديل' }).find((b) => b.classList.contains('link-btn'))!
@@ -273,21 +316,93 @@ describe('Student profile', () => {
     await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('العمولة اندفعت أو تغيّرت هلأ'))
   })
 
-  it('does not save an installment plan without a first due date', async () => {
+  it("starts the share from the agent's table and asks why when it isn't that", async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: staff, routes: routes(calls) })
+    const agreed = { kind: 'PercentOfEverest' as const, rate: 40, amount: { amount: 600, currency: 'USD' as const }, unknown: null }
+    const withTable: StudentProfile = { ...omar, enrollments: [{ ...omar.enrollments[0], commission: null, agreed }] }
+    mockApi({ signedIn: officer, routes: routes(calls, withTable) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'حطّ عمولة' })))
+    const dialog = within(screen.getByRole('dialog', { name: 'عمولة الوكيل' }))
+
+    // The table's amount is offered, and taking it needs no reason.
+    expect(dialog.getByLabelText('العمولة')).toHaveValue(600)
+    expect(dialog.getByText(/بحسب جدول الوكيل: \$600 \(40% من عمولة إيفرست\)/)).toBeInTheDocument()
+    expect(dialog.queryByLabelText('سبب الاختلاف عن جدول الوكيل')).not.toBeInTheDocument()
+
+    fireEvent.change(dialog.getByLabelText('العمولة'), { target: { value: '500' } })
+    const reason = dialog.getByLabelText('سبب الاختلاف عن جدول الوكيل')
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'حفظ' })))
+    expect(calls).toHaveLength(0)
+
+    fireEvent.change(reason, { target: { value: ' الوكيل قبل بأقل ' } })
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'حفظ' })))
+    expect(calls[0]).toEqual({
+      url: '/api/enrollments/e1/commission',
+      method: 'PUT',
+      body: { amount: { amount: 500, currency: 'USD' }, reason: 'الوكيل قبل بأقل' },
+    })
+  })
+
+  it('shows what the table gave and why next to a share that differs', async () => {
+    const differs: StudentProfile = {
+      ...omar,
+      enrollments: [{ ...omar.enrollments[0], commission: { ...omar.enrollments[0].commission!, agreed: { amount: 600, currency: 'USD' }, differenceReason: 'اتفاق خاص' } }],
+    }
+    mockApi({ signedIn: officer, routes: routes([], differs) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(within(card).getByText(/بجدول الوكيل \$600/)).toHaveTextContent('السبب: اتفاق خاص')
+  })
+
+  it('says everything wrong with an enrollment at once', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
     const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
     await act(async () => fireEvent.click(enroll))
     const dialog = screen.getByRole('dialog', { name: 'تسجيل بجامعة' })
     await within(dialog).findByRole('option', { name: 'Bahçeşehir University' })
-    fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: 'u1' } })
-    fireEvent.change(within(dialog).getByLabelText('قيمة كل قسط'), { target: { value: '1500' } })
-    fireEvent.change(within(dialog).getByLabelText('تاريخ أول قسط'), { target: { value: '' } })
+    const university = within(dialog).getByLabelText('الجامعة')
+    const amount = within(dialog).getByLabelText('قيمة كل قسط')
+    const firstDue = within(dialog).getByLabelText('تاريخ أول قسط')
+    fireEvent.change(amount, { target: { value: '0' } })
+    fireEvent.change(firstDue, { target: { value: '' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اختار تاريخ أول قسط.')
+    expect(university).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(amount).toBeInvalid()
+    expect(firstDue).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: الجامعة، قيمة كل قسط، تاريخ أول قسط.')
     expect(calls).toHaveLength(0)
+  })
+
+  it('gives admissions every paper in one download, and no one else', async () => {
+    const withPapers: StudentProfile = {
+      ...omar,
+      files: [
+        {
+          id: 'f1',
+          kind: 'Passport',
+          file: { id: 'x1', fileName: 'scan.pdf', contentType: 'application/pdf', sizeBytes: 100 },
+          uploadedAt: '2026-11-02T10:00:00Z',
+          byAgent: true,
+          canRemove: false,
+        },
+      ],
+    }
+    mockApi({ signedIn: officer, routes: routes([], withPapers) })
+    const view = await renderApp('/students/s1')
+    const zip = await screen.findByRole('link', { name: 'نزّل كل الأوراق' })
+    expect(zip).toHaveAttribute('href', '/api/students/s1/papers.zip')
+    expect(zip).toHaveAttribute('title', expect.stringContaining('STU-000001'))
+    view.unmount()
+
+    mockApi({ signedIn: staff, routes: routes([], withPapers) })
+    await renderApp('/students/s1')
+    await screen.findByRole('heading', { name: 'أوراق الطالب' })
+    expect(screen.queryByRole('link', { name: 'نزّل كل الأوراق' })).not.toBeInTheDocument()
   })
 
   it('deletes a student with no enrollments and goes back to the list', async () => {
@@ -302,7 +417,7 @@ describe('Student profile', () => {
       askedAfterDelete++
       return json({ title: 'Not Found' }, 404)
     }
-    mockApi({ signedIn: staff, routes: [gone, ...routes(calls, empty)] })
+    mockApi({ signedIn: officer, routes: [gone, ...routes(calls, empty)] })
     const { router } = await renderApp('/students/s1')
     const del = await screen.findByRole('button', { name: 'حذف' })
     await act(async () => fireEvent.click(del))

@@ -4,14 +4,16 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { useCreateGrant, useGrants } from '../../grants/api'
 import { enteredSources, grantStatuses, type GrantRow, type GrantSource, type GrantStatus, type GrantStockTotal } from '../../grants/types'
 import { currencies, formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
-import { usePartners } from '../../partners/api'
 import { useUniversities } from '../../students/api'
-import { emptySale, saleBody, saleError, type SaleDraft } from '../../grants/sale'
+import { emptySale, saleBody, saleCheck, saleProblem, type SaleDraft } from '../../grants/sale'
+import { emptyTerms, termsBody, termsCheck } from '../../grants/terms'
 import { SaleFields } from './SaleFields'
+import TermsFields from './TermsFields'
 
 const statusPill: Record<GrantStatus, string> = {
   InStock: 'pill info',
@@ -148,7 +150,7 @@ export function GrantTable({ rows }: { rows: GrantRow[] }) {
               </td>
               <td>
                 <span className={statusPill[g.status]}>{t(`grants.statuses.${g.status}`)}</span>
-                {g.sale && <small className="muted"> {g.sale.buyerName}</small>}
+                {g.sale && <small className="muted"> {g.sale.buyerName || t(`grants.buyers.${g.sale.buyer}`)}</small>}
               </td>
             </tr>
           ))}
@@ -164,59 +166,47 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
   const { state } = useAuth()
   const create = useCreateGrant()
   const universities = useUniversities()
-  const partners = usePartners()
   const [source, setSource] = useState<GrantSource>('Target')
   const [universityId, setUniversityId] = useState('')
-  const [partnerId, setPartnerId] = useState('')
+  const [terms, setTerms] = useState(emptyTerms)
   const [currency, setCurrency] = useState<Currency>('USD')
   const [nominal, setNominal] = useState('')
   const [cost, setCost] = useState('')
   const [receivedOn, setReceivedOn] = useState(todayIso())
-  const [validUntil, setValidUntil] = useState('')
-  const [faculties, setFaculties] = useState('')
-  const [exceptions, setExceptions] = useState('')
-  const [language, setLanguage] = useState('')
-  const [reference, setReference] = useState('')
-  const [note, setNote] = useState('')
   const [sale, setSale] = useState<SaleDraft>(emptySale)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const purchase = source === 'Purchased'
   const canSell = can(state.user, 'grants.sell')
+
+  const check = () => ({
+    nominalValue: parseAmount(nominal) === null && t('form.amount'),
+    ...termsCheck(terms, t),
+    ...(purchase && { cashCost: parseAmount(cost) === null && t('form.amount'), ...saleCheck(sale, t) }),
+  })
 
   function submit() {
     const face = parseAmount(nominal)
     const cashCost = purchase ? parseAmount(cost) : 0
-    if (!universityId || face === null || cashCost === null || (purchase && !partnerId)) {
-      setError(t('grants.errors.incomplete'))
-      return
-    }
     const saleRequest = purchase ? saleBody(sale) : null
-    if (purchase && !saleRequest) {
-      setError(t('grants.errors.saleIncomplete'))
-      return
-    }
-    const text = (s: string) => s.trim() || null
+    if (face === null || cashCost === null || (purchase && !saleRequest)) return
     create.mutate(
       {
+        ...termsBody(terms),
         source,
         universityId,
         currency,
         nominalValue: face,
         receivedOn,
-        partnerId: partnerId || null,
-        agreementId: null,
-        sourceReference: text(reference),
         cashCost,
-        validUntil: validUntil || null,
-        faculties: text(faculties),
-        exceptions: text(exceptions),
-        language: text(language),
-        note: text(note),
         sale: saleRequest,
       },
       {
         onSuccess: (d) => navigate(`/grants/${d.grant.id}`),
-        onError: (e) => setError(saleError(e, t)),
+        onError: (e) => {
+          // Here the sale's day is the day the grant was received, so that is the field it is said under.
+          const problem = saleProblem(e, t, sale.kind)
+          setProblem(problem.fields?.soldOn ? { fields: { receivedOn: problem.fields.soldOn } } : problem)
+        },
       },
     )
   }
@@ -228,18 +218,15 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
       subtitle={t('grants.addNote')}
       submitLabel={t('common.save')}
       submitting={create.isPending}
+      check={check}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <div className="toolbar">
         <label className="field">
           <span>{t('grants.fields.source')}</span>
-          <select value={source} onChange={(e) => setSource(e.target.value as GrantSource)}>
+          <select name="source" value={source} onChange={(e) => setSource(e.target.value as GrantSource)}>
             {enteredSources
               .filter((s) => s !== 'Purchased' || canSell)
               .map((s) => (
@@ -251,7 +238,11 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
         </label>
         <label className="field">
           <span>{t('grants.fields.university')}</span>
-          <select required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
+          <select name="universityId" required value={universityId} onChange={(e) => {
+            // The agreement covers the university.
+            setUniversityId(e.target.value)
+            setTerms({ ...terms, agreementId: '' })
+          }}>
             <option value="">—</option>
             {(universities.data ?? []).map((u) => (
               <option key={u.id} value={u.id}>
@@ -261,22 +252,15 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
           </select>
         </label>
         <label className="field">
-          <span>{t('grants.fields.partner')}</span>
-          <select required={purchase} value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
-            <option value="">—</option>
-            {(partners.data ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <span>{t('grants.fields.receivedOn')}</span>
+          <input name="receivedOn" type="date" required max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
         </label>
       </div>
       {purchase && <p className="muted">{t('grants.purchaseNote')}</p>}
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.location.currency')}</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -284,45 +268,16 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
         </label>
         <label className="field">
           <span>{t('grants.fields.nominal')}</span>
-          <input required inputMode="decimal" dir="ltr" value={nominal} onChange={(e) => setNominal(e.target.value)} />
+          <input name="nominalValue" required inputMode="decimal" dir="ltr" value={nominal} onChange={(e) => setNominal(e.target.value)} />
         </label>
         {purchase && (
           <label className="field">
             <span>{t('grants.fields.cashCost')}</span>
-            <input required inputMode="decimal" dir="ltr" value={cost} onChange={(e) => setCost(e.target.value)} />
+            <input name="cashCost" required inputMode="decimal" dir="ltr" value={cost} onChange={(e) => setCost(e.target.value)} />
           </label>
         )}
       </div>
-      <div className="toolbar">
-        <label className="field">
-          <span>{t('grants.fields.receivedOn')}</span>
-          <input type="date" max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t('grants.fields.validUntil')}</span>
-          <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t('grants.fields.language')}</span>
-          <input maxLength={500} value={language} onChange={(e) => setLanguage(e.target.value)} />
-        </label>
-      </div>
-      <label className="field">
-        <span>{t('grants.fields.faculties')}</span>
-        <input maxLength={500} value={faculties} onChange={(e) => setFaculties(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>{t('grants.fields.exceptions')}</span>
-        <input maxLength={500} value={exceptions} onChange={(e) => setExceptions(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>{t('grants.fields.reference')}</span>
-        <input maxLength={500} value={reference} onChange={(e) => setReference(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>{t('grants.fields.note')}</span>
-        <input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
+      <TermsFields draft={terms} onChange={setTerms} universityId={universityId} receivedOn={receivedOn} partnerRequired={purchase} />
       {purchase && (
         <fieldset className="field">
           <legend>{t('grants.sell.title')}</legend>

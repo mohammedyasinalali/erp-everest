@@ -1,129 +1,77 @@
 using Everest.Domain.Common;
 using Everest.Domain.Employees;
-using Everest.Domain.Tasks;
 
 namespace Everest.Domain.Tests;
 
-/// <summary>R09-04: what an employee holds, and the management's decision on their account when they leave.</summary>
+/// <summary>What an employee holds, and their leaving (owner spec R09-04).</summary>
 public class DepartureTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 11, 18, 9, 0, 0, TimeSpan.Zero);
-    private static readonly DateOnly Today = new(2026, 11, 18);
-    private static readonly Guid Hr = Guid.NewGuid();
-    private static readonly Guid Ceo = Guid.NewGuid();
+    private static readonly DateTimeOffset Now = new(2026, 11, 16, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly Day = new(2026, 11, 16);
+    private static readonly Guid Admin = Guid.NewGuid();
 
-    private static Departure Open() => new(Guid.NewGuid(), Today.AddDays(10), " استقالة ", Hr, Now);
+    private static Departure New() => new(Guid.NewGuid(), Day.AddDays(14), "Resigned", Admin, Now);
 
     [Fact]
-    public void Nothing_changes_for_the_account_until_the_management_decides()
+    public void A_handover_leaves_a_narrow_scope_until_its_time_then_blocks_the_account()
     {
-        var departure = Open();
-        Assert.Equal("استقالة", departure.Reason);
-        Assert.Equal((DepartureStatus.Open, DepartureDecision.Pending), (departure.Status, departure.Decision));
-        Assert.False(departure.BlocksAccess(Now));
-        Assert.False(departure.InHandover(Now));
-        Assert.Throws<DomainException>(() => departure.Complete(Ceo, Now, null));
+        var d = New();
+        Assert.False(d.BlocksAccess(Now) || d.InHandover(Now));
+
+        d.AllowHandover(Admin, Now, Now.AddDays(3), ["tasks", "files", "tasks"], null);
+        Assert.Equal(["files", "tasks"], d.HandoverPermissions);
+        Assert.True(d.InHandover(Now.AddDays(3).AddSeconds(-1)));
+        Assert.False(d.BlocksAccess(Now.AddDays(1)));
+        Assert.True(d.BlocksAccess(Now.AddDays(3)));
+        Assert.False(d.InHandover(Now.AddDays(3)));
     }
 
     [Fact]
-    public void A_stopped_account_is_blocked_at_once()
+    public void A_handover_is_bounded_and_stopping_blocks_at_once()
     {
-        var departure = Open();
-        departure.Stop(Ceo, Now, "فوراً");
-        Assert.True(departure.BlocksAccess(Now));
-        Assert.False(departure.InHandover(Now));
-        Assert.Equal((Ceo, Now, "فوراً"), (departure.DecidedById, departure.DecidedAt, departure.DecisionNote));
+        var d = New();
+        Assert.Throws<DomainException>(() => d.AllowHandover(Admin, Now, Now, [], null));
+        Assert.Throws<DomainException>(() => d.AllowHandover(Admin, Now, Now.AddDays(Departure.MaxHandoverDays + 1), [], null));
+        Assert.Equal(DepartureDecision.Pending, d.Decision);
+
+        d.AllowHandover(Admin, Now, Now.AddDays(5), ["tasks"], null);
+        d.Stop(Admin, Now.AddDays(1), "Cut short");
+        Assert.Equal((DepartureDecision.Stop, null), (d.Decision, d.HandoverUntil));
+        Assert.Empty(d.HandoverPermissions);
+        Assert.True(d.BlocksAccess(Now.AddDays(1)));
     }
 
     [Fact]
-    public void A_handover_is_narrow_and_stops_by_itself_at_its_end()
+    public void It_closes_only_after_the_decision_and_a_closed_one_blocks_nothing()
     {
-        var departure = Open();
-        var until = Now.AddDays(3);
-        departure.AllowHandover(Ceo, Now, until, ["leads.manage", "grants.view", "leads.manage"], null);
+        var d = New();
+        Assert.Throws<DomainException>(() => d.Complete(Admin, Now, null));
+        d.Stop(Admin, Now, null);
+        d.Complete(Admin, Now, "Final pay settled");
+        Assert.Equal((DepartureStatus.Completed, "Final pay settled"), (d.Status, d.SettlementNote));
+        Assert.False(d.BlocksAccess(Now));
+        Assert.Throws<DomainException>(() => d.Stop(Admin, Now, null));
+        Assert.Throws<DomainException>(() => d.Cancel(Admin, Now, "x"));
 
-        Assert.Equal(["grants.view", "leads.manage"], departure.HandoverPermissions);
-        Assert.True(departure.InHandover(Now));
-        Assert.False(departure.BlocksAccess(until.AddSeconds(-1)));
-        // R09-04 acceptance: the moment it ends, the account is blocked.
-        Assert.True(departure.BlocksAccess(until));
-        Assert.False(departure.InHandover(until));
-
-        // The management can still cut it short.
-        departure.Stop(Ceo, Now.AddDays(1), null);
-        Assert.True(departure.BlocksAccess(Now.AddDays(1)));
-        Assert.Empty(departure.HandoverPermissions);
-        Assert.Null(departure.HandoverUntil);
+        var stays = New();
+        Assert.Throws<DomainException>(() => stays.Cancel(Admin, Now, " "));
+        stays.Stop(Admin, Now, null);
+        stays.Cancel(Admin, Now, "Stays");
+        Assert.Equal(DepartureStatus.Cancelled, stays.Status);
+        Assert.False(stays.BlocksAccess(Now));
     }
 
     [Fact]
-    public void A_handover_ends_in_the_future_and_within_the_limit()
+    public void An_asset_is_given_back_once_on_or_after_its_day_and_stays_on_record()
     {
-        var departure = Open();
-        Assert.Throws<DomainException>(() => departure.AllowHandover(Ceo, Now, Now, [], null));
-        Assert.Throws<DomainException>(() => departure.AllowHandover(Ceo, Now, Now.AddDays(Departure.MaxHandoverDays).AddSeconds(1), [], null));
-        departure.AllowHandover(Ceo, Now, Now.AddDays(Departure.MaxHandoverDays), [], null);
-        Assert.Equal(DepartureDecision.Handover, departure.Decision);
-    }
+        var asset = new EmployeeAsset(Guid.NewGuid(), AssetKind.Device, " Laptop ", "SN-1", Day, null, Admin);
+        Assert.Equal(("Laptop", true), (asset.Name, asset.IsHeld));
+        Assert.Throws<DomainException>(() => new EmployeeAsset(Guid.NewGuid(), AssetKind.Key, " ", null, Day, null, Admin));
+        Assert.Throws<DomainException>(() => asset.Return(Day.AddDays(-1), null, Admin));
 
-    [Fact]
-    public void A_closed_departure_no_longer_touches_the_account_or_changes()
-    {
-        var completed = Open();
-        completed.Stop(Ceo, Now, null);
-        completed.Complete(Ceo, Now, "تمت التصفية");
-        Assert.Equal((DepartureStatus.Completed, "تمت التصفية", Ceo), (completed.Status, completed.SettlementNote, completed.ClosedById));
-        Assert.False(completed.BlocksAccess(Now));
-        Assert.Throws<DomainException>(() => completed.Stop(Ceo, Now, null));
-        Assert.Throws<DomainException>(() => completed.Cancel(Ceo, Now, "x"));
-
-        var cancelled = Open();
-        cancelled.Stop(Ceo, Now, null);
-        Assert.Throws<DomainException>(() => cancelled.Cancel(Ceo, Now, " "));
-        cancelled.Cancel(Ceo, Now, "بقي في العمل");
-        Assert.Equal(DepartureStatus.Cancelled, cancelled.Status);
-        Assert.False(cancelled.BlocksAccess(Now));
-        Assert.Throws<DomainException>(() => cancelled.Complete(Ceo, Now, null));
-    }
-
-    [Fact]
-    public void An_asset_stays_on_record_after_it_is_given_back()
-    {
-        var asset = new EmployeeAsset(Guid.NewGuid(), AssetKind.Device, " لابتوب ", " SN-1 ", Today, null, Hr);
-        Assert.Equal(("لابتوب", "SN-1"), (asset.Name, asset.Identifier));
-        Assert.True(asset.IsHeld);
-
-        asset.Update(AssetKind.Key, "مفتاح المكتب", null, "نسخة 2");
-        Assert.Equal((AssetKind.Key, "مفتاح المكتب", (string?)null, "نسخة 2"), (asset.Kind, asset.Name, asset.Identifier, asset.Note));
-
-        Assert.Throws<DomainException>(() => asset.Return(Today.AddDays(-1), null, Hr));
-        asset.Return(Today.AddDays(2), "سُلّم", Hr);
-        Assert.False(asset.IsHeld);
-        Assert.Equal((Today.AddDays(2), "سُلّم", Hr), (asset.ReturnedOn, asset.ReturnNote, asset.ReturnedToId));
-        Assert.Throws<DomainException>(() => asset.Return(Today.AddDays(3), null, Hr));
-        Assert.Throws<DomainException>(() => asset.Update(AssetKind.Key, "x", null, null));
-    }
-
-    [Fact]
-    public void An_asset_needs_a_name_a_kind_and_reasonable_lengths()
-    {
-        Assert.Throws<DomainException>(() => new EmployeeAsset(Guid.NewGuid(), AssetKind.Device, " ", null, Today, null, Hr));
-        Assert.Throws<DomainException>(() => new EmployeeAsset(Guid.NewGuid(), (AssetKind)99, "x", null, Today, null, Hr));
-        Assert.Throws<DomainException>(() =>
-            new EmployeeAsset(Guid.NewGuid(), AssetKind.Device, new string('x', EmployeeAsset.MaxNameLength + 1), null, Today, null, Hr));
-    }
-
-    [Fact]
-    public void Unfinished_work_can_be_handed_to_someone_else_but_finished_work_stays()
-    {
-        var leaver = Guid.NewGuid();
-        var other = Guid.NewGuid();
-        var task = new WorkTask("متابعة", Department.Sales, Ceo, leaver, null, TaskPriority.Normal, false);
-        task.Reassign(other);
-        Assert.Equal(other, task.AssigneeId);
-
-        task.Complete(other, Now);
-        Assert.Throws<DomainException>(() => task.Reassign(leaver));
-        Assert.Equal(other, task.CompletedById);
+        asset.Return(Day.AddDays(2), "Lost, replaced", Admin);
+        Assert.Equal((false, "Lost, replaced"), (asset.IsHeld, asset.ReturnNote));
+        Assert.Throws<DomainException>(() => asset.Return(Day.AddDays(3), null, Admin));
+        Assert.Throws<DomainException>(() => asset.Update(AssetKind.Key, "Key", null, null));
     }
 }

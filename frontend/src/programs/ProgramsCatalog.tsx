@@ -10,12 +10,24 @@ import ProgramList from './ProgramList'
 import { emptyFilter, type ProgramFilter, type ProgramRow } from './types'
 
 /** Search, filters, the list and the PDF download. Shared by the agent portal and the staff page. */
-export default function ProgramsCatalog({ actions, rowActions }: { actions?: ReactNode; rowActions?: (row: ProgramRow) => ReactNode }) {
+export default function ProgramsCatalog({
+  actions,
+  rowActions,
+  startWith,
+  download: withDownload = true,
+}: {
+  actions?: ReactNode
+  rowActions?: (row: ProgramRow) => ReactNode
+  /** Filters already on when it opens; they can be taken off like any other. */
+  startWith?: Partial<ProgramFilter>
+  download?: boolean
+}) {
   const { t, i18n } = useTranslation()
   // The quick search links here with ?search= or ?university=.
   const [params] = useSearchParams()
   const fromUrl = (): ProgramFilter => ({
     ...emptyFilter,
+    ...startWith,
     search: params.get('search') ?? '',
     university: params.getAll('university'),
   })
@@ -86,9 +98,11 @@ export default function ProgramsCatalog({ actions, rowActions }: { actions?: Rea
             {t('programs.filter.open')}
             {active > 0 && <span className="count-badge">{active}</span>}
           </button>
-          <button type="button" className="btn primary" disabled={downloading} onClick={() => void download()}>
-            {downloading ? t('programs.downloading') : t('programs.download')}
-          </button>
+          {withDownload && (
+            <button type="button" className="btn primary" disabled={downloading} onClick={() => void download()}>
+              {downloading ? t('programs.downloading') : t('programs.download')}
+            </button>
+          )}
           {actions}
         </div>
       </div>

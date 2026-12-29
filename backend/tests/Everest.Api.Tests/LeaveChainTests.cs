@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Everest.Api.Auth;
+using Everest.Api.Dashboard;
 using Everest.Api.Employees;
 using Everest.Api.Notifications;
 using Everest.Domain.Employees;
@@ -133,14 +134,21 @@ public class LeaveChainTests(ApiFactory factory)
     public async Task Without_a_manager_it_starts_at_the_deputy_and_the_deputys_own_leave_at_the_ceo()
     {
         var (employee, _) = await EmployeeAsync(managerId: null);
-        Assert.Equal(LeaveStep.Deputy, (await AskAsync(employee)).Step);
+        var theirs = await AskAsync(employee);
+        Assert.Equal(LeaveStep.Deputy, theirs.Step);
 
-        var (deputy, _) = await EmployeeAsync(managerId: null, position: "Deputy", role: "Admin");
+        var (deputy, deputyId) = await EmployeeAsync(managerId: null, position: "Deputy", role: "Admin");
         var own = await AskAsync(deputy);
         Assert.Equal(LeaveStep.Ceo, own.Step);
         var self = await deputy.PostAsJsonAsync($"/api/leave-requests/{own.Id}/approve", new { });
         Assert.Equal(HttpStatusCode.Forbidden, self.StatusCode);
         Assert.Equal("own_request", await CodeAsync(self));
+
+        // The home page offers to approve the employee's request, and only shows their own.
+        var reminders = (await ReadAsync<DashboardResponse>(await deputy.GetAsync("/api/dashboard"))).Reminders
+            .Where(r => r.Kind == ReminderKind.LeaveRequest).ToList();
+        Assert.Contains(reminders, r => r.ActionId == theirs.Id);
+        Assert.Null(reminders.Single(r => r.Link == $"/employees/{deputyId}").ActionId);
     }
 
     [Fact]

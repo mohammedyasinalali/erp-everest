@@ -26,6 +26,21 @@ internal static class StudentViews
             .OrderByDescending(e => e.EnrolledOn)
             .ToListAsync();
         var credited = await Agents.AgentEndpoints.OwnerNamesAsync(db, enrollments.Select(e => e.CreditedOwnerId));
+        var fromApplications = await FromApplicationsAsync(db, enrollments.Select(e => e.Id));
+        // The table's answer goes only to whoever enters the share.
+        var mayEnter = enrollments.Where(e => (e.Commission?.Agent ?? s.Agent) is { } agent && Commissions.AgentShares.CanEnter(user, agent))
+            .Select(e => e.Id).ToHashSet();
+        var agreed = await Agents.AgentRates.AgreedAsync(db, mayEnter);
+        var approves = user.Can(Everest.Infrastructure.Identity.Permissions.ManageCommissions);
+        var responsibles = await db.Set<StudentResponsible>().AsNoTracking().Where(r => r.StudentId == s.Id)
+            .OrderByDescending(r => r.StartedAt).ThenBy(r => r.EndedAt != null).ToListAsync();
+        var people = await Agents.AgentEndpoints.OwnerNamesAsync(
+            db, responsibles.SelectMany(r => new[] { (Guid?)r.UserId, r.SetById }));
+        var history = responsibles
+            .Select(r => new ResponsibleRow(
+                new NamedRef(r.UserId, people.GetValueOrDefault(r.UserId, "")), r.StartedAt, r.EndedAt,
+                r.SetById is { } by ? people.GetValueOrDefault(by) : null))
+            .ToList();
 
         return new StudentProfile(
             s.Id,
@@ -36,20 +51,42 @@ internal static class StudentViews
             s.Email,
             s.Agent is { } agent ? new NamedRef(agent.Id, agent.FullName) : null,
             s.CreatedAt,
-            enrollments.Select(e => ToView(e, today) with
+            enrollments.Select(e => ToView(e, today, fromApplications.Contains(e.Id)) with
             {
                 CreditedTo = e.CreditedOwnerId is { } o ? credited.GetValueOrDefault(o) : null,
+                CanSetCommission = mayEnter.Contains(e.Id),
+                // What the table gave and why the share isn't that are the agent's terms: for whoever enters or approves it.
+                Commission = e.Commission is null || approves || mayEnter.Contains(e.Id)
+                    ? ToView(e, today).Commission
+                    : ToView(e, today).Commission! with { Agreed = null, DifferenceReason = null },
+                Agreed = agreed.GetValueOrDefault(e.Id)?.ToDto(),
             }).ToList(),
             s.Code,
             s.PassportCountry,
             s.BirthDate,
-            await Applications.StudentRecords.FilesAsync(db, s.Id),
+            await Applications.StudentRecords.FilesAsync(db, s.Id, mayRemove: f => Applications.StudentRecords.StaffMayRemove(f, user)),
             await Applications.StudentRecords.ApplicationsAsync(db, s.Id),
             user.Can(Everest.Infrastructure.Identity.Permissions.ChangePassport),
-            s.LegacyCode);
+            s.LegacyCode,
+            Applications.ApplicantDetails.Of(s),
+            s.FirstName,
+            s.LastName,
+            s.Agent is { } owner && Commissions.AgentShares.CanEnter(user, owner),
+            history.FirstOrDefault(r => r.EndedAt is null)?.Employee,
+            history,
+            user.Can(Everest.Infrastructure.Identity.Permissions.AssignStudents),
+            s.Agent is { } a && MarketScope.For(user).SeesFully(a.MarketId, a.OwnerId));
     }
 
-    public static EnrollmentView ToView(Enrollment e, DateOnly today)
+    /// <summary>Registrations made from an application, which only the application cancels (R01-04).</summary>
+    public static async Task<HashSet<Guid>> FromApplicationsAsync(EverestDbContext db, IEnumerable<Guid> enrollmentIds)
+    {
+        var ids = enrollmentIds.ToList();
+        return (await db.Applications.Where(a => a.EnrollmentId != null && ids.Contains(a.EnrollmentId.Value))
+            .Select(a => a.EnrollmentId!.Value).ToListAsync()).ToHashSet();
+    }
+
+    public static EnrollmentView ToView(Enrollment e, DateOnly today, bool fromApplication = false)
     {
         var installments = e.Installments.OrderBy(i => i.Number).ToList();
         return new EnrollmentView(
@@ -58,12 +95,14 @@ internal static class StudentViews
             e.Program,
             e.EnrolledOn,
             e.Commission is { } c
-                ? new EnrollmentCommission(MoneyDto.From(c.Amount), c.Status, c.PaidOn, new NamedRef(c.AgentId, c.Agent.FullName))
+                ? new EnrollmentCommission(
+                    MoneyDto.From(c.Amount), c.Status, c.PaidOn, new NamedRef(c.AgentId, c.Agent.FullName),
+                    c.AgreedAmount is { } agreed ? new MoneyDto(agreed, c.AgreedCurrency!.Value) : null, c.DifferenceReason)
                 : null,
             installments.Select(i => ToRow(i, today)).ToList(),
             MoneyTotals.Sum(installments.Select(i => i.Amount)),
             MoneyTotals.Sum(installments.Where(i => i.StatusOn(today) == InstallmentStatus.Confirmed).Select(i => i.Amount)),
-            e.CanBeDeleted);
+            e.CanBeDeleted && !fromApplication);
     }
 
     public static StudentInstallmentRow ToRow(Installment i, DateOnly today)

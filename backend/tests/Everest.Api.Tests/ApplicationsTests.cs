@@ -6,6 +6,7 @@ using Everest.Api.Applications;
 using Everest.Api.Programs;
 using Everest.Api.Students;
 using Everest.Domain.Applications;
+using Microsoft.EntityFrameworkCore;
 
 namespace Everest.Api.Tests;
 
@@ -34,9 +35,10 @@ public class ApplicationsTests(ApiFactory factory)
 
     private static string Passport() => "N" + Random.Shared.NextInt64(10_000_000, 99_999_999);
 
-    private static object StudentBody(string? passport = null, string? country = "SY", Guid? agentId = null, string name = "ريم الحسن") => new
+    private static object StudentBody(string? passport = null, string? country = "SY", Guid? agentId = null, string lastName = "الحسن") => new
     {
-        fullName = name,
+        firstName = "ريم",
+        lastName,
         nationality = "سوريا",
         passportNumber = passport,
         passportCountry = passport is null ? null : country,
@@ -81,6 +83,7 @@ public class ApplicationsTests(ApiFactory factory)
     {
         var created = await staff.PostAsJsonAsync("/api/agents", new
         {
+            marketId = Everest.Domain.Agents.Market.ArabId,
             fullName = $"وكيل {Guid.NewGuid():N}"[..12],
             country = "Turkey",
             city = "Istanbul",
@@ -106,7 +109,7 @@ public class ApplicationsTests(ApiFactory factory)
 
         var first = await ReadAsync<StudentProfile>(
             await manager.PostAsJsonAsync("/api/students", StudentBody(passport, agentId: agentId)), HttpStatusCode.Created);
-        Assert.StartsWith("STU-", first.Code);
+        Assert.StartsWith("EVR-", first.Code);
         Assert.Equal("SY", first.PassportCountry);
 
         // Lower case, spaces and dashes: still the same passport.
@@ -157,7 +160,7 @@ public class ApplicationsTests(ApiFactory factory)
 
         // Other details still change without touching the passport.
         await ReadAsync<StudentProfile>(await employee.PutAsJsonAsync(
-            $"/api/students/{student.Id}", StudentBody(student.PassportNumber, name: "ريم الحسن الجديدة")));
+            $"/api/students/{student.Id}", StudentBody(student.PassportNumber, lastName: "الحسن الجديدة")));
 
         var changed = await ReadAsync<StudentProfile>(
             await admissions.PutAsJsonAsync($"/api/students/{student.Id}", StudentBody(newPassport)));
@@ -183,6 +186,7 @@ public class ApplicationsTests(ApiFactory factory)
             programs.Add(await ProgramAsync(admissions));
         }
 
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
         var applications = new List<ApplicationDetail>();
         foreach (var program in programs)
         {
@@ -191,7 +195,7 @@ public class ApplicationsTests(ApiFactory factory)
         }
 
         var first = applications[0].Application;
-        Assert.StartsWith("EVER-", first.Code);
+        Assert.Equal($"{student.Code}-1", first.Code);
         Assert.Equal(student.Code, first.StudentCode);
         Assert.Equal(5000m, first.Fee.Amount);
         Assert.Equal(ApplicationStage.Submitted, first.Stage);
@@ -231,6 +235,7 @@ public class ApplicationsTests(ApiFactory factory)
         var program = await ProgramAsync(admissions);
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
         var id = (await ReadAsync<ApplicationDetail>(
             await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created)).Application.Id;
 
@@ -266,6 +271,71 @@ public class ApplicationsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task The_history_keeps_the_order_things_happened_in_when_two_steps_share_a_time()
+    {
+        var admissions = await AdmissionsAsync();
+        var program = await ProgramAsync(admissions);
+        var student = await ReadAsync<StudentProfile>(
+            await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
+        var applied = await ReadAsync<ApplicationDetail>(
+            await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created);
+        var id = applied.Application.Id;
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync(
+            $"/api/applications/{id}/stage", Fields(("stage", "MissingPapers"), ("note", "كشف العلامات ناقص"))));
+
+        // Both steps carry the same time here (the tests' clock stands still; two quick steps can do the same for
+        // real), and a database hands rows back in no promised order: the first step is stored again, after the second.
+        await factory.WithDbAsync(db => db.Database.ExecuteSqlAsync($"""
+            WITH moved AS (
+                DELETE FROM application_stage_changes
+                WHERE id = (SELECT id FROM application_stage_changes WHERE application_id = {id} ORDER BY id LIMIT 1)
+                RETURNING *)
+            INSERT INTO application_stage_changes SELECT * FROM moved
+            """));
+
+        var detail = await ReadAsync<ApplicationDetail>(await admissions.GetAsync($"/api/applications/{id}"));
+        Assert.Equal([ApplicationStage.Submitted, ApplicationStage.MissingPapers], detail.History.Select(h => h.To));
+    }
+
+    [Fact]
+    public async Task Cancelling_needs_its_notes_and_the_manager_is_told_when_it_is_before_registration()
+    {
+        var admissions = await AdmissionsAsync();
+        var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        var program = await ProgramAsync(admissions);
+        var student = await ReadAsync<StudentProfile>(
+            await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
+        var applied = await ReadAsync<ApplicationDetail>(
+            await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created);
+        var cancel = $"/api/applications/{applied.Application.Id}/cancel";
+
+        // Marketing has no say in applications.
+        Assert.False((await marketing.PostAsJsonAsync(cancel, new { reason = "x", notes = "y" })).IsSuccessStatusCode);
+        // The reason alone isn't enough: what happened is written down too.
+        foreach (var body in new object[] { new { reason = "الطالب غيّر رأيه" }, new { reason = "الطالب غيّر رأيه", notes = "  " } })
+        {
+            var refused = await admissions.PostAsJsonAsync(cancel, body);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("notes", await refused.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsJsonAsync(cancel, new { reason = "الطالب غيّر رأيه", notes = "اتصل وقال رح يدرس ببلده" }));
+        using (var notes = JsonDocument.Parse(await manager.GetStringAsync("/api/notifications")))
+        {
+            var item = notes.RootElement.GetProperty("items").EnumerateArray()
+                .Single(n => n.GetProperty("type").GetString() == "ApplicationCancelled");
+            Assert.Equal(applied.Application.Code, item.GetProperty("data").GetProperty("code").GetString());
+            Assert.Equal("الطالب غيّر رأيه", item.GetProperty("data").GetProperty("reason").GetString());
+        }
+
+        // Nobody outside admissions hears of it.
+        Assert.DoesNotContain("ApplicationCancelled", await marketing.GetStringAsync("/api/notifications"));
+    }
+
+    [Fact]
     public async Task Before_registration_admissions_correct_it_and_the_manager_is_told_after_only_the_deputy()
     {
         var admissions = await AdmissionsAsync();
@@ -276,9 +346,11 @@ public class ApplicationsTests(ApiFactory factory)
         var other = await ProgramAsync(admissions);
         var student = await ReadAsync<StudentProfile>(
             await admissions.PostAsJsonAsync("/api/students", StudentBody(Passport())), HttpStatusCode.Created);
+        await TestPapers.UploadAsync(admissions, $"/api/students/{student.Id}");
         var id = (await ReadAsync<ApplicationDetail>(
             await ApplyAsync(admissions, $"/api/students/{student.Id}/applications", program.Id), HttpStatusCode.Created)).Application.Id;
 
+        await factory.MakeResponsibleAsync(employee, student.Id);
         object Change(Guid programId, decimal fee = 4800) => new { programId, intakeYear = 2027, intakeTerm = "Spring", fee };
 
         Assert.Equal(HttpStatusCode.Forbidden, (await employee.PutAsJsonAsync($"/api/applications/{id}", Change(other.Id))).StatusCode);
@@ -305,7 +377,7 @@ public class ApplicationsTests(ApiFactory factory)
             await admissions.PutAsJsonAsync($"/api/applications/{id}", Change(program.Id)), HttpStatusCode.Forbidden);
         Assert.Equal("deputy_only", refused.GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await admissions.PostAsJsonAsync($"/api/applications/{id}/cancel", new { reason = "خطأ" })).StatusCode);
+            (await admissions.PostAsJsonAsync($"/api/applications/{id}/cancel", new { reason = "خطأ", notes = "انفتح بالغلط" })).StatusCode);
 
         var corrected = await ReadAsync<ApplicationDetail>(await deputy.PutAsJsonAsync($"/api/applications/{id}", Change(program.Id, 4500)));
         Assert.Equal(4500m, corrected.Application.Fee.Amount);
@@ -328,10 +400,11 @@ public class ApplicationsTests(ApiFactory factory)
 
         var student = await ReadAsync<PortalStudentProfile>(
             await agent.PostAsJsonAsync("/api/portal/students", StudentBody(Passport())), HttpStatusCode.Created);
-        Assert.StartsWith("STU-", student.Code);
+        Assert.StartsWith("EVR-", student.Code);
         var passportScan = await ReadAsync<StudentFileRow>(
             await agent.PostAsync($"/api/portal/students/{student.Id}/files", FileForm(("kind", "Passport"))), HttpStatusCode.Created);
         Assert.True(passportScan.ByAgent);
+        await TestPapers.UploadAsync(agent, $"/api/portal/students/{student.Id}", "NationalId", "Diploma", "Transcript");
 
         var applied = await ReadAsync<ApplicationDetail>(
             await ApplyAsync(agent, $"/api/portal/students/{student.Id}/applications", program.Id), HttpStatusCode.Created);
@@ -393,7 +466,12 @@ public class ApplicationsTests(ApiFactory factory)
 
         var mine = await ReadAsync<List<PortalStudentRow>>(await agent.GetAsync("/api/portal/students"));
         var row = mine.Single(s => s.Id == student.Id);
-        Assert.Equal(1, row.Applications);
-        Assert.Equal(ApplicationStage.Completed, row.LatestStage);
+        Assert.Equal([ApplicationStage.Completed], row.Stages);
+
+        // The student's file says which acceptances came out, each with its letter.
+        var profile = await ReadAsync<PortalStudentProfile>(await agent.GetAsync($"/api/portal/students/{student.Id}"));
+        var letters = profile.Applications.Single().Letters!;
+        Assert.Equal([ApplicationFileKind.PreliminaryAcceptance, ApplicationFileKind.FinalAcceptance], letters.Select(l => l.Kind));
+        Assert.Equal(HttpStatusCode.OK, (await agent.GetAsync($"/api/files/{letters[1].File.Id}")).StatusCode);
     }
 }

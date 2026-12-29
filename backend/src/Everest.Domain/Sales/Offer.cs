@@ -63,6 +63,9 @@ public class Offer : Entity
 
     public bool NeedsApproval => FinalPrice < MinimumPrice || Cashback > 0 || Exception is not null;
 
+    /// <summary>The day it was good until has passed. A rejected offer has nothing left to expire.</summary>
+    public bool IsPast(DateOnly today) => ValidUntil < today && Status != OfferStatus.Rejected;
+
     private Offer()
     {
     }
@@ -84,7 +87,7 @@ public class Offer : Entity
     {
         if (basePrice.Currency != Currency)
         {
-            throw new DomainException($"The offer is in {Currency}: keep the same currency.");
+            throw new DomainException($"The offer is in {Currency}: keep the same currency.", "programId");
         }
 
         Set(basePrice, minimum, price, cashback, validUntil, exception, byUserId, at);
@@ -128,17 +131,17 @@ public class Offer : Entity
         _ = new Money(cashback, basePrice.Currency);
         if (price <= 0)
         {
-            throw new DomainException("Enter the price offered.");
+            throw new DomainException("Enter the price offered.", "price");
         }
 
         if (price > basePrice.Amount)
         {
-            throw new DomainException("The price offered can't be above the base price.");
+            throw new DomainException("The price offered can't be above the base price.", "price");
         }
 
         if (cashback >= price)
         {
-            throw new DomainException("The cashback must be less than the price.");
+            throw new DomainException("The cashback must be less than the price.", "cashback");
         }
 
         Currency = basePrice.Currency;

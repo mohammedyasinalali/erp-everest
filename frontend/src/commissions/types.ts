@@ -1,5 +1,7 @@
+import type { ApplicationFileKind } from '../applications/types'
 import type { Currency, Money } from '../lib/format'
-import type { CollectionType, EligibilityCondition, NamedRef } from '../partners/types'
+import type { CollectionType, CommissionBase, EligibilityCondition, NamedRef } from '../partners/types'
+import type { FreeMovement } from '../treasury/types'
 
 export type CommissionStatus =
   | 'Expected'
@@ -80,6 +82,33 @@ export interface CollectionRow {
   note: string | null
   recordedBy: string | null
   recordedAt: string
+  /** The treasury receipt the cash came in with. */
+  movementId: string | null
+  /** Taken back with its receipt: kept, not counted. */
+  reversedAt: string | null
+}
+
+/** Where cash collected in a currency can go: a location, or a receipt already in the treasury. */
+export interface CollectionCash {
+  locations: NamedRef[]
+  receipts: FreeMovement[]
+}
+
+/** What proves one of the agreement's conditions, and its date. Neither file nor reference on those ticked before proofs were kept. */
+export interface EvidenceRow {
+  condition: EligibilityCondition
+  provenOn: string
+  reference: string | null
+  file: { fileId: string; name: string } | null
+  recordedBy: string | null
+  recordedAt: string
+}
+
+/** A paper already on the application. */
+export interface ApplicationPaper {
+  fileId: string
+  kind: ApplicationFileKind
+  name: string
 }
 
 export interface ClaimRow {
@@ -91,10 +120,20 @@ export interface ClaimRow {
   openedAt: string
   decision: ClaimDecision | null
   approvedLoss: number | null
-  recoverFromAgent: boolean
+  /** What the agent gives back of the loss, and how much came in. */
+  recovery: { amount: number; recovered: number; obligationId: string | null; cancelled: boolean } | null
   decisionNote: string | null
   decidedBy: string | null
   decidedAt: string | null
+  files: { fileId: string; name: string; addedBy: string | null; addedAt: string }[]
+}
+
+/** The log of every claim, for those who decide them. */
+export interface ClaimLog {
+  items: { commissionId: string; applicationCode: string; student: NamedRef; partner: string; currency: Currency; claim: ClaimRow }[]
+  hasMore: boolean
+  open: number
+  totals: { currency: Currency; losses: number; toRecover: number; recovered: number }[]
 }
 
 export interface CommissionDetail {
@@ -121,7 +160,8 @@ export interface CommissionDetail {
   enteredAt: string | null
   expectedOn: string | null
   required: EligibilityCondition[]
-  met: EligibilityCondition[]
+  evidence: EvidenceRow[]
+  applicationPapers: ApplicationPaper[]
   confirmedAmount: number | null
   confirmNote: string | null
   confirmedBy: string | null
@@ -138,6 +178,13 @@ export interface CommissionDetail {
   collections: CollectionRow[]
   claims: ClaimRow[]
   canReview: boolean
+  base: CommissionBase
+  /** The student paid more since it was confirmed: the agreement now gives `calculated`. */
+  needsReconfirmation: boolean
+  /** None of the agreement's rules fits the student: nothing is worked out by itself. */
+  noRule: boolean
+  /** Who a loss could be recovered from. */
+  agent: string | null
 }
 
 /** Everest's commission as it shows on the application. */

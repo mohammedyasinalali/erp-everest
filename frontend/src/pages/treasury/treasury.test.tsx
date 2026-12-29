@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CurrentUser } from '../../auth/types'
-import type { LocationRow, LocationView, MineView, MovementRow, TreasuryOverview } from '../../treasury/types'
+import type { LocationRow, LocationView, MineView, MovementRow, ObligationRow, TreasuryOverview } from '../../treasury/types'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 const slow = { timeout: 5000 }
@@ -47,6 +47,7 @@ const transfer: MovementRow = {
   operationOn: '2026-11-16',
   recordedAt: '2026-11-16T08:00:00Z',
   recordedBy: 'محمد',
+  recordedById: '1',
   counterparty: null,
   actualRecipient: null,
   description: null,
@@ -57,6 +58,12 @@ const transfer: MovementRow = {
   reversalOfId: null,
   reversedById: null,
 }
+
+const owed = (over: Partial<ObligationRow>): ObligationRow => ({
+  id: 'o', kind: 'Debt', direction: 'OwedByUs', partyKind: 'Other', partyId: null, partyName: '', amount: 300, currency: 'USD', settled: 0,
+  balance: 300, status: 'Open', openedOn: '2026-11-01', dueOn: null, daysOverdue: null, reason: 'دين', legacyRef: null, originMovementId: null,
+  originKind: null, createdBy: null, cancelReason: null, isCommission: false, ...over,
+})
 
 const overview: TreasuryOverview = {
   today: '2026-11-16',
@@ -77,12 +84,26 @@ function body(init?: RequestInit) {
   return init?.body ? JSON.parse(String(init.body)) : undefined
 }
 
-function routes(calls: Call[]): Route[] {
+function routes(calls: Call[], onPost?: (url: string) => Response | undefined): Route[] {
   return [
     (url, method, init) => {
       if (!url.includes('/api/treasury')) return undefined
       calls.push({ url, method, body: body(init) })
+      const answer = method === 'POST' ? onPost?.(url) : undefined
+      if (answer) return answer
       if (url.endsWith('/api/treasury')) return json(overview)
+      if (url.includes('/budgets/cost-centres')) {
+        return json([{ id: 'gen', code: 'GEN', name: 'General', department: null, allocationBase: 'NotAllocated', isActive: true, isGeneral: true }])
+      }
+      if (url.includes('/treasury/obligations?')) {
+        return json({ totals: [], items: [
+          owed({ id: 'print', partyName: 'المطبعة', reason: 'بروشورات' }),
+          owed({ id: 'share', partyName: 'وكيل أ', partyKind: 'Agent', isCommission: true }),
+          owed({ id: 'eur', partyName: 'مكتب', currency: 'EUR' }),
+        ] })
+      }
+      if (url.includes('/treasury/holders')) return json([{ id: '2', name: 'سارة' }])
+      if (url.includes('/treasury/parties')) return json([{ id: 'agent-a', name: 'وكيل أ' }])
       if (url.endsWith('/api/treasury/mine')) return json({ locations: [custody], incoming: [transfer] } satisfies MineView)
       if (url.includes('/locations/custody/counts')) {
         return json({ id: 'c1', locationId: 'custody', location: 'عهدة سارة', currency: 'USD', countedOn: '2026-11-16', countedAt: '', by: 'سارة',
@@ -127,17 +148,112 @@ describe('Treasury', { timeout: 20000 }, () => {
     await act(async () => fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: 'safe' } }))
     await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '8000' } }))
     await act(async () => fireEvent.change(within(dialog).getByLabelText('ليش ما في إثبات'), { target: { value: 'الإيصال لاحقاً' } }))
+    // Spending is always booked to a cost centre.
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('المكان فيه بس $7,000')
+    const amount = within(dialog).getByRole('textbox', { name: 'المبلغ بالـ USD' })
+    const centre = within(dialog).getByRole('combobox', { name: 'مركز التكلفة' })
+    const spendingClass = within(dialog).getByRole('combobox', { name: 'نوع المصروف' })
+    // Every wrong field says its own, at once.
+    expect(centre).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(spendingClass).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(amount).toHaveAccessibleDescription(/المكان فيه بس \$7,000/)
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'GEN · General' })).toBeInTheDocument())
+    await act(async () => fireEvent.change(centre, { target: { value: 'gen' } }))
+    await act(async () => fireEvent.change(spendingClass, { target: { value: 'Variable' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
+    expect(centre).toBeValid()
+    expect(amount).toHaveAccessibleDescription(/المكان فيه بس \$7,000/)
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
 
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '250' } }))
+    await act(async () => fireEvent.change(amount, { target: { value: '250' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
-        kind: 'Payment', fromId: 'safe', amount: '250', exceptionReason: 'الإيصال لاحقاً', operationOn: '2026-11-16',
+        kind: 'Payment', fromId: 'safe', amount: '250', exceptionReason: 'الإيصال لاحقاً', operationOn: '2026-11-16', costCentreId: 'gen',
+        spendingClass: 'Variable',
       }),
     )
+  })
+
+  it('pays a debt or hands out an advance without counting it as spending', async () => {
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls) })
+    await renderApp('/treasury')
+    await screen.findByRole('region', { name: 'السيولة' }, slow)
+    const start = async (amount: string) => {
+      await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'سجّل حركة' }, slow)))
+      const dialog = screen.getByRole('dialog')
+      await act(async () => fireEvent.change(within(dialog).getByLabelText('نوع الحركة'), { target: { value: 'Payment' } }))
+      await act(async () => fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: 'safe' } }))
+      await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: amount } }))
+      await act(async () => fireEvent.change(within(dialog).getByLabelText('ليش ما في إثبات'), { target: { value: 'لاحقاً' } }))
+      return dialog
+    }
+    const save = (dialog: HTMLElement) => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
+    const sent = () => calls.filter((c) => c.method === 'POST').map((c) => c.body)
+
+    let dialog = await start('400')
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'سداد دين علينا' })))
+    expect(within(dialog).queryByLabelText('مركز التكلفة')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: /المطبعة/ })).toBeInTheDocument())
+    // Not an agent's commission, which the CEO pays from the agent's page, and not another currency.
+    expect(within(dialog).queryByRole('option', { name: /وكيل أ/ })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('option', { name: /مكتب/ })).not.toBeInTheDocument()
+    await act(async () => fireEvent.change(within(dialog).getByLabelText(/^الدين/), { target: { value: 'print' } }))
+    await save(dialog)
+    const amount = within(dialog).getByRole('textbox', { name: 'المبلغ بالـ USD' })
+    expect(amount).toHaveAccessibleDescription('الدين باقي منه $300 بس.')
+    await act(async () => fireEvent.change(amount, { target: { value: '300' } }))
+    await save(dialog)
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0]).toMatchObject({ kind: 'Payment', amount: '300', settlesId: 'print' })
+    expect(sent()[0]).not.toHaveProperty('costCentreId')
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    dialog = await start('1000')
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'سلفة' })))
+    await save(dialog)
+    const party = within(dialog).getByRole('combobox', { name: 'صاحب الذمة' })
+    expect(party).toHaveAccessibleDescription('اختار من الخيارات.')
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'وكيل أ' })).toBeInTheDocument())
+    await act(async () => fireEvent.change(party, { target: { value: 'agent-a' } }))
+    await save(dialog)
+    await waitFor(() => expect(sent()).toHaveLength(2))
+    expect(sent()[1]).toMatchObject({ kind: 'Payment', amount: '1000', advanceTo: 'Agent', advancePartyId: 'agent-a' })
+  })
+
+  it('says under each field of a location what is wrong, from the form or from the API', async () => {
+    const calls: Call[] = []
+    const answers = [
+      json({ status: 400, errors: { name: ['Another location has this name.'] } }, 400),
+      json({ status: 409, code: 'period_closed' }, 409),
+    ]
+    mockApi({ signedIn: admin, routes: routes(calls, (url) => (url.endsWith('/treasury/locations') ? answers.shift() : undefined)) })
+    await renderApp('/treasury')
+    await screen.findByRole('region', { name: 'السيولة' }, slow)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'ضيف مكان' })))
+    const dialog = screen.getByRole('dialog')
+    const save = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    const name = within(dialog).getByLabelText('الاسم')
+    const holder = within(dialog).getByLabelText('المسؤول')
+    const opening = within(dialog).getByLabelText('الرصيد الافتتاحي')
+    const openedOn = within(dialog).getByLabelText('تاريخ الافتتاح')
+    await act(async () => fireEvent.change(opening, { target: { value: '1,500' } }))
+    await save()
+    expect(name).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(holder).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(opening).toHaveAccessibleDescription(/^اكتب صفر أو أكتر/)
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'سارة' })).toBeInTheDocument())
+    await act(async () => fireEvent.change(name, { target: { value: 'الخزنة الرئيسية' } }))
+    await act(async () => fireEvent.change(holder, { target: { value: '2' } }))
+    await act(async () => fireEvent.change(opening, { target: { value: '0' } }))
+    await save()
+    await waitFor(() => expect(name).toHaveAccessibleDescription('في مكان تاني بنفس الاسم.'))
+    await save()
+    await waitFor(() => expect(openedOn).toHaveAccessibleDescription(/هالفترة مسكّرة/))
+    expect(name).toBeValid()
   })
 
   it('lets whoever holds a custody confirm what arrives and count it', async () => {
@@ -154,7 +270,7 @@ describe('Treasury', { timeout: 20000 }, () => {
     await screen.findByRole('heading', { name: 'عهدة سارة' }, slow)
     await act(async () => fireEvent.change(await screen.findByLabelText('المعدود بالـ USD', {}, slow), { target: { value: '9950' } }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'سجّل الجرد' })))
-    expect(await screen.findByRole('status')).toHaveTextContent('في فرق -$50')
+    expect(await screen.findByRole('status')).toHaveTextContent('في فرق \u200e-$50')
     expect(calls.find((c) => c.url.endsWith('/counts'))?.body).toEqual({ counted: 9950 })
     // Only finance enters company movements; the holder puts in their own money for approval.
     expect(screen.queryByRole('button', { name: 'سجّل حركة' })).not.toBeInTheDocument()

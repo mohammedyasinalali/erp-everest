@@ -3,8 +3,10 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
+import Form, { type FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { formatMoney, parseAmount, type Currency } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { messageText, timeAgo } from '../../notifications/text'
 import { useAlertPolicy, useAlerts, useSaveAlertPolicy } from '../../reports/api'
 
@@ -96,35 +98,31 @@ function PolicyForm({ amounts }: { amounts: Partial<Record<Currency, number>> })
     EUR: amounts.EUR?.toString() ?? '',
     TRY: amounts.TRY?.toString() ?? '',
   })
-  const [invalid, setInvalid] = useState(false)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
+    <Form
+      check={() => Object.fromEntries(currencies.map((c) => [`largeAmounts.${c}`, !!values[c].trim() && parseAmount(values[c]) === null && t('form.amount')]))}
+      problem={problem}
+      onSubmit={() => {
         const next: Partial<Record<Currency, number>> = {}
         for (const c of currencies) {
-          if (!values[c].trim()) continue
           const amount = parseAmount(values[c])
-          if (amount === null) {
-            setInvalid(true)
-            return
-          }
-          next[c] = amount
+          if (amount !== null) next[c] = amount
         }
-        setInvalid(false)
-        save.mutate(next)
+        save.mutate(next, { onError: (e) => setProblem(refused(e, t, { largeAmounts: t('form.amount') })) })
       }}
     >
-      {(invalid || save.isError) && (
-        <p className="notice" role="alert">
-          {invalid ? t('reports.alerts.invalid') : t('common.saveError')}
-        </p>
-      )}
       <div className="toolbar">
         {currencies.map((c) => (
           <label key={c} className="field">
             <span>{t('reports.alerts.largeIn', { currency: c })}</span>
-            <input inputMode="decimal" dir="ltr" value={values[c]} onChange={(e) => setValues({ ...values, [c]: e.target.value })} />
+            <input
+              name={`largeAmounts.${c}`}
+              inputMode="decimal"
+              dir="ltr"
+              value={values[c]}
+              onChange={(e) => setValues({ ...values, [c]: e.target.value })}
+            />
           </label>
         ))}
       </div>
@@ -134,6 +132,6 @@ function PolicyForm({ amounts }: { amounts: Partial<Record<Currency, number>> })
         </button>
         {save.isSuccess && <span className="muted">{t('reports.alerts.saved')}</span>}
       </div>
-    </form>
+    </Form>
   )
 }

@@ -106,8 +106,10 @@ export function useSaveEmployee(id?: string) {
 export function useEmployeeStatus(id: string) {
   const refresh = useRefresh()
   return useMutation({
-    // Leaving goes through a departure file (R09-04); only coming back is a plain change of status.
-    mutationFn: (_input: { action: 'reinstate' }) => api.post<void>(`/employees/${id}/reinstate`),
+    mutationFn: (input: { action: 'left'; leftOn: string } | { action: 'reinstate' }) =>
+      input.action === 'left'
+        ? api.post<void>(`/employees/${id}/left`, { leftOn: input.leftOn })
+        : api.post<void>(`/employees/${id}/reinstate`),
     onSuccess: refresh,
   })
 }

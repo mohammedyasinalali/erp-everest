@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Notifications;
@@ -49,6 +50,9 @@ internal static class TaskEndpoints
     private static bool IsAdmin(ClaimsPrincipal user) => user.IsInRole(Roles.Admin);
 
     private static bool CanManage(WorkTask t, ClaimsPrincipal user) => IsAdmin(user) || t.CreatedById == user.UserId();
+
+    /// <summary>Tasks are written by those who give them (<see cref="Permissions.AssignTasks"/>) and no one else.</summary>
+    private static bool MayGive(ClaimsPrincipal user) => IsAdmin(user) || user.Can(Permissions.AssignTasks);
 
     private static bool CanComplete(WorkTask t, ClaimsPrincipal user) =>
         t.Status == WorkTaskStatus.Open && (CanManage(t, user) || t.AssigneeId == user.UserId());
@@ -109,9 +113,11 @@ internal static class TaskEndpoints
         var userIds = tasks.SelectMany(t => new[] { t.AssigneeId, t.CreatedById }).OfType<Guid>().Distinct().ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
         var studentIds = tasks.Select(t => t.StudentId).OfType<Guid>().Distinct().ToList();
-        var students = await db.Students.Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.FullName);
+        // The task is theirs to read; the student or agent it is about shows only to whoever sees them.
+        var scope = MarketScope.For(user);
+        var students = await scope.Students(db.Students).Where(s => studentIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.FullName);
         var agentIds = tasks.Select(t => t.AgentId).OfType<Guid>().Distinct().ToList();
-        var agents = await db.Agents.Where(a => agentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName);
+        var agents = await scope.Agents(db.Agents).Where(a => agentIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName);
 
         NamedRef? Ref(Guid? id, Dictionary<Guid, string> names) =>
             id is { } x && names.TryGetValue(x, out var name) ? new NamedRef(x, name) : null;
@@ -120,7 +126,7 @@ internal static class TaskEndpoints
             t.Id, t.Title, t.Description, t.Department, t.Priority, t.Status, t.DueOn, t.IsOverdueOn(today), t.RequiresApproval,
             Ref(t.AssigneeId, users), Ref(t.CreatedById, users)!, Ref(t.StudentId, students), Ref(t.AgentId, agents),
             t.ReturnNote, t.CreatedAt, t.CompletedAt,
-            CanManage(t, user) && t.Status != WorkTaskStatus.Done, CanComplete(t, user), CanApprove(t, user))).ToList();
+            CanManage(t, user) && MayGive(user) && t.Status != WorkTaskStatus.Done, CanComplete(t, user), CanApprove(t, user))).ToList();
     }
 
     private static async Task<TaskRow> RowAsync(EverestDbContext db, WorkTask task, ClaimsPrincipal user, DateOnly today) =>
@@ -163,19 +169,20 @@ internal static class TaskEndpoints
         where u.IsActive && (r.Name == Roles.Admin || r.Name == Roles.Staff)
         select u;
 
-    private static async Task<ValidationProblem?> CheckAsync(SaveTaskRequest r, EverestDbContext db)
+    private static async Task<ValidationProblem?> CheckAsync(SaveTaskRequest r, EverestDbContext db, ClaimsPrincipal user, WorkTask? existing = null)
     {
         if (r.AssigneeId is { } a && !await CompanyUsers(db).AnyAsync(u => u.Id == a))
         {
             return Problems.Validation("assigneeId", "Tasks can only be given to active company users.");
         }
 
-        if (r.StudentId is { } s && !await db.Students.AnyAsync(x => x.Id == s))
+        var scope = MarketScope.For(user);
+        if (r.StudentId is { } s && s != existing?.StudentId && !await MarketScope.OfStudent(db, scope, s))
         {
             return Problems.Validation("studentId", "Student not found.");
         }
 
-        if (r.AgentId is { } g && !await db.Agents.AnyAsync(x => x.Id == g))
+        if (r.AgentId is { } g && g != existing?.AgentId && !await MarketScope.OfAgent(db, scope, g))
         {
             return Problems.Validation("agentId", "Agent not found.");
         }
@@ -183,10 +190,15 @@ internal static class TaskEndpoints
         return null;
     }
 
-    private static async Task<Results<Created<TaskRow>, ValidationProblem>> CreateAsync(
+    private static async Task<Results<Created<TaskRow>, ForbidHttpResult, ValidationProblem>> CreateAsync(
         SaveTaskRequest r, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
-        if (await CheckAsync(r, db) is { } problem)
+        if (!MayGive(http.User))
+        {
+            return TypedResults.Forbid();
+        }
+
+        if (await CheckAsync(r, db, http.User) is { } problem)
         {
             return problem;
         }
@@ -199,7 +211,7 @@ internal static class TaskEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("task", ex.Message);
+            return Problems.Validation("task", ex);
         }
 
         db.Tasks.Add(task);
@@ -217,12 +229,12 @@ internal static class TaskEndpoints
             return TypedResults.NotFound();
         }
 
-        if (!CanManage(task, http.User))
+        if (!CanManage(task, http.User) || !MayGive(http.User))
         {
             return TypedResults.Forbid();
         }
 
-        if (await CheckAsync(r, db) is { } problem)
+        if (await CheckAsync(r, db, http.User, task) is { } problem)
         {
             return problem;
         }
@@ -234,7 +246,7 @@ internal static class TaskEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("task", ex.Message);
+            return Problems.Validation("task", ex);
         }
 
         await db.SaveChangesAsync();

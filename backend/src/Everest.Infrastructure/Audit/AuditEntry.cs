@@ -58,6 +58,7 @@ public static class AuditActions
     public const string View = "view";
     public const string Download = "download";
     public const string Export = "export";
+    public const string Print = "print";
     public const string SignIn = "sign_in";
     public const string SignInFailed = "sign_in_failed";
     public const string SignOut = "sign_out";

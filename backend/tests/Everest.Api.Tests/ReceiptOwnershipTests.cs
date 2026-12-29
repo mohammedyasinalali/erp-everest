@@ -28,7 +28,7 @@ public class ReceiptOwnershipTests(ApiFactory factory)
         });
         var moved = await admin.PutAsJsonAsync($"/api/students/{studentId}", new
         {
-            fullName = studentName, nationality = (string?)null, passportNumber = (string?)null,
+            firstName = studentName, lastName = "الحسن", nationality = (string?)null, passportNumber = (string?)null,
             phone = (string?)null, email = (string?)null, agentId = second.AgentId,
         });
         moved.EnsureSuccessStatusCode();

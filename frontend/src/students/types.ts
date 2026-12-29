@@ -1,8 +1,9 @@
-import type { ApplicationRow, StudentFile } from '../applications/types'
-import type { CommissionStatus, InstallmentStatus, Receipt } from '../agents/types'
+import type { ApplicantDetails, ApplicationRow, Gender, StudentFile } from '../applications/types'
+import type { AgreedShare, CommissionStatus, InstallmentStatus, Receipt } from '../agents/types'
 import type { Currency, Money } from '../lib/format'
+import type { Degree } from '../programs/types'
 
-export type StudentListFilter = 'All' | 'Direct' | 'MissingReceipts' | 'PendingReview'
+export type StudentListFilter = 'All' | 'Direct' | 'MissingReceipts' | 'PendingReview' | 'MissingPapers'
 
 export interface NamedRef {
   id: string
@@ -21,6 +22,8 @@ export interface StudentListItem {
   missingReceipts: number
   pendingReview: number
   nextDueOn: string | null
+  /** Required papers still missing for the degree they want. */
+  missingPapers: number
 }
 
 export interface StudentsSummary {
@@ -47,18 +50,32 @@ export interface EnrollmentView {
   university: NamedRef
   program: string | null
   enrolledOn: string
-  commission: { amount: Money; status: CommissionStatus; paidOn: string | null; agent: NamedRef } | null
+  commission: {
+    amount: Money
+    status: CommissionStatus
+    paidOn: string | null
+    agent: NamedRef
+    /** What the agent's own table gave when the share was entered, and why the share isn't that. */
+    agreed?: Money | null
+    differenceReason?: string | null
+  } | null
   /** Whose book the profit counts in: the agent's account owner at the first confirmed payment. */
   creditedTo?: string | null
   installments: StudentInstallment[]
   total: Money[]
   paid: Money[]
   canDelete: boolean
+  /** The viewer enters the agent's share on it (the agent's account owner, the deputy, the CEO). */
+  canSetCommission: boolean
+  /** What the agent's own commission table gives for this registration, for whoever enters the share. */
+  agreed?: AgreedShare | null
 }
 
 export interface StudentProfile {
   id: string
   fullName: string
+  firstName: string
+  lastName: string | null
   nationality: string | null
   passportNumber: string | null
   phone: string | null
@@ -72,12 +89,32 @@ export interface StudentProfile {
   files: StudentFile[]
   applications: ApplicationRow[]
   canChangePassport: boolean
+  /** The viewer enters the agent's share when registering the student (the agent's account owner). */
+  canSetCommission: boolean
   /** The student's ID in the old Excel files, when they came from an import. */
   legacyCode?: string | null
+  applicant: ApplicantDetails
+  /** The employee the student is with, and everyone who had them, newest first. */
+  responsible?: NamedRef | null
+  responsibles?: ResponsibleRow[] | null
+  /** The viewer gives the student to someone else. */
+  canAssign?: boolean
+  /** The viewer sees the agent's page too, not only this student of theirs. */
+  canOpenAgent?: boolean
+}
+
+/** One employee's time with the student. */
+export interface ResponsibleRow {
+  employee: NamedRef
+  startedAt: string
+  endedAt: string | null
+  /** Who gave them the student; null when it came with the inquiry. */
+  setBy: string | null
 }
 
 export interface SaveStudentRequest {
-  fullName: string
+  firstName: string
+  lastName: string
   nationality: string | null
   passportNumber: string | null
   passportCountry: string | null
@@ -85,6 +122,10 @@ export interface SaveStudentRequest {
   phone: string | null
   email: string | null
   agentId: string | null
+  degree: Degree | null
+  gender: Gender | null
+  fatherName: string | null
+  motherName: string | null
 }
 
 export interface InstallmentInput {

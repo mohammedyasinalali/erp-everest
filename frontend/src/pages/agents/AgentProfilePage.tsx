@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
 import { useAgent, useSetAgentStatus } from '../../agents/api'
 import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import type { AgentProfile } from '../../agents/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { ApiError } from '../../lib/api'
@@ -13,6 +15,9 @@ import { formatDate, formatMoneyList } from '../../lib/format'
 import NotFoundPage from '../NotFoundPage'
 import AgentFormDialog from './AgentFormDialog'
 import AgentOwnerCard from './AgentOwnerCard'
+import AgentPeopleCard from './AgentPeopleCard'
+import AgentRatesCard from './AgentRatesCard'
+import { mayGiveTasks } from '../../tasks/types'
 import TaskFormDialog from '../tasks/TaskFormDialog'
 import CommissionsTab from './tabs/CommissionsTab'
 import DocumentsTab from './tabs/DocumentsTab'
@@ -36,7 +41,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [confirmSuspend, setConfirmSuspend] = useState(false)
-  const [statusError, setStatusError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const setStatus = useSetAgentStatus(agent.id)
   const tabIds = useId()
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
@@ -44,6 +49,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const { state } = useAuth()
   const navigate = useNavigate()
   const isAdmin = state.user?.role === 'Admin'
+  const mayManage = can(state.user, 'agents.manage')
 
   const tabs: { key: Tab; count?: number }[] = [
     { key: 'installments', count: agent.installmentCount },
@@ -53,10 +59,10 @@ function Profile({ agent }: { agent: AgentProfile }) {
   ]
 
   function changeStatus(action: 'suspend' | 'activate') {
-    setStatusError(null)
+    setProblem(null)
     setStatus.mutate(action, {
       onSuccess: () => setConfirmSuspend(false),
-      onError: () => setStatusError(t('common.saveError')),
+      onError: () => setProblem({ text: t('common.saveError') }),
     })
   }
 
@@ -105,29 +111,32 @@ function Profile({ agent }: { agent: AgentProfile }) {
               {agent.contractEndsOn && (
                 <span>{t('agents.contractUntil', { date: formatDate(agent.contractEndsOn, lang, { withYear: true }) })}</span>
               )}
-              {agent.loginEmail ? (
+              {agent.parent && (
                 <span>
-                  {t('agents.login')}: <span dir="ltr">{agent.loginEmail}</span>
+                  {t('agents.sub.under')} <Link to={`/agents/${agent.parent.id}`}>{agent.parent.name}</Link>
                 </span>
-              ) : (
-                <span>{t('agents.noLogin')}</span>
               )}
+              {agent.logins.length === 0 && <span>{t('agents.noLogin')}</span>}
             </p>
           </div>
         </div>
         <div className="actions">
-          {isAdmin && !agent.loginEmail && (
+          {isAdmin && (
             <button type="button" className="btn" onClick={() => void navigate(`/users?newAgent=${agent.id}`)}>
-              {t('agents.createLogin')}
+              {agent.logins.length === 0 ? t('agents.createLogin') : t('agents.addLogin')}
             </button>
           )}
-          <button type="button" className="btn" onClick={() => setAddingTask(true)}>
-            + {t('tasks.short')}
-          </button>
-          <button type="button" className="btn" onClick={() => setEditing(true)}>
-            {t('common.edit')}
-          </button>
-          {suspended ? (
+          {mayGiveTasks(state.user) && (
+            <button type="button" className="btn" onClick={() => setAddingTask(true)}>
+              + {t('tasks.short')}
+            </button>
+          )}
+          {mayManage && (
+            <button type="button" className="btn" onClick={() => setEditing(true)}>
+              {t('common.edit')}
+            </button>
+          )}
+          {!mayManage ? null : suspended ? (
             <button
               type="button"
               className="btn primary"
@@ -141,7 +150,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
               type="button"
               className="btn danger"
               onClick={() => {
-                setStatusError(null)
+                setProblem(null)
                 setConfirmSuspend(true)
               }}
             >
@@ -151,9 +160,9 @@ function Profile({ agent }: { agent: AgentProfile }) {
         </div>
       </div>
 
-      {statusError && !confirmSuspend && (
+      {problem && !confirmSuspend && (
         <p className="notice" role="alert">
-          {statusError}
+          {problem.text}
         </p>
       )}
 
@@ -185,6 +194,8 @@ function Profile({ agent }: { agent: AgentProfile }) {
       </div>
 
       <AgentOwnerCard agent={agent} />
+      <AgentPeopleCard agent={agent} mayManage={mayManage} />
+      {agent.canSeeRates && <AgentRatesCard agent={agent} mayManage={mayManage} />}
 
       <section className="card">
         <div className="tabs" role="tablist">
@@ -238,19 +249,14 @@ function Profile({ agent }: { agent: AgentProfile }) {
         subtitle={t('agents.suspendBody')}
         submitLabel={t('agents.suspend')}
         submitting={setStatus.isPending}
+        problem={problem}
         danger
         onClose={() => {
-          setStatusError(null)
+          setProblem(null)
           setConfirmSuspend(false)
         }}
         onSubmit={() => changeStatus('suspend')}
-      >
-        {statusError && (
-          <p className="notice" role="alert">
-            {statusError}
-          </p>
-        )}
-      </Dialog>
+      />
     </>
   )
 }

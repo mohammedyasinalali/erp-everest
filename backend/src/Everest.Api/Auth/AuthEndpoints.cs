@@ -27,8 +27,6 @@ public record CurrentUser(
     bool TwoFactorEnabled = false,
     bool MustSetUpTwoFactor = false,
     bool HoldsCash = false,
-    /// <summary>The part of <see cref="Permissions"/> lent by a delegation in force (R11-03).</summary>
-    IReadOnlyList<string>? DelegatedPermissions = null,
     /// <summary>Set while a leaving employee's account is kept, narrowed, for the handover (R09-04).</summary>
     DateTimeOffset? HandoverUntil = null);
 
@@ -82,7 +80,7 @@ internal static class AuthEndpoints
             return LockedOut;
         }
 
-        if (!check.Succeeded || !user.IsActive || !await AgentIsActiveAsync(db, user) || await LeftAsync(db, user, clock))
+        if (!check.Succeeded || !user.IsActive || !await AgentIsActiveAsync(db, user))
         {
             await audit.WriteAsync(AuditActions.SignInFailed, "User", user.Id, actor: HttpAuditActorAccessor.For(user, http));
             return invalid;
@@ -121,7 +119,7 @@ internal static class AuthEndpoints
 
         var userManager = signInManager.UserManager;
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || !user.IsActive || !user.TwoFactorEnabled || !await AgentIsActiveAsync(db, user) || await LeftAsync(db, user, clock))
+        if (user is null || !user.IsActive || !user.TwoFactorEnabled || !await AgentIsActiveAsync(db, user))
         {
             await http.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
             return expired;
@@ -210,17 +208,16 @@ internal static class AuthEndpoints
         UserManager<ApplicationUser> userManager, EverestDbContext db, TwoFactorRules twoFactor, ApplicationUser user, DateTimeOffset now)
     {
         var me = await ToCurrentUserAsync(userManager, user);
-        // What a delegation in force lends them right now (R11-03), next to their position's own.
-        // Or the narrow scope of a leaving employee's handover (R09-04), which replaces both.
-        var access = me.Role == Roles.Agent ? AccessNow.Unchanged : await AccessNow.ReadAsync(db, user.Id, now);
-        var role = access.InHandover ? Roles.Staff : me.Role;
+        // What managers gave them on top of their position's own (R11-03),
+        // or the narrow scope of a leaving employee's handover (R09-04).
+        var access = me.Role == Roles.Agent
+            ? new ExtraPermissions.AccessNow(false, null, [], [])
+            : await ExtraPermissions.AccessNow.ReadAsync(db, user.Id, now);
         return me with
         {
-            Role = role,
-            IsHr = !access.InHandover && await IsHrAsync(db, user, role),
+            IsHr = await IsHrAsync(db, user, me.Role),
             Position = user.Position,
-            Permissions = access.Permissions(user.Position),
-            DelegatedPermissions = access.Lent,
+            Permissions = access.Effective(user.Position),
             HandoverUntil = access.HandoverUntil,
             TwoFactorEnabled = user.TwoFactorEnabled,
             MustSetUpTwoFactor = twoFactor.MustSetUp(user),
@@ -257,7 +254,7 @@ internal static class AuthEndpoints
         var result = await signInManager.UserManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (!result.Succeeded)
         {
-            return TypedResults.ValidationProblem(result.ToErrorDictionary());
+            return TypedResults.ValidationProblem(result.ToErrorDictionary("newPassword"));
         }
 
         if (user.MustChangePassword)
@@ -275,16 +272,22 @@ internal static class AuthEndpoints
         user.AgentId is not { } agentId
         || await db.Agents.AnyAsync(a => a.Id == agentId && a.Status == AgentStatus.Active);
 
-    /// <summary>A leaving employee whose account was stopped, or whose handover time ran out (R09-04).</summary>
-    private static async Task<bool> LeftAsync(EverestDbContext db, ApplicationUser user, TimeProvider clock) =>
-        user.AgentId is null && (await AccessNow.ReadAsync(db, user.Id, clock.GetUtcNow())).Blocked;
-
     internal static async Task<CurrentUser> ToCurrentUserAsync(UserManager<ApplicationUser> userManager, ApplicationUser user)
     {
         var role = (await userManager.GetRolesAsync(user)).SingleOrDefault() ?? "";
         return new CurrentUser(user.Id, user.FullName, user.Email!, role, user.AgentId, user.PreferredLanguage, user.MustChangePassword);
     }
 
-    internal static Dictionary<string, string[]> ToErrorDictionary(this IdentityResult result) =>
-        result.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+    /// <summary>What Identity refused, by the request's fields. The email is the user name too.</summary>
+    internal static Dictionary<string, string[]> ToErrorDictionary(this IdentityResult result, string passwordField = "password") =>
+        result.Errors.GroupBy(e => FieldOf(e.Code, passwordField))
+            .ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+
+    private static string FieldOf(string code, string passwordField) => code switch
+    {
+        nameof(IdentityErrorDescriber.PasswordMismatch) => "currentPassword",
+        _ when code.StartsWith("Password", StringComparison.Ordinal) => passwordField,
+        _ when code.EndsWith("Email", StringComparison.Ordinal) || code.EndsWith("UserName", StringComparison.Ordinal) => "email",
+        _ => code,
+    };
 }

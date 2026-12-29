@@ -31,8 +31,30 @@ public class Agent : Entity
 
     public void SetLogo(StoredFile? file) => LogoFileId = file?.Id;
 
-    /// <summary>Whose book the agent is in; null until someone sets it (only the CEO and deputy see those).</summary>
-    public AgentPortfolio? Portfolio { get; private set; }
+    /// <summary>The market the agent is in; null only for old agents nobody placed yet (the management and the owner see those).</summary>
+    public Guid? MarketId { get; private set; }
+
+    public Market? Market { get; private set; }
+
+    /// <summary>
+    /// The agent this one works under (وكيل فرعي), or null. It stays an account of its own: its students, commissions and
+    /// statement are never added to the main agent's (R03-01).
+    /// </summary>
+    public Guid? ParentId { get; private set; }
+
+    public Agent? Parent { get; private set; }
+
+    /// <param name="hasSubAgents">Whether other agents work under this one.</param>
+    public void WorkUnder(Agent? parent, bool hasSubAgents)
+    {
+        if (parent is not null && (parent.Id == Id || parent.ParentId is not null || hasSubAgents))
+        {
+            throw new DomainException("A sub-agent works under a main agent, one level only.", "parentId");
+        }
+
+        Parent = parent;
+        ParentId = parent?.Id;
+    }
 
     /// <summary>The employee responsible for the account now (مسؤول الحساب); null if none yet.</summary>
     public Guid? OwnerId { get; private set; }
@@ -40,7 +62,11 @@ public class Agent : Entity
     /// <summary>Every owner the account has had, oldest first.</summary>
     public IReadOnlyCollection<AgentOwnerPeriod> Owners => _owners;
 
-    public void SetPortfolio(AgentPortfolio? portfolio) => Portfolio = portfolio;
+    public void MoveTo(Market market)
+    {
+        Market = market;
+        MarketId = market.Id;
+    }
 
     /// <summary>The first owner, set when the agent is added. Later changes go through <see cref="RequestTransfer"/>.</summary>
     public void SetFirstOwner(Guid ownerId, Guid setById, DateTimeOffset at)
@@ -59,12 +85,12 @@ public class Agent : Entity
     {
         if (toOwnerId == OwnerId)
         {
-            throw new DomainException("The account already belongs to this employee.");
+            throw new DomainException("The account already belongs to this employee.", "toOwnerId");
         }
 
         if (appliesFromYear < at.Year - 1 || appliesFromYear > at.Year + 1)
         {
-            throw new DomainException("The year the split applies from must be last year, this year or next year.");
+            throw new DomainException("The year the split applies from must be last year, this year or next year.", "appliesFromYear");
         }
 
         return new AgentTransfer(this, toOwnerId, reason, appliesFromYear, requestedById, at);
@@ -118,7 +144,7 @@ public class Agent : Entity
     {
         if (startsOn is not null && endsOn is not null && endsOn < startsOn)
         {
-            throw new DomainException("Contract end date must be on or after its start date.");
+            throw new DomainException("Contract end date must be on or after its start date.", "contractEndsOn");
         }
 
         ContractStartsOn = startsOn;

@@ -4,10 +4,11 @@ import { fileUrl } from '../../agents/api'
 import type { AgentDocumentType } from '../../agents/types'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
-import { ApiError } from '../../lib/api'
-import { fileKind, isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
+import { fileKind } from '../../lib/files'
 import { formatDate } from '../../lib/format'
+import { fileProblem, uploadRefused } from '../../lib/uploads'
 import { usePortalDocuments, useUploadPortalDocument } from '../../portal/api'
 import PortalPageHead from './PortalPageHead'
 
@@ -23,29 +24,26 @@ export default function PortalDocumentsPage() {
   const [type, setType] = useState<AgentDocumentType>('Other')
   const [title, setTitle] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function start(preset?: AgentDocumentType) {
     const initial = preset && uploadable.includes(preset) ? preset : 'Other'
     setType(initial)
     setTitle(initial === 'Other' ? '' : t(`documents.types.${initial}`))
     setFile(null)
-    setError(null)
+    setProblem(null)
     setOpen(true)
   }
 
   function submit() {
-    if (!file) return setError(t('upload.errors.noFile'))
-    if (file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
-    if (!isAcceptedFile(file)) return setError(t('upload.errors.type'))
+    if (!file) return
     const form = new FormData()
     form.append('type', type)
     form.append('title', title.trim() || t(`documents.types.${type}`))
     form.append('file', file)
     upload.mutate(form, {
       onSuccess: () => setOpen(false),
-      onError: (err) =>
-        setError(err instanceof ApiError && err.status === 400 ? t('upload.errors.invalid') : t('upload.errors.network')),
+      onError: (err) => setProblem(uploadRefused(err, t)),
     })
   }
 
@@ -113,17 +111,15 @@ export default function PortalDocumentsPage() {
         title={t('documents.upload')}
         submitLabel={t('documents.uploadShort')}
         submitting={upload.isPending}
+        check={() => ({ file: fileProblem(file, t) })}
+        problem={problem}
         onClose={() => setOpen(false)}
         onSubmit={submit}
       >
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
         <label className="field">
           <span>{t('documents.type')}</span>
           <select
+            name="type"
             value={type}
             onChange={(e) => {
               const next = e.target.value as AgentDocumentType
@@ -140,15 +136,9 @@ export default function PortalDocumentsPage() {
         </label>
         <label className="field">
           <span>{t('documents.title')}</span>
-          <input maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input name="title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <FileDrop
-          file={file}
-          onChange={(next) => {
-            setFile(next)
-            setError(null)
-          }}
-        />
+        <FileDrop file={file} onChange={setFile} />
       </Dialog>
     </>
   )

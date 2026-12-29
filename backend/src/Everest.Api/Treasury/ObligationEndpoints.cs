@@ -1,3 +1,5 @@
+using Everest.Api.Agents;
+using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Files;
@@ -30,7 +32,7 @@ internal static class ObligationEndpoints
         treasury.MapGet("/obligations", ListAsync).RequireAuthorization(view);
         treasury.MapGet("/parties", PartiesAsync).RequireAuthorization(record);
         treasury.MapPost("/obligations", CreateAsync).RequireAuthorization(record);
-        treasury.MapGet("/obligations/{id:guid}", OneAsync).RequireAuthorization(view);
+        treasury.MapGet("/obligations/{id:guid}", OneAsync).RequireAuthorization(view).AuditView("Obligation");
         treasury.MapPost("/obligations/{id:guid}/cancel", CancelAsync).RequireAuthorization(supervise);
         treasury.MapPost("/allocations", AllocateAsync).RequireAuthorization(record).DisableAntiforgery();
         treasury.MapPost("/allocations/{id:guid}/reverse", ReverseAsync).RequireAuthorization(supervise);
@@ -101,7 +103,8 @@ internal static class ObligationEndpoints
         return TypedResults.Ok(options);
     }
 
-    private static async Task<Results<Ok<ObligationView>, NotFound>> OneAsync(Guid id, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
+    private static async Task<Results<Ok<ObligationView>, NotFound>> OneAsync(
+        Guid id, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
     {
         var obligation = await db.Obligations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id);
         if (obligation is null)
@@ -138,9 +141,13 @@ internal static class ObligationEndpoints
         if (obligation.Status == ObligationStatus.Open)
         {
             // Money in settles what's owed to the company; money out what it owes.
+            // Booked spending can't pay a debt that is booked too, and an agent's commission is paid by its own payout.
             var kind = obligation.Direction == ObligationDirection.OwedToUs ? CashMovementKind.Receipt : CashMovementKind.Payment;
+            var payout = await Commissions.AgentDebts.IsCommissionAsync(db, id);
+            var booked = obligation.CostCentreId != null;
             var candidates = await db.CashMovements.AsNoTracking()
-                .Where(m => m.Kind == kind && m.Status == CashMovementStatus.Posted && m.Currency == obligation.Currency && m.ReversedById == null
+                .Where(m => !payout && m.Kind == kind && m.Status == CashMovementStatus.Posted && m.Currency == obligation.Currency
+                    && m.ReversedById == null && (!booked || m.CostCentreId == null)
                     && m.OperationOn >= obligation.OpenedOn.AddDays(-366))
                 .OrderByDescending(m => m.OperationOn).Take(100)
                 .ToListAsync();
@@ -163,7 +170,8 @@ internal static class ObligationEndpoints
 
         return TypedResults.Ok(new ObligationView(
             (await RowsAsync(db, clock, db.Obligations.AsNoTracking().Where(o => o.Id == id))).Single(),
-            rows, sources, counterparts, clock.Today, await books.ClosedThroughAsync()));
+            rows, sources, counterparts, clock.Today, await books.ClosedThroughAsync(),
+            obligation is { PartyKind: PartyKind.Agent, PartyId: { } agentId } && await MarketScope.OfAgent(db, MarketScope.For(http.User), agentId)));
     }
 
     internal static async Task<List<ObligationRow>> RowsAsync(EverestDbContext db, CompanyClock clock, IQueryable<Obligation> query)
@@ -173,12 +181,16 @@ internal static class ObligationEndpoints
         var users = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
         var originIds = list.Select(o => o.OriginMovementId).OfType<Guid>().ToList();
         var origins = await db.CashMovements.AsNoTracking().Where(m => originIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Kind);
+        var ids = list.Select(o => o.Id).ToList();
+        var commissions = (await db.Commissions.AsNoTracking().Where(c => c.ObligationId != null && ids.Contains(c.ObligationId.Value))
+            .Select(c => c.ObligationId!.Value).ToListAsync()).ToHashSet();
         var today = clock.Today;
         return list.Select(o => new ObligationRow(
             o.Id, o.Kind, o.Direction, o.PartyKind, o.PartyId, o.PartyName, o.Amount, o.Currency, o.Settled, o.Balance, o.Status, o.OpenedOn,
             o.DueOn, o.DaysOverdue(today), o.Reason, o.LegacyRef, o.OriginMovementId,
             o.OriginMovementId is { } m ? origins.GetValueOrDefault(m) : null,
-            users.GetValueOrDefault(o.CreatedById), o.CancelReason, o.CostCentreId, o.SpendingClass, o.EnrollmentId)).ToList();
+            users.GetValueOrDefault(o.CreatedById), o.CancelReason, o.CostCentreId, o.SpendingClass, o.EnrollmentId,
+            commissions.Contains(o.Id))).ToList();
     }
 
     // ── Entering ─────────────────────────────────────────────────────────────
@@ -220,6 +232,11 @@ internal static class ObligationEndpoints
                 return Problems.Validation("originMovementId", "That movement doesn't exist or was reversed.");
             }
 
+            if (origin.CostCentreId is not null)
+            {
+                return Problems.Validation("originMovementId", "That payment is already booked as spending: it can't be an advance too.");
+            }
+
             used = (await books.UsedAsync([originId])).GetValueOrDefault(originId);
         }
 
@@ -230,6 +247,13 @@ internal static class ObligationEndpoints
         if (booking.Problem is { } bookingProblem)
         {
             return bookingProblem;
+        }
+
+        // An old balance, or money taken in ahead, isn't this month's spending.
+        if (request.CostCentreId is null && request.Direction == ObligationDirection.OwedByUs && request.Kind == ObligationKind.Debt
+            && legacy is null && origin is null)
+        {
+            return Problems.Validation("costCentreId", "Choose the cost centre it's booked to.");
         }
 
         if (request.CostCentreId is { } centre && request.Amount > 0
@@ -252,7 +276,7 @@ internal static class ObligationEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("obligation", ex.Message);
+            return Problems.Validation("obligation", ex);
         }
 
         db.Obligations.Add(obligation);
@@ -283,6 +307,11 @@ internal static class ObligationEndpoints
         if (string.IsNullOrWhiteSpace(request.Reason))
         {
             return Problems.Validation("reason", "Say why it's cancelled.");
+        }
+
+        if (await Commissions.AgentDebts.IsCommissionAsync(db, id))
+        {
+            return Problems.Conflict("commission_debt", "It's an agent's commission: change or remove the share on the registration instead.");
         }
 
         try
@@ -321,7 +350,7 @@ internal static class ObligationEndpoints
     {
         if ((movementId is null) == (sourceId is null))
         {
-            return Problems.Validation("source", "Allocate from a movement or from an obligation the other way.");
+            return Problems.Validation("sourceId", "Allocate from a movement or from an obligation the other way.");
         }
 
         var day = on ?? clock.Today;
@@ -352,6 +381,17 @@ internal static class ObligationEndpoints
             return Problems.Conflict("reversed", "That movement was reversed.");
         }
 
+        // An agent's commission is paid only by the payout the CEO approves (R05-01); an offset waits while it's held.
+        if (movement is not null && await Commissions.AgentDebts.IsCommissionAsync(db, targetId))
+        {
+            return Problems.Conflict("commission_payout", "An agent's commission is paid from the agent's page, once the CEO approves the payout.");
+        }
+
+        if (movement is null && (await Commissions.AgentDebts.HeldAsync(db, targetId) || await Commissions.AgentDebts.HeldAsync(db, sourceId!.Value)))
+        {
+            return Commissions.AgentDebts.HeldProblem();
+        }
+
         Domain.Files.StoredFile? authorization = null;
         if (file is not null)
         {
@@ -378,11 +418,11 @@ internal static class ObligationEndpoints
         }
         catch (AuthorizationRequired ex)
         {
-            return Problems.Validation("file", ex.Message);
+            return Problems.Validation("file", ex);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("allocation", ex.Message);
+            return Problems.Validation(movement is null ? "sourceId" : "movementId", ex);
         }
 
         // Only kept when it's what the allocation rests on.
@@ -392,6 +432,7 @@ internal static class ObligationEndpoints
         }
 
         db.Allocations.Add(allocation);
+        await Commissions.AgentDebts.FollowAsync(db, day, target, source);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return TypedResults.Created($"/api/treasury/allocations/{allocation.Id}", await RowAsync(db, allocation, target.Id));
@@ -431,6 +472,7 @@ internal static class ObligationEndpoints
             return Problems.Conflict("cannot_reverse", ex.Message);
         }
 
+        await Commissions.AgentDebts.FollowAsync(db, clock.Today, target, source);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return TypedResults.Ok(await RowAsync(db, allocation, target.Id));

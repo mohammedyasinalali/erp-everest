@@ -1,21 +1,30 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
 import { useAddHoliday, useCalendar, useDeleteHoliday, useSetWeekend, weekDays, type DayOfWeek } from '../calendar/api'
 import Dialog from '../components/Dialog'
+import Form, { type FormProblem } from '../components/Form'
 import LogoField from '../components/LogoField'
 import { saveLogo, type LogoChange } from '../lib/logos'
+import { COMPANY_LOGO_PATH, companyLogoKey, useCompanyLogo } from '../lib/companyLogo'
 import QueryState from '../components/QueryState'
 import { api, ApiError } from '../lib/api'
 import { formatDate, todayIso } from '../lib/format'
+import { refused } from '../lib/refusal'
 import { useSaveUniversity, useUniversities } from '../students/api'
 import type { University } from '../students/types'
+import BackupsCard from './BackupsCard'
+import MarketsCard from './MarketsCard'
 
-/** Company settings: the work calendar (weekly days off and public holidays) and universities; and the user's own sign-in. */
+/**
+ * Company settings: the work calendar (weekly days off and public holidays), universities and, for management, the
+ * markets, the company's logo and the backups; and the user's own sign-in.
+ */
 export default function SettingsPage() {
   const { t } = useTranslation()
+  const { state } = useAuth()
   const calendar = useCalendar()
 
   return (
@@ -30,23 +39,78 @@ export default function SettingsPage() {
       <QueryState query={calendar}>
         {(c) => (
           <>
-            {!c.canEdit && (
-              <p className="notice" role="note">
-                {t('settings.readOnly')}
-              </p>
-            )}
             <WeekendCard weekend={c.weekendDays} canEdit={c.canEdit} />
             <HolidaysCard holidays={c.holidays} canEdit={c.canEdit} />
           </>
         )}
       </QueryState>
       <UniversitiesCard />
+      {state.user?.role === 'Admin' && <MarketsCard />}
+      {state.user?.role === 'Admin' && <CompanyLogoCard />}
+      {state.user?.role === 'Admin' && <BackupsCard />}
     </>
   )
 }
 
-function WeekendCard({ weekend, canEdit }: { weekend: DayOfWeek[]; canEdit: boolean }) {
+/** Management uploads the logo once; it then shows on the sign-in page, the menu, the browser tab and the PDFs. */
+function CompanyLogoCard() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const current = useCompanyLogo()
+  const [change, setChange] = useState<LogoChange>({ kind: 'keep' })
+  const [saving, setSaving] = useState(false)
+  const [result, setResult] = useState<'saved' | 'error' | null>(null)
+
+  async function save() {
+    setSaving(true)
+    setResult(null)
+    try {
+      await saveLogo(COMPANY_LOGO_PATH, change)
+      setChange({ kind: 'keep' })
+      await queryClient.invalidateQueries({ queryKey: companyLogoKey })
+      setResult('saved')
+    } catch {
+      setResult('error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="settings-company-logo">
+      <h2 id="settings-company-logo">{t('settings.companyLogo.title')}</h2>
+      <p className="muted" style={{ marginTop: 0 }}>
+        {t('settings.companyLogo.subtitle')}
+      </p>
+      <LogoField
+        currentUrl={current}
+        change={change}
+        onChange={(next) => {
+          setResult(null)
+          setChange(next)
+        }}
+      />
+      {result === 'error' && (
+        <p className="notice" role="alert">
+          {t('common.saveError')}
+        </p>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <button type="button" className="btn primary" disabled={change.kind === 'keep' || saving} onClick={() => void save()}>
+          {t('common.save')}
+        </button>
+        {result === 'saved' && (
+          <span className="muted" role="status">
+            {t('settings.companyLogo.saved')}
+          </span>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function WeekendCard({ weekend, canEdit }: { weekend: DayOfWeek[]; canEdit: boolean }) {
+  const { t, i18n } = useTranslation()
   const save = useSetWeekend()
   const [days, setDays] = useState<DayOfWeek[]>(weekend)
   const [saved, setSaved] = useState(false)
@@ -64,19 +128,18 @@ function WeekendCard({ weekend, canEdit }: { weekend: DayOfWeek[]; canEdit: bool
       <p className="muted" style={{ marginTop: 0 }}>
         {t('settings.weekend.subtitle')}
       </p>
-      <div className="filters" role="group" aria-label={t('settings.weekend.title')} style={{ marginBottom: 16 }}>
-        {weekDays.map((day) => (
-          <button
-            key={day}
-            type="button"
-            aria-pressed={days.includes(day)}
-            disabled={!canEdit}
-            onClick={() => toggle(day)}
-          >
-            {t(`settings.days.${day}`)}
-          </button>
-        ))}
-      </div>
+      {canEdit ? (
+        <div className="filters" role="group" aria-label={t('settings.weekend.title')} style={{ marginBottom: 16 }}>
+          {weekDays.map((day) => (
+            <button key={day} type="button" aria-pressed={days.includes(day)} onClick={() => toggle(day)}>
+              {t(`settings.days.${day}`)}
+            </button>
+          ))}
+        </div>
+      ) : (
+        // Only the CEO and HR change it; everyone else just sees which days are off.
+        <p style={{ margin: 0 }}>{new Intl.ListFormat(i18n.language).format(weekDays.filter((d) => days.includes(d)).map((d) => t(`settings.days.${d}`)))}</p>
+      )}
       {allOff && (
         <p className="notice" role="alert">
           {t('settings.weekend.allOff')}
@@ -116,18 +179,15 @@ function HolidaysCard({ holidays, canEdit }: { holidays: { id: string; name: str
   const [name, setName] = useState('')
   const [from, setFrom] = useState(todayIso())
   const [to, setTo] = useState(todayIso())
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!name.trim()) return setError(t('settings.holidays.nameRequired'))
-    if (to < from) return setError(t('leave.errors.order'))
-    setError(null)
+  function submit() {
+    setProblem(null)
     add.mutate(
       { name: name.trim(), startsOn: from, endsOn: to },
       {
         onSuccess: () => setName(''),
-        onError: () => setError(t('settings.holidays.invalid')),
+        onError: (err) => setProblem(refused(err, t, { endsOn: t('settings.holidays.badEnd') })),
       },
     )
   }
@@ -140,20 +200,23 @@ function HolidaysCard({ holidays, canEdit }: { holidays: { id: string; name: str
       </p>
 
       {canEdit && (
-        <form onSubmit={submit} style={{ marginBottom: 18 }}>
-          {error && (
-            <p className="notice" role="alert">
-              {error}
-            </p>
-          )}
+        <Form onSubmit={submit} problem={problem} style={{ marginBottom: 18 }}>
           <div className="holiday-form">
             <label className="field">
               <span>{t('settings.holidays.name')}</span>
-              <input maxLength={120} value={name} placeholder={t('settings.holidays.namePlaceholder')} onChange={(e) => setName(e.target.value)} />
+              <input
+                name="name"
+                required
+                maxLength={120}
+                value={name}
+                placeholder={t('settings.holidays.namePlaceholder')}
+                onChange={(e) => setName(e.target.value)}
+              />
             </label>
             <label className="field">
               <span>{t('leave.from')}</span>
               <input
+                name="startsOn"
                 type="date"
                 required
                 value={from}
@@ -165,13 +228,13 @@ function HolidaysCard({ holidays, canEdit }: { holidays: { id: string; name: str
             </label>
             <label className="field">
               <span>{t('leave.to')}</span>
-              <input type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} />
+              <input name="endsOn" type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} />
             </label>
             <button type="submit" className="btn primary" disabled={add.isPending}>
               + {t('settings.holidays.add')}
             </button>
           </div>
-        </form>
+        </Form>
       )}
 
       {holidays.length === 0 ? (
@@ -290,12 +353,14 @@ function UniversitiesCard() {
 function UniversityDialog({ university, onClose }: { university: University | 'new' | null; onClose: () => void }) {
   const { t } = useTranslation()
   const existing = university && university !== 'new' ? university : undefined
-  const save = useSaveUniversity(existing?.id)
+  /** A new university that was saved, though its logo wasn't: saving again corrects it instead of adding it twice. */
+  const [savedId, setSavedId] = useState<string>()
+  const save = useSaveUniversity(existing?.id ?? savedId)
   const [name, setName] = useState('')
   const [country, setCountry] = useState('')
   const [city, setCity] = useState('')
   const [protection, setProtection] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState<University | 'new' | null>(null)
   const [logo, setLogo] = useState<LogoChange>({ kind: 'keep' })
   const [savingLogo, setSavingLogo] = useState(false)
@@ -304,36 +369,38 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
   if (university !== shown) {
     setShown(university)
     if (university) {
+      setSavedId(undefined)
       setName(existing?.name ?? '')
       setCountry(existing?.country ?? '')
       setCity(existing?.city ?? '')
       setProtection(existing?.protectionDays ? String(existing.protectionDays) : '')
-      setError(null)
+      setProblem(null)
       setLogo({ kind: 'keep' })
     }
   }
 
   function submit() {
-    if (!name.trim() || !country.trim()) return setError(t('students.enrollment.newUniversityRequired'))
-    const days = protection.trim() ? Number(protection) : null
-    if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) return setError(t('settings.universities.protectionInvalid'))
+    setProblem(null)
     save.mutate(
-      { name: name.trim(), country: country.trim(), city: city.trim() || null, protectionDays: days },
+      { name: name.trim(), country: country.trim(), city: city.trim() || null, protectionDays: protection ? Number(protection) : null },
       {
         onSuccess: async (saved) => {
+          setSavedId(saved.id)
           setSavingLogo(true)
           try {
             await saveLogo(`/universities/${saved.id}/logo`, logo)
             if (logo.kind !== 'keep') await client.invalidateQueries({ queryKey: ['universities'] })
             onClose()
           } catch {
-            setError(t('logo.saveError'))
+            setProblem({ fields: { logo: t('logo.saveError') } })
           } finally {
             setSavingLogo(false)
           }
         },
         onError: (err) =>
-          setError(err instanceof ApiError && err.code === 'duplicate_name' ? t('settings.universities.duplicate') : t('common.saveError')),
+          setProblem(
+            err instanceof ApiError && err.code === 'duplicate_name' ? { fields: { name: t('settings.universities.duplicate') } } : refused(err, t),
+          ),
       },
     )
   }
@@ -344,31 +411,36 @@ function UniversityDialog({ university, onClose }: { university: University | 'n
       title={existing ? t('settings.universities.editTitle') : t('settings.universities.add')}
       submitLabel={t('common.save')}
       submitting={save.isPending || savingLogo}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       <label className="field">
         <span>{t('settings.universities.name')}</span>
-        <input required dir="auto" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+        <input name="name" required dir="auto" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <div className="field-row">
         <label className="field">
           <span>{t('settings.universities.country')}</span>
-          <input required maxLength={100} value={country} onChange={(e) => setCountry(e.target.value)} />
+          <input name="country" required maxLength={100} value={country} onChange={(e) => setCountry(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('settings.universities.city')}</span>
-          <input maxLength={100} value={city} onChange={(e) => setCity(e.target.value)} />
+          <input name="city" maxLength={100} value={city} onChange={(e) => setCity(e.target.value)} />
         </label>
       </div>
       <label className="field">
         <span>{t('settings.universities.protection')}</span>
-        <input type="number" min={1} max={3650} step={1} inputMode="numeric" value={protection} onChange={(e) => setProtection(e.target.value)} />
+        <input
+          name="protectionDays"
+          type="number"
+          min={1}
+          max={3650}
+          step={1}
+          inputMode="numeric"
+          value={protection}
+          onChange={(e) => setProtection(e.target.value)}
+        />
         <small className="muted">{t('settings.universities.protectionHint')}</small>
       </label>
       <LogoField currentUrl={existing?.hasLogo ? `/api/universities/${existing.id}/logo` : null} change={logo} onChange={setLogo} />
@@ -393,13 +465,13 @@ function SecurityCard() {
   })
   const [asking, setAsking] = useState<'codes' | 'disable' | null>(null)
   const [code, setCode] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [busy, setBusy] = useState(false)
   const [codes, setCodes] = useState<string[] | null>(null)
 
   async function submit() {
     setBusy(true)
-    setError(null)
+    setProblem(null)
     try {
       if (asking === 'codes') {
         setCodes((await api.post<{ codes: string[] }>('/auth/two-factor/recovery-codes', { code: code.trim() })).codes)
@@ -410,7 +482,7 @@ function SecurityCard() {
       setAsking(null)
       void client.invalidateQueries({ queryKey: ['two-factor'] })
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 400 ? t('twoFactor.errors.invalid_code') : t('common.saveError'))
+      setProblem(refused(err, t, { code: t('twoFactor.errors.invalid_code') }))
     } finally {
       setBusy(false)
     }
@@ -440,11 +512,11 @@ function SecurityCard() {
                 </Link>
               ) : (
                 <>
-                  <button type="button" className="btn" onClick={() => { setCode(''); setError(null); setAsking('codes') }}>
+                  <button type="button" className="btn" onClick={() => { setCode(''); setProblem(null); setAsking('codes') }}>
                     {t('twoFactor.newCodes')}
                   </button>
                   {!s.required && (
-                    <button type="button" className="btn danger" onClick={() => { setCode(''); setError(null); setAsking('disable') }}>
+                    <button type="button" className="btn danger" onClick={() => { setCode(''); setProblem(null); setAsking('disable') }}>
                       {t('twoFactor.turnOff')}
                     </button>
                   )}
@@ -461,17 +533,14 @@ function SecurityCard() {
         submitLabel={asking === 'disable' ? t('twoFactor.turnOff') : t('twoFactor.newCodes')}
         submitting={busy}
         danger={asking === 'disable'}
+        problem={problem}
         onClose={() => setAsking(null)}
         onSubmit={() => void submit()}
       >
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
         <label className="field">
           <span>{t('twoFactor.code')}</span>
           <input
+            name="code"
             dir="ltr"
             required
             autoComplete="one-time-code"

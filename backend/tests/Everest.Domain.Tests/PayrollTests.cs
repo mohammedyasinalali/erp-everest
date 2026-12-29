@@ -65,6 +65,42 @@ public class PayrollTests
     }
 
     [Fact]
+    public void A_management_contract_keeps_salary_drawing_share_and_guarantee_apart()
+    {
+        PayContract Terms(decimal salary, decimal drawing, decimal? share, string? basis, decimal? guarantee) =>
+            new(Employee, new DateOnly(2027, 1, 1), salary, Currency.USD, 5, null, Ceo, drawing, share, basis, guarantee);
+
+        // A drawing or a guarantee is about a share, and a share says of what.
+        Assert.Equal("sharePercent", Assert.Throws<DomainException>(() => Terms(3100, 500, null, null, null)).Field);
+        Assert.Equal("sharePercent", Assert.Throws<DomainException>(() => Terms(3100, 0, null, null, 900)).Field);
+        Assert.Equal("sharePercent", Assert.Throws<DomainException>(() => Terms(3100, 0, 101, "profit", null)).Field);
+        Assert.Equal("shareBasis", Assert.Throws<DomainException>(() => Terms(3100, 0, 10, null, null)).Field);
+        Assert.Equal("monthlyAmount", Assert.Throws<DomainException>(() => Terms(0, 0, null, null, null)).Field);
+        Assert.Equal(0, Terms(0, 0, 10, "profit", null).MonthlyAmount);
+
+        var contract = Terms(3100, 620, 10, "Season profit after costs", 2000);
+        var (january, march, april) = (new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 1), new DateOnly(2027, 4, 1));
+        // Only an approved contract gives a share.
+        Assert.Throws<DomainException>(() => contract.ShareOf(30000, january, march, 0));
+        contract.Decide(true, Ceo, At, null);
+
+        // Fifteen days of January: each on its own line.
+        var draft = PayCalculator.Draft(january, new DateOnly(2027, 1, 17), null, [contract], [], [])!;
+        Assert.Equal([(PayLineKind.Salary, 1500m), (PayLineKind.Drawing, 300m)], draft.Lines.Select(l => (l.Kind, l.Amount)));
+
+        // 10% of 30000 less 1860 drawn; a poor season or a loss gives the guarantee.
+        Assert.Equal((3000m, 1140m), (contract.ShareOf(30000, january, march, 1860).Share, contract.ShareOf(30000, january, march, 1860).Due));
+        Assert.Equal((0m, 140m), (contract.ShareOf(-5000, january, march, 1860).Share, contract.ShareOf(-5000, january, march, 1860).Due));
+
+        var share = PayItem.ShareOf(contract, april, contract.ShareOf(30000, january, march, 1860), "First quarter", Ceo);
+        Assert.Equal((PayItemKind.Share, 1140m, 1140m), (share.Kind, share.Amount, share.Effect));
+        Assert.Equal("shareTo", Assert.Throws<DomainException>(() => PayItem.ShareOf(contract, march, contract.ShareOf(30000, january, march, 0), "Q1", Ceo)).Field);
+        Assert.Equal("profit", Assert.Throws<DomainException>(() => PayItem.ShareOf(contract, april, contract.ShareOf(10000, january, march, 2000), "Q1", Ceo)).Field);
+        // Never typed in by hand.
+        Assert.Equal("kind", Assert.Throws<DomainException>(() => new PayItem(Employee, april, PayItemKind.Share, 900, Currency.USD, "x", Ceo)).Field);
+    }
+
+    [Fact]
     public void A_contested_or_unapproved_item_is_never_carried()
     {
         var overtime = Item(PayItemKind.Overtime, 200);

@@ -4,13 +4,16 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import StatBox from '../../components/StatBox'
 import { ApiError } from '../../lib/api'
 import { companyDay, formatDate, formatMoney, formatMoneyList, formatMonth, parseAmount, sumByCurrency, todayIso, type Money } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import { useAddItem, useCloseMonth, useDispute, usePayrollMonth, useSettleDispute } from '../../payroll/api'
 import { previousMonth, type ItemRow, type MonthView, type PayItemKind } from '../../payroll/types'
 import Decide, { ApprovalPill } from './Decide'
+import { ShareWorking } from './ShareNotes'
 
 /**
  * A payroll month (R09-02): what each employee earns on the month's actual days from their approved contract, the
@@ -52,14 +55,12 @@ export default function PayrollPage() {
 function Month({ view }: { view: MonthView }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const { state } = useAuth()
-  const approve = can(state.user, 'payroll.approve')
   const [y, m] = view.month.split('-').map(Number)
   const key = view.month.slice(0, 7)
   const close = useCloseMonth()
   const [closing, setClosing] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const nets: Money[] = view.rows.filter((r) => r.currency && r.net !== 0).map((r) => ({ amount: r.net, currency: r.currency! }))
   const paid: Money[] = view.rows.filter((r) => r.currency && r.paid).map((r) => ({ amount: r.paid!, currency: r.currency! }))
   const payable = view.rows.filter((r) => r.problem === null)
@@ -83,7 +84,7 @@ function Month({ view }: { view: MonthView }) {
           <h2 id="pay-close">{t('payroll.closeTitle')}</h2>
           <p className="muted">{t('payroll.closeHint')}</p>
           {view.cannotClose && <p className="notice">{t(`payroll.cannotClose.${view.cannotClose}`)}</p>}
-          <button type="button" className="btn primary" disabled={view.cannotClose !== null || payable.length === 0} onClick={() => { setError(null); setClosing(true) }}>
+          <button type="button" className="btn primary" disabled={view.cannotClose !== null || payable.length === 0} onClick={() => { setProblem(null); setClosing(true) }}>
             {t('payroll.close', { month: formatMonth(y, m, lang) })}
           </button>
         </section>
@@ -158,7 +159,7 @@ function Month({ view }: { view: MonthView }) {
         {view.items.length === 0 ? (
           <p className="empty">{t('payroll.items.none')}</p>
         ) : (
-          <Items items={view.items} closed={view.closed} approve={approve} />
+          <Items items={view.items} closed={view.closed} />
         )}
       </section>
 
@@ -168,32 +169,49 @@ function Month({ view }: { view: MonthView }) {
         title={t('payroll.close', { month: formatMonth(y, m, lang) })}
         submitLabel={t('payroll.closeConfirm')}
         submitting={close.isPending}
+        problem={problem}
         onClose={() => setClosing(false)}
         onSubmit={() =>
           close.mutate(key, {
             onSuccess: () => setClosing(false),
-            onError: (e) => setError(e instanceof ApiError && e.code ? t(`payroll.cannotClose.${e.code}`, { defaultValue: t('common.saveError') }) : t('common.saveError')),
+            onError: (e) =>
+              setProblem({
+                text: e instanceof ApiError && e.code ? t(`payroll.cannotClose.${e.code}`, { defaultValue: t('common.saveError') }) : t('common.saveError'),
+              }),
           })
         }
       >
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
         <p>{t('payroll.closeWarning', { count: payable.length })}</p>
       </Dialog>
     </>
   )
 }
 
-function Items({ items, closed, approve }: { items: ItemRow[]; closed: boolean; approve: boolean }) {
+function Items({ items, closed }: { items: ItemRow[]; closed: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const dispute = useDispute()
   const settle = useSettleDispute()
   const [disputing, setDisputing] = useState<ItemRow | null>(null)
   const [note, setNote] = useState('')
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+
+  function submitDispute() {
+    if (!disputing) return
+    setProblem(null)
+    dispute.mutate(
+      { id: disputing.id, note: note.trim() },
+      {
+        onSuccess: () => setDisputing(null),
+        onError: (e) =>
+          setProblem(
+            e instanceof ApiError && e.code === 'month_closed'
+              ? { text: t('payroll.errors.month_closed') }
+              : refused(e, t, { item: t('payroll.errors.changed') }),
+          ),
+      },
+    )
+  }
 
   return (
     <div className="table-wrap">
@@ -217,6 +235,7 @@ function Items({ items, closed, approve }: { items: ItemRow[]; closed: boolean; 
                 <td>
                   {t(`payroll.itemKinds.${i.kind}`)}
                   <div><small className="muted">{i.note}{i.createdBy && ` · ${i.createdBy}`}</small></div>
+                  {i.calculation && <ShareWorking calculation={i.calculation} currency={i.currency} />}
                   {i.disputeNote && i.disputed && <div><small className="muted">{t('payroll.items.contested', { note: i.disputeNote })}</small></div>}
                   {i.decisionNote && <div><small className="muted">{i.decisionNote}</small></div>}
                 </td>
@@ -225,9 +244,9 @@ function Items({ items, closed, approve }: { items: ItemRow[]; closed: boolean; 
                 <td>
                   {open && (
                     <span className="toolbar">
-                      {approve && i.approval === 'Pending' && <Decide what="items" id={i.id} label={label} />}
+                      {i.canDecide && <Decide what="items" id={i.id} label={label} />}
                       {i.approval !== 'Rejected' && !i.disputed && (
-                        <button type="button" className="btn small" onClick={() => { setNote(''); setDisputing(i) }}>
+                        <button type="button" className="btn small" onClick={() => { setNote(''); setProblem(null); setDisputing(i) }}>
                           {t('payroll.items.dispute')}
                         </button>
                       )}
@@ -250,13 +269,14 @@ function Items({ items, closed, approve }: { items: ItemRow[]; closed: boolean; 
         subtitle={disputing ? `${disputing.employee} · ${t(`payroll.itemKinds.${disputing.kind}`)}` : undefined}
         submitLabel={t('payroll.items.dispute')}
         submitting={dispute.isPending}
+        problem={problem}
         onClose={() => setDisputing(null)}
-        onSubmit={() => disputing && note.trim() && dispute.mutate({ id: disputing.id, note: note.trim() }, { onSuccess: () => setDisputing(null) })}
+        onSubmit={submitDispute}
       >
         <p className="muted">{t('payroll.items.disputeHint')}</p>
         <label className="field">
           <span>{t('payroll.items.contestedWhat')}</span>
-          <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          <input name="note" required value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
         </label>
       </Dialog>
     </div>
@@ -271,28 +291,60 @@ function ItemDialog({ view, month, onClose }: { view: MonthView; month: string; 
   const [kind, setKind] = useState<PayItemKind>('Overtime')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const currency = employees.find((e) => e.employeeId === employeeId)?.currency
+  // A share is worked out from the contract and a closed period's profit, never typed.
+  const share = kind === 'Share'
+  const last = previousMonth(`${month}-01`)
+  const [profit, setProfit] = useState('')
+  const [from, setFrom] = useState(last)
+  const [to, setTo] = useState(last)
 
   function submit() {
-    const value = parseAmount(amount)
-    if (!employeeId || value === null || !(value > 0) || !note.trim()) return setError(t('payroll.items.incomplete'))
+    setProblem(null)
     add.mutate(
-      { employeeId, month: `${month}-01`, kind, amount: value, note: note.trim() },
-      { onSuccess: onClose, onError: (e) => setError(e instanceof ApiError && e.code ? t(`payroll.errors.${e.code}`, { defaultValue: t('common.saveError') }) : t('common.saveError')) },
+      {
+        employeeId,
+        month: `${month}-01`,
+        kind,
+        amount: share ? 0 : parseAmount(amount)!,
+        note: note.trim(),
+        ...(share && { profit: Number(profit), shareFrom: `${from}-01`, shareTo: `${to}-01` }),
+      },
+      {
+        onSuccess: onClose,
+        onError: (e) => {
+          const code = e instanceof ApiError ? e.code : undefined
+          if (code === 'no_contract') return setProblem({ fields: { employeeId: t('payroll.errors.no_contract') } })
+          if (code === 'share_open' || code === 'share_taken') return setProblem({ fields: { shareTo: t(`payroll.errors.${code}`) } })
+          setProblem(
+            code === 'month_closed'
+              ? { text: t('payroll.errors.month_closed') }
+              : refused(e, t, share ? { employeeId: t('payroll.errors.noShare'), profit: t('payroll.errors.share_covered'), shareTo: t('payroll.errors.shareTo') } : {}),
+          )
+        },
+      },
     )
   }
 
   return (
-    <Dialog open title={t('payroll.items.add')} submitLabel={t('common.save')} submitting={add.isPending} onClose={onClose} onSubmit={submit}>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
+    <Dialog
+      open
+      title={t('payroll.items.add')}
+      submitLabel={t('common.save')}
+      submitting={add.isPending}
+      onClose={onClose}
+      onSubmit={submit}
+      check={() => ({
+        amount: !share && parseAmount(amount) === null && t('form.amount'),
+        profit: share && !/^\s*-?\d+(\.\d{1,2})?\s*$/.test(profit) && t('payroll.share.badProfit'),
+        shareTo: share && to < from && t('payroll.share.badRange'),
+      })}
+      problem={problem}
+    >
       <label className="field">
         <span>{t('payroll.employee')}</span>
-        <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+        <select name="employeeId" required value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
           {employees.map((e) => (
             <option key={e.employeeId} value={e.employeeId}>
               {e.employee}
@@ -302,21 +354,41 @@ function ItemDialog({ view, month, onClose }: { view: MonthView; month: string; 
       </label>
       <label className="field">
         <span>{t('payroll.items.kind')}</span>
-        <select value={kind} onChange={(e) => setKind(e.target.value as PayItemKind)}>
-          {(['Overtime', 'Incentive', 'Deduction'] as const).map((k) => (
+        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as PayItemKind)}>
+          {(['Overtime', 'Incentive', 'Deduction', 'Share'] as const).map((k) => (
             <option key={k} value={k}>
               {t(`payroll.itemKinds.${k}`)}
             </option>
           ))}
         </select>
       </label>
-      <label className="field">
-        <span>{t('payroll.items.amountIn', { currency: currency ?? '' })}</span>
-        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-      </label>
+      {share ? (
+        <>
+          <p className="muted">{t('payroll.share.itemHint')}</p>
+          <div className="field-row">
+            <label className="field">
+              <span>{t('payroll.share.from')}</span>
+              <input name="shareFrom" type="month" required max={last} value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('payroll.share.to')}</span>
+              <input name="shareTo" type="month" required max={last} value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          </div>
+          <label className="field">
+            <span>{t('payroll.share.profitIn', { currency: currency ?? '' })}</span>
+            <input name="profit" required inputMode="decimal" dir="ltr" value={profit} onChange={(e) => setProfit(e.target.value)} />
+          </label>
+        </>
+      ) : (
+        <label className="field">
+          <span>{t('payroll.items.amountIn', { currency: currency ?? '' })}</span>
+          <input name="amount" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+      )}
       <label className="field">
         <span>{t('payroll.items.note')}</span>
-        <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        <input name="note" required value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
     </Dialog>
   )

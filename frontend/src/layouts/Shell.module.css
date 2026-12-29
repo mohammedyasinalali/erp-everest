@@ -52,15 +52,34 @@
   display: contents;
 }
 
+/* The logo, the name and the bell share one line of the 264px menu. */
 .logo {
-  padding: 18px 24px 14px;
-  font-size: 19px;
+  padding: 18px 0 14px;
+  padding-inline-start: 20px;
+  white-space: nowrap;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.6px;
 }
 
 .logo span {
   color: var(--orange);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The uploaded logo is round: a white badge on the navy menu. */
+.brandImage {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--white);
+  object-fit: contain;
 }
 
 .scroll {
@@ -108,20 +127,6 @@
   width: 3px;
   border-radius: 3px;
   background: var(--orange);
-}
-
-.soon {
-  color: var(--side-muted);
-  cursor: default;
-}
-
-.soon:hover {
-  background: none;
-}
-
-.soon small {
-  margin-inline-start: auto;
-  font-size: 11px;
 }
 
 .main {

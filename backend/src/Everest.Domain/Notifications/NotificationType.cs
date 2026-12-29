@@ -92,27 +92,45 @@ public enum NotificationType
     /// </summary>
     SourceDisputeOpened,
 
+    /// <summary>To those who decide claims: a partner refused or disputes a commission, or its application closed after payment (R05-04).</summary>
+    CommissionClaimOpened,
+
+    /// <summary>To whoever opened a claim: it was decided.</summary>
+    CommissionClaimDecided,
+
     /// <summary>To whoever opened it and the consultants who claimed: a source dispute was settled.</summary>
     SourceDisputeResolved,
 
-    /// <summary>To the deputy and the CEO: a manager asks to delegate to an employee (R11-03).</summary>
-    DelegationRequested,
+    /// <summary>To the employee: a manager gave them permissions on top of their position's.</summary>
+    PermissionsGranted,
 
-    /// <summary>To the manager and the employee: the delegation was approved or refused.</summary>
-    DelegationDecided,
+    /// <summary>To the employee: permissions given to them were taken back.</summary>
+    PermissionsRevoked,
 
-    /// <summary>To the employee (and the manager): a delegation was ended before its time.</summary>
-    DelegationRevoked,
-
-    /// <summary>To the deputy and the CEO: an employee is leaving and their account waits for a decision (R09-04).</summary>
+    /// <summary>To the CEO and the deputy: an employee is leaving and their account waits for a decision (R09-04).</summary>
     DepartureOpened,
 
-    /// <summary>
-    /// To whoever opened the file: the management decided on the account. A handover also tells the employee how long
-    /// their account stays.
-    /// </summary>
-    DepartureDecided,
+    /// <summary>To the deputy: a document was archived, with the reason (R10-02).</summary>
+    DocumentArchived,
 
-    /// <summary>To whoever now has them: a leaving employee's open tasks were handed over.</summary>
-    DepartureTasksHandedOver,
+    /// <summary>To the person named: the CEO opened one secret document for them until a time (R10-02).</summary>
+    DocumentShared,
+
+    /// <summary>To an employee: they are now responsible for a student.</summary>
+    StudentAssigned,
+
+    /// <summary>To an employee's manager: an excuse, overtime or a correction of a day's times waits for them (R09-01).</summary>
+    AttendanceRequested,
+
+    /// <summary>To the employee: their manager decided on something about their attendance.</summary>
+    AttendanceDecided,
+
+    /// <summary>To the admissions manager: an application was cancelled before registration, with the reason (R01-04).</summary>
+    ApplicationCancelled,
+
+    /// <summary>To whoever approves offers: an offer below the minimum, with cashback or an exception waits (R02-02).</summary>
+    OfferApprovalNeeded,
+
+    /// <summary>To whoever made the offer: it was approved or rejected. Data["status"] says which.</summary>
+    OfferDecided,
 }

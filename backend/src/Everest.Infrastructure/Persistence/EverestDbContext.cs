@@ -20,7 +20,15 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 {
     public DbSet<Agent> Agents => Set<Agent>();
 
+    public DbSet<Market> Markets => Set<Market>();
+
+    public DbSet<UserMarket> UserMarkets => Set<UserMarket>();
+
     public DbSet<AgentDocument> AgentDocuments => Set<AgentDocument>();
+
+    public DbSet<AgentContact> AgentContacts => Set<AgentContact>();
+
+    public DbSet<AgentRate> AgentRates => Set<AgentRate>();
 
     public DbSet<AgentOwnerPeriod> AgentOwnerPeriods => Set<AgentOwnerPeriod>();
 
@@ -43,6 +51,10 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
     public DbSet<PartnerCommission> PartnerCommissions => Set<PartnerCommission>();
 
     public DbSet<CommissionClaim> CommissionClaims => Set<CommissionClaim>();
+
+    public DbSet<CommissionClaimFile> CommissionClaimFiles => Set<CommissionClaimFile>();
+
+    public DbSet<CommissionEvidence> CommissionEvidence => Set<CommissionEvidence>();
 
     public DbSet<Everest.Domain.Sales.Lead> Leads => Set<Everest.Domain.Sales.Lead>();
 
@@ -78,6 +90,12 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
+
+    public DbSet<AttendanceDay> AttendanceDays => Set<AttendanceDay>();
+
+    public DbSet<AttendanceRequest> AttendanceRequests => Set<AttendanceRequest>();
+
     public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<Everest.Domain.Reports.Season> Seasons => Set<Everest.Domain.Reports.Season>();
@@ -110,7 +128,13 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Grants.Grant> Grants => Set<Everest.Domain.Grants.Grant>();
 
+    public DbSet<Everest.Domain.Treasury.FounderEntry> FounderEntries => Set<Everest.Domain.Treasury.FounderEntry>();
+
+    public DbSet<Everest.Domain.Treasury.CompanyAsset> CompanyAssets => Set<Everest.Domain.Treasury.CompanyAsset>();
+
     public DbSet<Everest.Domain.Grants.GrantSale> GrantSales => Set<Everest.Domain.Grants.GrantSale>();
+
+    public DbSet<Everest.Domain.Grants.GrantAttempt> GrantAttempts => Set<Everest.Domain.Grants.GrantAttempt>();
 
     public DbSet<StudentService> StudentServices => Set<StudentService>();
 
@@ -122,7 +146,7 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<Everest.Domain.Applications.SourceClaim> SourceClaims => Set<Everest.Domain.Applications.SourceClaim>();
 
-    public DbSet<Everest.Domain.Access.Delegation> Delegations => Set<Everest.Domain.Access.Delegation>();
+    public DbSet<Everest.Domain.Access.ExtraPermission> ExtraPermissions => Set<Everest.Domain.Access.ExtraPermission>();
 
     public DbSet<Everest.Domain.Employees.EmployeeAsset> EmployeeAssets => Set<Everest.Domain.Employees.EmployeeAsset>();
 
@@ -146,7 +170,15 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
 
     public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
 
+    public DbSet<DocumentLink> DocumentLinks => Set<DocumentLink>();
+
+    public DbSet<DocumentGrant> DocumentGrants => Set<DocumentGrant>();
+
     public DbSet<DocumentIndexRow> DocumentIndex => Set<DocumentIndexRow>();
+
+    public DbSet<Everest.Domain.Operations.BackupRun> BackupRuns => Set<Everest.Domain.Operations.BackupRun>();
+
+    public DbSet<Everest.Domain.Operations.CompanyProfile> CompanyProfiles => Set<Everest.Domain.Operations.CompanyProfile>();
 
     public DbSet<Audit.AuditEntry> AuditEntries => Set<Audit.AuditEntry>();
 

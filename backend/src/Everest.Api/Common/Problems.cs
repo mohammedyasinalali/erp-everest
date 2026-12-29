@@ -1,3 +1,4 @@
+using Everest.Domain.Common;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Everest.Api.Common;
@@ -27,4 +28,7 @@ internal static class Problems
 
     public static ValidationProblem Validation(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
+
+    /// <summary>A business rule was broken: names the field the rule is about, or else the given one.</summary>
+    public static ValidationProblem Validation(string field, DomainException broken) => Validation(broken.Field ?? field, broken.Message);
 }

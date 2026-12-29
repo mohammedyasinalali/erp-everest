@@ -4,6 +4,11 @@ import { passwordProblems, generatePassword } from '../../lib/password'
 import { admin, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 import type { UserRow } from '../../users/api'
 
+const arab = { id: 'arab', nameAr: 'السوق العربي', nameEn: 'Arab market', nameTr: 'Arap pazarı' }
+const turkmen = { id: 'turkmen', nameAr: 'السوق التركماني', nameEn: 'Turkmen market', nameTr: 'Türkmen pazarı' }
+const founder = { id: 'founder', nameAr: 'محفظة المؤسس', nameEn: "Founder's portfolio", nameTr: 'Kurucu portföyü' }
+const market = (of: typeof arab, isFounder = false) => ({ ...of, isActive: true, isFounder, canAddAgents: true, agents: 1, employees: 1 })
+
 const base: Omit<UserRow, 'id' | 'fullName' | 'email' | 'role'> = {
   agentId: null,
   agentName: null,
@@ -15,6 +20,7 @@ const base: Omit<UserRow, 'id' | 'fullName' | 'email' | 'role'> = {
   lastSignInAt: '2026-11-17T10:00:00Z',
   position: null,
   twoFactorEnabled: false,
+  markets: null,
 }
 
 const users: UserRow[] = [
@@ -26,6 +32,7 @@ const users: UserRow[] = [
     email: 'sara@everest.local',
     role: 'Staff',
     position: 'AdmissionsOfficer',
+    markets: [arab],
     lockedUntil: '2026-11-18T12:00:00Z',
   },
   {
@@ -60,11 +67,12 @@ function routes(posts: Post[]): Route[] {
     (url) =>
       url.endsWith('/users/available-agents')
         ? json([
-            { id: 'ag2', fullName: 'رامي حداد', city: 'غازي عنتاب', status: 'Active' },
-            { id: 'ag3', fullName: 'نور الخطيب', city: 'عمّان', status: 'Active' },
+            { id: 'ag2', fullName: 'رامي حداد', city: 'غازي عنتاب', status: 'Active', logins: 0 },
+            { id: 'ag3', fullName: 'نور الخطيب', city: 'عمّان', status: 'Active', logins: 2 },
           ])
         : undefined,
     (url) => (url.endsWith('/api/users') ? json(users) : undefined),
+    (url) => (url.endsWith('/api/markets') ? json([market(arab), market(turkmen), market(founder, true)]) : undefined),
   ]
 }
 
@@ -138,10 +146,73 @@ describe('Users page', () => {
         position: 'Employee',
         agentId: null,
         preferredLanguage: 'ar',
+        marketIds: [],
       },
     })
     expect(await screen.findByText('الحساب جاهز')).toBeInTheDocument()
     expect(screen.getByTestId('temp-password')).toHaveTextContent(password)
+  })
+
+  it("sets an employee's markets, and a market manager needs one", async () => {
+    const posts: Post[] = []
+    mockApi({ signedIn: admin, routes: routes(posts) })
+    await renderApp('/users')
+    const sara = await row('سارة')
+    expect(within(sara).getByText('السوق العربي')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(sara).getByRole('button', { name: 'تعديل' })))
+
+    const dialog = await screen.findByRole('dialog')
+    const box = (name: string) => within(dialog).queryByRole('checkbox', { name }) as HTMLInputElement
+    const save = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await within(dialog).findByRole('checkbox', { name: 'السوق التركماني' })
+    expect(box('السوق العربي')).toBeChecked()
+    expect(box('محفظة المؤسس')).not.toBeChecked()
+
+    // The founder's book isn't a market manager's, and they work with one market at least.
+    const position = within(dialog).getByLabelText('المنصب')
+    fireEvent.change(position, { target: { value: 'MarketManager' } })
+    expect(box('محفظة المؤسس')).toBeNull()
+    fireEvent.click(box('السوق العربي'))
+    await save()
+    expect(within(dialog).getByText('اختار سوق واحد على الأقل لمدير السوق.')).toBeInTheDocument()
+    expect(posts).toHaveLength(0)
+
+    fireEvent.click(box('السوق التركماني'))
+    await save()
+    expect(posts[0]).toMatchObject({ url: '/api/users/s1', body: { position: 'MarketManager', marketIds: ['turkmen'] } })
+
+    // Management isn't limited by market.
+    fireEvent.change(position, { target: { value: 'Deputy' } })
+    expect(within(dialog).queryAllByRole('checkbox')).toHaveLength(0)
+  })
+
+  it('says under each field what is wrong with a new account', async () => {
+    const posts: Post[] = []
+    const taken: Route = (url, method) => (url.endsWith('/api/users') && method === 'POST' ? json({ errors: { email: ['Taken'] } }, 400) : undefined)
+    mockApi({ signedIn: admin, routes: [taken, ...routes(posts)] })
+    await renderApp('/users')
+    const add = await screen.findByRole('button', { name: '+ أضف مستخدم' })
+    await act(async () => fireEvent.click(add))
+    const dialog = await screen.findByRole('dialog')
+    const field = (name: string) => dialog.querySelector(`[name="${name}"]`)!
+    const create = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إنشاء الحساب' })))
+
+    fireEvent.change(field('position'), { target: { value: 'Agent' } })
+    fireEvent.change(field('email'), { target: { value: 'layla' } })
+    fireEvent.change(field('password'), { target: { value: 'onlyletters' } })
+    await create()
+    expect(field('agentId')).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(field('fullName')).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(field('email')).toHaveAccessibleDescription(/الإيميل مو صحيح/)
+    expect(field('password')).toHaveAccessibleDescription('10 أحرف على الأقل، فيها حرف إنجليزي صغير ورقم.')
+
+    fireEvent.change(field('position'), { target: { value: 'Employee' } })
+    fireEvent.change(field('fullName'), { target: { value: 'ليلى' } })
+    fireEvent.change(field('email'), { target: { value: 'layla@everest.local' } })
+    fireEvent.change(field('password'), { target: { value: 'letters-and-1' } })
+    await create()
+    expect(field('email')).toHaveAccessibleDescription(/مستخدم بحساب تاني/)
+    expect(field('fullName')).toBeValid()
   })
 
   it('creates an agent account from the agent picker, taking the agent name', async () => {
@@ -155,12 +226,20 @@ describe('Users page', () => {
     fireEvent.change(within(dialog).getByLabelText('المنصب'), { target: { value: 'Agent' } })
     const picker = await within(dialog).findByLabelText('الوكيل')
     await within(picker).findByText(/رامي حداد/)
-    fireEvent.change(picker, { target: { value: 'ag3' } })
-    expect(within(dialog).getByLabelText('الاسم الكامل')).toHaveValue('نور الخطيب')
+    fireEvent.change(picker, { target: { value: 'ag2' } })
+    expect(within(dialog).getByLabelText('الاسم الكامل')).toHaveValue('رامي حداد')
 
-    fireEvent.change(within(dialog).getByLabelText('الإيميل'), { target: { value: 'nour@agent.local' } })
+    fireEvent.change(within(dialog).getByLabelText('الإيميل'), { target: { value: 'rami@agent.local' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إنشاء الحساب' })))
-    expect(posts[0].body).toMatchObject({ role: 'Agent', agentId: 'ag3', fullName: 'نور الخطيب' })
+    expect(posts[0].body).toMatchObject({ role: 'Agent', agentId: 'ag2', fullName: 'رامي حداد' })
+  })
+
+  it("leaves the name to type for another of the agent's staff", async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/users?newAgent=ag3')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/عنده حسابين/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('الاسم الكامل')).toHaveValue('')
   })
 
   it('opens ready to create a login for the agent chosen on their profile', async () => {

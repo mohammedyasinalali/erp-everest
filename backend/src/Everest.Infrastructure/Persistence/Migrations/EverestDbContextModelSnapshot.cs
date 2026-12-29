@@ -23,7 +23,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Everest.Domain.Access.Delegation", b =>
+            modelBuilder.Entity("Everest.Domain.Access.ExtraPermission", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -33,52 +33,19 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<DateTimeOffset?>("DecidedAt")
+                    b.Property<DateTimeOffset>("GrantedAt")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("decided_at");
+                        .HasColumnName("granted_at");
 
-                    b.Property<Guid?>("DecidedById")
+                    b.Property<Guid>("GrantedById")
                         .HasColumnType("uuid")
-                        .HasColumnName("decided_by_id");
+                        .HasColumnName("granted_by_id");
 
-                    b.Property<string>("DecisionNote")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("decision_note");
-
-                    b.Property<Guid>("DelegateId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("delegate_id");
-
-                    b.Property<Guid>("DelegatorId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("delegator_id");
-
-                    b.Property<DateTimeOffset>("EndsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ends_at");
-
-                    b.Property<int>("Number")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("number");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Number"));
-
-                    b.PrimitiveCollection<List<string>>("Permissions")
+                    b.Property<string>("Permission")
                         .IsRequired()
-                        .HasColumnType("text[]")
-                        .HasColumnName("permissions");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("reason");
-
-                    b.Property<DateTimeOffset>("RequestedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("requested_at");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("permission");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
@@ -94,43 +61,29 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
-                    b.Property<DateTimeOffset>("StartsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("starts_at");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("status");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
-                        .HasName("pk_delegations");
+                        .HasName("pk_extra_permissions");
 
-                    b.HasIndex("DecidedById")
-                        .HasDatabaseName("ix_delegations_decided_by_id");
-
-                    b.HasIndex("DelegatorId")
-                        .HasDatabaseName("ix_delegations_delegator_id");
-
-                    b.HasIndex("Number")
-                        .IsUnique()
-                        .HasDatabaseName("ix_delegations_number");
+                    b.HasIndex("GrantedById")
+                        .HasDatabaseName("ix_extra_permissions_granted_by_id");
 
                     b.HasIndex("RevokedById")
-                        .HasDatabaseName("ix_delegations_revoked_by_id");
+                        .HasDatabaseName("ix_extra_permissions_revoked_by_id");
 
-                    b.HasIndex("DelegateId", "Status", "EndsAt")
-                        .HasDatabaseName("ix_delegations_delegate_id_status_ends_at");
+                    b.HasIndex("UserId", "Permission")
+                        .IsUnique()
+                        .HasDatabaseName("ix_extra_permissions_user_id_permission")
+                        .HasFilter("revoked_at IS NULL");
 
-                    b.ToTable("delegations", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_delegations_period", "ends_at > starts_at");
-                        });
+                    b.ToTable("extra_permissions", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.Agent", b =>
@@ -178,6 +131,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("logo_file_id");
 
+                    b.Property<Guid?>("MarketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("market_id");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -187,16 +144,15 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("phone");
-
-                    b.Property<string>("Portfolio")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("portfolio");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -217,11 +173,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("LogoFileId")
                         .HasDatabaseName("ix_agents_logo_file_id");
 
+                    b.HasIndex("MarketId")
+                        .HasDatabaseName("ix_agents_market_id");
+
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_agents_owner_id");
 
-                    b.HasIndex("Portfolio")
-                        .HasDatabaseName("ix_agents_portfolio");
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_agents_parent_id");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_agents_status");
@@ -229,7 +188,58 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("agents", null, t =>
                         {
                             t.HasCheckConstraint("ck_agents_contract_dates", "contract_ends_on IS NULL OR contract_starts_on IS NULL OR contract_ends_on >= contract_starts_on");
+
+                            t.HasCheckConstraint("ck_agents_parent", "parent_id <> id");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Agents.AgentContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("full_name");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("job_title");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_contacts");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_agent_contacts_agent_id");
+
+                    b.ToTable("agent_contacts", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.AgentDocument", b =>
@@ -349,6 +359,85 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Agents.AgentRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("ProgramId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("program_id");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<Guid?>("UniversityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("university_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_rates");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_agent_rates_agent_id");
+
+                    b.HasIndex("ProgramId")
+                        .HasDatabaseName("ix_agent_rates_program_id");
+
+                    b.HasIndex("UniversityId")
+                        .HasDatabaseName("ix_agent_rates_university_id");
+
+                    b.ToTable("agent_rates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_agent_rates_currency", "(kind = 'Fixed') = (currency IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_agent_rates_days", "ends_on IS NULL OR ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_agent_rates_program", "program_id IS NULL OR university_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_agent_rates_value", "value > 0 AND (kind = 'Fixed' OR value <= 100)");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Agents.AgentTransfer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -439,6 +528,64 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_agent_transfers_to_owner_id");
 
                     b.ToTable("agent_transfers", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Agents.Market", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsFounder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_founder");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("NameTr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_tr");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_markets");
+
+                    b.HasIndex("NameAr")
+                        .IsUnique()
+                        .HasDatabaseName("ix_markets_name_ar");
+
+                    b.HasIndex("NameEn")
+                        .IsUnique()
+                        .HasDatabaseName("ix_markets_name_en");
+
+                    b.HasIndex("NameTr")
+                        .IsUnique()
+                        .HasDatabaseName("ix_markets_name_tr");
+
+                    b.ToTable("markets", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Applications.ApplicationFile", b =>
@@ -716,7 +863,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("code")
-                        .HasDefaultValueSql("'EVER-' || lpad(nextval('application_code_seq')::text, 6, '0')");
+                        .HasDefaultValueSql("''");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -888,9 +1035,25 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Department")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("department");
+
                     b.Property<Guid?>("EmployeeId")
                         .HasColumnType("uuid")
                         .HasColumnName("employee_id");
+
+                    b.Property<bool>("IsSecret")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_secret");
+
+                    b.Property<long>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("number");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Number"));
 
                     b.Property<string>("PartyName")
                         .HasMaxLength(200)
@@ -926,6 +1089,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("EmployeeId")
                         .HasDatabaseName("ix_documents_employee_id");
 
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_documents_number");
+
                     b.HasIndex("UniversityId")
                         .HasDatabaseName("ix_documents_university_id");
 
@@ -933,8 +1100,117 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_documents_archive", "(archived_at IS NULL) = (archived_by_id IS NULL) AND (archived_at IS NULL) = (archive_reason IS NULL)");
 
-                            t.HasCheckConstraint("ck_documents_party", "CASE category\n    WHEN 'Employee' THEN employee_id IS NOT NULL AND university_id IS NULL AND party_name IS NULL\n    WHEN 'University' THEN university_id IS NOT NULL AND employee_id IS NULL AND party_name IS NULL\n    WHEN 'Company' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'Handover' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\n    WHEN 'CompanyInfo' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\n    ELSE FALSE\nEND");
+                            t.HasCheckConstraint("ck_documents_party", "CASE category\r\n    WHEN 'Employee' THEN employee_id IS NOT NULL AND university_id IS NULL AND party_name IS NULL\r\n    WHEN 'University' THEN university_id IS NOT NULL AND employee_id IS NULL AND party_name IS NULL\r\n    WHEN 'Company' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\r\n    WHEN 'Handover' THEN party_name IS NOT NULL AND employee_id IS NULL AND university_id IS NULL\r\n    WHEN 'CompanyInfo' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\r\n    WHEN 'Receipt' THEN party_name IS NULL AND employee_id IS NULL AND university_id IS NULL\r\n    ELSE FALSE\r\nEND");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("GrantedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("granted_by_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_grants");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_document_grants_document_id");
+
+                    b.HasIndex("GrantedById")
+                        .HasDatabaseName("ix_document_grants_granted_by_id");
+
+                    b.HasIndex("RevokedById")
+                        .HasDatabaseName("ix_document_grants_revoked_by_id");
+
+                    b.HasIndex("UserId", "EndsAt")
+                        .HasDatabaseName("ix_document_grants_user_id_ends_at");
+
+                    b.ToTable("document_grants", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_links");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_document_links_created_by_id");
+
+                    b.HasIndex("Kind", "TargetId")
+                        .HasDatabaseName("ix_document_links_kind_target_id");
+
+                    b.HasIndex("DocumentId", "Kind", "TargetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_links_document_id_kind_target_id");
+
+                    b.ToTable("document_links", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Documents.DocumentVersion", b =>
@@ -955,7 +1231,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("ends_on");
 
-                    b.Property<Guid>("FileId")
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("external_url");
+
+                    b.Property<Guid?>("FileId")
                         .HasColumnType("uuid")
                         .HasColumnName("file_id");
 
@@ -995,6 +1276,182 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("document_versions", null, t =>
                         {
                             t.HasCheckConstraint("ck_document_versions_dates", "ends_on IS NULL OR ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_document_versions_source", "(file_id IS NULL) <> (external_url IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("break_minutes");
+
+                    b.Property<DateTime?>("BreakStartedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("break_started_at");
+
+                    b.Property<DateTime>("CheckedInAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_in_at");
+
+                    b.Property<DateTime?>("CheckedOutAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_out_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid?>("EnteredById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entered_by_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("ShiftBreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("shift_break_minutes");
+
+                    b.Property<TimeOnly?>("ShiftEndsAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("shift_ends_at");
+
+                    b.Property<TimeOnly?>("ShiftStartsAt")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("shift_starts_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attendance_days");
+
+                    b.HasIndex("EnteredById")
+                        .HasDatabaseName("ix_attendance_days_entered_by_id");
+
+                    b.HasIndex("EmployeeId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_attendance_days_employee_id_day");
+
+                    b.ToTable("attendance_days", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_attendance_days_by_hand", "entered_by_id IS NULL OR note IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_attendance_days_shift", "(shift_starts_at IS NULL) = (shift_ends_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_attendance_days_times", "checked_out_at IS NULL OR checked_out_at >= checked_in_at");
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("BreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("break_minutes");
+
+                    b.Property<DateTime?>("CheckedInAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_in_at");
+
+                    b.Property<DateTime?>("CheckedOutAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("checked_out_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Excuse")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("excuse");
+
+                    b.Property<string>("Matter")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("matter");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attendance_requests");
+
+                    b.HasIndex("DecidedById")
+                        .HasDatabaseName("ix_attendance_requests_decided_by_id");
+
+                    b.HasIndex("EmployeeId", "Day", "Matter")
+                        .IsUnique()
+                        .HasDatabaseName("ix_attendance_requests_employee_id_day_matter")
+                        .HasFilter("matter <> 'Correction' OR status = 'Pending'");
+
+                    b.ToTable("attendance_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_attendance_requests_correction", "(matter = 'Correction') = (checked_in_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_attendance_requests_decision", "(status = 'Pending') = (decided_by_id IS NULL) AND (status = 'Pending') = (decided_at IS NULL)");
                         });
                 });
 
@@ -1298,10 +1755,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("ReturnedToId")
                         .HasDatabaseName("ix_employee_assets_returned_to_id");
 
-                    b.ToTable("employee_assets", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_employee_assets_returned", "returned_on IS NULL OR returned_on >= given_on");
-                        });
+                    b.ToTable("employee_assets", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Employees.LeaveRequest", b =>
@@ -1477,6 +1931,57 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Employees.WorkSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BreakMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("break_minutes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Days")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("days");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid>("SetById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("set_by_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_work_schedules");
+
+                    b.HasIndex("SetById")
+                        .HasDatabaseName("ix_work_schedules_set_by_id");
+
+                    b.HasIndex("EmployeeId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_schedules_employee_id_effective_from");
+
+                    b.ToTable("work_schedules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_work_schedules_break", "break_minutes BETWEEN 0 AND 240");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Employees.WorkWeek", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1561,6 +2066,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AgreementId")
                         .HasColumnType("uuid")
                         .HasColumnName("agreement_id");
+
+                    b.Property<int?>("AllowedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("allowed_attempts");
 
                     b.Property<decimal>("CashCost")
                         .HasPrecision(18, 2)
@@ -1764,6 +2273,85 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_grants_valuation", "valuation IS NULL OR valuation > 0");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Grants.GrantAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("AnsweredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("answered_on");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("GrantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grant_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("date")
+                        .HasColumnName("on");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("outcome");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sale_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_grant_attempts");
+
+                    b.HasIndex("ApplicationId")
+                        .HasDatabaseName("ix_grant_attempts_application_id");
+
+                    b.HasIndex("GrantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_grant_attempts_grant_id")
+                        .HasFilter("outcome = 'Waiting'");
+
+                    b.HasIndex("RecordedById")
+                        .HasDatabaseName("ix_grant_attempts_recorded_by_id");
+
+                    b.HasIndex("SaleId")
+                        .HasDatabaseName("ix_grant_attempts_sale_id");
+
+                    b.ToTable("grant_attempts", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Grants.GrantSale", b =>
@@ -2120,6 +2708,84 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("notifications", (string)null);
                 });
 
+            modelBuilder.Entity("Everest.Domain.Operations.BackupRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("detail");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateTimeOffset>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("succeeded");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_backup_runs");
+
+                    b.HasIndex("Kind", "FinishedAt")
+                        .HasDatabaseName("ix_backup_runs_kind_finished_at");
+
+                    b.ToTable("backup_runs", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Operations.CompanyProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("LogoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_file_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_profile");
+
+                    b.HasIndex("LogoFileId")
+                        .HasDatabaseName("ix_company_profile_logo_file_id");
+
+                    b.ToTable("company_profile", (string)null);
+                });
+
             modelBuilder.Entity("Everest.Domain.Partners.Agreement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2185,6 +2851,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("exceptions");
 
+                    b.Property<bool>("Exclusive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exclusive");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -2210,6 +2880,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Rules")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rules");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2313,9 +2988,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("reason");
 
-                    b.Property<bool>("RecoverFromAgent")
-                        .HasColumnType("boolean")
+                    b.Property<decimal?>("RecoverFromAgent")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
                         .HasColumnName("recover_from_agent");
+
+                    b.Property<Guid?>("RecoveryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recovery_id");
 
                     b.Property<string>("StatusBefore")
                         .IsRequired()
@@ -2341,10 +3021,60 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("OpenedById")
                         .HasDatabaseName("ix_commission_claims_opened_by_id");
 
+                    b.HasIndex("RecoveryId")
+                        .HasDatabaseName("ix_commission_claims_recovery_id");
+
                     b.ToTable("commission_claims", null, t =>
                         {
                             t.HasCheckConstraint("ck_commission_claims_loss", "approved_loss IS NULL OR approved_loss > 0");
+
+                            t.HasCheckConstraint("ck_commission_claims_recovery", "recover_from_agent IS NULL OR (recover_from_agent > 0 AND recover_from_agent <= approved_loss)");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.CommissionClaimFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid>("AddedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by_id");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_commission_claim_files");
+
+                    b.HasIndex("AddedById")
+                        .HasDatabaseName("ix_commission_claim_files_added_by_id");
+
+                    b.HasIndex("ClaimId")
+                        .HasDatabaseName("ix_commission_claim_files_claim_id");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_commission_claim_files_file_id");
+
+                    b.ToTable("commission_claim_files", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Partners.CommissionCollection", b =>
@@ -2372,6 +3102,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("kind");
 
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -2389,6 +3123,14 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("recorded_by_id");
 
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reversed_at");
+
+                    b.Property<Guid?>("ReversedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversed_by_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2399,13 +3141,80 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("CommissionId")
                         .HasDatabaseName("ix_commission_collections_commission_id");
 
+                    b.HasIndex("MovementId")
+                        .HasDatabaseName("ix_commission_collections_movement_id");
+
                     b.HasIndex("RecordedById")
                         .HasDatabaseName("ix_commission_collections_recorded_by_id");
+
+                    b.HasIndex("ReversedById")
+                        .HasDatabaseName("ix_commission_collections_reversed_by_id");
 
                     b.ToTable("commission_collections", null, t =>
                         {
                             t.HasCheckConstraint("ck_commission_collections_amount", "amount > 0");
                         });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.CommissionEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CommissionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("commission_id");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("condition");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<DateOnly>("ProvenOn")
+                        .HasColumnType("date")
+                        .HasColumnName("proven_on");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid?>("RecordedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_id");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reference");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_commission_evidence");
+
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_commission_evidence_file_id");
+
+                    b.HasIndex("RecordedById")
+                        .HasDatabaseName("ix_commission_evidence_recorded_by_id");
+
+                    b.HasIndex("CommissionId", "Condition")
+                        .IsUnique()
+                        .HasDatabaseName("ix_commission_evidence_commission_id_condition");
+
+                    b.ToTable("commission_evidence", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Domain.Partners.Partner", b =>
@@ -2552,11 +3361,6 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("InvoicedOn")
                         .HasColumnType("date")
                         .HasColumnName("invoiced_on");
-
-                    b.Property<string>("MetConditions")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("met_conditions");
 
                     b.Property<decimal?>("ReducedFrom")
                         .HasPrecision(18, 2)
@@ -2756,10 +3560,20 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("employee_id");
 
+                    b.Property<decimal?>("Guarantee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("guarantee");
+
                     b.Property<decimal>("MonthlyAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monthly_amount");
+
+                    b.Property<decimal>("MonthlyDrawing")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monthly_drawing");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
@@ -2775,6 +3589,16 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("ShareBasis")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("share_basis");
+
+                    b.Property<decimal?>("SharePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("share_percent");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2796,7 +3620,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.ToTable("pay_contracts", null, t =>
                         {
-                            t.HasCheckConstraint("ck_pay_contracts_terms", "monthly_amount > 0 AND pay_delay_days BETWEEN 1 AND 15");
+                            t.HasCheckConstraint("ck_pay_contracts_terms", "monthly_amount >= 0 AND (monthly_amount > 0 OR share_percent IS NOT NULL) AND monthly_drawing >= 0 AND (share_percent IS NOT NULL OR (monthly_drawing = 0 AND guarantee IS NULL)) AND pay_delay_days BETWEEN 1 AND 15");
                         });
                 });
 
@@ -2816,6 +3640,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("approval");
+
+                    b.Property<string>("Calculation")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("calculation");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3550,6 +4378,26 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("agent_id");
 
+                    b.Property<decimal?>("AgreedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("agreed_amount");
+
+                    b.Property<string>("AgreedCurrency")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("agreed_currency");
+
+                    b.Property<string>("AgreedKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("agreed_kind");
+
+                    b.Property<decimal?>("AgreedRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("agreed_rate");
+
                     b.Property<DateTimeOffset?>("ApprovedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("approved_at");
@@ -3562,6 +4410,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DifferenceReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("difference_reason");
+
                     b.Property<Guid>("EnrollmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("enrollment_id");
@@ -3573,6 +4426,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("EnteredById")
                         .HasColumnType("uuid")
                         .HasColumnName("entered_by_id");
+
+                    b.Property<Guid?>("ObligationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("obligation_id");
 
                     b.Property<DateOnly?>("PaidOn")
                         .HasColumnType("date")
@@ -3593,6 +4450,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PayoutRequestedById")
                         .HasColumnType("uuid")
                         .HasColumnName("payout_requested_by_id");
+
+                    b.Property<decimal>("Settled")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("settled");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3639,6 +4501,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.HasIndex("EnteredById")
                         .HasDatabaseName("ix_commissions_entered_by_id");
 
+                    b.HasIndex("ObligationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_commissions_obligation_id");
+
                     b.HasIndex("PayoutApprovedById")
                         .HasDatabaseName("ix_commissions_payout_approved_by_id");
 
@@ -3651,6 +4517,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("commissions", null, t =>
                         {
                             t.HasCheckConstraint("ck_commissions_paid_on", "(status = 'Paid') = (paid_on IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_commissions_settled", "settled >= 0 AND settled <= amount");
                         });
                 });
 
@@ -4081,16 +4949,32 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("code")
-                        .HasDefaultValueSql("'STU-' || lpad(nextval('student_code_seq')::text, 6, '0')");
+                        .HasDefaultValueSql("next_student_code()");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Degree")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("degree");
+
                     b.Property<string>("Email")
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
+
+                    b.Property<string>("FatherName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("father_name");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("first_name");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -4098,10 +4982,25 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("full_name");
 
+                    b.Property<string>("Gender")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("gender");
+
+                    b.Property<string>("LastName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("last_name");
+
                     b.Property<string>("LegacyCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("legacy_code");
+
+                    b.Property<string>("MotherName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("mother_name");
 
                     b.Property<string>("Nationality")
                         .HasMaxLength(100)
@@ -4129,6 +5028,10 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("phone");
 
+                    b.Property<Guid?>("ResponsibleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -4150,6 +5053,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_students_legacy_code")
                         .HasFilter("legacy_code IS NOT NULL");
+
+                    b.HasIndex("ResponsibleId")
+                        .HasDatabaseName("ix_students_responsible_id");
 
                     b.HasIndex("PassportCountry", "PassportKey")
                         .IsUnique()
@@ -4212,6 +5118,60 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_student_files_uploaded_by_id");
 
                     b.ToTable("student_files", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Domain.Students.StudentResponsible", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid?>("SetById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("set_by_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_student_responsibles");
+
+                    b.HasIndex("SetById")
+                        .HasDatabaseName("ix_student_responsibles_set_by_id");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_student_responsibles_current")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_student_responsibles_user_id");
+
+                    b.ToTable("student_responsibles", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_student_responsibles_dates", "ended_at IS NULL OR ended_at >= started_at");
+                        });
                 });
 
             modelBuilder.Entity("Everest.Domain.Students.StudentService", b =>
@@ -5090,6 +6050,110 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Everest.Domain.Treasury.CompanyAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LegacyRef")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("legacy_ref");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("place");
+
+                    b.Property<DateOnly>("PurchasedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("purchased_on");
+
+                    b.Property<string>("RemoveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remove_reason");
+
+                    b.Property<DateOnly?>("RemovedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("removed_on");
+
+                    b.Property<Guid?>("ResponsibleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_company_assets");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_company_assets_created_by_id");
+
+                    b.HasIndex("LegacyRef")
+                        .IsUnique()
+                        .HasDatabaseName("ix_company_assets_legacy_ref")
+                        .HasFilter("legacy_ref IS NOT NULL");
+
+                    b.HasIndex("ResponsibleId")
+                        .HasDatabaseName("ix_company_assets_responsible_id");
+
+                    b.ToTable("company_assets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_company_assets_amounts", "cost >= 0 AND value >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Everest.Domain.Treasury.CostCentre", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5255,6 +6319,103 @@ namespace Everest.Infrastructure.Persistence.Migrations
                             IsActive = true,
                             Name = "IT",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("Everest.Domain.Treasury.FounderEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LegacyRef")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("legacy_ref");
+
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movement_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("date")
+                        .HasColumnName("on");
+
+                    b.Property<bool>("Out")
+                        .HasColumnType("boolean")
+                        .HasColumnName("out");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_founder_entries");
+
+                    b.HasIndex("LegacyRef")
+                        .IsUnique()
+                        .HasDatabaseName("ix_founder_entries_legacy_ref")
+                        .HasFilter("legacy_ref IS NOT NULL AND cancelled_at IS NULL");
+
+                    b.HasIndex("MovementId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_founder_entries_movement_id");
+
+                    b.HasIndex("RecordedById")
+                        .HasDatabaseName("ix_founder_entries_recorded_by_id");
+
+                    b.ToTable("founder_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_founder_entries_amount", "amount > 0");
                         });
                 });
 
@@ -5858,7 +7019,6 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasName("pk_users");
 
                     b.HasIndex("AgentId")
-                        .IsUnique()
                         .HasDatabaseName("ix_users_agent_id");
 
                     b.HasIndex("NormalizedEmail")
@@ -5869,6 +7029,25 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("Everest.Infrastructure.Identity.UserMarket", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("MarketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("market_id");
+
+                    b.HasKey("UserId", "MarketId")
+                        .HasName("pk_user_markets");
+
+                    b.HasIndex("MarketId")
+                        .HasDatabaseName("ix_user_markets_market_id");
+
+                    b.ToTable("user_markets", (string)null);
                 });
 
             modelBuilder.Entity("Everest.Infrastructure.Persistence.DocumentIndexRow", b =>
@@ -5887,7 +7066,7 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("ends_on");
 
-                    b.Property<Guid>("FileId")
+                    b.Property<Guid?>("FileId")
                         .HasColumnType("uuid")
                         .HasColumnName("file_id");
 
@@ -6093,33 +7272,27 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
-            modelBuilder.Entity("Everest.Domain.Access.Delegation", b =>
+            modelBuilder.Entity("Everest.Domain.Access.ExtraPermission", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
-                        .HasForeignKey("DecidedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_delegations_users_decided_by_id");
-
-                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("DelegateId")
+                        .HasForeignKey("GrantedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_delegations_users_delegate_id");
-
-                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("DelegatorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_delegations_users_delegator_id");
+                        .HasConstraintName("fk_extra_permissions_users_granted_by_id");
 
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("RevokedById")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_delegations_users_revoked_by_id");
+                        .HasConstraintName("fk_extra_permissions_users_revoked_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_extra_permissions_users_user_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.Agent", b =>
@@ -6130,11 +7303,37 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_agents_stored_files_logo_file_id");
 
+                    b.HasOne("Everest.Domain.Agents.Market", "Market")
+                        .WithMany()
+                        .HasForeignKey("MarketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agents_markets_market_id");
+
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_agents_asp_net_users_owner_id");
+
+                    b.HasOne("Everest.Domain.Agents.Agent", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agents_agents_parent_id");
+
+                    b.Navigation("Market");
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Agents.AgentContact", b =>
+                {
+                    b.HasOne("Everest.Domain.Agents.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_contacts_agents_agent_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.AgentDocument", b =>
@@ -6185,6 +7384,28 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_agent_owner_periods_asp_net_users_owner_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Agents.AgentRate", b =>
+                {
+                    b.HasOne("Everest.Domain.Agents.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_agent_rates_agents_agent_id");
+
+                    b.HasOne("Everest.Domain.Universities.UniversityProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agent_rates_programs_program_id");
+
+                    b.HasOne("Everest.Domain.Universities.University", null)
+                        .WithMany()
+                        .HasForeignKey("UniversityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_agent_rates_universities_university_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Agents.AgentTransfer", b =>
@@ -6394,6 +7615,55 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("University");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentGrant", b =>
+                {
+                    b.HasOne("Everest.Domain.Documents.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_grants_documents_document_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_grants_users_granted_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_document_grants_users_revoked_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_grants_users_user_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Documents.DocumentLink", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_links_users_created_by_id");
+
+                    b.HasOne("Everest.Domain.Documents.Document", "Document")
+                        .WithMany("Links")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_links_documents_document_id");
+
+                    b.Navigation("Document");
+                });
+
             modelBuilder.Entity("Everest.Domain.Documents.DocumentVersion", b =>
                 {
                     b.HasOne("Everest.Domain.Documents.Document", "Document")
@@ -6407,7 +7677,6 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("FileId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_document_versions_stored_files_file_id");
 
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -6420,6 +7689,38 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("Document");
 
                     b.Navigation("File");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceDay", b =>
+                {
+                    b.HasOne("Everest.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attendance_days_employees_employee_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attendance_days_users_entered_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Employees.AttendanceRequest", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attendance_requests_users_decided_by_id");
+
+                    b.HasOne("Everest.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attendance_requests_employees_employee_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Employees.Departure", b =>
@@ -6525,6 +7826,23 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Employees.WorkSchedule", b =>
+                {
+                    b.HasOne("Everest.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_schedules_employees_employee_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_work_schedules_users_set_by_id");
+                });
+
             modelBuilder.Entity("Everest.Domain.Grants.Grant", b =>
                 {
                     b.HasOne("Everest.Domain.Partners.Agreement", null)
@@ -6582,6 +7900,37 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ValuedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_grants_users_valued_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Grants.GrantAttempt", b =>
+                {
+                    b.HasOne("Everest.Domain.Applications.StudentApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_applications_application_id");
+
+                    b.HasOne("Everest.Domain.Grants.Grant", null)
+                        .WithMany()
+                        .HasForeignKey("GrantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_grants_grant_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_users_recorded_by_id");
+
+                    b.HasOne("Everest.Domain.Grants.GrantSale", null)
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_grant_attempts_grant_sales_sale_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Grants.GrantSale", b =>
@@ -6658,6 +8007,15 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_notifications_users_user_id");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Operations.CompanyProfile", b =>
+                {
+                    b.HasOne("Everest.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("LogoFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_profile_stored_files_logo_file_id");
+                });
+
             modelBuilder.Entity("Everest.Domain.Partners.Agreement", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -6696,6 +8054,38 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OpenedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_commission_claims_users_opened_by_id");
+
+                    b.HasOne("Everest.Domain.Treasury.Obligation", null)
+                        .WithMany()
+                        .HasForeignKey("RecoveryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commission_claims_obligations_recovery_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.CommissionClaimFile", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AddedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_commission_claim_files_users_added_by_id");
+
+                    b.HasOne("Everest.Domain.Partners.CommissionClaim", null)
+                        .WithMany("Files")
+                        .HasForeignKey("ClaimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_commission_claim_files_commission_claims_claim_id");
+
+                    b.HasOne("Everest.Domain.Files.StoredFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_commission_claim_files_stored_files_file_id");
+
+                    b.Navigation("File");
                 });
 
             modelBuilder.Entity("Everest.Domain.Partners.CommissionCollection", b =>
@@ -6707,12 +8097,46 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_commission_collections_partner_commissions_commission_id");
 
+                    b.HasOne("Everest.Domain.Treasury.CashMovement", null)
+                        .WithMany()
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commission_collections_cash_movements_movement_id");
+
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("RecordedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_commission_collections_users_recorded_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReversedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commission_collections_users_reversed_by_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Partners.CommissionEvidence", b =>
+                {
+                    b.HasOne("Everest.Domain.Partners.PartnerCommission", null)
+                        .WithMany("Evidence")
+                        .HasForeignKey("CommissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_commission_evidence_partner_commissions_commission_id");
+
+                    b.HasOne("Everest.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commission_evidence_stored_files_file_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commission_evidence_users_recorded_by_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Partners.Partner", b =>
@@ -7016,6 +8440,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_commissions_users_entered_by_id");
 
+                    b.HasOne("Everest.Domain.Treasury.Obligation", null)
+                        .WithMany()
+                        .HasForeignKey("ObligationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_commissions_obligations_obligation_id");
+
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("PayoutApprovedById")
@@ -7178,6 +8608,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_students_agents_agent_id");
 
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_students_users_responsible_id");
+
                     b.Navigation("Agent");
                 });
 
@@ -7212,6 +8648,29 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("File");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Students.StudentResponsible", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SetById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_student_responsibles_users_set_by_id");
+
+                    b.HasOne("Everest.Domain.Students.Student", null)
+                        .WithMany("Responsibles")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_responsibles_students_student_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_responsibles_users_user_id");
                 });
 
             modelBuilder.Entity("Everest.Domain.Students.StudentService", b =>
@@ -7461,6 +8920,38 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_cash_movements_cash_locations_to_id");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Treasury.CompanyAsset", b =>
+                {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_assets_users_created_by_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_assets_users_responsible_id");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Treasury.FounderEntry", b =>
+                {
+                    b.HasOne("Everest.Domain.Treasury.CashMovement", null)
+                        .WithMany()
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_founder_entries_cash_movements_movement_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_founder_entries_users_recorded_by_id");
+                });
+
             modelBuilder.Entity("Everest.Domain.Treasury.Obligation", b =>
                 {
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
@@ -7547,6 +9038,23 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("Agent");
                 });
 
+            modelBuilder.Entity("Everest.Infrastructure.Identity.UserMarket", b =>
+                {
+                    b.HasOne("Everest.Domain.Agents.Market", null)
+                        .WithMany()
+                        .HasForeignKey("MarketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_markets_markets_market_id");
+
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_markets_users_user_id");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -7623,6 +9131,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Everest.Domain.Documents.Document", b =>
                 {
+                    b.Navigation("Links");
+
                     b.Navigation("Versions");
                 });
 
@@ -7636,6 +9146,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("ReviewRows");
                 });
 
+            modelBuilder.Entity("Everest.Domain.Partners.CommissionClaim", b =>
+                {
+                    b.Navigation("Files");
+                });
+
             modelBuilder.Entity("Everest.Domain.Partners.Partner", b =>
                 {
                     b.Navigation("Agreements");
@@ -7646,6 +9161,8 @@ namespace Everest.Infrastructure.Persistence.Migrations
                     b.Navigation("Claims");
 
                     b.Navigation("Collections");
+
+                    b.Navigation("Evidence");
                 });
 
             modelBuilder.Entity("Everest.Domain.Sales.Lead", b =>
@@ -7665,6 +9182,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Everest.Domain.Students.Installment", b =>
                 {
                     b.Navigation("Receipts");
+                });
+
+            modelBuilder.Entity("Everest.Domain.Students.Student", b =>
+                {
+                    b.Navigation("Responsibles");
                 });
 #pragma warning restore 612, 618
         }

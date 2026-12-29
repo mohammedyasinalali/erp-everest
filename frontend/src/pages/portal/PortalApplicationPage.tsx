@@ -6,10 +6,11 @@ import type { ApplicationDetail } from '../../applications/types'
 import { ApplicationFiles, ApplicationHistory, StagePill } from '../../applications/ui'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
-import { isAcceptedFile, MAX_FILE_BYTES } from '../../lib/files'
 import { formatDate, formatMoney } from '../../lib/format'
+import { fileProblem, uploadRefused } from '../../lib/uploads'
 import NotFoundPage from '../NotFoundPage'
 
 export default function PortalApplicationPage() {
@@ -95,13 +96,13 @@ function StepDialog({ id, step, onClose }: { id: string; step: Step | null; onCl
   const run = usePortalApplicationStep(id)
   const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   const [shown, setShown] = useState<Step | null>(step)
   if (step !== shown) {
     setShown(step)
     setFile(null)
     setNote('')
-    setError(null)
+    setProblem(null)
   }
 
   function submit() {
@@ -109,19 +110,14 @@ function StepDialog({ id, step, onClose }: { id: string; step: Step | null; onCl
     const done = {
       onSuccess: onClose,
       onError: (err: unknown) =>
-        setError(
+        setProblem(
           err instanceof ApiError && (err.code === 'stage_not_allowed' || err.code === 'application_changed')
-            ? t('applications.errors.changed')
-            : err instanceof ApiError && err.status === 400
-              ? t('upload.errors.invalid')
-              : t('upload.errors.network'),
+            ? { text: t('applications.errors.changed') }
+            : uploadRefused(err, t),
         ),
     }
     if (step === 'resubmit') return run.mutate({ step, note }, done)
-    if (!file) return setError(t('upload.errors.noFile'))
-    if (file.size > MAX_FILE_BYTES) return setError(t('upload.errors.tooBig'))
-    if (!isAcceptedFile(file)) return setError(t('upload.errors.type'))
-    run.mutate({ step, file }, done)
+    if (file) run.mutate({ step, file }, done)
   }
 
   return (
@@ -131,18 +127,15 @@ function StepDialog({ id, step, onClose }: { id: string; step: Step | null; onCl
       subtitle={step ? t(`portal.applications.hints.${step}`) : undefined}
       submitLabel={step === 'resubmit' ? t('portal.applications.send') : t('documents.upload')}
       submitting={run.isPending}
+      check={() => ({ file: step !== 'resubmit' && fileProblem(file, t) })}
+      problem={problem}
       onSubmit={submit}
       onClose={onClose}
     >
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
       {step === 'resubmit' ? (
         <label className="field">
           <span>{t('applications.move.note')}</span>
-          <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea name="note" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       ) : (
         <FileDrop file={file} onChange={setFile} />

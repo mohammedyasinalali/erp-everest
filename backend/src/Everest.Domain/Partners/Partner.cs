@@ -112,7 +112,7 @@ public class Partner : Entity
         // Versions follow each other: a new one never reaches back over an earlier one.
         if (_agreements.Where(a => a != draft).Any(a => draft.EffectiveFrom <= a.EffectiveFrom || draft.EffectiveFrom <= a.EndsOn))
         {
-            throw new DomainException("The new version must start after the earlier versions.");
+            throw new DomainException("The new version must start after the earlier versions.", "effectiveFrom");
         }
 
         ActiveAgreement?.End(draft.EffectiveFrom.AddDays(-1));

@@ -25,12 +25,17 @@ const summary: ManagementSummary = {
     unavailable: null,
     lines: [{ currency: 'USD', available: 40000, inTransit: 0, heldForOthers: 0, monthlySpending: 25000, months: 1.6, warning: true }],
   },
+  netAssets: [{ currency: 'USD', cash: 40000, owedToUs: 0, commissions: 9000, grants: 0, assets: 2500, owedByUs: 2500, total: 49000 }],
   commitments: [{ status: 'Due', amount: { amount: 2500, currency: 'USD' }, count: 3 }],
   approvals: [
     { kind: 'PayoutsRequested', count: 2, link: '/management/payouts' },
     { kind: 'OffersPending', count: 0, link: '/sales?view=offers' },
   ],
   receivables: { confirmed: [{ amount: 9000, currency: 'USD' }], expected: [] },
+  aging: [
+    { group: 'OwedToUs', currency: 'USD', notDue: 300, late30: 400, late60: 0, late90: 0, older: 60, noDate: 0, total: 760 },
+    { group: 'OwedByUs', currency: 'USD', notDue: 0, late30: 0, late60: 0, late90: 0, older: 900, noDate: 0, total: 900 },
+  ],
   collections: [{ currency: 'USD', cash: 800, restrictedBalance: 0, scholarships: 300, total: 1100 }],
   profit: [{ currency: 'USD', partner: 5000, confirmed: 3000, agentShares: 1500, cashback: 200, services: 0, profit: 3300 }],
   counts: { applications: 40, applicants: 35, registrations: 24, registeredPeople: 22 },
@@ -127,28 +132,67 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     await renderApp('/management')
     const now = await screen.findByRole('region', { name: 'السيولة والالتزامات والموافقات' }, slow)
     // R08-03: 40000 against 25000 a month is 1.6 months, under two: a warning.
-    expect(within(now).getByRole('link', { name: '$40,000' })).toHaveAttribute('href', '/treasury')
+    expect(within(now).getByRole('link', { name: '$40,000' })).toHaveAttribute('href', '/management/liquidity?period=season&season=s1')
     expect(now).toHaveTextContent('USD: 1.6 شهر بس، أقل من شهرين')
     expect(now).toHaveTextContent('$2,500')
     expect(within(now).getByRole('link', { name: '2 دفعات للوكلاء بتستنى موافقتك' })).toHaveAttribute('href', '/management/payouts')
+    // R08-03: what we own less what we owe, with its parts.
+    expect(within(now).getByRole('link', { name: '$49,000' })).toHaveAttribute('href', expect.stringMatching(/^\/management\/netAssets/))
+    expect(now).toHaveTextContent('نقد $40,000 · عمولات مؤكدة على الجهات $9,000 · أصول $2,500 · علينا $2,500')
     // Nothing waiting isn't listed.
     expect(now).not.toHaveTextContent('عروض أسعار')
 
     expect(screen.getByRole('link', { name: '$1,100' })).toHaveAttribute('href', '/management/collections?period=season&season=s1')
-    expect(screen.getByRole('link', { name: '22' })).toHaveAttribute('href', '/management/people?period=season&season=s1')
+    expect(screen.getAllByRole('link', { name: '22' })[0]).toHaveAttribute('href', '/management/people?period=season&season=s1')
 
     const target = screen.getByRole('region', { name: 'هدف 4000 · 2026-2027' })
     expect(target).toHaveTextContent('المطلوب 20 باليوم · ضايل 1600')
     expect(target).toHaveTextContent('المطلوب 21 باليوم · ضايل 1601')
+    expect(within(target).getByRole('link', { name: '2400' })).toHaveAttribute('href', '/management/people?period=season&season=s1')
 
     const compare = screen.getByRole('region', { name: 'المقارنة بنفس الفترة المنقضية' })
     expect(compare).toHaveTextContent('كانت 5 · +20%')
+    // The figure now and the one before it each open their own days.
+    const day = '/management/applications?period=custom&season=s1'
+    expect(within(compare).getByRole('link', { name: '6' })).toHaveAttribute('href', `${day}&from=2026-11-16&to=2026-11-16`)
+    expect(within(compare).getByRole('link', { name: '5' })).toHaveAttribute('href', `${day}&from=2026-11-15&to=2026-11-15`)
     // No rate against zero: the difference only.
     expect(compare).toHaveTextContent('كانت 0 · فرق +3')
     expect(compare).toHaveTextContent('غير متاح: ما في بيانات مسجلة بهديك الفترة')
 
     await act(async () => fireEvent.change(screen.getByLabelText('الموسم'), { target: { value: 's0' } }))
     await waitFor(() => expect(calls.some((c) => c.url.includes('season=s0'))).toBe(true))
+  })
+
+  it('shows what is still open by how late it is, with a way to its rows', async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/management')
+    const aging = await screen.findByRole('region', { name: 'آجال الديون والتحصيل' }, slow)
+    // R08-03: one row per group and currency, each amount under how late it is.
+    const owed = within(aging).getByRole('row', { name: /ديون وسلف إلنا/ })
+    expect(within(owed).getAllByRole('cell').map((c) => c.textContent)).toEqual(['$300', '$400', '—', '—', '$60', '—', '$760'])
+    expect(within(aging).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+      'البند', 'لسا ما استحق', 'متأخر 1-30 يوم', '31-60 يوم', '61-90 يوم', 'فوق 90 يوم', 'بلا تاريخ', 'المجموع',
+    ])
+    expect(within(aging).getByRole('row', { name: /ديون علينا/ })).toHaveTextContent('$900')
+    expect(within(aging).getByRole('link', { name: 'كل البنود' })).toHaveAttribute('href', '/management/aging?period=season&season=s1')
+  })
+
+  it('narrows the figures to a market and a currency, and carries both into the details', async () => {
+    const calls: Call[] = []
+    const markets: Route = (url) =>
+      url.endsWith('/api/markets') ? json([{ id: 'm1', nameAr: 'العربي', nameEn: 'Arab', nameTr: 'Arap', isActive: true, isFounder: false, canAddAgents: true }]) : undefined
+    mockApi({ signedIn: admin, routes: [markets, ...routes(calls)] })
+    await renderApp('/management?period=month')
+    await screen.findByRole('option', { name: 'العربي' }, slow)
+    await act(async () => fireEvent.change(screen.getByLabelText('السوق'), { target: { value: 'm1' } }))
+    await act(async () => fireEvent.change(screen.getByLabelText('العملة'), { target: { value: 'USD' } }))
+    await waitFor(() => expect(calls.some((c) => c.url.includes('period=month&market=m1&currency=USD'))).toBe(true))
+    expect(screen.getByText(/السيولة وصافي الأصول والموافقات للشركة كلها/)).toBeInTheDocument()
+    const link = await screen.findByRole('link', { name: '$1,100' })
+    expect(link.getAttribute('href')).toMatch(/market=m1&currency=USD$/)
+    await act(async () => fireEvent.click(link))
+    expect(await screen.findByText(/· العربي · USD/, {}, slow)).toBeInTheDocument()
   })
 
   it('lists the rows behind a figure with their total', async () => {
@@ -158,6 +202,39 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     expect(screen.getByText(/سطرين|2 سطر/)).toBeInTheDocument()
     expect(screen.getByText(/المجموع: \$1,100/)).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'عمر الشامي' })[0]).toHaveAttribute('href', '/commissions/c1')
+  })
+
+  it('says under each field of a season what is wrong with it', async () => {
+    const calls: Call[] = []
+    const refuse: Route = (url, method, init) => {
+      if (!url.endsWith('/api/reports/seasons')) return undefined
+      calls.push({ url, method, body: body(init) })
+      return json({ errors: { startsOn: ["Seasons can't overlap."] } }, 400)
+    }
+    mockApi({ signedIn: admin, routes: [refuse, ...routes([])] })
+    await renderApp('/management')
+    const open = await screen.findByRole('button', { name: 'المواسم' }, slow)
+    await act(async () => fireEvent.click(open))
+    const dialog = screen.getByRole('dialog', { name: 'المواسم' })
+    const name = within(dialog).getByRole('textbox', { name: 'الاسم' })
+    const target = within(dialog).getByRole('textbox', { name: 'الهدف' })
+    const first = within(dialog).getByLabelText('أول يوم')
+    const last = within(dialog).getByLabelText('آخر يوم')
+    await act(async () => fireEvent.change(target, { target: { value: '4,000' } }))
+    await act(async () => fireEvent.change(first, { target: { value: '2027-09-01' } }))
+    await act(async () => fireEvent.change(last, { target: { value: '2027-08-01' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'ضيف موسم' })))
+    expect(name).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(last).toHaveAccessibleDescription(/بعد أول يوم/)
+    expect(target).toHaveAccessibleDescription(/عدد صحيح/)
+    expect(calls).toHaveLength(0)
+
+    await act(async () => fireEvent.change(name, { target: { value: '2027-2028' } }))
+    await act(async () => fireEvent.change(last, { target: { value: '2028-08-31' } }))
+    await act(async () => fireEvent.change(target, { target: { value: '4000' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'ضيف موسم' })))
+    await waitFor(() => expect(first).toHaveAccessibleDescription(/بتتداخل/))
+    expect(calls).toHaveLength(1)
   })
 
   it('keeps a failed delivery visible and retries it', async () => {
@@ -178,12 +255,30 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     mockApi({ signedIn: admin, routes: routes(calls) })
     await renderApp('/reports/alerts')
     expect(await screen.findByRole('link', { name: 'تحصيل كبير: $1,200 (نقدي) · عمر الشامي' }, slow)).toHaveAttribute('href', '/commissions/c1')
-    const eur = screen.getByLabelText('مبلغ كبير بالـ EUR')
+    const eur = screen.getByRole('textbox', { name: 'مبلغ كبير بالـ EUR' })
+    await act(async () => fireEvent.change(eur, { target: { value: '9,00' } }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'حفظ الحدود' })))
+    expect(eur).toHaveAccessibleDescription(/أكبر من صفر/)
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
     await act(async () => fireEvent.change(eur, { target: { value: '900' } }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'حفظ الحدود' })))
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ largeAmounts: { USD: 1000, EUR: 900 } }),
     )
+  })
+
+  it('lists what waits for others without a link to a page the viewer cannot open', async () => {
+    const deputy: CurrentUser = { ...admin, position: 'Deputy', permissions: ['reports.view', 'commissions.manage'] }
+    const waiting = { ...summary, approvals: [
+      { kind: 'PayrollApprovals', count: 3, link: '/payroll/approvals' },
+      { kind: 'CommissionsToReview', count: 2, link: '/commissions?status=Met' },
+    ] }
+    mockApi({ signedIn: deputy, routes: [(url) => (url.includes('/api/reports/management') && !url.includes('/management/') ? json(waiting) : undefined), ...routes([])] })
+    await renderApp('/management')
+    const now = await screen.findByRole('region', { name: 'السيولة والالتزامات والموافقات' }, slow)
+    expect(now).toHaveTextContent('3 بنود رواتب بتستنى موافقة')
+    expect(within(now).queryByRole('link', { name: '3 بنود رواتب بتستنى موافقة' })).not.toBeInTheDocument()
+    expect(within(now).getByRole('link', { name: /^2 / })).toHaveAttribute('href', '/commissions?status=Met')
   })
 
   it('is only for the management', async () => {

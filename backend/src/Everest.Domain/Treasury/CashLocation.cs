@@ -57,7 +57,7 @@ public class CashLocation : Entity
     {
         if (openingBalance < 0 || decimal.Round(openingBalance, 2) != openingBalance)
         {
-            throw new DomainException("The opening balance must be zero or more, with at most two decimals.");
+            throw new DomainException("The opening balance must be zero or more, with at most two decimals.", "openingBalance");
         }
 
         Kind = kind;
@@ -67,7 +67,7 @@ public class CashLocation : Entity
         LegacyRef = Guard.Optional(legacyRef);
         if (LegacyRef is { Length: > MaxLegacyRefLength })
         {
-            throw new DomainException("The old reference is too long.");
+            throw new DomainException("The old reference is too long.", "legacyRef");
         }
 
         Update(name, holderId);
@@ -78,10 +78,10 @@ public class CashLocation : Entity
         Name = Guard.Required(name, nameof(Name));
         if (Name.Length > MaxNameLength)
         {
-            throw new DomainException("The name is too long.");
+            throw new DomainException("The name is too long.", "name");
         }
 
-        HolderId = holderId == Guid.Empty ? throw new DomainException("Someone must be responsible for it.") : holderId;
+        HolderId = holderId == Guid.Empty ? throw new DomainException("Someone must be responsible for it.", "holderId") : holderId;
     }
 
     /// <summary>Stops using it. The caller checks it's empty and nothing is on its way to it.</summary>

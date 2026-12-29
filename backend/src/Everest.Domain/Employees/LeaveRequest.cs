@@ -60,18 +60,18 @@ public class LeaveRequest : Entity
     {
         if (endsOn < startsOn)
         {
-            throw new DomainException("The leave must end on or after its first day.");
+            throw new DomainException("The leave must end on or after its first day.", "endsOn");
         }
 
         if (endsOn.DayNumber - startsOn.DayNumber > 365)
         {
-            throw new DomainException("A leave request can't be longer than a year.");
+            throw new DomainException("A leave request can't be longer than a year.", "endsOn");
         }
 
         var days = calendar.Between(startsOn, endsOn);
         if (days == 0)
         {
-            throw new DomainException("The dates don't include any working day.");
+            throw new DomainException("The dates don't include any working day.", "startsOn");
         }
 
         Employee = employee;

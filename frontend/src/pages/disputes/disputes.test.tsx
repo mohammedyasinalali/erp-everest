@@ -98,8 +98,13 @@ describe('Source disputes (R03-03)', () => {
     await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'نزاع على المصدر' })))
     const dialog = screen.getByRole('dialog', { name: 'نزاع على مصدر الطلب' })
     await within(dialog).findByRole('option', { name: 'خالد' })
-    fireEvent.change(within(dialog).getByLabelText('المصدر'), { target: { value: 'a2' } })
-    fireEvent.change(within(dialog).getByLabelText('تاريخ أول أوراق'), { target: { value: '2026-10-01' } })
+    // Both missing fields are marked at once.
+    const papers = within(dialog).getByLabelText('تاريخ أول أوراق')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل الادعاء' })))
+    expect(within(dialog).getByRole('combobox', { name: 'المصدر' })).toHaveAccessibleDescription('اختار من الخيارات.')
+    expect(papers).toHaveAccessibleDescription('هالحقل لازم.')
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'المصدر' }), { target: { value: 'a2' } })
+    fireEvent.change(papers, { target: { value: '2026-10-01' } })
     fireEvent.change(within(dialog).getByLabelText('الدليل'), { target: { value: 'إيميل' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل الادعاء' })))
 

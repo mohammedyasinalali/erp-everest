@@ -52,12 +52,12 @@ public class Employee : Entity
     {
         if (annualLeaveDays is < 0 or > 60)
         {
-            throw new DomainException("Annual leave must be between 0 and 60 days.");
+            throw new DomainException("Annual leave must be between 0 and 60 days.", "annualLeaveDays");
         }
 
         if (LeftOn is { } left && left < hiredOn)
         {
-            throw new DomainException("The hire date must be before the leaving date.");
+            throw new DomainException("The hire date must be before the leaving date.", "hiredOn");
         }
 
         FullName = Guard.Required(fullName, nameof(FullName));
@@ -75,7 +75,7 @@ public class Employee : Entity
     {
         if (managerId is not null && managerId == UserId)
         {
-            throw new DomainException("An employee can't be their own manager.");
+            throw new DomainException("An employee can't be their own manager.", "managerId");
         }
 
         ManagerId = managerId;
@@ -85,7 +85,7 @@ public class Employee : Entity
     {
         if (leftOn < HiredOn)
         {
-            throw new DomainException("The leaving date can't be before the hire date.");
+            throw new DomainException("The leaving date can't be before the hire date.", "leftOn");
         }
 
         Status = EmployeeStatus.Left;
@@ -157,7 +157,7 @@ public class Employee : Entity
     {
         if (salary is not null && salary.Amount == 0)
         {
-            throw new DomainException("Salary must be greater than zero.");
+            throw new DomainException("Salary must be greater than zero.", "monthlySalary");
         }
 
         SalaryAmount = salary?.Amount;

@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/context'
-import { can, managerPositions } from '../auth/types'
+import { can, isManager } from '../auth/types'
 import QuickSearch from '../components/QuickSearch'
 import { api } from '../lib/api'
-import Shell, { NavGroup, NavHeading, SoonItem } from './Shell'
-
-const comingSoon = ['nav.finance', 'nav.marketing', 'nav.it']
+import Shell, { NavGroup } from './Shell'
 
 /** Shell for company users (Admin and Staff). */
 export default function AppLayout() {
@@ -17,7 +15,14 @@ export default function AppLayout() {
   const counts = useQuery({
     queryKey: ['nav-counts'],
     queryFn: ({ signal }) =>
-      api.get<{ receiptsToReview: number; studentsMissingReceipts: number; leaveRequests: number | null; myTasks: number }>('/nav/counts', { signal }),
+      api.get<{
+        receiptsToReview: number
+        studentsMissingReceipts: number
+        leaveRequests: number | null
+        myTasks: number
+        /** null: manages no employee. */
+        attendanceRequests: number | null
+      }>('/nav/counts', { signal }),
     refetchInterval: 60_000,
   })
   const c = counts.data
@@ -25,6 +30,7 @@ export default function AppLayout() {
   const workLinks = [
     { to: '/', key: 'nav.home', end: true },
     { to: '/tasks', key: 'nav.tasks', badge: c?.myTasks, badgeLabel: t('nav.badges.tasks', { count: c?.myTasks ?? 0 }) },
+    { to: '/attendance', key: 'nav.myAttendance', end: true },
     { to: '/my-leave', key: 'nav.myLeave' },
     { to: '/payroll/mine', key: 'nav.myPayslips' },
   ]
@@ -70,20 +76,24 @@ export default function AppLayout() {
           },
         ]
       : []),
-    // HR opens departure files and the management decides on them (R09-04).
-    ...(state.user?.isHr ? [{ to: '/departures', key: 'nav.departures' }] : []),
+    // Whoever manages an employee, whatever their position.
+    ...(typeof c?.attendanceRequests === 'number'
+      ? [
+          {
+            to: '/attendance/team',
+            key: 'nav.attendance',
+            badge: c.attendanceRequests,
+            badgeLabel: t('nav.badges.attendance', { count: c.attendanceRequests }),
+          },
+        ]
+      : []),
     { to: '/documents', key: 'nav.documents' },
   ]
 
   const systemLinks = [
     ...(can(state.user, 'users.manage') ? [{ to: '/users', key: 'nav.users' }] : []),
     ...(can(state.user, 'audit.view') ? [{ to: '/audit', key: 'nav.audit' }] : []),
-    // Managers lend, the deputy and the CEO decide, and whoever holds a delegation sees it (R11-03).
-    ...(can(state.user, 'delegations.approve') ||
-    (state.user?.position && managerPositions.includes(state.user.position)) ||
-    (state.user?.delegatedPermissions?.length ?? 0) > 0
-      ? [{ to: '/delegations', key: 'nav.delegations' }]
-      : []),
+    ...(isManager(state.user) ? [{ to: '/permissions', key: 'nav.extraPermissions' }] : []),
     ...(can(state.user, 'data.import') ? [{ to: '/imports', key: 'nav.imports' }] : []),
     { to: '/settings', key: 'nav.settings' },
   ]
@@ -95,10 +105,6 @@ export default function AppLayout() {
         <>
           <NavGroup title={t('nav.work')} items={workLinks} />
           <NavGroup title={t('nav.management')} items={managementLinks} />
-          <NavHeading>{t('nav.comingSoon')}</NavHeading>
-          {comingSoon.map((key) => (
-            <SoonItem key={key} labelKey={key} />
-          ))}
           <NavGroup title={t('nav.system')} items={systemLinks} />
         </>
       }

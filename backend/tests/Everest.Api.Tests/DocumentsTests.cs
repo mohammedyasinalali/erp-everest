@@ -189,11 +189,11 @@ public class DocumentsTests(ApiFactory factory)
 
         var details = await GetAsync<DocumentDetails>(await factory.AdminAsync(), $"/api/documents/{saved.Id}");
 
-        Assert.Equal(newFile, details.File.Id);
+        Assert.Equal(newFile, details.File!.Id);
         Assert.Equal("Test Admin", details.UploadedBy);
         Assert.Equal(DocumentState.Open, details.Item.State);
         var old = Assert.Single(details.OldVersions);
-        Assert.Equal(saved.FileId, old.File.Id);
+        Assert.Equal(saved.FileId, old.File!.Id);
         Assert.Equal(Today.AddDays(5), old.EndsOn);
     }
 
@@ -239,7 +239,7 @@ public class DocumentsTests(ApiFactory factory)
         var details = await GetAsync<DocumentDetails>(admin, $"/api/documents/agent/{old.Id}");
 
         Assert.Equal("عقد جديد", details.Item.Title);
-        Assert.Equal(old.FileId, Assert.Single(details.OldVersions).File.Id);
+        Assert.Equal(old.FileId, Assert.Single(details.OldVersions).File!.Id);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/documents/agent/{Guid.NewGuid()}")).StatusCode);
     }
 

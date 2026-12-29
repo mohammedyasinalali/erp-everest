@@ -16,6 +16,9 @@ export type Metric =
   | 'commitments'
   | 'shares'
   | 'payouts'
+  | 'netAssets'
+  | 'liquidity'
+  | 'aging'
 
 export const metrics: Metric[] = [
   'applications',
@@ -28,6 +31,9 @@ export const metrics: Metric[] = [
   'commitments',
   'shares',
   'payouts',
+  'netAssets',
+  'liquidity',
+  'aging',
 ]
 
 export interface PeriodFilter {
@@ -35,7 +41,13 @@ export interface PeriodFilter {
   season?: string
   from?: string
   to?: string
+  /** A market's id, or `noMarket`. */
+  market?: string
+  currency?: Currency
 }
+
+/** The students and agents of no market, such as the direct students. */
+export const noMarket = 'none'
 
 export interface SeasonRow {
   id: string
@@ -72,6 +84,28 @@ export interface ApprovalItem {
   count: number
   link: string
 }
+
+/** What the company owns less what it owes, before the founder's own account. */
+export interface NetAssetsLine {
+  currency: Currency
+  cash: number
+  owedToUs: number
+  commissions: number
+  grants: number
+  assets: number
+  owedByUs: number
+  total: number
+}
+
+export type NetAssetsPart = 'Cash' | 'OwedToUs' | 'Commissions' | 'Grants' | 'Assets' | 'OwedByUs'
+
+export type AgingGroup = 'OwedToUs' | 'Commissions' | 'OwedByUs'
+
+/** Each amount is in exactly one column, by how late it is. */
+export const agingColumns = ['notDue', 'late30', 'late60', 'late90', 'older', 'noDate', 'total'] as const
+
+/** How late what is still open is, in one currency (R08-03). */
+export type AgingLine = { group: AgingGroup; currency: Currency } & Record<(typeof agingColumns)[number], number>
 
 export interface CollectionLine {
   currency: Currency
@@ -146,6 +180,8 @@ export interface ManagementSummary {
   dataSince: string | null
   /** Old saved reports have no lines and say "finance": the treasury didn't exist yet. */
   liquidity: { available: boolean; unavailable: string | null; lines?: LiquidityLine[] }
+  /** Missing from a daily report saved before it existed. */
+  netAssets?: NetAssetsLine[]
   commitments: CommitmentLine[]
   approvals: ApprovalItem[]
   receivables: { confirmed: Money[]; expected: Money[] }
@@ -154,6 +190,8 @@ export interface ManagementSummary {
   counts: Counts
   target: TargetView | null
   comparisons: Comparison[]
+  /** Missing from a daily report saved before it existed. */
+  aging?: AgingLine[]
 }
 
 export interface DetailRow {
@@ -162,6 +200,8 @@ export interface DetailRow {
   date: string | null
   amount: Money | null
   link: string
+  /** Which part of the figure it belongs to, when it has several. */
+  part?: NetAssetsPart | AgingGroup | null
 }
 
 export interface DetailsPage {
@@ -221,5 +261,20 @@ export function filterQuery(f: PeriodFilter): string {
     if (f.from) params.set('from', f.from)
     if (f.to) params.set('to', f.to)
   }
+  if (f.market) params.set('market', f.market)
+  if (f.currency) params.set('currency', f.currency)
   return params.toString()
+}
+
+/** The filters in the page's address, the reverse of `filterQuery`. */
+export function readFilter(params: URLSearchParams): PeriodFilter {
+  const get = (key: string) => params.get(key) ?? undefined
+  return {
+    period: get('period') as Period | undefined,
+    season: get('season'),
+    from: get('from'),
+    to: get('to'),
+    market: get('market'),
+    currency: get('currency') as Currency | undefined,
+  }
 }

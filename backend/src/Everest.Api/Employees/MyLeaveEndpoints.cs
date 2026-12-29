@@ -81,7 +81,7 @@ internal static class MyLeaveEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("leave", ex.Message);
+            return Problems.Validation("leave", ex);
         }
 
         if (await EmployeeViews.SaveLeaveAsync(db) is { } conflict)

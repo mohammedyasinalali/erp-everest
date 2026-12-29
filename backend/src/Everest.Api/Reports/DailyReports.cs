@@ -56,11 +56,7 @@ public sealed class DailyReports(
             return;
         }
 
-        var positions = Permissions.PositionsWith(Permissions.ViewReports);
-        var recipients = await db.Users.AsNoTracking()
-            .Where(u => u.IsActive && u.Position != null && positions.Contains(u.Position))
-            .Select(u => u.Id)
-            .ToListAsync();
+        var recipients = await db.HoldersOf(Permissions.ViewReports).Select(u => u.Id).ToListAsync();
         if (recipients.Count == 0)
         {
             report.MarkFailed("Nobody active can receive the report.", clock.Now);

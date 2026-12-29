@@ -5,6 +5,7 @@ import type {
   ApprovalsView,
   ContractRow,
   ItemRow,
+  PayrollEmployee,
   MonthView,
   PayslipSummary,
   PayslipView,
@@ -16,6 +17,13 @@ export function usePayrollMonth(month: string) {
   return useQuery({
     queryKey: ['payroll', 'month', month],
     queryFn: ({ signal }) => api.get<MonthView>(`/payroll/months/${month}`, { signal }),
+  })
+}
+
+export function usePayrollEmployee(employeeId: string) {
+  return useQuery({
+    queryKey: ['payroll', 'employee', employeeId],
+    queryFn: ({ signal }) => api.get<PayrollEmployee>(`/payroll/employees/${employeeId}`, { signal }),
   })
 }
 

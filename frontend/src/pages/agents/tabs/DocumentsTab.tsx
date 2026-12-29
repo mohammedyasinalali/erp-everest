@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { fileUrl, useAgentDocuments, useUploadAgentDocument } from '../../../agents/api'
 import { documentTypes, type AgentDocumentType } from '../../../agents/types'
 import Dialog from '../../../components/Dialog'
+import type { FormProblem } from '../../../components/Form'
 import QueryState from '../../../components/QueryState'
-import { ApiError } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
-import { ACCEPTED_FILE_TYPES as ACCEPT, MAX_FILE_BYTES as MAX_BYTES, fileKind } from '../../../lib/files'
+import { ACCEPTED_FILE_TYPES as ACCEPT, fileKind } from '../../../lib/files'
+import { fileProblem, uploadRefused } from '../../../lib/uploads'
 
 
 export default function DocumentsTab({ agentId }: { agentId: string }) {
@@ -18,27 +19,25 @@ export default function DocumentsTab({ agentId }: { agentId: string }) {
   const [type, setType] = useState<AgentDocumentType>('Other')
   const [title, setTitle] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   function start(preset?: AgentDocumentType) {
     setType(preset ?? 'Other')
     setTitle(preset ? t(`documents.types.${preset}`) : '')
     setFile(null)
-    setError(null)
+    setProblem(null)
     setOpen(true)
   }
 
   function submit() {
-    if (!file) return setError(t('documents.fileRequired'))
-    if (file.size > MAX_BYTES) return setError(t('documents.tooBig'))
+    if (!file) return
     const form = new FormData()
     form.append('type', type)
     form.append('title', title.trim() || t(`documents.types.${type}`))
     form.append('file', file)
     upload.mutate(form, {
       onSuccess: () => setOpen(false),
-      onError: (err) =>
-        setError(err instanceof ApiError && err.status === 400 ? t('documents.badFile') : t('common.saveError')),
+      onError: (err) => setProblem(uploadRefused(err, t)),
     })
   }
 
@@ -96,17 +95,15 @@ export default function DocumentsTab({ agentId }: { agentId: string }) {
         title={t('documents.uploadTitle')}
         submitLabel={t('documents.uploadShort')}
         submitting={upload.isPending}
+        check={() => ({ file: fileProblem(file, t) })}
+        problem={problem}
         onClose={() => setOpen(false)}
         onSubmit={submit}
       >
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
         <label className="field">
           <span>{t('documents.type')}</span>
           <select
+            name="type"
             value={type}
             onChange={(e) => {
               const next = e.target.value as AgentDocumentType
@@ -123,11 +120,11 @@ export default function DocumentsTab({ agentId }: { agentId: string }) {
         </label>
         <label className="field">
           <span>{t('documents.title')}</span>
-          <input maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input name="title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('documents.file')}</span>
-          <input type="file" accept={ACCEPT} required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input name="file" type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <small className="muted">{t('documents.fileHint')}</small>
         </label>
       </Dialog>

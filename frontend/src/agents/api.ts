@@ -1,6 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import type { ProgramPage } from '../programs/types'
 import type {
+  ApprovePayout,
+  AgentContact,
+  AgentRate,
+  AgreedShare,
+  SaveAgentRate,
   AgentDocumentRow,
   AgentDocuments,
   AgentListFilter,
@@ -96,6 +102,7 @@ function useInvalidateMoney() {
       client.invalidateQueries({ queryKey: agentKeys.all }),
       client.invalidateQueries({ queryKey: ['students'] }),
       client.invalidateQueries({ queryKey: ['dashboard'] }),
+      client.invalidateQueries({ queryKey: ['treasury'] }),
       client.invalidateQueries({ queryKey: ['nav-counts'] }),
     ])
 }
@@ -105,6 +112,73 @@ export function useSaveAgent(id?: string) {
   return useMutation({
     mutationFn: (body: SaveAgentRequest) =>
       id ? api.put<AgentProfile>(`/agents/${id}`, body) : api.post<AgentProfile>('/agents', body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Adds someone who works for the agent, or edits them when they have an id. */
+export function useSaveContact(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: ({ id, ...body }: Omit<AgentContact, 'id'> & { id?: string }) =>
+      id ? api.put<void>(`/agents/${agentId}/contacts/${id}`, body) : api.post<void>(`/agents/${agentId}/contacts`, body),
+    onSuccess: invalidate,
+  })
+}
+
+/** A university's programs in the catalog, narrowed by a search when there are more than a page of them. */
+export function useUniversityPrograms(universityId: string, search: string, enabled: boolean) {
+  const params = new URLSearchParams({ university: universityId, page: '1' })
+  if (search.trim()) params.set('search', search.trim())
+  return useQuery({
+    enabled: enabled && universityId !== '',
+    queryKey: ['programs', 'of', universityId, search.trim()],
+    queryFn: ({ signal }) => api.get<ProgramPage>(`/programs?${params}`, { signal }),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useAgentRates(agentId: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: [...agentKeys.all, 'rates', agentId],
+    queryFn: ({ signal }) => api.get<AgentRate[]>(`/agents/${agentId}/rates`, { signal }),
+  })
+}
+
+/** Adds a line to the agent's commission table, or edits it when it has an id. */
+export function useSaveRate(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: ({ id, ...body }: SaveAgentRate) =>
+      id ? api.put<AgentRate[]>(`/agents/${agentId}/rates/${id}`, body) : api.post<AgentRate[]>(`/agents/${agentId}/rates`, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRemoveRate(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<AgentRate[]>(`/agents/${agentId}/rates/${id}`),
+    onSuccess: invalidate,
+  })
+}
+
+/** What the agent's table would give for a registration that isn't made yet. Null when no line covers it. */
+export function useRateMatch(agentId: string | undefined, universityId: string, program: string, on: string, enabled: boolean) {
+  const params = new URLSearchParams({ universityId, on })
+  if (program.trim()) params.set('program', program.trim())
+  return useQuery({
+    enabled: enabled && !!agentId && !!universityId && !!on,
+    queryKey: [...agentKeys.all, 'rates', agentId, 'match', params.toString()],
+    queryFn: async ({ signal }) => (await api.get<AgreedShare | undefined>(`/agents/${agentId}/rates/match?${params}`, { signal })) ?? null,
+  })
+}
+
+export function useRemoveContact(agentId: string) {
+  const invalidate = useInvalidateAgents()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/agents/${agentId}/contacts/${id}`),
     onSuccess: invalidate,
   })
 }
@@ -137,11 +211,11 @@ export function useRequestPayout(id: string) {
   })
 }
 
-/** The CEO approves the payouts accounting asked for: they are paid. */
+/** The CEO approves the payouts accounting asked for: they are paid out of the treasury. */
 export function useApprovePayout(id: string) {
   const invalidate = useInvalidateMoney()
   return useMutation({
-    mutationFn: () => api.post<PayoutResult>(`/agents/${id}/commissions/approve-payout`, {}),
+    mutationFn: (body: ApprovePayout) => api.post<PayoutResult>(`/agents/${id}/commissions/approve-payout`, body),
     onSuccess: invalidate,
   })
 }

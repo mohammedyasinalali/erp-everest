@@ -1,4 +1,10 @@
+import { can, type CurrentUser } from '../auth/types'
 import type { NamedRef } from '../students/types'
+
+/** Who gives tasks (the CEO, the deputy, the managers): nobody else sees a way to add one. */
+export function mayGiveTasks(user: CurrentUser | null | undefined): boolean {
+  return user?.role === 'Admin' || can(user, 'tasks.assign')
+}
 
 export type TaskView = 'Mine' | 'Created' | 'All'
 export type TaskFilter = 'Open' | 'Overdue' | 'Awaiting' | 'Done' | 'All'

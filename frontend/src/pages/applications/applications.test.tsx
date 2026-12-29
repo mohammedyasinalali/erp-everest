@@ -1,6 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { duplicateMessage } from '../../applications/text'
 import type { ApplicationDetail, ApplicationRow, PortalStudentProfile } from '../../applications/types'
+import i18n from '../../i18n'
+import { ApiError } from '../../lib/api'
 import { agent, json, mockApi, renderApp, staff, type Route } from '../../test/utils'
 
 // The first visit to a lazy page compiles it, which can take a moment in the test runner.
@@ -86,17 +89,18 @@ describe('Admissions queue', () => {
     await act(async () => fireEvent.click(button))
     const dialog = screen.getByRole('dialog', { name: 'في نقص أوراق' })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('اكتب شو الناقص')
+    const missing = within(dialog).getByRole('textbox', { name: 'شو الناقص؟' })
+    expect(missing).toHaveAccessibleDescription('هالحقل لازم.')
     expect(calls).toHaveLength(0)
 
-    fireEvent.change(within(dialog).getByLabelText('شو الناقص؟'), { target: { value: 'كشف العلامات' } })
+    fireEvent.change(missing, { target: { value: 'كشف العلامات' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() =>
       expect(calls[0]).toEqual({ url: '/api/applications/p1/stage', method: 'POST', body: { stage: 'MissingPapers', note: 'كشف العلامات' } }),
     )
   })
 
-  it('will not cancel without a reason', async () => {
+  it('will not cancel without a reason and its notes', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: staff, routes: staffRoutes(calls) })
     await renderApp('/applications/p1')
@@ -105,12 +109,25 @@ describe('Admissions queue', () => {
     await act(async () => fireEvent.click(button))
     const dialog = screen.getByRole('dialog', { name: 'إلغاء EVER-000001' })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء الطلب' })))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('لازم تكتب سبب الإلغاء')
+    const reason = within(dialog).getByRole('textbox', { name: 'السبب' })
+    expect(reason).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(calls).toHaveLength(0)
 
-    fireEvent.change(within(dialog).getByLabelText('السبب'), { target: { value: 'غيّر رأيه' } })
+    // The reason alone isn't enough: what happened is written down too.
+    fireEvent.change(reason, { target: { value: 'غيّر رأيه' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء الطلب' })))
+    const notes = within(dialog).getByRole('textbox', { name: 'ملاحظات' })
+    expect(notes).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(calls).toHaveLength(0)
+
+    fireEvent.change(notes, { target: { value: 'اتصل وقال رح يدرس ببلده' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء الطلب' })))
     await waitFor(() =>
-      expect(calls[0]).toEqual({ url: '/api/applications/p1/cancel', method: 'POST', body: { reason: 'غيّر رأيه', notes: null } }),
+      expect(calls[0]).toEqual({
+        url: '/api/applications/p1/cancel',
+        method: 'POST',
+        body: { reason: 'غيّر رأيه', notes: 'اتصل وقال رح يدرس ببلده' },
+      }),
     )
   })
 
@@ -132,22 +149,18 @@ describe('Admissions queue', () => {
                 409,
               )
             : undefined,
-        (url) => (url.includes('/api/students?') ? json([]) : undefined),
-        (url) => (url.endsWith('/api/students/summary') ? json({ total: 0, direct: 0, withMissingReceipts: 0, receiptsToReview: 0 }) : undefined),
         (url) => (url.includes('/api/agents?') ? json([]) : undefined),
       ],
     })
-    await renderApp('/students')
+    await renderApp('/students/new')
 
-    const button = await screen.findByRole('button', { name: '+ إضافة طالب' }, slow)
-    await act(async () => fireEvent.click(button))
-    const dialog = screen.getByRole('dialog', { name: 'إضافة طالب' })
-    fireEvent.change(within(dialog).getByLabelText('الاسم الكامل'), { target: { value: 'عمر' } })
-    fireEvent.change(within(dialog).getByLabelText('رقم الجواز'), { target: { value: 'n 123-456' } })
-    fireEvent.change(within(dialog).getByLabelText('بلد إصدار الجواز'), { target: { value: 'SY' } })
-    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    fireEvent.change(await screen.findByLabelText('الاسم', {}, slow), { target: { value: 'عمر' } })
+    fireEvent.change(screen.getByLabelText('الكنية'), { target: { value: 'الشامي' } })
+    fireEvent.change(screen.getByLabelText('رقم الجواز'), { target: { value: 'n 123-456' } })
+    fireEvent.change(screen.getByLabelText('بلد إصدار الجواز'), { target: { value: 'SY' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'التالي: الأوراق' })))
 
-    const alert = await within(dialog).findByRole('alert')
+    const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('عمر الشامي (STU-000001)')
     expect(alert).toHaveTextContent('المسؤول: أحمد العلي')
     expect(within(alert).getByRole('link', { name: 'افتح ملفه' })).toHaveAttribute('href', '/students/s1')
@@ -158,6 +171,8 @@ const portalStudent: PortalStudentProfile = {
   id: 's1',
   code: 'STU-000001',
   fullName: 'عمر الشامي',
+  firstName: 'عمر',
+  lastName: 'الشامي',
   nationality: 'سوريا',
   passportNumber: 'N123456',
   passportCountry: 'SY',
@@ -166,19 +181,122 @@ const portalStudent: PortalStudentProfile = {
   email: null,
   files: [],
   applications: [row],
+  applicant: { degree: null, gender: null, fatherName: null, motherName: null },
+  papersOnFile: ['Passport'],
 }
 
 describe('Agent portal applications', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it("tells a student's code only when the file is someone else's", () => {
+    const err = new ApiError(409, 'duplicate_passport', '', {}, { studentCode: 'ST-9' })
+    const { text, studentId } = duplicateMessage(err, i18n.t)!
+    expect(text).toContain('ST-9')
+    expect(text).not.toContain('undefined')
+    expect(studentId).toBeUndefined()
+  })
 
   it('shows the student file with its applications and papers', async () => {
     mockApi({ signedIn: agent, routes: [(url) => (url.endsWith('/api/portal/students/s1') ? json(portalStudent) : undefined)] })
     await renderApp('/portal/students/s1')
 
     expect(await screen.findByRole('heading', { name: /عمر الشامي/ }, slow)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'EVER-000001' })).toHaveAttribute('href', '/portal/applications/p1')
-    expect(screen.getByText('لسا ما انرفع أي ورقة.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'افتح الطلب EVER-000001: Bahçeşehir University' })).toHaveAttribute('href', '/portal/applications/p1')
+    expect(screen.getByText('لسا ما طلع قبول')).toBeInTheDocument()
+    // A paper from the agent before them is on file, but they don't open it.
+    expect(screen.getByText('موجودة عند إيفرست')).toBeInTheDocument()
+    expect(screen.getByText('ناقص 3 أوراق')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'طلابي' })[0]).toBeInTheDocument()
+  })
+
+  it('shows the photo, every detail and the acceptance that came out', async () => {
+    const file = (id: string, fileName: string, contentType: string) => ({ id, fileName, contentType, sizeBytes: 2048 })
+    const accepted: PortalStudentProfile = {
+      ...portalStudent,
+      phone: '+90 555 111 22 33',
+      applicant: { degree: 'Bachelor', gender: 'Male', fatherName: 'سامر', motherName: null },
+      files: [
+        { id: 'f1', kind: 'Photo', file: file('old', 'old.jpg', 'image/jpeg'), uploadedAt: '2026-12-01T09:00:00Z', byAgent: true, canRemove: false },
+        { id: 'f2', kind: 'Photo', file: file('new', 'new.png', 'image/png'), uploadedAt: '2026-12-02T09:00:00Z', byAgent: true, canRemove: false },
+      ],
+      applications: [
+        { ...row, id: 'p2', code: 'EVER-000002', university: { id: 'u2', name: 'Medipol' }, stage: 'Rejected', stageNote: 'المعدل ما بكفي' },
+        {
+          ...row,
+          stage: 'PaymentUnderReview',
+          letters: [
+            { id: 'l1', kind: 'PreliminaryAcceptance', file: file('letter', 'offer.pdf', 'application/pdf'), uploadedAt: '2026-12-12T09:00:00Z', byAgent: false },
+          ],
+        },
+      ],
+    }
+    mockApi({ signedIn: agent, routes: [(url) => (url.endsWith('/api/portal/students/s1') ? json(accepted) : undefined)] })
+    await renderApp('/portal/students/s1')
+
+    // The last photo is the one shown.
+    expect(await screen.findByRole('img', { name: 'صورة عمر الشامي' }, slow)).toHaveAttribute('src', '/api/files/new')
+    expect(screen.getByText('طلع القبول المبدئي: Bahçeşehir University')).toBeInTheDocument()
+    const info = screen.getByRole('region', { name: 'معلومات الطالب' })
+    for (const text of ['عمر', 'الشامي', 'بكالوريوس', 'سامر', 'ذكر']) expect(within(info).getByText(text)).toBeInTheDocument()
+    const applied = screen.getByRole('region', { name: 'الطلبات المقدّمة' })
+    expect(within(applied).getByRole('link', { name: 'افتح القبول' })).toHaveAttribute('href', '/api/files/letter')
+    expect(within(applied).getByText('المعدل ما بكفي')).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(within(info).getByRole('button', { name: 'تعديل المعلومات' })))
+    const dialog = screen.getByRole('dialog', { name: 'تعديل الطالب' })
+    expect(within(dialog).getByRole('textbox', { name: 'الاسم' })).toHaveValue('عمر')
+    expect(within(dialog).getByRole('textbox', { name: 'الكنية' })).toHaveValue('الشامي')
+  })
+
+  it('takes only a picture as the photo', async () => {
+    const calls: Call[] = []
+    mockApi({
+      signedIn: agent,
+      routes: [
+        (url, method, init) => {
+          if (method !== 'POST' || !url.endsWith('/files')) return undefined
+          calls.push({ url, method, body: body(init) })
+          return json({}, 201)
+        },
+        (url) => (url.endsWith('/api/portal/students/s1') ? json(portalStudent) : undefined),
+      ],
+    })
+    await renderApp('/portal/students/s1')
+
+    const input = await screen.findByLabelText('أضف صورة', {}, slow)
+    await act(async () => fireEvent.change(input, { target: { files: [new File(['%PDF'], 'me.pdf', { type: 'application/pdf' })] } }))
+    expect(screen.getByRole('alert')).toHaveTextContent('الصورة لازم تكون JPG أو PNG أو WebP.')
+    expect(calls).toHaveLength(0)
+
+    await act(async () => fireEvent.change(input, { target: { files: [new File(['x'], 'me.png', { type: 'image/png' })] } }))
+    await waitFor(() => expect(calls[0]).toEqual({ url: '/api/portal/students/s1/files', method: 'POST', body: { kind: 'Photo', file: 'file' } }))
+  })
+
+  it('opens a student from anywhere on their row, and shows every stage their applications are at', async () => {
+    const listed = {
+      id: 's1',
+      code: 'STU-000001',
+      fullName: 'عمر الشامي',
+      passportNumber: 'N123456',
+      passportCountry: 'SY',
+      stages: ['Submitted', 'FinalAcceptance', 'Submitted'],
+      createdAt: '2026-12-10T09:00:00Z',
+      missingPapers: 0,
+    }
+    mockApi({
+      signedIn: agent,
+      routes: [
+        (url) => (url.endsWith('/api/portal/students') ? json([listed]) : undefined),
+        (url) => (url.endsWith('/api/portal/students/s1') ? json(portalStudent) : undefined),
+      ],
+    })
+    const { router } = await renderApp('/portal/students')
+
+    const cells = (await screen.findByText('عمر الشامي', {}, slow)).closest('tr')!
+    expect(within(cells).getByText('قبول نهائي')).toBeInTheDocument()
+    expect(within(cells).getByText('×2')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(cells).getByText('N123456')))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/portal/students/s1'))
   })
 
   it('sends back an application after missing papers', async () => {

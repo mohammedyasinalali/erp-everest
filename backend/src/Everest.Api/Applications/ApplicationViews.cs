@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Everest.Api.Agents;
 using Everest.Api.Auth;
 using Everest.Api.Common;
 using Everest.Api.Students;
@@ -19,6 +20,10 @@ internal static class ApplicationViews
     [
         ApplicationFileKind.PreliminaryAcceptance, ApplicationFileKind.FinalAcceptance, ApplicationFileKind.Visa,
     ];
+
+    /// <summary>What tells that an acceptance came out.</summary>
+    public static readonly ApplicationFileKind[] AcceptanceLetters =
+        [ApplicationFileKind.PreliminaryAcceptance, ApplicationFileKind.FinalAcceptance];
 
     public static IQueryable<StudentApplication> WithParts(this IQueryable<StudentApplication> query) =>
         query.Include(a => a.Student).Include(a => a.University).Include(a => a.Program);
@@ -56,6 +61,8 @@ internal static class ApplicationViews
 
     public static FileDto ToDto(StoredFile f) => new(f.Id, f.FileName, f.ContentType, f.SizeBytes);
 
+    public static ApplicationFileRow ToFileRow(ApplicationFile f) => new(f.Id, f.Kind, ToDto(f.File), f.CreatedAt, f.AgentId != null);
+
     public static Task<StudentApplication?> LoadAsync(EverestDbContext db, Guid id) =>
         db.Applications.WithParts()
             .Include(a => a.Enrollment).ThenInclude(e => e!.Commission)
@@ -86,14 +93,16 @@ internal static class ApplicationViews
             return agentId is null || u.AgentId == agentId ? u.FullName : null;
         }
 
-        var history = a.History.OrderBy(h => h.At)
+        // Two steps can carry the same time, and the database hands rows back in no promised order: the ids, made in
+        // the order of the steps, settle it.
+        var history = a.History.OrderBy(h => h.At).ThenBy(h => h.Id)
             .Select(h => new ApplicationStepRow(h.From, h.To, h.Note, By(h.ById), h.At, (long)h.Waited.TotalMinutes))
             .ToList();
 
         var files = a.Files
             .Where(f => agentId is null || f.AgentId == agentId || (f.AgentId == null && SharedWithAgent.Contains(f.Kind)))
             .OrderBy(f => f.CreatedAt)
-            .Select(f => new ApplicationFileRow(f.Id, f.Kind, ToDto(f.File), f.CreatedAt, f.AgentId != null))
+            .Select(ToFileRow)
             .ToList();
 
         if (agentId is not null)
@@ -117,10 +126,11 @@ internal static class ApplicationViews
             a.Agreement is { } g
                 ? new Everest.Api.Partners.ApplicationRoute(
                     g.PartnerId, g.Partner.Name, g.Partner.Kind, g.Id, g.Version, g.Status, a.RouteNote, a.RouteSetAt,
-                    user.Can(Permissions.ManageAgreements) && g.Calculate(a.Fee) is { } expected ? MoneyDto.From(expected) : null)
+                    user.Can(Permissions.ManageAgreements) && g.Calculate(a.Fee, null, Everest.Domain.Partners.AgreementSubject.Of(a)) is { } expected ? MoneyDto.From(expected) : null)
                 : null,
             !a.IsClosed && user.Can(Permissions.ChooseRoute),
-            user.Can(Permissions.ManageCommissions) ? await CommissionAsync(db, a.Id) : null);
+            user.Can(Permissions.ManageCommissions) ? await CommissionAsync(db, a.Id) : null,
+            row.Agent is { } agent && await MarketScope.OfAgent(db, MarketScope.For(user), agent.Id));
     }
 
     private static async Task<Everest.Api.Commissions.ApplicationCommission?> CommissionAsync(EverestDbContext db, Guid applicationId)

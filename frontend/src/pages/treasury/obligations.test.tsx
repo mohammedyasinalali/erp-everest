@@ -58,6 +58,9 @@ function routes(calls: Call[]): Route[] {
       if (!url.includes('/api/treasury')) return undefined
       calls.push({ url, method, body: body(init) })
       if (url.includes('/api/treasury/obligations/adv')) return json(view)
+      if (url.includes('/api/treasury/obligations/owed-a')) {
+        return json({ ...view, obligation: { ...sameAgent, isCommission: true }, allocations: [], counterparts: [advance], canOpenAgent: true } satisfies ObligationView)
+      }
       if (url.includes('/api/treasury/obligations')) {
         return json({
           totals: [{ direction: 'OwedToUs', kind: 'Advance', currency: 'USD', balance: 15500, count: 1, overdue: 0 }],
@@ -84,6 +87,14 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     expect(screen.getByText('متأخرة 15 يوم')).toBeInTheDocument()
   })
 
+  it("sends an agent's commission to the agent's page to be paid", async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/treasury/obligations/owed-a')
+    expect(await screen.findByRole('link', { name: 'افتح صفحة الوكيل' }, slow)).toHaveAttribute('href', '/agents/agent-a')
+    expect(screen.getByRole('button', { name: 'خصّص' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ألغِ الذمة' })).not.toBeInTheDocument()
+  })
+
   it('offsets an advance against the same agent and needs the authorization for another party', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: admin, routes: routes(calls) })
@@ -98,8 +109,9 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '3500' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'خصّص' })))
     // Never more than what's left on the other side.
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('ما بيضل غير $3,000 للتخصيص.')
-    await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '2000' } }))
+    const amount = within(dialog).getByRole('textbox', { name: 'المبلغ بالـ USD' })
+    expect(amount).toHaveAccessibleDescription('ما بيضل غير $3,000 للتخصيص.')
+    await act(async () => fireEvent.change(amount, { target: { value: '2000' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'خصّص' })))
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ targetId: 'adv', sourceId: 'owed-a', amount: '2000' }))
 
@@ -110,7 +122,7 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     expect(within(again).getByText(/لازم مستند التفويض الموقّع/)).toBeInTheDocument()
     await act(async () => fireEvent.change(within(again).getByLabelText('المبلغ بالـ USD'), { target: { value: '1000' } }))
     await act(async () => fireEvent.click(within(again).getByRole('button', { name: 'خصّص' })))
-    expect(within(again).getByRole('alert')).toHaveTextContent('التسوية بين طرفين بدها مستند التفويض الموقّع.')
+    expect(within(again).getByText('التسوية بين طرفين بدها مستند التفويض الموقّع.').closest('.field')).toHaveTextContent('مستند التفويض')
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
   })
 })

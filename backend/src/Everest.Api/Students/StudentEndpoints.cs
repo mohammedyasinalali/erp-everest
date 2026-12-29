@@ -32,23 +32,28 @@ internal static class StudentEndpoints
         students.MapGet("/{id:guid}", GetAsync).AuditView("Student");
         students.MapPost("/", CreateAsync);
         students.MapPut("/{id:guid}", UpdateAsync);
-        students.MapDelete("/{id:guid}", DeleteAsync);
-        students.MapPost("/{id:guid}/enrollments", AddEnrollmentAsync);
+        // Removing a student record that has nothing on it is a correction before registration: admissions (R01-04).
+        students.MapDelete("/{id:guid}", DeleteAsync).RequireAuthorization(Policies.For(Permissions.ProcessAdmissions));
+        students.MapPut("/{id:guid}/responsible", SetResponsibleAsync).RequireAuthorization(Policies.For(Permissions.AssignStudents));
+        students.MapPost("/{id:guid}/enrollments", AddEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
 
         var enrollments = api.MapGroup("/enrollments").WithTags("Students").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfEnrollment));
-        enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync);
-        enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync);
+        // A registration is changed or removed by the deputy and the CEO only (R01-04).
+        enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
+        enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
         enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync);
         enrollments.MapPost("/{id:guid}/commission/approve", ApproveCommissionAsync)
             .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
-        enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync);
+        enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync)
+            .RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
 
         var installments = api.MapGroup("/installments").WithTags("Students").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfInstallment));
-        installments.MapPut("/{id:guid}", ChangeInstallmentAsync);
-        installments.MapDelete("/{id:guid}", DeleteInstallmentAsync);
-        installments.MapPost("/{id:guid}/payment", RecordPaymentAsync).DisableAntiforgery();
+        installments.MapPut("/{id:guid}", ChangeInstallmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
+        installments.MapDelete("/{id:guid}", DeleteInstallmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
+        installments.MapPost("/{id:guid}/payment", RecordPaymentAsync).DisableAntiforgery()
+            .RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
 
         var universities = api.MapGroup("/universities").WithTags("Universities").RequireAuthorization(Policies.Staff);
         universities.MapGet("/", UniversitiesAsync);
@@ -64,11 +69,15 @@ internal static class StudentEndpoints
         CompanyClock clock,
         StudentListFilter filter = StudentListFilter.All,
         string? search = null,
-        Guid? agentId = null)
+        Guid? agentId = null) =>
+        TypedResults.Ok(await RowsAsync(db, MarketScope.For(http.User), clock.Today, filter, search, agentId));
+
+    /// <summary>The students this user sees, filtered: the list on screen and its export.</summary>
+    public static async Task<List<StudentListItem>> RowsAsync(
+        EverestDbContext db, MarketScope scope, DateOnly today, StudentListFilter filter, string? search, Guid? agentId = null)
     {
-        var today = clock.Today;
         var missing = AgentQueries.MissingReceipt(today);
-        var query = MarketScope.For(http.User).Students(db.Students);
+        var query = scope.Students(db.Students);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -117,11 +126,15 @@ internal static class StudentEndpoints
                     .Where(i => i.Enrollment.StudentId == s.Id
                                 && !i.Receipts.Any(r => r.Status == ReceiptStatus.Pending || r.Status == ReceiptStatus.Confirmed))
                     .Min(i => (DateOnly?)i.DueOn),
+                s.Degree,
+                Papers = db.StudentFiles.Where(f => f.StudentId == s.Id).Select(f => f.Kind).ToList(),
             })
             .ToListAsync();
 
-        return TypedResults.Ok(rows.Select(r => new StudentListItem(
-            r.Id, r.Code, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue)).ToList());
+        var items = rows.Select(r => new StudentListItem(
+            r.Id, r.Code, r.FullName, r.Nationality, r.Phone, r.Agent, r.Universities, r.Installments, r.Missing, r.Pending, r.NextDue,
+            r.Degree is { } degree ? StudentPapers.Missing(degree, r.Papers).Count : 0));
+        return (filter == StudentListFilter.MissingPapers ? items.Where(i => i.MissingPapers > 0) : items).ToList();
     }
 
     private static async Task<Ok<StudentsSummary>> SummaryAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
@@ -129,7 +142,7 @@ internal static class StudentEndpoints
         var missing = AgentQueries.MissingReceipt(clock.Today);
         var scope = MarketScope.For(http.User);
         var students = scope.Students(db.Students);
-        var installments = scope.Installments(db.Installments);
+        var installments = scope.Installments(db.Installments, db);
         return TypedResults.Ok(new StudentsSummary(
             await students.CountAsync(),
             await students.CountAsync(s => s.AgentId == null),
@@ -162,8 +175,8 @@ internal static class StudentEndpoints
             return duplicate;
         }
 
-        // A market manager's students are those of their market's agents (R11-04).
-        if (scope.IsLimited && agent is null)
+        // A market manager's students are those of their market's agents (R11-04); direct ones belong to sales.
+        if (agent is null && http.User.Position() == Positions.MarketManager && !http.User.Can(Permissions.SeeDirectStudents))
         {
             return Problems.Validation("agentId", "Pick one of your market's agents.");
         }
@@ -171,13 +184,20 @@ internal static class StudentEndpoints
         Student student;
         try
         {
-            student = new Student(request.FullName, agent);
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student = new Student(request.FirstName, request.LastName, agent);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
+            student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("student", ex.Message);
+            return Problems.Validation("student", ex);
+        }
+
+        // Whoever registers a direct student they wouldn't see otherwise (a sales consultant) is responsible for them.
+        if (agent is null && !scope.SeesDirectStudents)
+        {
+            student.SetResponsible(http.User.UserId(), http.User.UserId(), clock.Now);
         }
 
         db.Students.Add(student);
@@ -223,7 +243,8 @@ internal static class StudentEndpoints
                 return Problems.Validation("agentId", "Agent not found.");
             }
 
-            if (scope.IsLimited && agent is null)
+            // Taking the agent off makes the student a direct one: not by someone who would stop seeing them.
+            if (agent is null && !scope.SeesDirectStudents && student.ResponsibleId != http.User.UserId())
             {
                 return Problems.Validation("agentId", "Pick one of your market's agents.");
             }
@@ -234,13 +255,16 @@ internal static class StudentEndpoints
 
         try
         {
-            student.UpdateDetails(request.FullName, request.Nationality, request.Phone, request.Email, request.BirthDate);
+            student.SetName(request.FirstName, request.LastName);
+            student.UpdateDetails(request.Nationality, request.Phone, request.Email, request.BirthDate);
             student.SetPassport(request.PassportNumber, request.PassportCountry);
+            student.SetApplicantDetails(request.Degree, request.Gender, request.FatherName, request.MotherName);
+            await Commissions.CommissionHooks.NationalityChangedAsync(db, student, clock.Today);
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("student", ex.Message);
+            return Problems.Validation("student", ex);
         }
         catch (DbUpdateException ex) when (StudentRecords.IsPassportClash(ex))
         {
@@ -248,6 +272,40 @@ internal static class StudentEndpoints
         }
 
         return TypedResults.Ok(await StudentViews.ProfileAsync(db, student, clock.Today, http.User));
+    }
+
+    /// <summary>Gives the student to an employee, or to nobody; everyone who had them stays on record.</summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> SetResponsibleAsync(
+        Guid id, SetResponsibleRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        var student = await db.Students.Include(s => s.Responsibles).SingleOrDefaultAsync(s => s.Id == id);
+        if (student is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (request.UserId == student.ResponsibleId)
+        {
+            return TypedResults.NoContent();
+        }
+
+        if (request.UserId is { } userId && !await AgentEndpoints.IsOwnerCandidateAsync(db, userId))
+        {
+            return Problems.Validation("userId", "Pick an active company employee.");
+        }
+
+        student.SetResponsible(request.UserId, http.User.UserId(), clock.Now);
+        await db.SaveChangesAsync();
+        if (request.UserId is { } to && to != http.User.UserId())
+        {
+            await notifier.ToUsersAsync([to], NotificationType.StudentAssigned, new()
+            {
+                ["student"] = student.FullName,
+                ["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "",
+            }, $"/students/{id}");
+        }
+
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(Guid id, EverestDbContext db)
@@ -320,12 +378,24 @@ internal static class StudentEndpoints
                     return Problems.Validation("commission", "The agent's account owner enters the agent's share.");
                 }
 
-                enrollment.EnterShare(PositiveMoney(commission), http.User.UserId(), clock.Now);
+                var share = PositiveMoney(commission);
+                // A student without an agent is refused by the registration itself: nobody is owed a share.
+                var agreed = student.AgentId is { } agentId
+                    ? (await Agents.AgentRates.AgreedAsync(
+                        db, [new Agents.ShareFacts(enrollment.Id, agentId, university.Id, request.Program, request.EnrolledOn)]))
+                        .GetValueOrDefault(enrollment.Id)
+                    : null;
+                if (Agents.AgentRates.NeedsReason(share, agreed, request.CommissionReason))
+                {
+                    return Problems.Validation("commissionReason", Agents.AgentRates.ReasonMessage);
+                }
+
+                Agents.AgentRates.Keep(enrollment.EnterShare(share, http.User.UserId(), clock.Now), agreed, request.CommissionReason);
             }
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("enrollment", ex.Message);
+            return Problems.Validation("enrollment", ex);
         }
 
         db.Enrollments.Add(enrollment);
@@ -353,12 +423,19 @@ internal static class StudentEndpoints
         return TypedResults.Ok(await ViewAsync(db, id, clock.Today));
     }
 
-    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteEnrollmentAsync(Guid id, EverestDbContext db)
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteEnrollmentAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var enrollment = await db.Enrollments.WithDetails().SingleOrDefaultAsync(e => e.Id == id);
         if (enrollment is null)
         {
             return TypedResults.NotFound();
+        }
+
+        // A registration made from an application is cancelled on the application, which keeps its history (R01-04).
+        if (await db.Applications.AnyAsync(a => a.EnrollmentId == id))
+        {
+            return Problems.Conflict("from_application", "This registration came from an application; cancel it there.");
         }
 
         if (await db.InstallmentFundings.AnyAsync(f => f.EnrollmentId == id))
@@ -371,6 +448,7 @@ internal static class StudentEndpoints
             return Problems.Conflict("enrollment_in_use", "Enrollments with receipts or a paid commission can't be deleted.");
         }
 
+        await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
         db.Enrollments.Remove(enrollment);
         await db.SaveChangesAsync();
         return TypedResults.NoContent();
@@ -406,10 +484,18 @@ internal static class StudentEndpoints
                     return Problems.Validation(refusal.Field, refusal.Message);
                 }
 
-                enrollment.EnterShare(share, http.User.UserId(), clock.Now);
+                var agreed = (await Agents.AgentRates.AgreedAsync(db, [id])).GetValueOrDefault(id);
+                if (Agents.AgentRates.NeedsReason(share, agreed, request.Reason))
+                {
+                    return Problems.Validation("reason", Agents.AgentRates.ReasonMessage);
+                }
+
+                await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
+                Agents.AgentRates.Keep(enrollment.EnterShare(share, http.User.UserId(), clock.Now), agreed, request.Reason);
             }
             else
             {
+                await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
                 enrollment.ClearCommission();
             }
 
@@ -417,7 +503,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -443,8 +529,13 @@ internal static class StudentEndpoints
                 "Another source claims this registration. The commission waits until the dispute is settled.");
         }
 
-        var everest = await Commissions.AgentShares.EverestAsync(db, [id]);
-        if (Commissions.AgentShares.Refusal(commission.Amount, everest.GetValueOrDefault(id)) is { } refusal)
+        var everest = (await Commissions.AgentShares.EverestAsync(db, [id])).GetValueOrDefault(id);
+        if (everest is null && await Commissions.AgentShares.NoCapProblemAsync(db, http.User, id) is { } noCap)
+        {
+            return noCap;
+        }
+
+        if (Commissions.AgentShares.Refusal(commission.Amount, everest) is { } refusal)
         {
             return Problems.Validation(refusal.Field, refusal.Message);
         }
@@ -455,11 +546,12 @@ internal static class StudentEndpoints
             var awaitingCertificate = await db.Applications.AnyAsync(a =>
                 a.EnrollmentId == id && a.Stage != ApplicationStage.Completed);
             commission.Approve(http.User.UserId(), clock.Now, awaitingCertificate);
+            await Commissions.AgentDebts.OpenAsync(db, [commission], clock.Today, http.User.UserId());
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -486,7 +578,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
 
         await db.SaveChangesAsync();
@@ -506,7 +598,9 @@ internal static class StudentEndpoints
         if (await db.InstallmentFundings.AsNoTracking().SingleOrDefaultAsync(f => f.InstallmentId == id) is { } funding
             && (funding.Currency != request.Currency || funding.StudentShare + funding.Cashback + funding.Advance > request.Amount))
         {
-            return Problems.Validation("installment", "The installment's split needs its currency and at least the parts it already has.");
+            return Problems.Validation(
+                funding.Currency != request.Currency ? "currency" : "amount",
+                "The installment's split needs its currency and at least the parts it already has.");
         }
 
         try
@@ -516,7 +610,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("installment", ex.Message);
+            return Problems.Validation("installment", ex);
         }
 
         await db.SaveChangesAsync();
@@ -589,7 +683,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("amount", ex.Message);
+            return Problems.Validation("amount", ex);
         }
 
         var stored = await FileUploads.SaveAsync(file, $"receipts/student-{installment.Enrollment.StudentId}", storage);
@@ -600,6 +694,7 @@ internal static class StudentEndpoints
 
         installment.RecordPayment(paidOn, amountPaid, stored.File!, http.User.UserId(), clock.Now);
         await db.CreditFirstPaymentAsync(installment.Enrollment, clock.Now);
+        await Commissions.CommissionHooks.PaymentConfirmedAsync(db, installment.EnrollmentId, clock.Today);
         try
         {
             await db.SaveChangesAsync();
@@ -654,7 +749,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("protectionDays", ex.Message);
+            return Problems.Validation("protectionDays", ex);
         }
 
         db.Universities.Add(university);
@@ -683,7 +778,7 @@ internal static class StudentEndpoints
         }
         catch (DomainException ex)
         {
-            return Problems.Validation("protectionDays", ex.Message);
+            return Problems.Validation("protectionDays", ex);
         }
 
         if (await SaveUniqueNameAsync(db) is { } conflict)
@@ -729,5 +824,8 @@ internal static class StudentEndpoints
             .SingleOrDefaultAsync(e => e.Installments.Any(i => i.Id == installmentId));
 
     private static async Task<EnrollmentView> ViewAsync(EverestDbContext db, Guid enrollmentId, DateOnly today) =>
-        StudentViews.ToView(await db.Enrollments.AsNoTracking().WithDetails().SingleAsync(e => e.Id == enrollmentId), today);
+        StudentViews.ToView(
+            await db.Enrollments.AsNoTracking().WithDetails().SingleAsync(e => e.Id == enrollmentId),
+            today,
+            (await StudentViews.FromApplicationsAsync(db, [enrollmentId])).Count > 0);
 }

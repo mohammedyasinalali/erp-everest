@@ -5,6 +5,7 @@ import Icon from '../components/Icon'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import NotificationBell from '../components/NotificationBell'
 import UserCard from '../components/UserCard'
+import CompanyLogo from '../components/CompanyLogo'
 import styles from './Shell.module.css'
 
 export type NavItem = { to: string; key: string; end?: boolean; badge?: number; badgeLabel?: string }
@@ -31,20 +32,6 @@ export function NavGroup({ title, items }: { title?: string; items: NavItem[] })
       ))}
     </>
   )
-}
-
-export function SoonItem({ labelKey }: { labelKey: string }) {
-  const { t } = useTranslation()
-  return (
-    <span className={`${styles.link} ${styles.soon}`}>
-      {t(labelKey)}
-      <small>{t('common.soon')}</small>
-    </span>
-  )
-}
-
-export function NavHeading({ children }: { children: ReactNode }) {
-  return <div className={styles.group}>{children}</div>
 }
 
 /** Sidebar + top bar + page content. Used by both the staff app and the agent portal. */
@@ -77,7 +64,7 @@ export default function Shell({
       <aside className={styles.side}>
         <div className={styles.top}>
           <div className={styles.logo}>
-            EVEREST <span>EDU</span>
+            <CompanyLogo className={styles.brand} imageClassName={styles.brandImage} />
             {tag && <small className={styles.tag}>{tag}</small>}
           </div>
           <div className={styles.topActions}>

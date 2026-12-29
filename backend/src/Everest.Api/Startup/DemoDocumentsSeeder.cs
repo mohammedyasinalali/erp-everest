@@ -55,7 +55,10 @@ public static class DemoDocumentsSeeder
         var info = Document.ForCompany("ملف معلومات الشركة");
         await AddAsync(info, "company.pdf", new DateOnly(2019, 6, 1), null);
 
-        db.Documents.AddRange(rent, hosting, university, employee, laptop, info);
+        var receipt = Document.Receipt("إيصال دفعة جماعية");
+        await AddAsync(receipt, "batch-receipt.pdf", today.AddDays(-3), null);
+
+        db.Documents.AddRange(rent, hosting, university, employee, laptop, info, receipt);
         await db.SaveChangesAsync();
         logger.LogInformation("Seeded demo documents.");
     }

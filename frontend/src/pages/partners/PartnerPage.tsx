@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
+import Form, { FormAlert, type FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import {
   useActivate,
   useCalculation,
@@ -14,31 +17,39 @@ import {
   usePartner,
   useSaveTerms,
 } from '../../partners/api'
+import { rateText, ruleDraft, ruleText, toRule, type RuleDraft } from '../../partners/rules'
 import {
   collectionTypes,
   commissionBases,
   effectiveBases,
   eligibilityConditions,
   rateKinds,
-  type AgreementDiscount,
   type AgreementView,
   type PartnerDetail,
+  type RateKind,
   type SaveTerms,
 } from '../../partners/types'
 import { useUniversities } from '../../students/api'
 import NotFoundPage from '../NotFoundPage'
+import RulesEditor from './RulesEditor'
 
 const currencies: Currency[] = ['USD', 'EUR', 'TRY']
 const statusPill = { Draft: 'warn', Active: 'ok', Ended: 'muted' } as const
 
-function errorText(err: unknown, t: (key: string) => string): string {
+function agreementProblem(err: unknown, t: TFunction): FormProblem {
   if (err instanceof ApiError) {
-    if (err.code === 'draft_exists') return t('partners.errors.draftExists')
-    if (err.code === 'not_draft') return t('partners.errors.notDraft')
-    if (err.code === 'stale') return t('partners.errors.stale')
-    if (err.status === 400) return t('partners.errors.invalid')
+    if (err.code === 'draft_exists') return { text: t('partners.errors.draftExists') }
+    if (err.code === 'not_draft') return { text: t('partners.errors.notDraft') }
+    if (err.code === 'stale') return { text: t('partners.errors.stale') }
   }
-  return t('common.saveError')
+  return refused(err, t, {
+    agreement: t('partners.errors.stale'),
+    effectiveFrom: t('partners.errors.startsAfterEarlier'),
+    endsOn: t('partners.errors.endBeforeStart'),
+    lastDay: t('partners.errors.endBeforeStart'),
+    rate: t('partners.errors.rate'),
+    universityIds: t('partners.errors.universities'),
+  })
 }
 
 export default function PartnerPage() {
@@ -104,10 +115,6 @@ function VersionHeading({ version: v }: { version: AgreementView }) {
   )
 }
 
-function rateText(v: { rateKind: string; rate: number; currency: Currency }, lang: string) {
-  return v.rateKind === 'Percent' ? `${v.rate}%` : formatMoney({ amount: v.rate, currency: v.currency }, lang)
-}
-
 /** A version that was or is in force: read-only, with how it works out and what can still be done with it. */
 function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; version: AgreementView }) {
   const { t, i18n } = useTranslation()
@@ -121,9 +128,20 @@ function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; versi
         <div>
           <dt>{t('partners.terms.commission')}</dt>
           <dd>
-            <b dir="ltr">{rateText(v, lang)}</b> {t(`partners.bases.${v.base}`)}
+            {v.rules.length === 0 && <b dir="ltr">{rateText(v, lang)}</b>} {t(`partners.bases.${v.base}`)}
+            {v.rules.map((r, i) => (
+              <div key={i}>
+                {i + 1}. {ruleText(r, t, lang)}: <b dir="ltr">{rateText({ ...r, currency: v.currency }, lang)}</b>
+              </div>
+            ))}
           </dd>
         </div>
+        {v.exclusive && (
+          <div>
+            <dt>{t('partners.exclusive.title')}</dt>
+            <dd>{t('partners.exclusive.yes')}</dd>
+          </div>
+        )}
         {v.discounts.length > 0 && (
           <div>
             <dt>{t('partners.terms.discounts')}</dt>
@@ -164,7 +182,7 @@ function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; versi
           <div>
             <dt>{t('partners.activatedBy')}</dt>
             <dd>
-              {v.activatedBy} · {formatDate(v.activatedAt!.slice(0, 10), lang, { withYear: true })}
+              {v.activatedBy} · {formatDate(v.activatedAt!, lang, { withYear: true })}
             </dd>
           </div>
         )}
@@ -190,10 +208,23 @@ function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; versi
 function Example({ version: v }: { version: AgreementView }) {
   const { t, i18n } = useTranslation()
   const [fee, setFee] = useState('')
+  const [rule, setRule] = useState(0)
   const amount = parseAmount(fee)
-  const result = useCalculation(v.id, amount)
+  const result = useCalculation(v.id, amount, rule)
   return (
     <div className="field-row" style={{ alignItems: 'end' }}>
+      {v.rules.length > 1 && (
+        <label className="field" style={{ margin: 0 }}>
+          <span>{t('partners.rules.exampleOf')}</span>
+          <select value={rule} onChange={(e) => setRule(Number(e.target.value))}>
+            {v.rules.map((r, i) => (
+              <option key={i} value={i}>
+                {i + 1}. {ruleText(r, t, i18n.language)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="field" style={{ margin: 0 }}>
         <span>{t('partners.example', { currency: v.currency })}</span>
         <input dir="ltr" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="10000" />
@@ -218,6 +249,8 @@ function toTerms(v: AgreementView): SaveTerms {
     base: v.base,
     rateKind: v.rateKind,
     rate: v.rate,
+    rules: v.rules,
+    exclusive: v.exclusive,
     discounts: v.discounts,
     conditions: v.conditions,
     collection: v.collection,
@@ -225,6 +258,13 @@ function toTerms(v: AgreementView): SaveTerms {
     exceptions: v.exceptions,
     notes: v.notes,
   }
+}
+
+/** A discount as typed. */
+interface DiscountDraft {
+  label: string
+  kind: RateKind
+  value: string
 }
 
 /** The draft: every term can be changed until it's put in force. */
@@ -236,239 +276,309 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
   const universities = useUniversities()
   const [terms, setTerms] = useState<SaveTerms>(() => toTerms(v))
   const [rate, setRate] = useState(String(v.rate || ''))
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [rules, setRules] = useState<RuleDraft[]>(() => v.rules.map(ruleDraft))
+  const byRules = rules.length > 0
+  const [discounts, setDiscounts] = useState<DiscountDraft[]>(() => v.discounts.map((d) => ({ ...d, value: String(d.value) })))
+  const [problem, setProblem] = useState<FormProblem | null>(null)
+  const [saved, setSaved] = useState(false)
+  /** The button that sent the form: only putting it in force needs the terms complete. */
+  const activating = useRef(false)
   const set = (patch: Partial<SaveTerms>) => setTerms((x) => ({ ...x, ...patch }))
+  // The last day an earlier version covers: a new one starts after it.
+  const covered = p.versions
+    .filter((x) => x.id !== v.id)
+    .map((x) => (x.endsOn && x.endsOn > x.effectiveFrom ? x.endsOn : x.effectiveFrom))
+    .reduce((a, b) => (a > b ? a : b), '')
 
-  function body(): SaveTerms | null {
-    const parsed = parseAmount(rate)
-    if (parsed === null) {
-      setMessage({ ok: false, text: t('partners.errors.rate') })
-      return null
+  const rateProblem = (value: string, kind: RateKind) => {
+    const n = parseAmount(value)
+    if (n === null) return t('form.amount')
+    return kind === 'Percent' && n > 100 && t('form.tooHigh', { limit: 100 })
+  }
+
+  function check() {
+    return {
+      ...(byRules
+        ? Object.fromEntries(rules.map((r, i) => [`rules[${i}].rate`, rateProblem(r.rate, r.rateKind)]))
+        : { rate: rateProblem(rate, terms.rateKind) }),
+      // A row left wholly empty isn't a discount.
+      ...Object.fromEntries(
+        discounts.flatMap((d, i) =>
+          d.label.trim() || d.value.trim()
+            ? [
+                [`discounts[${i}].label`, !d.label.trim() && t('form.required')],
+                [`discounts[${i}].value`, rateProblem(d.value, d.kind)],
+              ]
+            : [],
+        ),
+      ),
+      ...(activating.current && {
+        effectiveFrom: !!covered && terms.effectiveFrom <= covered && t('partners.errors.startsAfterEarlier'),
+        universityIds: p.kind === 'Company' && terms.universityIds.length === 0 && t('partners.errors.universities'),
+      }),
     }
-    return { ...terms, rate: parsed, discounts: terms.discounts.filter((d) => d.label.trim()) }
   }
 
-  function onSave() {
-    const b = body()
-    if (!b) return
-    save.mutate(
-      { id: v.id, terms: b },
-      { onSuccess: () => setMessage({ ok: true, text: t('partners.saved') }), onError: (e) => setMessage({ ok: false, text: errorText(e, t) }) },
-    )
-  }
-
-  function onActivate() {
-    const b = body()
-    if (!b) return
+  function submit() {
+    const body = {
+      ...terms,
+      rate: byRules ? 0 : (parseAmount(rate) ?? 0),
+      rules: rules.map(toRule),
+      discounts: discounts.filter((d) => d.label.trim()).map((d) => ({ ...d, value: parseAmount(d.value) ?? 0 })),
+    }
+    const onError = (e: unknown) => setProblem(agreementProblem(e, t))
+    setSaved(false)
     // Save what's on screen, then put it in force.
     save.mutate(
-      { id: v.id, terms: b },
-      {
-        onSuccess: () =>
-          activate.mutate(v.id, {
-            onSuccess: () => setMessage(null),
-            onError: (e) => setMessage({ ok: false, text: errorText(e, t) }),
-          }),
-        onError: (e) => setMessage({ ok: false, text: errorText(e, t) }),
-      },
+      { id: v.id, terms: body },
+      { onSuccess: () => (activating.current ? activate.mutate(v.id, { onError }) : setSaved(true)), onError },
     )
   }
 
-  function setDiscount(i: number, patch: Partial<AgreementDiscount>) {
-    set({ discounts: terms.discounts.map((d, j) => (j === i ? { ...d, ...patch } : d)) })
+  function setDiscount(i: number, patch: Partial<DiscountDraft>) {
+    setDiscounts((list) => list.map((d, j) => (j === i ? { ...d, ...patch } : d)))
   }
 
   return (
     <section className="card" aria-label={t('partners.version', { version: v.version })}>
       <VersionHeading version={v} />
       <p className="muted">{t('partners.draftHint')}</p>
-
-      <div className="field-row">
-        <label className="field">
-          <span>{t('partners.terms.from')}</span>
-          <input type="date" value={terms.effectiveFrom} onChange={(e) => set({ effectiveFrom: e.target.value })} />
-        </label>
-        <label className="field">
-          <span>{t('partners.terms.endsOn')}</span>
-          <input type="date" value={terms.endsOn ?? ''} onChange={(e) => set({ endsOn: e.target.value || null })} />
-        </label>
-        <label className="field">
-          <span>{t('partners.terms.basis')}</span>
-          <select value={terms.effectiveBasis} onChange={(e) => set({ effectiveBasis: e.target.value as SaveTerms['effectiveBasis'] })}>
-            {effectiveBases.map((b) => (
-              <option key={b} value={b}>
-                {t(`partners.bases2.${b}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="field-row">
-        <label className="field">
-          <span>{t('partners.terms.rateKind')}</span>
-          <select value={terms.rateKind} onChange={(e) => set({ rateKind: e.target.value as SaveTerms['rateKind'] })}>
-            {rateKinds.map((k) => (
-              <option key={k} value={k}>
-                {t(`partners.rateKinds.${k}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{terms.rateKind === 'Percent' ? t('partners.terms.percent') : t('partners.terms.amount')}</span>
-          <input dir="ltr" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t('partners.terms.currency')}</span>
-          <select value={terms.currency} onChange={(e) => set({ currency: e.target.value as Currency })}>
-            {currencies.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t('partners.terms.base')}</span>
-          <select value={terms.base} onChange={(e) => set({ base: e.target.value as SaveTerms['base'] })}>
-            {commissionBases.map((b) => (
-              <option key={b} value={b}>
-                {t(`partners.bases.${b}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <fieldset className="field">
-        <legend>{t('partners.terms.discounts')}</legend>
-        <p className="muted" style={{ marginTop: 0 }}>
-          {t('partners.discountsHint')}
-        </p>
-        {terms.discounts.map((d, i) => (
-          <div key={i} className="field-row" style={{ alignItems: 'end' }}>
-            <label className="field">
-              <span>{t('partners.discountLabel', { n: i + 1 })}</span>
-              <input value={d.label} maxLength={100} onChange={(e) => setDiscount(i, { label: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>{t('partners.terms.rateKind')}</span>
-              <select value={d.kind} onChange={(e) => setDiscount(i, { kind: e.target.value as AgreementDiscount['kind'] })}>
-                {rateKinds.map((k) => (
-                  <option key={k} value={k}>
-                    {t(`partners.rateKinds.${k}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t('partners.discountValue')}</span>
-              <input
-                dir="ltr"
-                inputMode="decimal"
-                value={String(d.value)}
-                onChange={(e) => setDiscount(i, { value: parseAmount(e.target.value) ?? 0 })}
-              />
-            </label>
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => set({ discounts: terms.discounts.filter((_, j) => j !== i) })}
-            >
-              {t('common.delete')}
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="link-btn"
-          onClick={() => set({ discounts: [...terms.discounts, { label: '', kind: 'Percent', value: 0 }] })}
-        >
-          {t('partners.addDiscount')}
-        </button>
-      </fieldset>
-
-      <fieldset className="field">
-        <legend>{t('partners.terms.conditions')}</legend>
-        <div className="checks">
-          {eligibilityConditions.map((c) => (
-            <label key={c}>
-              <input
-                type="checkbox"
-                checked={terms.conditions.includes(c)}
-                onChange={(e) =>
-                  set({ conditions: e.target.checked ? [...terms.conditions, c] : terms.conditions.filter((x) => x !== c) })
-                }
-              />{' '}
-              {t(`partners.conditions.${c}`)}
-            </label>
-          ))}
+      <Form onSubmit={submit} check={check} problem={problem} ownAlert>
+        <div className="field-row">
+          <label className="field">
+            <span>{t('partners.terms.from')}</span>
+            <input name="effectiveFrom" type="date" required value={terms.effectiveFrom} onChange={(e) => set({ effectiveFrom: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>{t('partners.terms.endsOn')}</span>
+            <input name="endsOn" type="date" min={terms.effectiveFrom} value={terms.endsOn ?? ''} onChange={(e) => set({ endsOn: e.target.value || null })} />
+          </label>
+          <label className="field">
+            <span>{t('partners.terms.basis')}</span>
+            <select name="effectiveBasis" value={terms.effectiveBasis} onChange={(e) => set({ effectiveBasis: e.target.value as SaveTerms['effectiveBasis'] })}>
+              {effectiveBases.map((b) => (
+                <option key={b} value={b}>
+                  {t(`partners.bases2.${b}`)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      </fieldset>
 
-      {p.kind === 'Company' && (
         <fieldset className="field">
-          <legend>{t('partners.terms.universities')}</legend>
+          <legend>{t('partners.terms.commission')}</legend>
           <div className="checks">
-            {(universities.data ?? []).map((u) => (
-              <label key={u.id}>
+            <label>
+              <input type="radio" name="byRules" checked={!byRules} onChange={() => setRules([])} />
+              {t('partners.rules.same')}
+            </label>
+            <label>
+              <input type="radio" name="byRules" checked={byRules} onChange={() => setRules([ruleDraft()])} />
+              {t('partners.rules.byStudent')}
+            </label>
+          </div>
+        </fieldset>
+        {byRules && (
+          <div className="field">
+            <RulesEditor
+              rules={rules}
+              onChange={setRules}
+              universityIds={p.kind === 'Company' ? terms.universityIds : p.university ? [p.university.id] : []}
+            />
+          </div>
+        )}
+        <div className="field-row">
+          {!byRules && (
+            <>
+              <label className="field">
+                <span>{t('partners.terms.rateKind')}</span>
+                <select name="rateKind" value={terms.rateKind} onChange={(e) => set({ rateKind: e.target.value as SaveTerms['rateKind'] })}>
+                  {rateKinds.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`partners.rateKinds.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>{terms.rateKind === 'Percent' ? t('partners.terms.percent') : t('partners.terms.amount')}</span>
+                <input name="rate" required dir="ltr" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+              </label>
+            </>
+          )}
+          <label className="field">
+            <span>{t('partners.terms.currency')}</span>
+            <select name="currency" value={terms.currency} onChange={(e) => set({ currency: e.target.value as Currency })}>
+              {currencies.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('partners.terms.base')}</span>
+            <select name="base" value={terms.base} onChange={(e) => set({ base: e.target.value as SaveTerms['base'] })}>
+              {commissionBases.map((b) => (
+                <option key={b} value={b}>
+                  {t(`partners.bases.${b}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <fieldset className="field">
+          <legend>{t('partners.terms.discounts')}</legend>
+          <p className="muted" style={{ marginTop: 0 }}>
+            {t('partners.discountsHint')}
+          </p>
+          {discounts.map((d, i) => (
+            <div key={i} className="field-row" style={{ alignItems: 'end' }}>
+              <label className="field">
+                <span>{t('partners.discountLabel', { n: i + 1 })}</span>
+                <input name={`discounts[${i}].label`} value={d.label} maxLength={100} onChange={(e) => setDiscount(i, { label: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>{t('partners.terms.rateKind')}</span>
+                <select name={`discounts[${i}].kind`} value={d.kind} onChange={(e) => setDiscount(i, { kind: e.target.value as RateKind })}>
+                  {rateKinds.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`partners.rateKinds.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t('partners.discountValue')}</span>
+                <input
+                  name={`discounts[${i}].value`}
+                  dir="ltr"
+                  inputMode="decimal"
+                  value={d.value}
+                  onChange={(e) => setDiscount(i, { value: e.target.value })}
+                />
+              </label>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setDiscounts((list) => list.filter((_, j) => j !== i))}
+              >
+                {t('common.delete')}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => setDiscounts((list) => [...list, { label: '', kind: 'Percent', value: '' }])}
+          >
+            {t('partners.addDiscount')}
+          </button>
+        </fieldset>
+
+        <fieldset className="field">
+          <legend>{t('partners.terms.conditions')}</legend>
+          <div className="checks">
+            {eligibilityConditions.map((c) => (
+              <label key={c}>
                 <input
                   type="checkbox"
-                  checked={terms.universityIds.includes(u.id)}
+                  name="conditions"
+                  checked={terms.conditions.includes(c)}
                   onChange={(e) =>
-                    set({
-                      universityIds: e.target.checked ? [...terms.universityIds, u.id] : terms.universityIds.filter((x) => x !== u.id),
-                    })
+                    set({ conditions: e.target.checked ? [...terms.conditions, c] : terms.conditions.filter((x) => x !== c) })
                   }
                 />{' '}
-                {u.name}
+                {t(`partners.conditions.${c}`)}
               </label>
             ))}
           </div>
         </fieldset>
-      )}
 
-      <div className="field-row">
-        <label className="field">
-          <span>{t('partners.terms.collection')}</span>
-          <select value={terms.collection} onChange={(e) => set({ collection: e.target.value as SaveTerms['collection'] })}>
-            {collectionTypes.map((c) => (
-              <option key={c} value={c}>
-                {t(`partners.collections.${c}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t('partners.terms.exceptions')}</span>
-          <input maxLength={2000} value={terms.exceptions ?? ''} onChange={(e) => set({ exceptions: e.target.value || null })} />
-        </label>
-      </div>
-      <label className="field">
-        <span>{t('partners.terms.notes')}</span>
-        <textarea maxLength={2000} rows={2} value={terms.notes ?? ''} onChange={(e) => set({ notes: e.target.value || null })} />
-      </label>
+        {p.kind === 'Company' && (
+          <fieldset className="field">
+            <legend>{t('partners.terms.universities')}</legend>
+            <div className="checks">
+              {(universities.data ?? []).map((u) => (
+                <label key={u.id}>
+                  <input
+                    type="checkbox"
+                    name="universityIds"
+                    checked={terms.universityIds.includes(u.id)}
+                    onChange={(e) =>
+                      set({
+                        universityIds: e.target.checked ? [...terms.universityIds, u.id] : terms.universityIds.filter((x) => x !== u.id),
+                      })
+                    }
+                  />{' '}
+                  {u.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
-      {message && (
-        <p className="notice" role={message.ok ? 'status' : 'alert'}>
-          {message.text}
-        </p>
-      )}
-      <div className="actions" style={{ justifyContent: 'flex-start' }}>
-        <button type="button" className="btn" disabled={save.isPending} onClick={onSave}>
-          {t('partners.saveDraft')}
-        </button>
-        <button type="button" className="btn primary" disabled={save.isPending || activate.isPending} onClick={onActivate}>
-          {t('partners.activate')}
-        </button>
-        <button
-          type="button"
-          className="btn danger"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(v.id, { onError: (e) => setMessage({ ok: false, text: errorText(e, t) }) })}
-        >
-          {t('partners.deleteDraft')}
-        </button>
-      </div>
+        <fieldset className="field">
+          <legend>{t('partners.exclusive.title')}</legend>
+          <div className="checks">
+            <label>
+              <input type="checkbox" name="exclusive" checked={terms.exclusive} onChange={(e) => set({ exclusive: e.target.checked })} />{' '}
+              {t('partners.exclusive.label')}
+            </label>
+          </div>
+        </fieldset>
+
+        <div className="field-row">
+          <label className="field">
+            <span>{t('partners.terms.collection')}</span>
+            <select name="collection" value={terms.collection} onChange={(e) => set({ collection: e.target.value as SaveTerms['collection'] })}>
+              {collectionTypes.map((c) => (
+                <option key={c} value={c}>
+                  {t(`partners.collections.${c}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('partners.terms.exceptions')}</span>
+            <input name="exceptions" maxLength={2000} value={terms.exceptions ?? ''} onChange={(e) => set({ exceptions: e.target.value || null })} />
+          </label>
+        </div>
+        <label className="field">
+          <span>{t('partners.terms.notes')}</span>
+          <textarea name="notes" maxLength={2000} rows={2} value={terms.notes ?? ''} onChange={(e) => set({ notes: e.target.value || null })} />
+        </label>
+
+        <FormAlert
+          otherwise={
+            saved && (
+              <p className="notice" role="status">
+                {t('partners.saved')}
+              </p>
+            )
+          }
+        />
+        <div className="actions" style={{ justifyContent: 'flex-start' }}>
+          <button type="submit" className="btn" disabled={save.isPending} onClick={() => (activating.current = false)}>
+            {t('partners.saveDraft')}
+          </button>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={save.isPending || activate.isPending}
+            onClick={() => (activating.current = true)}
+          >
+            {t('partners.activate')}
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(v.id, { onError: (e) => setProblem(agreementProblem(e, t)) })}
+          >
+            {t('partners.deleteDraft')}
+          </button>
+        </div>
+      </Form>
     </section>
   )
 }
@@ -479,7 +589,7 @@ function NewVersionDialog({ partner: p, open, onClose }: { partner: PartnerDetai
   const latest = p.versions[0]
   const [from, setFrom] = useState(todayIso())
   const [currency, setCurrency] = useState<Currency>(latest?.currency ?? 'USD')
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
 
   return (
     <Dialog
@@ -488,29 +598,28 @@ function NewVersionDialog({ partner: p, open, onClose }: { partner: PartnerDetai
       subtitle={latest ? t('partners.newVersionHint', { version: latest.version }) : undefined}
       submitLabel={t('common.save')}
       submitting={create.isPending}
+      problem={problem}
       onSubmit={() =>
-        create.mutate({ currency, effectiveFrom: from }, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })
+        create.mutate({ currency, effectiveFrom: from }, { onSuccess: onClose, onError: (e) => setProblem(agreementProblem(e, t)) })
       }
-      onClose={onClose}
+      onClose={() => {
+        setProblem(null)
+        onClose()
+      }}
     >
       <label className="field">
         <span>{t('partners.terms.from')}</span>
-        <input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+        <input name="effectiveFrom" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>
       {!latest && (
         <label className="field">
           <span>{t('partners.terms.currency')}</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
+          <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {currencies.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
         </label>
-      )}
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
       )}
     </Dialog>
   )
@@ -520,7 +629,7 @@ function EndDialog({ version: v, open, onClose }: { version: AgreementView; open
   const { t } = useTranslation()
   const end = useEndAgreement()
   const [lastDay, setLastDay] = useState(todayIso())
-  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<FormProblem | null>(null)
   return (
     <Dialog
       open={open}
@@ -529,18 +638,17 @@ function EndDialog({ version: v, open, onClose }: { version: AgreementView; open
       submitLabel={t('partners.end')}
       danger
       submitting={end.isPending}
-      onSubmit={() => end.mutate({ id: v.id, lastDay }, { onSuccess: onClose, onError: (e) => setError(errorText(e, t)) })}
-      onClose={onClose}
+      problem={problem}
+      onSubmit={() => end.mutate({ id: v.id, lastDay }, { onSuccess: onClose, onError: (e) => setProblem(agreementProblem(e, t)) })}
+      onClose={() => {
+        setProblem(null)
+        onClose()
+      }}
     >
       <label className="field">
         <span>{t('partners.lastDay')}</span>
-        <input type="date" required value={lastDay} onChange={(e) => setLastDay(e.target.value)} />
+        <input name="lastDay" type="date" required value={lastDay} onChange={(e) => setLastDay(e.target.value)} />
       </label>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
     </Dialog>
   )
 }
