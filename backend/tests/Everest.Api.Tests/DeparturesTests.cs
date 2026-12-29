@@ -160,4 +160,48 @@ public class DeparturesTests(ApiFactory factory)
         Assert.True((await ceo.GetFromJsonAsync<List<UserSummary>>("/api/users", Json))!.Single(u => u.Id == leavingId).IsActive);
         Assert.Equal(EmployeeStatus.Active, (await ReadAsync<EmployeeProfile>(await ceo.GetAsync($"/api/employees/{employee.Id}"))).Status);
     }
+
+    [Fact]
+    public async Task Starting_a_departure_is_a_permission_the_management_gives_and_takes_back_at_any_time()
+    {
+        var ceo = await factory.AdminAsync();
+        var hr = await factory.NewUserAsync("Staff", position: "Employee");
+        var hrId = (await MeAsync(hr)).Id;
+        var first = await EmployeeAsync(ceo, null);
+        var second = await EmployeeAsync(ceo, null);
+        var open = new { lastDay = "2026-11-30", reason = "استقالة" };
+
+        // Without it: no list and no start.
+        Assert.DoesNotContain("departures.open", (await MeAsync(hr)).Permissions ?? []);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync("/api/departures/candidates")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsJsonAsync($"/api/employees/{first.Id}/departure", open)).StatusCode);
+
+        // Given: it works on the very next request, with no new sign-in.
+        var given = (await ReadAsync<List<ExtraPermissionRow>>(await ceo.PostAsJsonAsync("/api/extra-permissions",
+            new { userId = hrId, permissions = new[] { "departures.open" } }), HttpStatusCode.OK)).Single();
+        Assert.Contains("departures.open", (await MeAsync(hr)).Permissions ?? []);
+        var candidates = (await hr.GetFromJsonAsync<List<DepartureCandidate>>("/api/departures/candidates", Json))!;
+        Assert.Contains(candidates, c => c.Id == first.Id && c.Name == first.FullName);
+        var opened = await ReadAsync<DepartureView>(await hr.PostAsJsonAsync($"/api/employees/{first.Id}/departure", open), HttpStatusCode.Created);
+        Assert.Equal((hrId, DepartureDecision.Pending), (opened.OpenedBy.Id, opened.Decision));
+
+        // One in progress is no longer offered, and the rest of the file stays with the management.
+        candidates = (await hr.GetFromJsonAsync<List<DepartureCandidate>>("/api/departures/candidates", Json))!;
+        Assert.DoesNotContain(candidates, c => c.Id == first.Id);
+        Assert.Contains(candidates, c => c.Id == second.Id);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync("/api/departures")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync($"/api/employees/{first.Id}/assets")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsJsonAsync($"/api/departures/{opened.Id}/decide", new { decision = "Stop" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsJsonAsync($"/api/departures/{opened.Id}/cancel", new { })).StatusCode);
+
+        // Taken back: closed at once.
+        Assert.Equal(HttpStatusCode.NoContent, (await ceo.PostAsync($"/api/extra-permissions/{given.Id}/revoke", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.GetAsync("/api/departures/candidates")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await hr.PostAsJsonAsync($"/api/employees/{second.Id}/departure", open)).StatusCode);
+
+        // A manager who doesn't hold it can't give it.
+        var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsJsonAsync("/api/extra-permissions",
+            new { userId = hrId, permissions = new[] { "departures.open" } })).StatusCode);
+    }
 }

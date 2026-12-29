@@ -37,6 +37,7 @@
     "services": "Hizmet takibi",
     "disputes": "Kaynak anlaşmazlıkları",
     "extraPermissions": "Ek yetkiler",
+    "startDeparture": "Ayrılma başlat",
     "myAttendance": "Mesaim",
     "attendance": "Çalışan mesaisi"
   },
@@ -3505,9 +3506,16 @@
     "students.direct": "Doğrudan gelen öğrencileri görme",
     "students.assign": "Öğrencinin sorumlusunu belirleme",
     "tasks.assign": "Başkalarına görev verme",
+    "departures.open": "Çalışanın ayrılma sürecini başlatma",
     "founder.account": "Kurucu hesabı"
   },
   "departure": {
+    "startTitle": "Çalışanın ayrılma sürecini başlat",
+    "startSubtitle": "Ayrılacak çalışanı seçin. Süreç açılır ve yönetimden hesap için karar istenir; gerisi yönetimdedir.",
+    "startNone": "Şu anda ayrılma süreci başlatılabilecek kimse yok.",
+    "started": "{{name}} için ayrılma süreci açıldı ve yönetime iletildi.",
+    "employee": "Çalışan",
+    "department": "Bölüm",
     "title": "İşten ayrılma",
     "open": "Ayrılma sürecini başlat",
     "none": "Bu çalışan için ayrılma süreci yok.",

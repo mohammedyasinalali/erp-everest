@@ -3,6 +3,7 @@ import type { Permission } from '../auth/types'
 import { api } from '../lib/api'
 import type { NamedRef } from '../students/types'
 import { employeeKeys } from './api'
+import type { Department } from './types'
 
 export type AssetKind = 'Device' | 'Account' | 'Key' | 'Other'
 export const assetKinds: AssetKind[] = ['Device', 'Account', 'Key', 'Other']
@@ -51,6 +52,7 @@ export interface DepartureView {
 const keys = {
   assets: (employeeId: string) => ['employees', employeeId, 'assets'] as const,
   departure: (employeeId: string) => ['employees', employeeId, 'departure'] as const,
+  candidates: ['departures', 'candidates'] as const,
 }
 
 function useRefresh(employeeId: string) {
@@ -60,6 +62,7 @@ function useRefresh(employeeId: string) {
       client.invalidateQueries({ queryKey: employeeKeys.all }),
       client.invalidateQueries({ queryKey: keys.assets(employeeId) }),
       client.invalidateQueries({ queryKey: keys.departure(employeeId) }),
+      client.invalidateQueries({ queryKey: keys.candidates }),
       client.invalidateQueries({ queryKey: ['tasks'] }),
       client.invalidateQueries({ queryKey: ['students'] }),
     ])
@@ -101,6 +104,22 @@ export function useDeparture(employeeId: string) {
   return useQuery({
     queryKey: keys.departure(employeeId),
     queryFn: async ({ signal }) => (await api.get<DepartureView | undefined>(`/employees/${employeeId}/departure`, { signal })) ?? null,
+  })
+}
+
+/** An employee whose departure can be started: still with the company, with none in progress. */
+export interface DepartureCandidate {
+  id: string
+  name: string
+  department: Department
+  hiredOn: string
+}
+
+/** For whoever holds departures.open: the names to choose from, without the employees' pages. */
+export function useDepartureCandidates() {
+  return useQuery({
+    queryKey: keys.candidates,
+    queryFn: ({ signal }) => api.get<DepartureCandidate[]>('/departures/candidates', { signal }),
   })
 }
 

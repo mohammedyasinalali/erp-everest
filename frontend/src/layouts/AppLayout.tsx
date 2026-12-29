@@ -76,6 +76,8 @@ export default function AppLayout() {
           },
         ]
       : []),
+    // The management starts one from the employee's page.
+    ...(!isAdmin && can(state.user, 'departures.open') ? [{ to: '/departures/start', key: 'nav.startDeparture' }] : []),
     // Whoever manages an employee, whatever their position.
     ...(typeof c?.attendanceRequests === 'number'
       ? [
