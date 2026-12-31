@@ -195,13 +195,14 @@ internal static class ObligationEndpoints
         var ids = list.Select(o => o.Id).ToList();
         var commissions = (await db.Commissions.AsNoTracking().Where(c => c.ObligationId != null && ids.Contains(c.ObligationId.Value))
             .Select(c => c.ObligationId!.Value).ToListAsync()).ToHashSet();
+        var payslips = await Payroll.PayrollDebts.PayslipsAsync(db, ids);
         var today = clock.Today;
         return list.Select(o => new ObligationRow(
             o.Id, o.Kind, o.Direction, o.PartyKind, o.PartyId, o.PartyName, o.Amount, o.Currency, o.Settled, o.Balance, o.Status, o.OpenedOn,
             o.DueOn, o.DaysOverdue(today), o.Reason, o.LegacyRef, o.OriginMovementId,
             o.OriginMovementId is { } m ? origins.GetValueOrDefault(m) : null,
             users.GetValueOrDefault(o.CreatedById), o.CancelReason, o.CostCentreId, o.SpendingClass, o.EnrollmentId,
-            commissions.Contains(o.Id))).ToList();
+            commissions.Contains(o.Id), payslips.ContainsKey(o.Id), payslips.TryGetValue(o.Id, out var payslip) ? payslip : null)).ToList();
     }
 
     // ── Entering ─────────────────────────────────────────────────────────────
@@ -260,11 +261,22 @@ internal static class ObligationEndpoints
             return bookingProblem;
         }
 
-        // An old balance, or money taken in ahead, isn't this month's spending.
+        // Money taken in ahead isn't spending, and neither is an opening balance (R08-01): it has its reference in the old
+        // records and a day before the books opened. A reference alone doesn't make a debt old: without that day it's
+        // this period's spending, and paying it would pass every budget.
         if (request.CostCentreId is null && request.Direction == ObligationDirection.OwedByUs && request.Kind == ObligationKind.Debt
-            && legacy is null && origin is null)
+            && origin is null)
         {
-            return Problems.Validation("costCentreId", "Choose the cost centre it's booked to.");
+            if (legacy is null)
+            {
+                return Problems.Validation("costCentreId", "Choose the cost centre it's booked to.");
+            }
+
+            if (await books.OpenedOnAsync() is { } opened && day >= opened)
+            {
+                return Problems.Validation("costCentreId",
+                    $"Choose the cost centre it's booked to: only a balance from before the books opened on {opened:yyyy-MM-dd} comes in without one.");
+            }
         }
 
         if (request.CostCentreId is { } centre && request.Amount > 0
@@ -323,6 +335,13 @@ internal static class ObligationEndpoints
         if (await Commissions.AgentDebts.IsCommissionAsync(db, id))
         {
             return Problems.Conflict("commission_debt", "It's an agent's commission: change or remove the share on the registration instead.");
+        }
+
+        // A payslip's debt is payroll's (R09-03): cancelled here, the payslip would go on showing it as left, with no
+        // adjustment linked to it and nothing asked of the CEO.
+        if (await Payroll.PayrollDebts.IsPayrollAsync(db, id))
+        {
+            return Payroll.PayrollDebts.CancelProblem();
         }
 
         try

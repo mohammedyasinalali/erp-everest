@@ -6,8 +6,21 @@ import { ApiError } from '../../lib/api'
 import { refused } from '../../lib/refusal'
 import { useDecide } from '../../payroll/api'
 
-/** Approve, or refuse with a reason: only the CEO decides what has a financial effect on pay (R09-01, R09-03). */
-export default function Decide({ what, id, label }: { what: 'contracts' | 'items' | 'adjustments'; id: string; label: string }) {
+/**
+ * Approve, or refuse with a reason: only the CEO decides what has a financial effect on pay (R09-01, R09-03). With
+ * `only="refuse"` it ends a dispute against an item that was already approved.
+ */
+export default function Decide({
+  what,
+  id,
+  label,
+  only,
+}: {
+  what: 'contracts' | 'items' | 'adjustments'
+  id: string
+  label: string
+  only?: 'refuse'
+}) {
   const { t } = useTranslation()
   const decide = useDecide()
   const [refusing, setRefusing] = useState(false)
@@ -19,15 +32,17 @@ export default function Decide({ what, id, label }: { what: 'contracts' | 'items
 
   return (
     <span className="toolbar">
-      <button
-        type="button"
-        className="btn small primary"
-        aria-label={`${t('payroll.approve')} · ${label}`}
-        disabled={decide.isPending}
-        onClick={() => { setError(null); decide.mutate({ what, id, decision: { approve: true } }, { onError: (e) => setError(byCode(e) ?? t('common.saveError')) }) }}
-      >
-        {t('payroll.approve')}
-      </button>
+      {!only && (
+        <button
+          type="button"
+          className="btn small primary"
+          aria-label={`${t('payroll.approve')} · ${label}`}
+          disabled={decide.isPending}
+          onClick={() => { setError(null); decide.mutate({ what, id, decision: { approve: true } }, { onError: (e) => setError(byCode(e) ?? t('common.saveError')) }) }}
+        >
+          {t('payroll.approve')}
+        </button>
+      )}
       <button type="button" className="btn small" aria-label={`${t('payroll.refuse')} · ${label}`} onClick={() => { setNote(''); setError(null); setProblem(null); setRefusing(true) }}>
         {t('payroll.refuse')}
       </button>

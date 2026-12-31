@@ -2509,6 +2509,10 @@
     "waiting": "Yolda veya onay bekliyor",
     "nothingWaiting": "Yolda bir şey yok.",
     "needsProof": "Belgesi eksik hareketler",
+    "freePayments": {
+      "title": "Ne için olduğu belli olmayan ödemeler",
+      "hint": "Kasadan çıktılar; açtıkları avans iptal edildi ya da ödedikleri geri alındı. Her birinden avans veya borç açın, öğrencinin taksit dağıtımında seçin ya da para geri geldiyse ters kayıt yapın."
+    },
     "kinds": {
       "Receipt": "Tahsilat",
       "Payment": "Ödeme",
@@ -2628,6 +2632,7 @@
       "commission_payout": "Acente komisyonu, CEO onayından sonra acente sayfasından ödenir.",
       "payout_approval": "Acente komisyonunu avans veya başka bir borçla mahsup etmek onu öder: bunu CEO yapar.",
       "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin.",
+      "payroll_debt": "Bu bir bordro borcu: bordrodan, CEO'nun onayladığı bir düzeltmeyle düzeltin.",
       "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin.",
       "founder_exceeds": "Sermaye veya borçtan bu kadar kalmadı. Fazlasını çekiş olarak kaydedin."
     },
@@ -2643,7 +2648,8 @@
       "noProof": "Belgesiz",
       "attach": "Belge ekle",
       "reversed": "Ters kaydedildi",
-      "takenBy": "alan {{name}}"
+      "takenBy": "alan {{name}}",
+      "free": "{{amount}} kadarı hiçbir şeye bağlı değil"
     },
     "actions": {
       "confirm": "Ulaştı",
@@ -2743,7 +2749,10 @@
       "commission": "Acente komisyonu. Acentenin satın aldığı hibenin bedeli veya ondan geri alınan kayıp burada mahsup edilir. Avansla veya başka bir borçla mahsup, kalanın ödenmesi gibi, CEO'nundur.",
       "commissionLink": "Acente sayfasını aç",
       "commissionsWithheld": "Acentenin komisyonları burada sunulmaz: bir komisyonu avans veya borçla mahsup etmek, ödeme onayı gibi, CEO'nundur.",
+      "payroll": "Bordro borcu: buradan ödenir veya mahsup edilir; yalnızca bordrodan, CEO'nun onayladığı bir düzeltmeyle düzeltilir.",
+      "payrollLink": "Bordroyu aç",
       "dueTooEarly": "Açılış günü veya sonrası olmalı.",
+      "openingNote": "Yalnızca defterlerin açıldığı {{date}} tarihinden önceki bir bakiye masraf merkezi olmadan girilir. Yardımcı veya CEO, o günden önceki bir tarihle girer.",
       "originGone": "Bu hareket ters kaydedilmiş ya da harcama olarak yazılmış; ondan bir şey açılamaz. Sayfayı yenileyin."
     },
     "allocations": {
@@ -2824,18 +2833,24 @@
     "paidOf": "{{paid}} ödendi",
     "due": "vade {{date}}",
     "draft": "Taslak",
+    "contractWaiting": "Sözleşme onay bekliyor",
     "closeTitle": "Ayı kapat",
     "closeHint": "Kapatma her çalışanın bordrosunu sabitler ve kasada ona borçlu olunanı açar; ödeme oradan yapılır. Sonrasında her düzeltme bordroya bağlı bir mahsuptur.",
     "close": "{{month}} kapat",
     "closeConfirm": "Ayı kapat",
     "closeWarning": "{{count}} bordro oluşturulacak ve sonra düzenlenemeyecek. Devam edilsin mi?",
     "closeWarning_one": "1 bordro oluşturulacak ve sonra düzenlenemeyecek. Devam edilsin mi?",
+    "closeWithout": "{{names}} için bordro oluşturulmayacak: bu ayın hiçbir gününü ödeyen onaylı sözleşme yok.",
+    "closeCarry": "{{count}} itirazlı kalem bu ayla ödenmez: çözülene veya reddedilene kadar itirazlı olarak sonraki aya geçer.",
+    "closeCarry_one": "1 itirazlı kalem bu ayla ödenmez: çözülene veya reddedilene kadar itirazlı olarak sonraki aya geçer.",
     "cannotClose": {
       "not_ended": "Ay bitmedi: son gününde veya sonrasında kapanır.",
       "previous_open": "Önce önceki ayı kapatın.",
       "later_closed": "Daha sonraki bir ay zaten kapalı.",
       "closed": "Bu ay zaten kapalı.",
-      "currency": "Bir çalışanın ayında iki para birimi var."
+      "currency": "Bir çalışanın ayında iki para birimi var.",
+      "contract_pending": "Bir sözleşme sürümü hâlâ CEO onayını bekliyor: {{who}}. Kapalı bir ayda hiçbir şey onaylanamaz; önce onaylanmalı veya reddedilmeli.",
+      "items_pending": "Bir kalem hâlâ CEO onayını bekliyor: {{who}}. Kapalı bir ayda hiçbir şey onaylanamaz; önce onaylanmalı veya reddedilmeli."
     },
     "problems": {
       "no_contract": "Onaylı sözleşme yok",
@@ -2891,7 +2906,7 @@
       "note": "Ne için",
       "contested": "İtirazlı: {{note}}",
       "dispute": "İtirazlı işaretle",
-      "disputeHint": "İtirazlı kalem çözülene kadar bordroya aktarılmaz.",
+      "disputeHint": "İtirazlı kalem çözülene kadar bordroya aktarılmaz. Ayı önce kapanırsa, itirazlı olarak sonraki aya geçer.",
       "contestedWhat": "İtiraz konusu",
       "settle": "Çözüldü"
     },
@@ -2972,7 +2987,7 @@
     "unbudgeted": "Bütçesiz",
     "over": "Aşıldı",
     "overrunsAllowed": "{{money}} aşım izni",
-    "fromBudgets": "aylık harcama bu ayın bütçelerinden",
+    "fromBudgets": "aylık harcama bu ayın bütçelerinden ve bütçesi olmayan merkezlerin gerçek harcamasından",
     "columns": {
       "centre": "Masraf merkezi",
       "budget": "Bütçe",
@@ -3406,13 +3421,14 @@
     "attach": "Sözleşme ekle",
     "remove": "Dağıtımı sil",
     "removeTitle": "{{number}}. taksitin dağıtımını sil ({{university}})",
-    "removeAdvance": "Geri ödeme yapılmadıysa öğrencinin avansı iptal edilir. Ödeme hazinede kalır: para döndüyse ters kayıt yapın veya yeni dağıtımda seçin.",
+    "removeAdvance": "Geri ödeme yapılmadıysa öğrencinin avansı iptal edilir. Ödeme hazinede kalır ve orada ne için olduğu belli olmayan ödemeler arasında görünür: para döndüyse ters kayıt yapın veya yeni dağıtımda seçin.",
     "dialogTitle": "{{number}}. taksiti dağıt · {{university}}",
     "dialogSubtitle": "Taksit {{amount}}. Üniversiteye kalan otomatik hesaplanır.",
     "cashbackAvailable": "Kullanılabilir onaylı nakit iade: {{amount}}",
     "noCashback": "Bu kayıtta onaylı nakit iade yok.",
     "advanceNote": "Avans hazineden çıkar ve geri ödenene kadar öğrencinin üzerinde kalır.",
     "advanceFixed": "Öğrenci bu avansı zaten borçlu. Değiştirmek için dağıtımı silip yeniden girin.",
+    "advanceFixedAsk": "Öğrenci bu avansı zaten borçlu. Değiştirmek için müdür yardımcısı veya CEO dağıtımı siler, sonra yeniden girilir.",
     "dueOn": "Avans geri ödeme tarihi",
     "responsible": "Sorumlu danışman",
     "responsibleDefault": "Kaydın danışmanı",
@@ -3422,6 +3438,7 @@
       "parts": "Tutarları kontrol edin: parçalar taksiti aşamaz ve borçlanılan avans değişmez.",
       "cashback": "Onaylanandan fazla nakit iade. Kullanılabilir: {{available}}.",
       "paid": "Öğrenci avansın bir kısmını geri ödedi. Önce hazinede ters kayıt yapın.",
+      "cancelNotAllowed": "Bu dağıtımı silmek öğrencinin borçlu olduğu avansı iptal eder: bunu müdür yardımcısı veya CEO yapar.",
       "paymentUsed": "O ödemede bu kadar tutar kalmadı.",
       "over": "Parçaların toplamı taksitten fazla ({{amount}}).",
       "movement": "Bu ödeme artık kullanılamaz. Başka birini seçin."

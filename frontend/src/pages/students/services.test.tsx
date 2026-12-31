@@ -269,6 +269,28 @@ describe('Installment funding', () => {
     expect(within(card).queryByRole('button', { name: 'توزيع' })).not.toBeInTheDocument()
   })
 
+  it('offers removing a split whose advance stands only to who may cancel that advance', slow, async () => {
+    // The API says whether this user may remove it: with an advance the student owes, that is the deputy or the CEO.
+    mockApi({ signedIn: admin, routes: fundingRoutes([]) })
+    await renderApp('/students/s1')
+    const card = await screen.findByRole('region', { name: 'تمويل الأقساط' })
+    const row = (await within(card).findByText('Medipol · 1')).closest('tr')!
+    expect(within(row).getByRole('button', { name: 'تعديل' })).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: 'حذف التوزيع' })).not.toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'تعديل' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('لتغييرها النائب أو المدير التنفيذي بيحذف التوزيع')
+  })
+
+  it('offers it to who may, and says where the payment stays', slow, async () => {
+    const mayRemove: Route = (url) =>
+      url.endsWith('/api/students/s1/funding') ? json({ ...funding, rows: [{ ...funding.rows[0], canRemove: true }] }) : undefined
+    mockApi({ signedIn: admin, routes: [mayRemove, ...fundingRoutes([])] })
+    await renderApp('/students/s1')
+    const card = await screen.findByRole('region', { name: 'تمويل الأقساط' })
+    fireEvent.click(await within(card).findByRole('button', { name: 'حذف التوزيع' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('بتظهر هنيك مع الدفعات يلي ما عاد معروف لشو')
+  })
+
   it('splits an installment with an advance and its due day', slow, async () => {
     const calls: Call[] = []
     mockApi({ signedIn: admin, routes: fundingRoutes(calls) })

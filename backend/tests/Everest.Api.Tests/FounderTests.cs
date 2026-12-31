@@ -101,9 +101,11 @@ public class FounderTests(ApiFactory factory)
         {
             name = $"Held {Guid.NewGuid():N}"[..30], kind = "ThirdParty", currency = "USD", holderId = await IdOfAsync(ceo), openingBalance = 7000, openedOn = "2026-11-16",
         }), HttpStatusCode.Created);
-        await ReadAsync<ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", new
+        // An opening debt is dated before the books opened (16 November in the tests), so a supervisor brings it in.
+        await ReadAsync<ObligationRow>(await ceo.PostAsJsonAsync("/api/treasury/obligations", new
         {
-            kind = "Debt", direction = "OwedByUs", partyKind = "Other", partyName = "Landlord", amount = 300, currency = "USD", reason = "Rent", legacyRef = $"R-{Guid.NewGuid():N}"[..20],
+            kind = "Debt", direction = "OwedByUs", partyKind = "Other", partyName = "Landlord", amount = 300, currency = "USD", reason = "Rent",
+            legacyRef = $"R-{Guid.NewGuid():N}"[..20], openedOn = "2026-11-15",
         }), HttpStatusCode.Created);
 
         // 2500 of furniture + 1000 of cash − 300 of rent; the 7000 held for others isn't ours.

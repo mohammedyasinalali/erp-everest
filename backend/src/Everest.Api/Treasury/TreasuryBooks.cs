@@ -75,8 +75,35 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
         return allocated.Concat(opened).Concat(collected).Concat(founder).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Sum));
     }
 
+    /// <summary>
+    /// Posted payments that no longer say what they're for (R08-02): not booked to a cost centre, and with money not set
+    /// against any debt, advance or account. It happens when the advance a payment opened is cancelled, or what it paid
+    /// is taken back. Each with what's left of it, newest first.
+    /// </summary>
+    public async Task<List<MovementRow>> FreePaymentsAsync()
+    {
+        var unbooked = await db.CashMovements.AsNoTracking()
+            .Where(m => m.Kind == CashMovementKind.Payment && m.Status == CashMovementStatus.Posted && m.ReversedById == null
+                && m.CostCentreId == null)
+            .Select(m => new { m.Id, m.Amount })
+            .ToListAsync();
+        var used = await UsedAsync(unbooked.Select(m => m.Id).ToList());
+        var free = unbooked.Where(m => m.Amount > used.GetValueOrDefault(m.Id))
+            .ToDictionary(m => m.Id, m => m.Amount - used.GetValueOrDefault(m.Id));
+        var ids = free.Keys.ToList();
+        return (await MovementRowsAsync(db.CashMovements.Where(m => ids.Contains(m.Id))))
+            .Select(m => m with { Free = free[m.Id] })
+            .ToList();
+    }
+
     public async Task<DateOnly?> ClosedThroughAsync() =>
         await db.TreasuryCloses.AsNoTracking().OrderByDescending(c => c.At).Select(c => (DateOnly?)c.Through).FirstOrDefaultAsync();
+
+    /// <summary>
+    /// The day the books opened: the opening day of the first safe or account, which came in with its opening balance.
+    /// Null while none was opened. What's dated before it is an opening balance from the old records (R08-01).
+    /// </summary>
+    public async Task<DateOnly?> OpenedOnAsync() => await db.CashLocations.AsNoTracking().MinAsync(l => (DateOnly?)l.OpenedOn);
 
     public async Task<SpendingPolicy?> SpendingAsync() =>
         await db.SpendingPolicies.AsNoTracking().OrderByDescending(p => p.Version).FirstOrDefaultAsync();
@@ -90,9 +117,11 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
         var locations = await db.CashLocations.AsNoTracking().Where(l => l.ClosedOn == null).ToListAsync();
         var standings = await StandingsAsync(locations);
         var spending = await BudgetLedger.MonthlySpendingAsync(db, clock.Today, (await SpendingAsync())?.Monthly ?? []);
+        // A currency has its line when the company holds it or planned spending in it. What was only booked in a
+        // currency nothing is held in doesn't open a line of its own.
         return locations
             .Select(l => l.Currency)
-            .Concat(spending.Keys)
+            .Concat(spending.Where(s => s.Value.Planned).Select(s => s.Key))
             .Distinct()
             .Order()
             .Select(currency =>
@@ -104,7 +133,7 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
                 var found = spending.TryGetValue(currency, out var monthly);
                 var cover = new LiquidityCover(available, found ? monthly.Amount : null);
                 return new LiquidityLine(
-                    currency, available, inTransit, heldForOthers, cover.MonthlySpending, cover.Months, cover.Warning, found && monthly.FromBudgets);
+                    currency, available, inTransit, heldForOthers, cover.MonthlySpending, cover.Months, cover.Warning, found && monthly.FromCentres);
             })
             .ToList();
     }

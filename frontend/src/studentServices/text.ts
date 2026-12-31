@@ -17,6 +17,7 @@ export function serviceError(e: unknown, t: TFunction): string {
     if (e.code === 'service_paid') return t('services.errors.paid')
     if (e.code === 'stale') return t('services.errors.stale')
     if (e.code === 'advance_paid') return t('funding.errors.paid')
+    if (e.code === 'advance_cancel_not_allowed') return t('funding.errors.cancelNotAllowed')
     if (e.code === 'finance_only') return t('funding.advanceFinance')
     if (e.code === 'period_closed') return t('treasury.errors.period_closed')
     if (e.status === 403) return t('services.errors.forbidden')

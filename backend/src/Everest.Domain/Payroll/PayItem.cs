@@ -19,13 +19,14 @@ public enum PayItemKind
 
 /// <summary>
 /// Something added to or taken from one employee's month besides the salary. It counts only once approved, and an
-/// incentive under dispute is never carried into a payslip (R09-03).
+/// incentive under dispute is never carried into a payslip (R09-03): when its month closes it moves into the next one,
+/// still contested, until it's settled or refused.
 /// </summary>
 public class PayItem : Entity
 {
     public Guid EmployeeId { get; private set; }
 
-    /// <summary>The first day of the month it belongs to.</summary>
+    /// <summary>The first day of the month it's paid with: the one it was entered for, or a later one it was carried into.</summary>
     public DateOnly Month { get; private set; }
 
     public PayItemKind Kind { get; private set; }
@@ -122,20 +123,35 @@ public class PayItem : Entity
     /// <summary>The signed effect on the month's pay.</summary>
     public decimal Effect => Kind == PayItemKind.Deduction ? -Amount : Amount;
 
+    /// <summary>
+    /// Approves or refuses it. What was approved and then contested can still be refused: that is how a dispute ends
+    /// against it, instead of staying contested for good.
+    /// </summary>
     public void Decide(bool approve, Guid byId, DateTimeOffset at, string? note)
     {
         EnsureOpen();
-        PayDecision.Check(Approval, approve, note);
+        var takenBack = !approve && Disputed && Approval == PayApproval.Approved;
+        PayDecision.Check(takenBack ? PayApproval.Pending : Approval, approve, note);
         Approval = approve ? PayApproval.Approved : PayApproval.Rejected;
         DecidedById = byId;
         DecidedAt = at;
         DecisionNote = Guard.Optional(note);
+        if (!approve)
+        {
+            // A refusal ends the dispute too: nothing is left to hold out of a payslip.
+            Disputed = false;
+        }
     }
 
     /// <summary>Holds it out of the payslip while it's contested.</summary>
     public void Dispute(string? note)
     {
         EnsureOpen();
+        if (Approval == PayApproval.Rejected)
+        {
+            throw new DomainException("It was refused: there's nothing left to contest.");
+        }
+
         DisputeNote = Guard.Required(note, "What's contested");
         if (DisputeNote.Length > PayContract.MaxNoteLength)
         {
@@ -154,6 +170,26 @@ public class PayItem : Entity
         }
 
         Disputed = false;
+    }
+
+    /// <summary>
+    /// Moves a contested item into the next month when its own closes (R09-03). It was never paid, and it isn't left in a
+    /// month nothing can change any more: it stays open there until it's settled or refused.
+    /// </summary>
+    public void CarryTo(DateOnly month)
+    {
+        EnsureOpen();
+        if (!Disputed || Approval == PayApproval.Rejected)
+        {
+            throw new DomainException("Only a contested item is carried into the next month.");
+        }
+
+        if (month.Day != 1 || month <= Month)
+        {
+            throw new DomainException("An item is carried into a later month.");
+        }
+
+        Month = month;
     }
 
     internal void PostTo(Guid payslipId)

@@ -47,7 +47,12 @@ public record FundingRow(
     FileRef? Agreement,
     string? Note,
     /// <summary>The treasury payment the advance went out with.</summary>
-    Guid? AdvanceMovementId);
+    Guid? AdvanceMovementId,
+    /// <summary>
+    /// Whether the user may remove the split. While the student's advance stands, removing it cancels that debt, which
+    /// is the deputy's or the CEO's (R07-04).
+    /// </summary>
+    bool CanRemove = false);
 
 public record FileRef(Guid Id, string FileName);
 

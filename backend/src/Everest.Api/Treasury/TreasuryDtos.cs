@@ -52,7 +52,9 @@ public record MovementRow(
     SpendingClass? SpendingClass = null,
     Guid? EnrollmentId = null,
     /// <summary>Who recorded it: they may refuse it in transit, and may not approve their own funding.</summary>
-    Guid RecordedById = default);
+    Guid RecordedById = default,
+    /// <summary>What's left of it not set against anything. Given only for a payment that no longer says what it's for.</summary>
+    decimal? Free = null);
 
 public record CountRow(
     Guid Id,
@@ -71,10 +73,12 @@ public record CountRow(
 /// <summary>
 /// One currency's liquidity (R08-03): the company's own money in safes, custodies and banks, against the approved
 /// monthly spending. Money on its way between locations and money held for others are shown apart, never counted.
-/// The monthly spending is this month's approved budgets when there are any in the currency (R08-02), else the CEO's figure.
+/// The monthly spending is what the cost centres add up to (R08-02), each by its budget of this month or, with none, by
+/// what was really booked to it; or the CEO's own figure when that is more.
 /// </summary>
 public record LiquidityLine(
     Currency Currency, decimal Available, decimal InTransit, decimal HeldForOthers, decimal? MonthlySpending, decimal? Months, bool Warning,
+    /// <summary>The figure is the cost centres' own, from their budgets and spending, not the one the CEO entered.</summary>
     bool SpendingFromBudgets = false);
 
 /// <summary>Company money in and out over a period. Transfers and exchanges between locations are left out.</summary>
@@ -93,7 +97,14 @@ public record TreasuryOverview(
     DateOnly FlowsFrom,
     List<FlowLine> Flows,
     SpendingView? Spending,
-    List<ObligationTotal> Obligations);
+    List<ObligationTotal> Obligations,
+    /// <summary>The day the books opened: what's dated before it is an opening balance (R08-01). Null while no safe or account is open.</summary>
+    DateOnly? BooksOpenedOn = null,
+    /// <summary>
+    /// Payments that went out and no longer say what they're for (R08-02): the advance they opened was cancelled, or what
+    /// they paid was taken back. They wait here to be set against something again, or reversed.
+    /// </summary>
+    List<MovementRow>? FreePayments = null);
 
 public record LocationView(LocationRow Location, List<MovementRow> Movements, List<CountRow> Counts, DateOnly Today, DateOnly? ClosedThrough);
 

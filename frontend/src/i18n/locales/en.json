@@ -2557,6 +2557,10 @@
     "waiting": "On its way or waiting for approval",
     "nothingWaiting": "Nothing on its way.",
     "needsProof": "Movements missing proof",
+    "freePayments": {
+      "title": "Payments that no longer say what they're for",
+      "hint": "They went out of the treasury, and the advance they opened was cancelled or what they paid was taken back. Open an advance or a debt from each, pick it in the student's installment split, or reverse it if the money came back."
+    },
     "kinds": {
       "Receipt": "Receipt",
       "Payment": "Payment",
@@ -2676,6 +2680,7 @@
       "commission_payout": "An agent's commission is paid from the agent's page, once the CEO approves the payout.",
       "payout_approval": "Setting an agent's commission against an advance or another debt pays it: the CEO does it.",
       "commission_debt": "It is an agent's commission: change or remove the share on the registration.",
+      "payroll_debt": "It is what a payslip owes: correct it in payroll, with an adjustment on the payslip that the CEO approves.",
       "allocated": "Reverse its allocations and cancel the debts opened from it first.",
       "founder_exceeds": "That much of the capital or loan isn't left. Record the rest as a drawing."
     },
@@ -2691,7 +2696,8 @@
       "noProof": "No proof",
       "attach": "Attach proof",
       "reversed": "Reversed",
-      "takenBy": "taken by {{name}}"
+      "takenBy": "taken by {{name}}",
+      "free": "{{amount}} of it not set against anything"
     },
     "actions": {
       "confirm": "Arrived",
@@ -2791,7 +2797,10 @@
       "commission": "An agent's commission. The price of a grant the agent bought, or a loss taken back from them, is set against it here. Setting it against an advance or any other debt, like paying the rest, is for the CEO.",
       "commissionLink": "Open the agent's page",
       "commissionsWithheld": "The agent's commissions aren't offered here: setting a commission against an advance or a debt is for the CEO, as approving a payout is.",
+      "payroll": "What a payslip owes: it is paid or offset here, and corrected only in payroll, with an adjustment the CEO approves.",
+      "payrollLink": "Open the payslip",
       "dueTooEarly": "It must be the opening day or later.",
+      "openingNote": "Only a balance from before the books opened on {{date}} comes in without a cost centre. The deputy or the CEO enters it, dated before that day.",
       "originGone": "That movement was reversed or booked as spending, so nothing opens from it. Reload the page."
     },
     "allocations": {
@@ -2872,18 +2881,24 @@
     "paidOf": "{{paid}} paid",
     "due": "due {{date}}",
     "draft": "Draft",
+    "contractWaiting": "Contract waiting for approval",
     "closeTitle": "Close the month",
     "closeHint": "Closing fixes every employee's payslip and opens what they're owed in the treasury, to be paid from there. After that, any correction is an adjustment linked to the payslip.",
     "close": "Close {{month}}",
     "closeConfirm": "Close the month",
     "closeWarning": "{{count}} payslips will be made and can't be edited afterwards. Go ahead?",
     "closeWarning_one": "1 payslip will be made and can't be edited afterwards. Go ahead?",
+    "closeWithout": "No payslip for {{names}}: no approved contract pays any day of this month.",
+    "closeCarry": "{{count}} contested items aren't paid with this month: they move to next month, still contested, until they're settled or refused.",
+    "closeCarry_one": "1 contested item isn't paid with this month: it moves to next month, still contested, until it's settled or refused.",
     "cannotClose": {
       "not_ended": "The month hasn't ended: it closes on its last day or after.",
       "previous_open": "Close the month before first.",
       "later_closed": "A later month is already closed.",
       "closed": "This month is already closed.",
-      "currency": "An employee's month mixes two currencies."
+      "currency": "An employee's month mixes two currencies.",
+      "contract_pending": "A contract version still waits for the CEO's approval: {{who}}. Nothing in a closed month can be approved, so it's approved or refused first.",
+      "items_pending": "An item still waits for the CEO's approval: {{who}}. Nothing in a closed month can be approved, so it's approved or refused first."
     },
     "problems": {
       "no_contract": "No approved contract",
@@ -2939,7 +2954,7 @@
       "note": "What it's for",
       "contested": "Contested: {{note}}",
       "dispute": "Mark as contested",
-      "disputeHint": "A contested item isn't carried into the payslip until it's settled.",
+      "disputeHint": "A contested item isn't carried into the payslip until it's settled. If its month closes first, it moves to the next month, still contested.",
       "contestedWhat": "What's contested",
       "settle": "Settled"
     },
@@ -3020,7 +3035,7 @@
     "unbudgeted": "No budget",
     "over": "Over",
     "overrunsAllowed": "{{money}} overrun allowed",
-    "fromBudgets": "monthly spending from this month's budgets",
+    "fromBudgets": "monthly spending from this month's budgets, and what centres without one really spend",
     "columns": {
       "centre": "Cost centre",
       "budget": "Budget",
@@ -3454,13 +3469,14 @@
     "attach": "Attach agreement",
     "remove": "Remove split",
     "removeTitle": "Remove the split of installment {{number}} ({{university}})",
-    "removeAdvance": "The student's advance is cancelled, as long as nothing was paid back. The payment stays in the treasury: reverse it if the money came back, or pick it in the new split.",
+    "removeAdvance": "The student's advance is cancelled, as long as nothing was paid back. The payment stays in the treasury, listed there as one that no longer says what it's for: reverse it if the money came back, or pick it in the new split.",
     "dialogTitle": "Split installment {{number}} · {{university}}",
     "dialogSubtitle": "The installment is {{amount}}. What's left for the university is worked out.",
     "cashbackAvailable": "Approved cashback available: {{amount}}",
     "noCashback": "No approved cashback on this registration.",
     "advanceNote": "The advance goes out of the treasury and stays on the student until it is paid back.",
     "advanceFixed": "The student already owes this advance. Remove the split and enter it again to change it.",
+    "advanceFixedAsk": "The student already owes this advance. To change it, the deputy or the CEO removes the split, then it's entered again.",
     "dueOn": "Advance due back",
     "responsible": "Consultant answerable",
     "responsibleDefault": "The registration's consultant",
@@ -3470,6 +3486,7 @@
       "parts": "Check the amounts: the parts can't pass the installment, and an owed advance can't change.",
       "cashback": "More cashback than approved. Available: {{available}}.",
       "paid": "The student already paid back part of the advance. Reverse it in the treasury first.",
+      "cancelNotAllowed": "Removing this split cancels the advance the student owes: the deputy or the CEO does that.",
       "paymentUsed": "That payment has less than this left.",
       "over": "The parts add up to more than the installment ({{amount}}).",
       "movement": "That payment can't be used any more. Choose another."

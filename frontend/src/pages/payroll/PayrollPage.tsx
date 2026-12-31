@@ -64,6 +64,17 @@ function Month({ view }: { view: MonthView }) {
   const nets: Money[] = view.rows.filter((r) => r.currency && r.net !== 0).map((r) => ({ amount: r.net, currency: r.currency! }))
   const paid: Money[] = view.rows.filter((r) => r.currency && r.paid).map((r) => ({ amount: r.paid!, currency: r.currency! }))
   const payable = view.rows.filter((r) => r.problem === null)
+  /** Whose contract version, or whose item, still waits for the CEO: the month doesn't close over it. */
+  const waiting =
+    view.cannotClose === 'contract_pending'
+      ? view.rows.filter((r) => r.contractWaiting).map((r) => r.employee)
+      : view.cannotClose === 'items_pending'
+        ? [...new Set(view.items.filter((i) => i.approval === 'Pending' && !i.disputed).map((i) => i.employee))]
+        : []
+  /** Never paid with the month: when it closes they move into the next one, still contested. */
+  const contested = view.items.filter((i) => i.disputed && i.approval !== 'Rejected').length
+  /** On the month with no approved contract paying any of its days: closing makes them no payslip. */
+  const without = view.rows.filter((r) => r.problem === 'no_contract').map((r) => r.employee)
 
   return (
     <>
@@ -83,7 +94,8 @@ function Month({ view }: { view: MonthView }) {
         <section className="card" aria-labelledby="pay-close">
           <h2 id="pay-close">{t('payroll.closeTitle')}</h2>
           <p className="muted">{t('payroll.closeHint')}</p>
-          {view.cannotClose && <p className="notice">{t(`payroll.cannotClose.${view.cannotClose}`)}</p>}
+          {contested > 0 && <p className="muted">{t('payroll.closeCarry', { count: contested })}</p>}
+          {view.cannotClose && <p className="notice">{t(`payroll.cannotClose.${view.cannotClose}`, { who: waiting.join('، ') })}</p>}
           <button type="button" className="btn primary" disabled={view.cannotClose !== null || payable.length === 0} onClick={() => { setProblem(null); setClosing(true) }}>
             {t('payroll.close', { month: formatMonth(y, m, lang) })}
           </button>
@@ -121,7 +133,9 @@ function Month({ view }: { view: MonthView }) {
                       <td dir="ltr">{r.deductions ? money(r.deductions) : '—'}</td>
                       <td dir="ltr"><strong>{money(r.net)}</strong></td>
                       <td>
-                        {r.problem ? (
+                        {r.contractWaiting ? (
+                          <span className="pill warn">{t('payroll.contractWaiting')}</span>
+                        ) : r.problem ? (
                           <span className="pill warn">{t(`payroll.problems.${r.problem}`)}</span>
                         ) : r.payslipId ? (
                           <>
@@ -174,14 +188,21 @@ function Month({ view }: { view: MonthView }) {
         onSubmit={() =>
           close.mutate(key, {
             onSuccess: () => setClosing(false),
-            onError: (e) =>
+            onError: (e) => {
+              // Something came to wait for the CEO since the page loaded: the refusal names whose.
+              const who = e instanceof ApiError && Array.isArray(e.details.employees) ? (e.details.employees as string[]).join('، ') : ''
               setProblem({
-                text: e instanceof ApiError && e.code ? t(`payroll.cannotClose.${e.code}`, { defaultValue: t('common.saveError') }) : t('common.saveError'),
-              }),
+                text:
+                  e instanceof ApiError && e.code
+                    ? t(`payroll.cannotClose.${e.code}`, { who, defaultValue: t('common.saveError') })
+                    : t('common.saveError'),
+              })
+            },
           })
         }
       >
         <p>{t('payroll.closeWarning', { count: payable.length })}</p>
+        {without.length > 0 && <p className="notice">{t('payroll.closeWithout', { names: without.join('، ') })}</p>}
       </Dialog>
     </>
   )
@@ -245,6 +266,7 @@ function Items({ items, closed }: { items: ItemRow[]; closed: boolean }) {
                   {open && (
                     <span className="toolbar">
                       {i.canDecide && <Decide what="items" id={i.id} label={label} />}
+                      {i.canRefuse && <Decide what="items" id={i.id} label={label} only="refuse" />}
                       {i.approval !== 'Rejected' && !i.disputed && (
                         <button type="button" className="btn small" onClick={() => { setNote(''); setProblem(null); setDisputing(i) }}>
                           {t('payroll.items.dispute')}

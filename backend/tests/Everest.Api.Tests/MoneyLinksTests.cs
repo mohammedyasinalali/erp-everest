@@ -424,8 +424,10 @@ public class MoneyLinksTests(ApiFactory factory)
         await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, Split(300)));
         Assert.Equal(700m, await BalanceAsync(finance, safe));
 
-        // Removed and entered again with the payment that already went out: the safe pays once.
-        Assert.Equal(HttpStatusCode.NoContent, (await finance.DeleteAsync(url)).StatusCode);
+        // Removed and entered again with the payment that already went out: the safe pays once. Removing it cancels
+        // the advance the student owes, which is the deputy's or the CEO's.
+        Assert.Equal(HttpStatusCode.Forbidden, (await finance.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await (await DeputyAsync()).DeleteAsync(url)).StatusCode);
         using var cash = JsonDocument.Parse(await finance.GetStringAsync($"{url}/cash"));
         Assert.Contains(cash.RootElement.GetProperty("payments").EnumerateArray(), p => p.GetProperty("id").GetGuid() == owed.OriginMovementId);
         await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, Split(300, payment: owed.OriginMovementId)));
@@ -454,14 +456,16 @@ public class MoneyLinksTests(ApiFactory factory)
             originMovementId = booked.Id,
         })).StatusCode);
 
-        // A debt the company owes is spending too, booked when it's entered; an old balance isn't this month's.
+        // A debt the company owes is spending too, booked when it's entered. Text in the old reference doesn't change
+        // that: an opening balance is dated before the books opened (see ObligationTests).
         object Debt(Guid? on, string? legacyRef = null) => new
         {
             kind = "Debt", direction = "OwedByUs", partyKind = "Other", partyName = "مطبعة", amount = 300, currency = "USD", reason = "Print",
             costCentreId = on, spendingClass = on is null ? null : "Variable", legacyRef,
         };
         Assert.Equal(HttpStatusCode.BadRequest, (await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(null))).StatusCode);
-        await ReadAsync<ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(null, $"OLD-{Guid.NewGuid():N}")), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(null, $"OLD-{Guid.NewGuid():N}"))).StatusCode);
         var debt = await ReadAsync<ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(centre)), HttpStatusCode.Created);
 
         // The payment that pays it needs no centre of its own, settles it at once, and pays no more than is owed.

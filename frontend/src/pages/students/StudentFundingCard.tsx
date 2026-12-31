@@ -133,7 +133,8 @@ export default function StudentFundingCard({ studentId, enrollments }: { student
                                 />
                               </label>
                             )}
-                            {split && (
+                            {/* Removing a split whose advance stands cancels a debt: only who may do that is offered it. */}
+                            {split?.canRemove && (
                               <button type="button" className="btn sm" onClick={() => setRemoving(split)}>
                                 {t('funding.remove')}
                               </button>
@@ -257,7 +258,9 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
         <label className="field">
           <span>{t('funding.advance')}</span>
           <input name="advance" inputMode="decimal" placeholder="0" value={advance} disabled={owed} onChange={(e) => setAdvance(e.target.value)} />
-          <small className="muted">{owed ? t('funding.advanceFixed') : t('funding.advanceNote')}</small>
+          <small className="muted">
+            {owed ? t(split?.canRemove ? 'funding.advanceFixed' : 'funding.advanceFixedAsk') : t('funding.advanceNote')}
+          </small>
         </label>
       )}
       {(amountOrZero(advance) ?? 0) > 0 && (

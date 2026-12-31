@@ -5,7 +5,8 @@ export type PayApproval = 'Pending' | 'Approved' | 'Rejected'
 export type PayItemKind = 'Overtime' | 'Incentive' | 'Deduction' | 'Share'
 export type PayLineKind = 'Salary' | 'Overtime' | 'Incentive' | 'Deduction' | 'Drawing' | 'Share'
 export type PayProblem = 'no_contract' | 'currency'
-export type CannotClose = 'not_ended' | 'previous_open' | 'later_closed'
+/** The last two: something in the month still waits for the CEO, and a closed month takes no more approvals. */
+export type CannotClose = 'not_ended' | 'previous_open' | 'later_closed' | 'contract_pending' | 'items_pending'
 
 /** Who the contracts belong to: enough for the payroll page, without the HR file. */
 export interface PayrollEmployee {
@@ -66,6 +67,8 @@ export interface ItemRow {
   payslipId: string | null
   canDecide: boolean
   calculation: ShareCalculation | null
+  /** Approved and then contested, and the reader may end the dispute against it. */
+  canRefuse: boolean
 }
 
 export interface AdjustmentRow {
@@ -98,6 +101,8 @@ export interface PayRow {
   dueOn: string | null
   paid: number | null
   problem: PayProblem | null
+  /** A contract version that would pay days of this month still waits for approval. */
+  contractWaiting: boolean
 }
 
 export interface MonthView {

@@ -133,8 +133,25 @@ describe('Treasury', { timeout: 20000 }, () => {
     expect(screen.getByText(/ما انجردت اليوم/)).toBeInTheDocument()
     const waiting = screen.getByRole('region', { name: 'بالطريق أو بيستنى موافقة' })
     expect(within(waiting).getByText('بالطريق')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'دفعات ما عاد معروف لشو' })).not.toBeInTheDocument()
     // Internal moves aren't company money in or out.
     expect(screen.getByText('داخل $1,000 · طالع $250')).toBeInTheDocument()
+  })
+
+  it('lists the payments that no longer say what they are for, with what can be done about each', async () => {
+    const payment: MovementRow = {
+      ...transfer, id: 'p9', kind: 'Payment', status: 'Posted', toId: null, to: null, amount: 300, usdEquivalent: 300,
+      counterparty: 'عمر الشامي', description: 'Advance for installment 1', needsEvidence: false, exceptionReason: null, free: 200,
+    }
+    const withFree: Route = (url) => (url.endsWith('/api/treasury') ? json({ ...overview, freePayments: [payment] }) : undefined)
+    mockApi({ signedIn: admin, routes: [withFree, ...routes([])] })
+    await renderApp('/treasury')
+    const free = await screen.findByRole('region', { name: 'دفعات ما عاد معروف لشو' }, slow)
+    expect(free).toHaveTextContent('عمر الشامي')
+    expect(free).toHaveTextContent('⁨$200⁩ منها مو محسوبة على شي')
+    // Finance sets it against something again; the deputy or the CEO reverses it if the money came back.
+    expect(within(free).getByRole('button', { name: 'سلفة أو ذمة منها' })).toBeInTheDocument()
+    expect(within(free).getByRole('button', { name: 'قيد عكسي' })).toBeInTheDocument()
   })
 
   it('records a payment with the reason there is no proof, and never more than the location holds', async () => {
