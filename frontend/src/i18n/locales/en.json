@@ -3024,7 +3024,7 @@
     "unbudgeted": "No budget",
     "over": "Over",
     "overrunsAllowed": "{{money}} overrun allowed",
-    "fromBudgets": "monthly spending from this month's budgets",
+    "fromBudgets": "monthly spending from this month's budgets, and what centres without one really spend",
     "columns": {
       "centre": "Cost centre",
       "budget": "Budget",

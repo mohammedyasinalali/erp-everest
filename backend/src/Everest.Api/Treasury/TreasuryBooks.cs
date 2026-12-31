@@ -96,9 +96,11 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
         var locations = await db.CashLocations.AsNoTracking().Where(l => l.ClosedOn == null).ToListAsync();
         var standings = await StandingsAsync(locations);
         var spending = await BudgetLedger.MonthlySpendingAsync(db, clock.Today, (await SpendingAsync())?.Monthly ?? []);
+        // A currency has its line when the company holds it or planned spending in it. What was only booked in a
+        // currency nothing is held in doesn't open a line of its own.
         return locations
             .Select(l => l.Currency)
-            .Concat(spending.Keys)
+            .Concat(spending.Where(s => s.Value.Planned).Select(s => s.Key))
             .Distinct()
             .Order()
             .Select(currency =>
@@ -110,7 +112,7 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
                 var found = spending.TryGetValue(currency, out var monthly);
                 var cover = new LiquidityCover(available, found ? monthly.Amount : null);
                 return new LiquidityLine(
-                    currency, available, inTransit, heldForOthers, cover.MonthlySpending, cover.Months, cover.Warning, found && monthly.FromBudgets);
+                    currency, available, inTransit, heldForOthers, cover.MonthlySpending, cover.Months, cover.Warning, found && monthly.FromCentres);
             })
             .ToList();
     }

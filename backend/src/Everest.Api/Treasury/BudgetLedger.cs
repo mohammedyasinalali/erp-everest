@@ -14,6 +14,12 @@ public sealed record SpendingItem(
 }
 
 /// <summary>
+/// A currency's monthly spending: the figure, whether it is the cost centres' own or the one the CEO entered, and
+/// whether anything was planned in the currency at all (a figure by hand, or a budget this month).
+/// </summary>
+public readonly record struct MonthlyFigure(decimal Amount, bool FromCentres, bool Planned);
+
+/// <summary>
 /// The budgets' figures, worked out from what's booked (R08-02): nothing is stored twice. A booked debt counts in the
 /// month it opened: spent as it's settled, committed for the rest. A booked payment counts in its own month, except
 /// the part of it allocated to a booked debt, which that debt already counts, so nothing is spent twice.
@@ -107,19 +113,37 @@ public static class BudgetLedger
     }
 
     /// <summary>
-    /// The approved monthly spending per currency (R08-03) from this month's budgets in force. A currency with no budget
-    /// this month falls back to what the CEO entered by hand.
+    /// The monthly spending liquidity is measured against, per currency (R08-03): what the cost centres add up to, or
+    /// what the CEO entered by hand when that is more. A centre counts for its budget in force this month. A centre
+    /// with no budget counts for what was really booked to it: last month's, or this month's once it passes that, since
+    /// little is booked on a month's first days and pay is booked only when its month closes.
     /// </summary>
-    public static async Task<Dictionary<Currency, (decimal Amount, bool FromBudgets)>> MonthlySpendingAsync(
+    /// <remarks>
+    /// So one approved budget never stands in for the whole monthly burden, and a centre left without a budget isn't
+    /// free. The CEO's own figure can only be passed, never lowered, by what the centres add up to.
+    /// </remarks>
+    public static async Task<Dictionary<Currency, MonthlyFigure>> MonthlySpendingAsync(
         EverestDbContext db, DateOnly today, Dictionary<Currency, decimal> byHand)
     {
-        var fromBudgets = (await BudgetsAsync(db, Budgets.MonthOf(today)))
-            .GroupBy(kv => kv.Key.Item2)
-            .ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value.Amount));
-        var result = byHand.ToDictionary(kv => kv.Key, kv => (kv.Value, false));
-        foreach (var (currency, amount) in fromBudgets.Where(kv => kv.Value > 0))
+        var month = Budgets.MonthOf(today);
+        var centres = (await BudgetsAsync(db, month)).ToDictionary(kv => kv.Key, kv => kv.Value.Amount);
+        var planned = byHand.Keys.Concat(centres.Keys.Select(k => k.Item2)).ToHashSet();
+        var booked = (await ItemsAsync(db, month.AddMonths(-1), month.AddMonths(1)))
+            .GroupBy(i => (i.CostCentreId, i.Currency))
+            .Where(g => !centres.ContainsKey(g.Key))
+            .ToList();
+        foreach (var centre in booked)
         {
-            result[currency] = (amount, true);
+            centres[centre.Key] = Math.Max(centre.Where(i => i.On < month).Sum(i => i.Total), centre.Where(i => i.On >= month).Sum(i => i.Total));
+        }
+
+        var result = byHand.ToDictionary(kv => kv.Key, kv => new MonthlyFigure(kv.Value, false, true));
+        foreach (var total in centres.GroupBy(kv => kv.Key.Item2).Select(g => (Currency: g.Key, Amount: g.Sum(kv => kv.Value))))
+        {
+            if (total.Amount > 0 && (!byHand.TryGetValue(total.Currency, out var set) || total.Amount > set))
+            {
+                result[total.Currency] = new MonthlyFigure(total.Amount, true, planned.Contains(total.Currency));
+            }
         }
 
         return result;

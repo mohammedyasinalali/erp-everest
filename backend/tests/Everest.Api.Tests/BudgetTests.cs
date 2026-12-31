@@ -41,7 +41,8 @@ public class BudgetTests(ApiFactory factory)
         }), HttpStatusCode.Created);
 
     private static Task<HttpResponseMessage> PayAsync(
-        HttpClient client, Guid from, decimal amount, Guid? centre, string? spendingClass = "Variable", string? on = null, string? registration = null)
+        HttpClient client, Guid from, decimal amount, Guid? centre, string? spendingClass = "Variable", string? on = null, string? registration = null,
+        decimal? usdRate = null)
     {
         var form = new MultipartFormDataContent
         {
@@ -63,6 +64,7 @@ public class BudgetTests(ApiFactory factory)
         Add("spendingClass", centre is null ? null : spendingClass);
         Add("operationOn", on);
         Add("registration", registration);
+        Add("usdRate", usdRate?.ToString(CultureInfo.InvariantCulture));
         return client.PostAsync("/api/treasury/movements", form);
     }
 
@@ -209,6 +211,73 @@ public class BudgetTests(ApiFactory factory)
         Assert.True(line.SpendingFromBudgets);
         Assert.True(line.MonthlySpending >= 3000m);
         Assert.True(line.Available >= safe.Balance);
+    }
+
+    [Fact]
+    public async Task One_budget_does_not_stand_in_for_the_monthly_spending_the_ceo_set()
+    {
+        var ceo = await factory.AdminAsync();
+        async Task<LiquidityLine> EurAsync() =>
+            (await ceo.GetFromJsonAsync<TreasuryOverview>("/api/treasury", Json))!.Liquidity.Single(l => l.Currency == Currency.EUR);
+
+        // R08-03, the owner's example: 40,000 in cash against 25,000 a month lasts 1.6 months, under two. Other tests
+        // leave euros in their safes too, so the monthly figure keeps the example's proportion to what is available.
+        await SafeAsync(ceo, await IdOfAsync(ceo), 40000, "EUR");
+        var available = (await EurAsync()).Available;
+        var monthly = decimal.Floor(available * 25000 / 40000 * 100) / 100;
+        (await ceo.PutAsJsonAsync("/api/treasury/spending", new { monthly = new { EUR = monthly } })).EnsureSuccessStatusCode();
+        var line = await EurAsync();
+        Assert.Equal(((decimal?)monthly, (decimal?)1.6m, true, false), (line.MonthlySpending, line.Months, line.Warning, line.SpendingFromBudgets));
+
+        // One approved budget of 500 isn't the company's monthly burden: the card still warns.
+        var centre = await CentreAsync(ceo, "Marketing", AllocationBase.NotAllocated);
+        await ReadAsync<BudgetRow>(await ceo.PostAsJsonAsync("/api/treasury/budgets",
+            new { costCentreId = centre.Id, month = "2026-11-01", currency = "EUR", amount = 500 }), HttpStatusCode.Created);
+        line = await EurAsync();
+        Assert.Equal(((decimal?)monthly, (decimal?)1.6m, true, false), (line.MonthlySpending, line.Months, line.Warning, line.SpendingFromBudgets));
+    }
+
+    [Fact]
+    public async Task A_centre_without_a_budget_counts_for_what_it_really_spends()
+    {
+        var ceo = await factory.AdminAsync();
+        async Task<decimal> MonthlyAsync()
+        {
+            var line = (await ceo.GetFromJsonAsync<TreasuryOverview>("/api/treasury", Json))!.Liquidity.Single(l => l.Currency == Currency.TRY);
+            // Nobody sets the lira's monthly spending by hand in the tests: it's the centres' own.
+            Assert.True(line.SpendingFromBudgets || line.MonthlySpending is null);
+            return line.MonthlySpending ?? 0;
+        }
+
+        Task<HttpResponseMessage> BudgetAsync(Guid centre, decimal amount) => ceo.PostAsJsonAsync("/api/treasury/budgets",
+            new { costCentreId = centre, month = "2026-11-01", currency = "TRY", amount });
+
+        var safe = await SafeAsync(ceo, await IdOfAsync(ceo), 20000, "TRY");
+        var budgeted = await CentreAsync(ceo, "Sales", AllocationBase.NotAllocated);
+        var unbudgeted = await CentreAsync(ceo, "IT", AllocationBase.NotAllocated);
+        var steady = await CentreAsync(ceo, "Documents", AllocationBase.NotAllocated);
+        var before = await MonthlyAsync();
+
+        // A centre with a budget counts for its budget, whatever it has spent of it so far.
+        await ReadAsync<BudgetRow>(await BudgetAsync(budgeted.Id, 3000), HttpStatusCode.Created);
+        await ReadAsync<MovementRow>(await PayAsync(ceo, safe.Id, 200, budgeted.Id, usdRate: 40), HttpStatusCode.Created);
+        Assert.Equal(before + 3000, await MonthlyAsync());
+
+        // A centre with no budget isn't free: it counts for what was booked to it (R08-03).
+        await ReadAsync<MovementRow>(await PayAsync(ceo, safe.Id, 700, unbudgeted.Id, usdRate: 40), HttpStatusCode.Created);
+        Assert.Equal(before + 3000 + 700, await MonthlyAsync());
+
+        // Last month's spending stands until this month's passes it: on the first days of a month little is booked yet.
+        await ReadAsync<MovementRow>(await PayAsync(ceo, safe.Id, 900, steady.Id, on: "2026-10-20", usdRate: 40), HttpStatusCode.Created);
+        Assert.Equal(before + 3000 + 700 + 900, await MonthlyAsync());
+        await ReadAsync<MovementRow>(await PayAsync(ceo, safe.Id, 300, steady.Id, usdRate: 40), HttpStatusCode.Created);
+        Assert.Equal(before + 3000 + 700 + 900, await MonthlyAsync());
+        await ReadAsync<MovementRow>(await PayAsync(ceo, safe.Id, 700, steady.Id, usdRate: 40), HttpStatusCode.Created);
+        Assert.Equal(before + 3000 + 700 + 1000, await MonthlyAsync());
+
+        // Once it has a budget, the budget is what it counts for.
+        await ReadAsync<BudgetRow>(await BudgetAsync(unbudgeted.Id, 1000), HttpStatusCode.Created);
+        Assert.Equal(before + 3000 + 1000 + 1000, await MonthlyAsync());
     }
 
     [Fact]

@@ -126,7 +126,7 @@ describe('Budgets', { timeout: 20000 }, () => {
     ]
     mockApi({ signedIn: finance, routes: routes(calls, () => answers.shift()!) })
     await renderApp('/treasury')
-    expect(await screen.findByText(/المصروف الشهري من موازنات هالشهر/, {}, slow)).toBeInTheDocument()
+    expect(await screen.findByText(/المصروف الشهري من موازنات هالشهر، ومن الصرف الفعلي/, {}, slow)).toBeInTheDocument()
     await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'سجّل حركة' }, slow)))
     const dialog = screen.getByRole('dialog')
     await act(async () => fireEvent.change(within(dialog).getByLabelText('نوع الحركة'), { target: { value: 'Payment' } }))

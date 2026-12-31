@@ -2976,7 +2976,7 @@
     "unbudgeted": "Bütçesiz",
     "over": "Aşıldı",
     "overrunsAllowed": "{{money}} aşım izni",
-    "fromBudgets": "aylık harcama bu ayın bütçelerinden",
+    "fromBudgets": "aylık harcama bu ayın bütçelerinden ve bütçesi olmayan merkezlerin gerçek harcamasından",
     "columns": {
       "centre": "Masraf merkezi",
       "budget": "Bütçe",

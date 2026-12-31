@@ -71,10 +71,12 @@ public record CountRow(
 /// <summary>
 /// One currency's liquidity (R08-03): the company's own money in safes, custodies and banks, against the approved
 /// monthly spending. Money on its way between locations and money held for others are shown apart, never counted.
-/// The monthly spending is this month's approved budgets when there are any in the currency (R08-02), else the CEO's figure.
+/// The monthly spending is what the cost centres add up to (R08-02), each by its budget of this month or, with none, by
+/// what was really booked to it; or the CEO's own figure when that is more.
 /// </summary>
 public record LiquidityLine(
     Currency Currency, decimal Available, decimal InTransit, decimal HeldForOthers, decimal? MonthlySpending, decimal? Months, bool Warning,
+    /// <summary>The figure is the cost centres' own, from their budgets and spending, not the one the CEO entered.</summary>
     bool SpendingFromBudgets = false);
 
 /// <summary>Company money in and out over a period. Transfers and exchanges between locations are left out.</summary>
