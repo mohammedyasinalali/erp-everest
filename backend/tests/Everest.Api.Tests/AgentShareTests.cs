@@ -230,4 +230,54 @@ public class AgentShareTests(ApiFactory factory)
         asked = await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"{commissions}/request-payout", new { }));
         Assert.Equal(450m, Assert.Single(asked.Total).Amount);
     }
+
+    [Fact]
+    public async Task Setting_a_commission_against_an_advance_paid_to_the_agent_is_the_ceos_to_do()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var agent = await AgentAsync(owner);
+        var registered = await RegisteredAsync(factory, agent.Id, completed: true);
+        await ApprovedShareAsync(owner, finance, registered.Share, 500);
+        var commissions = $"/api/agents/{agent.Id}/commissions";
+        var debt = Assert.Single((await ReadAsync<StaffCommissions>(await finance.GetAsync(commissions))).Rows).ObligationId!.Value;
+
+        // Finance pays the agent 500 ahead: an advance out of the safe, which nobody approves.
+        var safe = await ObligationTests.SafeAsync(ceo, await ObligationTests.IdOfAsync(finance), 5000);
+        await ObligationTests.MoveAsync(finance, "Payment", safe.Id, 500,
+            ("advanceTo", "Agent"), ("advancePartyId", agent.Id), ("advanceDueOn", "2026-12-01"));
+        var advance = (await ReadAsync<ObligationsView>(await finance.GetAsync(
+            $"/api/treasury/obligations?partyKind=Agent&partyId={agent.Id}&direction=OwedToUs"))).Items.Single().Id;
+
+        // R05-01: setting the commission against it would pay it with no payout request and no CEO. Refused either way round…
+        foreach (var (target, source) in new[] { (debt, advance), (advance, debt) })
+        {
+            var refused = await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(target, 500, source: source));
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal("payout_approval", await CodeAsync(refused));
+        }
+
+        // …and finance isn't offered it on either page; the CEO is.
+        foreach (var (page, other) in new[] { (debt, advance), (advance, debt) })
+        {
+            var forFinance = await ViewAsync(finance, page);
+            Assert.DoesNotContain(forFinance.Counterparts, c => c.Id == other);
+            Assert.True(forFinance.CommissionsWithheld);
+            var forCeo = await ViewAsync(ceo, page);
+            Assert.Contains(forCeo.Counterparts, c => c.Id == other);
+            Assert.False(forCeo.CommissionsWithheld);
+        }
+
+        Assert.Equal(CommissionStatus.Due, Assert.Single((await ReadAsync<StaffCommissions>(await finance.GetAsync(commissions))).Rows).Status);
+
+        // The CEO sets it: the advance pays the commission, and no cash goes out a second time.
+        await ReadAsync<AllocationRow>(
+            await ceo.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(debt, 500, source: advance)), HttpStatusCode.Created);
+        Assert.Equal(CommissionStatus.Paid, Assert.Single((await ReadAsync<StaffCommissions>(await finance.GetAsync(commissions))).Rows).Status);
+        Assert.Equal(4500m, await TestMoney.BalanceAsync(finance, safe.Id));
+
+        static async Task<ObligationView> ViewAsync(HttpClient client, Guid id) =>
+            await ReadAsync<ObligationView>(await client.GetAsync($"/api/treasury/obligations/{id}"));
+    }
 }

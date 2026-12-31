@@ -138,6 +138,7 @@ internal static class ObligationEndpoints
 
         var sources = new List<CashSource>();
         var counterparts = new List<ObligationRow>();
+        var withheld = false;
         if (obligation.Status == ObligationStatus.Open)
         {
             // Money in settles what's owed to the company; money out what it owes.
@@ -166,12 +167,22 @@ internal static class ObligationEndpoints
                 .OrderByDescending(o => o.PartyKind == obligation.PartyKind && o.PartyId == obligation.PartyId)
                 .ThenBy(o => o.PartyName)
                 .Take(100));
+            // Nobody is offered what they'd be refused: an agent's commission against an advance or another debt is the CEO's.
+            if (!http.User.Can(Permissions.ApprovePayouts))
+            {
+                var inKind = await Commissions.AgentDebts.InKindAsync(db, [id, .. counterparts.Select(c => c.Id)]);
+                var offered = counterparts.Where(c => payout ? inKind.Contains(c.Id) : !c.IsCommission || inKind.Contains(id)).ToList();
+                // Said only where it is expected: on what is open with the same party, an advance to the agent above all.
+                withheld = counterparts.Except(offered).Any(c => c.PartyKind == obligation.PartyKind && c.PartyId == obligation.PartyId);
+                counterparts = offered;
+            }
         }
 
         return TypedResults.Ok(new ObligationView(
             (await RowsAsync(db, clock, db.Obligations.AsNoTracking().Where(o => o.Id == id))).Single(),
             rows, sources, counterparts, clock.Today, await books.ClosedThroughAsync(),
-            obligation is { PartyKind: PartyKind.Agent, PartyId: { } agentId } && await MarketScope.OfAgent(db, MarketScope.For(http.User), agentId)));
+            obligation is { PartyKind: PartyKind.Agent, PartyId: { } agentId } && await MarketScope.OfAgent(db, MarketScope.For(http.User), agentId),
+            withheld));
     }
 
     internal static async Task<List<ObligationRow>> RowsAsync(EverestDbContext db, CompanyClock clock, IQueryable<Obligation> query)
@@ -390,6 +401,14 @@ internal static class ObligationEndpoints
         if (movement is null && (await Commissions.AgentDebts.HeldAsync(db, targetId) || await Commissions.AgentDebts.HeldAsync(db, sourceId!.Value)))
         {
             return Commissions.AgentDebts.HeldProblem();
+        }
+
+        // Set against an advance already paid to the agent, or any other debt, the commission is paid with no payout
+        // asked for: that is the CEO's too. A grant's price and a loss taken back stay with finance (R05-01, R06-02).
+        if (movement is null && !http.User.Can(Permissions.ApprovePayouts)
+            && await Commissions.AgentDebts.NeedsPayoutApprovalAsync(db, targetId, sourceId!.Value))
+        {
+            return Commissions.AgentDebts.PayoutApprovalProblem();
         }
 
         Domain.Files.StoredFile? authorization = null;

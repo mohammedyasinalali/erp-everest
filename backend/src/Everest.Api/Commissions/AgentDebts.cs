@@ -65,6 +65,35 @@ internal static class AgentDebts
         db.Commissions.AnyAsync(c => c.ObligationId == obligationId);
 
     /// <summary>
+    /// Of these obligations, the ones an agent's commission is set against with no money going to the agent, so finance
+    /// does it without the CEO: the price of a grant the agent bought (R06-02), and a loss the management decided to
+    /// take back from the agent (R05-04). Set against anything else — an advance already paid to them, a debt entered
+    /// by hand, somebody else's debt — the commission is paid by another name, and that is the CEO's to approve (R05-01).
+    /// </summary>
+    public static async Task<HashSet<Guid>> InKindAsync(EverestDbContext db, IReadOnlyCollection<Guid> obligationIds)
+    {
+        var grants = await db.GrantSales.Where(s => s.ObligationId != null && obligationIds.Contains(s.ObligationId.Value))
+            .Select(s => s.ObligationId!.Value).ToListAsync();
+        var recoveries = await db.CommissionClaims.Where(c => c.RecoveryId != null && obligationIds.Contains(c.RecoveryId.Value))
+            .Select(c => c.RecoveryId!.Value).ToListAsync();
+        return grants.Concat(recoveries).ToHashSet();
+    }
+
+    /// <summary>
+    /// Whether setting these two against each other pays an agent's commission the way only the CEO approves: one of
+    /// them is a commission, and the other isn't one of <see cref="InKindAsync"/>.
+    /// </summary>
+    public static async Task<bool> NeedsPayoutApprovalAsync(EverestDbContext db, Guid oneId, Guid otherId)
+    {
+        var against = await IsCommissionAsync(db, oneId) ? otherId : await IsCommissionAsync(db, otherId) ? oneId : (Guid?)null;
+        return against is { } id && !(await InKindAsync(db, [id])).Contains(id);
+    }
+
+    public static ProblemHttpResult PayoutApprovalProblem() =>
+        Problems.Forbidden("payout_approval",
+            "Setting an agent's commission against an advance or another debt pays it: the CEO does it, as with a payout.");
+
+    /// <summary>
     /// Whether nothing may be paid or set against this debt for now: another source claims the registration (R03-03),
     /// Everest's own commission is under review or fell below the share (R05-02). False for any other debt.
     /// </summary>

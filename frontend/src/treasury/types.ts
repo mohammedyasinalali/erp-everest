@@ -231,6 +231,8 @@ export interface ObligationView {
   closedThrough: string | null
   /** The viewer sees the page of the agent it's with. */
   canOpenAgent?: boolean
+  /** Something open with the same party isn't offered to this viewer: a commission against an advance or a debt is the CEO's. */
+  commissionsWithheld?: boolean
 }
 
 export interface ObligationTotal {

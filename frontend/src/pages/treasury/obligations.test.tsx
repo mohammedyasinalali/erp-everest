@@ -95,6 +95,21 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     expect(screen.queryByRole('button', { name: 'ألغِ الذمة' })).not.toBeInTheDocument()
   })
 
+  it("says an agent's commissions are the CEO's to set against an advance when they aren't offered", async () => {
+    mockApi({
+      signedIn: admin,
+      routes: [
+        (url) =>
+          url.includes('/api/treasury/obligations/adv')
+            ? json({ ...view, counterparts: [otherParty], commissionsWithheld: true } satisfies ObligationView)
+            : undefined,
+        ...routes([]),
+      ],
+    })
+    await renderApp('/treasury/obligations/adv')
+    expect(await screen.findByText(/عمولات الوكيل ما بتنعرض هون للمقاصة/, {}, slow)).toBeInTheDocument()
+  })
+
   it('offsets an advance against the same agent and needs the authorization for another party', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: admin, routes: routes(calls) })

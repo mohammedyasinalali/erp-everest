@@ -60,7 +60,12 @@ public record ObligationView(
     DateOnly Today,
     DateOnly? ClosedThrough,
     /// <summary>The viewer sees the page of the agent it's with.</summary>
-    bool CanOpenAgent = false);
+    bool CanOpenAgent = false,
+    /// <summary>
+    /// Something open with the same party isn't offered to this viewer to set against it: an agent's commission
+    /// against an advance or another debt is the CEO's to set (R05-01).
+    /// </summary>
+    bool CommissionsWithheld = false);
 
 /// <summary>What's open, per direction, kind and currency, with how many are late.</summary>
 public record ObligationTotal(ObligationDirection Direction, ObligationKind Kind, Currency Currency, decimal Balance, int Count, int Overdue);
