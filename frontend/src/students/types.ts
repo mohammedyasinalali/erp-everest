@@ -67,6 +67,8 @@ export interface EnrollmentView {
   canDelete: boolean
   /** The viewer enters the agent's share on it (the agent's account owner, the deputy, the CEO). */
   canSetCommission: boolean
+  /** The agent a share on it is for: the one it was recorded for, otherwise the agent it came through, who isn't always the student's. */
+  shareAgent?: NamedRef | null
   /** What the agent's own commission table gives for this registration, for whoever enters the share. */
   agreed?: AgreedShare | null
 }

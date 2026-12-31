@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useAgentCommissions, useApprovePayout, useApproveShare, useRequestPayout } from '../../../agents/api'
+import { useAgentCommissions, useApprovePayout, useApproveShare, useRequestPayout, useWithdrawPayout } from '../../../agents/api'
 import { commissionStatusPill, type StaffCommissionRow } from '../../../agents/types'
 import { useAuth } from '../../../auth/context'
 import { can } from '../../../auth/types'
@@ -14,21 +14,22 @@ import { formatDate, formatMoney, formatMoneyList, sumByCurrency, type Currency 
 import { refused } from '../../../lib/refusal'
 import { useTreasury } from '../../../treasury/api'
 
-type Confirming = 'request' | 'approve' | null
+type Confirming = 'request' | 'withdraw' | 'approve' | null
 
 /** What's still owed on a share, once grants and advances are set against it. */
 const left = (c: StaffCommissionRow) => ({ amount: c.remaining, currency: c.amount.currency })
 
 /**
  * The agent's share on each student, and its four hands (R05-01): the account owner enters it, accounting approves
- * it, accounting asks for the payout and the CEO approves it. A share above Everest's own commission shows as a
- * difference to review (R05-02).
+ * it, accounting asks for the payout and the CEO approves it. Until then accounting can take the request back, so a
+ * share can be corrected. A share above Everest's own commission shows as a difference to review, paid or not (R05-02).
  */
 export default function CommissionsTab({ agentId }: { agentId: string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const commissions = useAgentCommissions(agentId)
   const request = useRequestPayout(agentId)
+  const withdraw = useWithdrawPayout(agentId)
   const approvePayout = useApprovePayout(agentId)
   const approveShare = useApproveShare()
   const [confirming, setConfirming] = useState<Confirming>(null)
@@ -40,12 +41,13 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
   const data = commissions.data
   const due = data?.rows.filter((c) => c.status === 'Due') ?? []
   const asked = data?.rows.filter((c) => c.status === 'PayoutRequested') ?? []
-  const pending = confirming === 'request' ? request : approvePayout
+  const pending = confirming === 'request' ? request : confirming === 'withdraw' ? withdraw : approvePayout
   const chosen = confirming === 'request' ? due : asked
   const totals = sumByCurrency(chosen.map(left))
 
   function close() {
     request.reset()
+    withdraw.reset()
     approvePayout.reset()
     setFrom({})
     setNote('')
@@ -60,6 +62,14 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
         onSuccess: (result) => {
           setNotice(result.held > 0 ? t('commissions.heldNotice', { count: result.count, held: result.held }) : null)
           setConfirming(null)
+        },
+        onError: (e) => setProblem(payoutProblem(e, t, totals.length)),
+      })
+    } else if (confirming === 'withdraw') {
+      withdraw.mutate(undefined, {
+        onSuccess: () => {
+          setNotice(null)
+          close()
         },
         onError: (e) => setProblem(payoutProblem(e, t, totals.length)),
       })
@@ -91,6 +101,11 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
         {data?.canRequestPayout && (
           <button type="button" className="btn sm" disabled={due.length === 0} onClick={() => setConfirming('request')}>
             {t('commissions.requestPayout')}
+          </button>
+        )}
+        {data?.canWithdrawPayout && (
+          <button type="button" className="btn sm" onClick={() => setConfirming('withdraw')}>
+            {t('commissions.withdrawPayout')}
           </button>
         )}
         {data?.canApprovePayout && (
@@ -148,20 +163,20 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
 
       <Dialog
         open={confirming !== null}
-        title={confirming === 'request' ? t('commissions.requestTitle') : t('commissions.payTitle')}
-        subtitle={t(confirming === 'request' ? 'commissions.requestBody' : 'commissions.payBody', {
-          count: chosen.length,
-          total: formatMoneyList(totals, lang),
-        })}
-        submitLabel={confirming === 'request' ? t('commissions.requestConfirm') : t('commissions.payConfirm')}
+        title={t(titles[confirming ?? 'approve'])}
+        subtitle={t(bodies[confirming ?? 'approve'], { count: chosen.length, total: formatMoneyList(totals, lang) })}
+        submitLabel={t(confirms[confirming ?? 'approve'])}
         submitting={pending.isPending}
+        // Only paying has a rate to ask for: asking for a payout and taking it back move no money.
         check={() =>
-          Object.fromEntries(
-            totals.map(({ currency }, i) => [
-              `from[${i}].usdRate`,
-              currency !== 'USD' && !(Number(from[currency]?.rate) > 0) && t('treasury.record.rateNeeded', { currency }),
-            ]),
-          )
+          confirming !== 'approve'
+            ? {}
+            : Object.fromEntries(
+                totals.map(({ currency }, i) => [
+                  `from[${i}].usdRate`,
+                  currency !== 'USD' && !(Number(from[currency]?.rate) > 0) && t('treasury.record.rateNeeded', { currency }),
+                ]),
+              )
         }
         problem={problem}
         onClose={close}
@@ -215,6 +230,10 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
     </>
   )
 }
+
+const titles = { request: 'commissions.requestTitle', withdraw: 'commissions.withdrawTitle', approve: 'commissions.payTitle' } as const
+const bodies = { request: 'commissions.requestBody', withdraw: 'commissions.withdrawBody', approve: 'commissions.payBody' } as const
+const confirms = { request: 'commissions.requestConfirm', withdraw: 'commissions.withdrawConfirm', approve: 'commissions.payConfirm' } as const
 
 function approveError(e: unknown, t: TFunction) {
   const code = e instanceof ApiError ? e.code : undefined

@@ -5,8 +5,12 @@ using Everest.Api.Applications;
 using Everest.Api.Auth;
 using Everest.Api.Disputes;
 using Everest.Api.Students;
+using Everest.Api.Treasury;
 using Everest.Domain.Applications;
 using Everest.Domain.Students;
+using Everest.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Everest.Api.Tests.PartnersTests;
 
 namespace Everest.Api.Tests;
@@ -97,6 +101,132 @@ public class DisputesTests(ApiFactory factory)
         Assert.Equal("dispute_settled", await CodeAsync(again));
         var history = await ReadAsync<List<DisputeView>>(await admissions.GetAsync($"/api/applications/{appId}/disputes"));
         Assert.Single(history);
+    }
+
+    /// <summary>The second agent's claim on the application, with earlier papers than the agent on it.</summary>
+    private static async Task<(DisputeView Dispute, Guid ChallengerClaimId)> ClaimAsync(HttpClient admissions, Guid applicationId, Guid agentId)
+    {
+        var opened = await ReadAsync<DisputeView>(await admissions.PostAsJsonAsync($"/api/applications/{applicationId}/disputes", new
+        {
+            claimantKind = "Agent", claimantId = agentId, submittedOn = "2026-10-01", evidence = "إيميل بالجواز", incumbentSubmittedOn = "2026-10-20",
+        }), HttpStatusCode.Created);
+        return (opened, opened.Claims.Single(c => !c.IsIncumbent).Id);
+    }
+
+    private static Task<HttpResponseMessage> SettleAsync(HttpClient management, Guid disputeId, Guid winnerClaimId) =>
+        management.PostAsJsonAsync($"/api/disputes/{disputeId}/resolve", new { winnerClaimId, decision = "أوراقه وصلت قبل بـ 19 يوم" });
+
+    [Fact]
+    public async Task The_winner_of_a_dispute_gets_the_registrations_share_and_their_owner_enters_it()
+    {
+        var ceo = await factory.AdminAsync();
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var loserOwner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var winnerOwner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var loser = await AgentAsync(loserOwner);
+        var winner = await AgentAsync(winnerOwner);
+        // Each agent has their own terms (R05-01): 300 for the one on the student's file, 500 for the other.
+        await ReadAsync<List<AgentRateRow>>(await loserOwner.PostAsJsonAsync($"/api/agents/{loser.Id}/rates",
+            new { kind = "Fixed", value = 300, currency = "USD", startsOn = "2026-01-01" }));
+        await ReadAsync<List<AgentRateRow>>(await winnerOwner.PostAsJsonAsync($"/api/agents/{winner.Id}/rates",
+            new { kind = "Fixed", value = 500, currency = "USD", startsOn = "2026-01-01" }));
+        var registered = await AgentShareTests.RegisteredAsync(factory, loser.Id);
+
+        var (dispute, challenger) = await ClaimAsync(admissions, registered.ApplicationId, winner.Id);
+        await ReadAsync<DisputeView>(await SettleAsync(ceo, dispute.Id, challenger));
+
+        // The registration came through the second agent: the first one's owner no longer enters a share on it…
+        var refused = await loserOwner.PutAsJsonAsync(registered.Share, AgentShareTests.Share(300));
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("agent_owner_only", await CodeAsync(refused));
+        // …and only the second one's owner is offered it, with that agent's own terms.
+        var studentUrl = $"/api/students/{registered.StudentId}";
+        var notOffered = (await loserOwner.GetFromJsonAsync<StudentProfile>(studentUrl, Json))!.Enrollments.Single();
+        Assert.False(notOffered.CanSetCommission);
+        var offered = (await winnerOwner.GetFromJsonAsync<StudentProfile>(studentUrl, Json))!.Enrollments.Single();
+        Assert.True(offered.CanSetCommission);
+        // The page names the agent the share is for, who is no longer the one on the student's file.
+        Assert.Equal((winner.Id, winner.Id), (notOffered.ShareAgent!.Id, offered.ShareAgent!.Id));
+        Assert.Equal(500m, offered.Agreed!.Amount!.Amount);
+
+        // 500 is what the winner's table gives, so no reason is asked, and the share is theirs.
+        var entered = await ReadAsync<EnrollmentView>(await winnerOwner.PutAsJsonAsync(registered.Share, AgentShareTests.Share(500)));
+        Assert.Equal((winner.Id, CommissionStatus.Entered), (entered.Commission!.Agent.Id, entered.Commission.Status));
+        Assert.Empty((await ReadAsync<StaffCommissions>(await ceo.GetAsync($"/api/agents/{loser.Id}/commissions"))).Rows);
+        Assert.Single((await ReadAsync<StaffCommissions>(await ceo.GetAsync($"/api/agents/{winner.Id}/commissions"))).Rows);
+
+        // The first confirmed payment counts in the book of the winner's account owner (R03-04).
+        var plan = await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/enrollments/{registered.EnrollmentId}/installments",
+            new { amount = 1500, currency = "USD", dueOn = "2026-12-01" }), HttpStatusCode.Created);
+        var payment = await ceo.PostAsync($"/api/installments/{plan.Installments.Single().Id}/payment",
+            TestMoney.Form(("paidOn", "2026-11-10"), ("amount", 1500), ("currency", "USD")).WithPdf("receipt.pdf"));
+        Assert.Equal(HttpStatusCode.OK, payment.StatusCode);
+        var credited = await factory.WithServicesAsync(async services =>
+            (await services.GetRequiredService<EverestDbContext>().Enrollments.AsNoTracking().SingleAsync(e => e.Id == registered.EnrollmentId))
+            .CreditedOwnerId);
+        Assert.Equal(await MeAsync(winnerOwner), credited);
+    }
+
+    [Fact]
+    public async Task A_dispute_after_the_payout_was_asked_for_is_settled_and_takes_the_request_back()
+    {
+        var ceo = await factory.AdminAsync();
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var firstOwner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var secondOwner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var first = await AgentAsync(firstOwner);
+        var second = await AgentAsync(secondOwner);
+        var registered = await AgentShareTests.RegisteredAsync(factory, first.Id, completed: true);
+        await AgentShareTests.ApprovedShareAsync(firstOwner, finance, registered.Share, 500);
+        var commissions = $"/api/agents/{first.Id}/commissions";
+        var asked = await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"{commissions}/request-payout", new { }));
+        Assert.Equal((1, 0), (asked.Count, asked.Held));
+
+        // The second agent's claim comes in after the request: the payout waits (R03-03)…
+        var (dispute, challenger) = await ClaimAsync(admissions, registered.ApplicationId, second.Id);
+        var held = await ReadAsync<PayoutResult>(await ceo.PostAsJsonAsync($"{commissions}/approve-payout", await TestMoney.PayoutAsync(factory)));
+        Assert.Equal((0, 1), (held.Count, held.Held));
+
+        // …and the dispute is still settled for them: nothing was paid, so the request goes with the share.
+        var resolved = await ReadAsync<DisputeView>(await SettleAsync(ceo, dispute.Id, challenger));
+        Assert.Equal(DisputeStatus.Resolved, resolved.Status);
+        Assert.Empty((await ReadAsync<StaffCommissions>(await ceo.GetAsync(commissions))).Rows);
+        Assert.Empty((await ReadAsync<ObligationsView>(await finance.GetAsync(
+            $"/api/treasury/obligations?partyKind=Agent&partyId={first.Id}&all=true"))).Items);
+        var entered = await ReadAsync<EnrollmentView>(await secondOwner.PutAsJsonAsync(registered.Share, AgentShareTests.Share(400)));
+        Assert.Equal(second.Id, entered.Commission!.Agent.Id);
+    }
+
+    [Fact]
+    public async Task A_share_already_paid_holds_the_settlement_until_the_payment_is_reversed()
+    {
+        var ceo = await factory.AdminAsync();
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var first = await AgentAsync(owner);
+        var second = await AgentAsync(owner);
+        var registered = await AgentShareTests.RegisteredAsync(factory, first.Id, completed: true);
+        await AgentShareTests.ApprovedShareAsync(owner, finance, registered.Share, 500);
+        var commissions = $"/api/agents/{first.Id}/commissions";
+        await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"{commissions}/request-payout", new { }));
+        var paid = await ReadAsync<PayoutResult>(await ceo.PostAsJsonAsync($"{commissions}/approve-payout", await TestMoney.PayoutAsync(factory)));
+        Assert.Equal(1, paid.Count);
+
+        // Money really went out: one registration can't pay two agents, so the settlement waits for it to come back.
+        var (dispute, challenger) = await ClaimAsync(admissions, registered.ApplicationId, second.Id);
+        var blocked = await SettleAsync(ceo, dispute.Id, challenger);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Equal("commission_paid", await CodeAsync(blocked));
+
+        // The way out the refusal names: the payment is reversed in the treasury, and then it settles.
+        var debt = Assert.Single((await ReadAsync<StaffCommissions>(await ceo.GetAsync(commissions))).Rows).ObligationId!.Value;
+        var payment = Assert.Single((await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{debt}"))).Allocations);
+        await ReadAsync<AllocationRow>(await ceo.PostAsJsonAsync($"/api/treasury/allocations/{payment.Id}/reverse", new { reason = "النزاع انحسم للوكيل الثاني" }));
+        var resolved = await ReadAsync<DisputeView>(await SettleAsync(ceo, dispute.Id, challenger));
+        Assert.Equal(DisputeStatus.Resolved, resolved.Status);
+        Assert.Empty((await ReadAsync<StaffCommissions>(await ceo.GetAsync(commissions))).Rows);
     }
 
     [Fact]

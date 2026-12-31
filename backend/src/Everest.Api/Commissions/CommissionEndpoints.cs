@@ -9,6 +9,7 @@ using Everest.Domain.Applications;
 using Everest.Domain.Common;
 using Everest.Domain.Notifications;
 using Everest.Domain.Partners;
+using Everest.Domain.Sales;
 using Everest.Domain.Students;
 using Everest.Domain.Treasury;
 using Everest.Infrastructure.Files;
@@ -523,6 +524,7 @@ internal static class CommissionEndpoints
             return TypedResults.NotFound();
         }
 
+        var before = commission.Net;
         try
         {
             change(commission);
@@ -532,6 +534,7 @@ internal static class CommissionEndpoints
             return Problems.Validation("commission", ex);
         }
 
+        await ShareNotices.LoweredAsync(db, commission, before, http.User.UserId());
         try
         {
             await db.SaveChangesAsync();
@@ -637,6 +640,56 @@ internal static class ClaimNotices
             }, $"/commissions/{commission.Id}", by);
 }
 
+/// <summary>Tells those who review commissions when Everest's own commission is below an agent's share (R05-02).</summary>
+internal static class ShareNotices
+{
+    /// <summary>Everest's commission just went down from <paramref name="netBefore"/>: see <see cref="AboveAsync"/>.</summary>
+    public static Task LoweredAsync(EverestDbContext db, PartnerCommission commission, decimal netBefore, Guid? by = null) =>
+        commission.Net < netBefore ? AboveAsync(db, commission, by) : Task.CompletedTask;
+
+    /// <summary>
+    /// Everest's commission was just opened or went down: when the agent's share on the registration, entered or
+    /// already paid, is above what is left of it, those who review commissions are told, except whoever made the change.
+    /// A difference to review: nothing is taken back from the agent by itself. Like the alerts of R12-03 it is added to
+    /// the change being saved, so one is never kept without the other.
+    /// </summary>
+    public static async Task AboveAsync(EverestDbContext db, PartnerCommission commission, Guid? by = null)
+    {
+        var share = await db.Commissions.AsNoTracking()
+            .Where(c => db.Applications.Any(a => a.Id == commission.ApplicationId && a.EnrollmentId == c.EnrollmentId))
+            .Select(c => new { c.AgentId, Agent = c.Agent.FullName, c.Amount, Student = c.Enrollment.Student.FullName })
+            .SingleOrDefaultAsync();
+        if (share is null || share.Amount.Currency != commission.Currency)
+        {
+            return;
+        }
+
+        var cashback = await db.Offers.AsNoTracking()
+            .Where(o => o.ApplicationId == commission.ApplicationId && o.Status == OfferStatus.Approved && o.Currency == commission.Currency)
+            .SumAsync(o => o.Cashback);
+        var room = commission.Net - cashback;
+        if (share.Amount.Amount <= room)
+        {
+            return;
+        }
+
+        var code = await db.Applications.AsNoTracking().Where(a => a.Id == commission.ApplicationId).Select(a => a.Code).SingleAsync();
+        var data = new Dictionary<string, string>
+        {
+            ["code"] = code,
+            ["student"] = share.Student,
+            ["agent"] = share.Agent,
+            ["share"] = Notifier.Amount(share.Amount.Amount),
+            ["everest"] = Notifier.Amount(room),
+            ["difference"] = Notifier.Amount(share.Amount.Amount - room),
+            ["currency"] = commission.Currency.ToString(),
+        };
+        var to = await db.HoldersOf(Permissions.ReviewCommissions).Where(u => u.Id != by).Select(u => u.Id).ToListAsync();
+        db.Notifications.AddRange(to.Select(id => new Notification(
+            id, NotificationType.AgentShareAboveEverest, new Dictionary<string, string>(data), $"/agents/{share.AgentId}#commissions")));
+    }
+}
+
 /// <summary>Keeps Everest's commission in step with its application.</summary>
 internal static class CommissionHooks
 {
@@ -647,12 +700,25 @@ internal static class CommissionHooks
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
         if (commission is null)
         {
-            db.PartnerCommissions.Add(PartnerCommission.Open(application, agreement, await PaidAsync(db, application.EnrollmentId)));
+            commission = PartnerCommission.Open(application, agreement, await PaidAsync(db, application.EnrollmentId));
+            db.PartnerCommissions.Add(commission);
+            // A share entered before the route was chosen can be above it from the start.
+            await ShareNotices.AboveAsync(db, commission);
         }
         else
         {
+            var before = commission.Net;
             commission.Reroute(agreement, application.Fee, await PaidAsync(db, application.EnrollmentId), AgreementSubject.Of(application), today);
+            await ShareNotices.LoweredAsync(db, commission, before);
         }
+    }
+
+    /// <summary>Prices it again, and says so when that leaves the agent's share above it (R05-02).</summary>
+    private static async Task RepriceAsync(EverestDbContext db, PartnerCommission commission, StudentApplication application, DateOnly today)
+    {
+        var before = commission.Net;
+        commission.Reprice(application.Fee, await PaidAsync(db, application.EnrollmentId), AgreementSubject.Of(application), today);
+        await ShareNotices.LoweredAsync(db, commission, before);
     }
 
     /// <summary>
@@ -687,7 +753,10 @@ internal static class CommissionHooks
             .Include(c => c.Application).ThenInclude(a => a.Program)
             .Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections)
             .SingleOrDefaultAsync(c => c.Application.EnrollmentId == enrollmentId && c.Agreement.Base == CommissionBase.AmountPaid);
-        commission?.Reprice(commission.Application.Fee, await PaidAsync(db, enrollmentId), AgreementSubject.Of(commission.Application), today);
+        if (commission is not null)
+        {
+            await RepriceAsync(db, commission, commission.Application, today);
+        }
     }
 
     /// <summary>
@@ -709,7 +778,7 @@ internal static class CommissionHooks
             .ToListAsync();
         foreach (var c in commissions.Where(c => c.Agreement.Rules.Count > 0))
         {
-            c.Reprice(c.Application.Fee, await PaidAsync(db, c.Application.EnrollmentId), AgreementSubject.Of(c.Application), today);
+            await RepriceAsync(db, c, c.Application, today);
         }
     }
 
@@ -718,12 +787,16 @@ internal static class CommissionHooks
     {
         var commission = await db.PartnerCommissions.Include(c => c.Agreement).Include(c => c.Claims).Include(c => c.Collections)
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
-        commission?.Reprice(application.Fee, await PaidAsync(db, application.EnrollmentId), AgreementSubject.Of(application), today);
+        if (commission is not null)
+        {
+            await RepriceAsync(db, commission, application, today);
+        }
     }
 
     /// <summary>
     /// The application was rejected or cancelled. If the student had paid, or the commission was confirmed, a review
-    /// claim is opened for the deputy (R05-04: never settled automatically). Otherwise it was only a forecast and goes.
+    /// claim is opened for the deputy (R05-04: never settled automatically), on a commission the partner already paid
+    /// too: that is when it asks for the money back. Otherwise it was only a forecast and goes.
     /// </summary>
     /// <returns>The commission a claim was opened on, to tell those who decide once it's saved.</returns>
     public static async Task<PartnerCommission?> ApplicationClosedAsync(
@@ -732,7 +805,7 @@ internal static class CommissionHooks
         var commission = await db.PartnerCommissions.Include(c => c.Claims).Include(c => c.Collections)
             .Include(c => c.Agreement).ThenInclude(a => a.Partner)
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
-        if (commission is null || commission.OpenClaim is not null || commission.Status is PartnerCommissionStatus.Closed)
+        if (commission is null || !commission.CanBeReviewed)
         {
             return null;
         }
@@ -740,11 +813,6 @@ internal static class CommissionHooks
         if (!wasPaid && !commission.IsConfirmed && commission.Collections.Count == 0 && commission.Claims.Count == 0)
         {
             db.PartnerCommissions.Remove(commission);
-            return null;
-        }
-
-        if (commission.Status is PartnerCommissionStatus.Collected)
-        {
             return null;
         }
 

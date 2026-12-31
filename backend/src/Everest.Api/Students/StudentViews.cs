@@ -27,8 +27,15 @@ internal static class StudentViews
             .ToListAsync();
         var credited = await Agents.AgentEndpoints.OwnerNamesAsync(db, enrollments.Select(e => e.CreditedOwnerId));
         var fromApplications = await FromApplicationsAsync(db, enrollments.Select(e => e.Id));
-        // The table's answer goes only to whoever enters the share.
-        var mayEnter = enrollments.Where(e => (e.Commission?.Agent ?? s.Agent) is { } agent && Commissions.AgentShares.CanEnter(user, agent))
+        // Whose share each registration carries: its own agent's once recorded, otherwise the agent it came through, who
+        // isn't always the student's (R03-03). The table's answer goes only to whoever enters the share.
+        var sources = await Commissions.AgentShares.SourcesAsync(db, enrollments.Select(e => e.Id).ToList());
+        var sourceIds = sources.Values.OfType<Guid>().Distinct().ToList();
+        var sourceAgents = await db.Agents.AsNoTracking().Where(a => sourceIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id);
+        var owed = enrollments.ToDictionary(
+            e => e.Id,
+            e => e.Commission?.Agent ?? (sources.GetValueOrDefault(e.Id) is { } source ? sourceAgents.GetValueOrDefault(source) : null));
+        var mayEnter = enrollments.Where(e => owed[e.Id] is { } agent && Commissions.AgentShares.CanEnter(user, agent))
             .Select(e => e.Id).ToHashSet();
         var agreed = await Agents.AgentRates.AgreedAsync(db, mayEnter);
         var approves = user.Can(Everest.Infrastructure.Identity.Permissions.ManageCommissions);
@@ -61,6 +68,7 @@ internal static class StudentViews
                     ? ToView(e, today).Commission
                     : ToView(e, today).Commission! with { Agreed = null, DifferenceReason = null },
                 Agreed = agreed.GetValueOrDefault(e.Id)?.ToDto(),
+                ShareAgent = owed[e.Id] is { } shareAgent ? new NamedRef(shareAgent.Id, shareAgent.FullName) : null,
             }).ToList(),
             s.Code,
             s.PassportCountry,

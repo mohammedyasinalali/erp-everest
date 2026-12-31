@@ -1,5 +1,5 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import ContactButtons from '../../components/ContactButtons'
 import { useAgent, useSetAgentStatus } from '../../agents/api'
@@ -25,6 +25,10 @@ import InstallmentsTab from './tabs/InstallmentsTab'
 import ReportTab from './tabs/ReportTab'
 
 type Tab = 'installments' | 'documents' | 'commissions' | 'report'
+const tabKeys: Tab[] = ['installments', 'documents', 'commissions', 'report']
+
+/** A link can name the tab it is about: "/agents/{id}#commissions" (a notification about a share). */
+const tabOf = (hash: string) => tabKeys.find((key) => hash === `#${key}`)
 
 export default function AgentProfilePage() {
   const { id = '' } = useParams()
@@ -37,7 +41,15 @@ export default function AgentProfilePage() {
 function Profile({ agent }: { agent: AgentProfile }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const [tab, setTab] = useState<Tab>('installments')
+  const { hash } = useLocation()
+  const [tab, setTab] = useState<Tab>(tabOf(hash) ?? 'installments')
+  // Followed when the page is already open too: the link changes the hash, not the page.
+  const [linked, setLinked] = useState(hash)
+  if (hash !== linked) {
+    setLinked(hash)
+    setTab(tabOf(hash) ?? tab)
+  }
+
   const [editing, setEditing] = useState(false)
   const [addingTask, setAddingTask] = useState(false)
   const [confirmSuspend, setConfirmSuspend] = useState(false)
@@ -45,6 +57,11 @@ function Profile({ agent }: { agent: AgentProfile }) {
   const setStatus = useSetAgentStatus(agent.id)
   const tabIds = useId()
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
+  // The tabs are at the end of a long page: a link that names one brings it into view. jsdom has no scrolling.
+  const tabsCard = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (tabOf(hash)) tabsCard.current?.scrollIntoView?.({ block: 'start' })
+  }, [hash])
   const suspended = agent.status === 'Suspended'
   const { state } = useAuth()
   const navigate = useNavigate()
@@ -197,7 +214,7 @@ function Profile({ agent }: { agent: AgentProfile }) {
       <AgentPeopleCard agent={agent} mayManage={mayManage} />
       {agent.canSeeRates && <AgentRatesCard agent={agent} mayManage={mayManage} />}
 
-      <section className="card">
+      <section className="card" ref={tabsCard}>
         <div className="tabs" role="tablist">
           {tabs.map(({ key, count }) => (
             <button

@@ -187,7 +187,8 @@ internal static class AgentViews
                 manages && c.Status == CommissionStatus.Entered && c.EnteredById != me
                     && (e is not null || (reviews && !applied.Contains(c.EnrollmentId))),
                 e is null ? null : new MoneyDto(e.Room, e.Commission.Currency),
-                c.Status == CommissionStatus.Paid ? null : over,
+                // A share already paid shows it too: Everest's commission can go down after the payout (R05-02).
+                over,
                 e?.Commission.ReducedOn,
                 e?.Commission.OpenClaim is not null,
                 c.Remaining,
@@ -202,7 +203,8 @@ internal static class AgentViews
             manages,
             user.Can(Permissions.ApprovePayouts)
                 && rows.Where(r => r.Commission.Status == CommissionStatus.PayoutRequested)
-                    .All(r => user.MayDecide(Permissions.ApprovePayouts, r.Commission.PayoutRequestedById)));
+                    .All(r => user.MayDecide(Permissions.ApprovePayouts, r.Commission.PayoutRequestedById)),
+            manages && rows.Any(r => r.Commission.Status == CommissionStatus.PayoutRequested));
     }
 
     public static async Task<AgentReport> ReportAsync(EverestDbContext db, Guid agentId, DateOnly today)

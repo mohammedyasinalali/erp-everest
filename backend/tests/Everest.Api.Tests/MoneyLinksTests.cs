@@ -276,13 +276,14 @@ public class MoneyLinksTests(ApiFactory factory)
             await finance.GetAsync($"/api/treasury/obligations?direction=OwedToUs&partyKind=Agent&partyId={agentId}"))).Items);
         Assert.Equal((ObligationKind.Advance, 20000m), (advance.Kind, advance.Balance));
 
-        // R07-04 acceptance: commissions of 1500, 2000 and 1000 set against it leave 15500, and no cash moves.
+        // R07-04 acceptance: commissions of 1500, 2000 and 1000 set against it leave 15500, and no cash moves. Each one
+        // pays a commission, so the CEO sets it, as he approves a payout (R05-01).
         var enrollments = new List<Guid>();
         foreach (var amount in new[] { 1500m, 2000m, 1000m })
         {
             enrollments.Add(await OwedShareAsync(ceo, agentId, amount));
             var debt = (await OwedToAsync(finance, agentId)).Single(o => o.Amount == amount);
-            (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(debt.Id, amount, source: advance.Id))).EnsureSuccessStatusCode();
+            (await ceo.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(debt.Id, amount, source: advance.Id))).EnsureSuccessStatusCode();
         }
 
         Assert.Equal(15500m, (await ObligationAsync(finance, advance.Id)).Balance);
@@ -300,7 +301,7 @@ public class MoneyLinksTests(ApiFactory factory)
         await OwedShareAsync(ceo, agentId, 16000);
         var big = Assert.Single(await OwedToAsync(finance, agentId));
         Assert.Equal("exceeds", await CodeAsync(
-            await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(big.Id, 16000, source: advance.Id))));
+            await ceo.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(big.Id, 16000, source: advance.Id))));
 
         // Undone by the deputy: the commission is owed again.
         var first = (await ReadAsync<ObligationView>(await finance.GetAsync($"/api/treasury/obligations/{advance.Id}"))).Allocations.Single(a => a.Amount == 1500);

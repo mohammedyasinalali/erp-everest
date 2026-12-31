@@ -396,6 +396,89 @@ describe('Agent profile', () => {
     )
   })
 
+  it('takes a payout request back, from a link that names the tab, and shows a paid share above Everest\'s commission', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    const row = { enrollmentId: 'e1', studentId: 's1', universityName: 'بهتشه شهير', paidOn: null, enteredBy: null, approvedBy: null, canApprove: false, everestReducedOn: null, everestUnderReview: false }
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes(posts, [
+        (url, method) =>
+          url.endsWith('/ahmad/commissions') && method === 'GET'
+            ? json({
+                rows: [
+                  { ...row, id: 'c1', studentName: 'عمر الشامي', amount: { amount: 450, currency: 'USD' }, status: 'PayoutRequested', everestCommission: null, difference: null, remaining: 450, obligationId: 'o1' },
+                  { ...row, id: 'c2', studentName: 'يوسف كردي', amount: { amount: 1000, currency: 'USD' }, status: 'Paid', paidOn: '2026-09-01', everestCommission: { amount: 800, currency: 'USD' }, difference: { amount: 200, currency: 'USD' }, everestReducedOn: '2026-11-12', remaining: 0, obligationId: 'o2' },
+                ],
+                canEnter: false,
+                canRequestPayout: true,
+                canApprovePayout: false,
+                canWithdrawPayout: true,
+              })
+            : undefined,
+        (url) => {
+          if (!url.includes('/withdraw-payout')) return undefined
+          // Answered here, before the route that records what was sent.
+          posts.push({ url, body: undefined })
+          return json({ count: 1, total: [{ amount: 450, currency: 'USD' }], held: 0 })
+        },
+      ]),
+    })
+    // A notification about a share links to the tab itself.
+    await renderApp('/agents/ahmad#commissions')
+    const back = await screen.findByRole('button', { name: 'سحب طلب الصرف' })
+    // R05-02: Everest's commission went down after the payout, and the difference still shows.
+    expect((await screen.findByText('يوسف كردي')).closest('tr')).toHaveTextContent('أعلى من عمولة إيفرست بـ $200')
+
+    await act(async () => fireEvent.click(back))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('$450')
+    expect(posts.some((p) => p.url.includes('withdraw-payout'))).toBe(false)
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سحب الطلب' })))
+    expect(posts.map((p) => p.url)).toContain('/api/agents/ahmad/commissions/withdraw-payout')
+  })
+
+  it('asks for a payout in euros, and takes it back, without the rate only paying needs', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    const euros = (status: string) => ({
+      rows: [
+        { id: 'c1', enrollmentId: 'e1', studentId: 's1', studentName: 'رهف منصور', universityName: 'أوزيين', amount: { amount: 300, currency: 'EUR' }, status, paidOn: null, enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null, everestReducedOn: null, everestUnderReview: false, remaining: 300, obligationId: 'o1' },
+      ],
+      canEnter: false,
+      canRequestPayout: true,
+      canApprovePayout: false,
+      canWithdrawPayout: status === 'PayoutRequested',
+    })
+    for (const [status, button, confirm, path] of [
+      ['Due', 'طلب صرف المستحقة', 'إرسال الطلب', 'request-payout'],
+      ['PayoutRequested', 'سحب طلب الصرف', 'سحب الطلب', 'withdraw-payout'],
+    ]) {
+      mockApi({
+        signedIn: admin,
+        routes: agentRoutes(posts, [
+          (url, method) => (url.endsWith('/ahmad/commissions') && method === 'GET' ? json(euros(status)) : undefined),
+          (url) => {
+            if (!url.includes('/withdraw-payout')) return undefined
+            posts.push({ url, body: undefined })
+            return json({ count: 1, total: [{ amount: 300, currency: 'EUR' }], held: 0 })
+          },
+        ]),
+      })
+      const { unmount } = await renderApp('/agents/ahmad#commissions')
+      const open = await screen.findByRole('button', { name: button })
+      await act(async () => fireEvent.click(open))
+      await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: confirm })))
+      expect(posts.map((p) => p.url)).toContain(`/api/agents/ahmad/commissions/${path}`)
+      unmount()
+    }
+  })
+
+  it('offers taking a request back only to whoever may', async () => {
+    mockApi({ signedIn: admin, routes: agentRoutes([]) })
+    await renderApp('/agents/ahmad#commissions')
+    await screen.findByRole('button', { name: 'طلب صرف المستحقة' })
+    expect(screen.queryByRole('button', { name: 'سحب طلب الصرف' })).not.toBeInTheDocument()
+  })
+
   it('says why a share waits: Everest has no commission of its own yet', async () => {
     mockApi({
       signedIn: admin,

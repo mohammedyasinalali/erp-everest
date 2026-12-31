@@ -330,6 +330,41 @@ describe('Everest commissions', { timeout: 20000 }, () => {
     expect(await screen.findByRole('link', { name: 'افتح الدين' }, slow)).toHaveAttribute('href', '/treasury/obligations/o1')
   })
 
+  it('a commission already collected still takes a claim, and its loss waits for the money to go back', async () => {
+    const calls: Call[] = []
+    const collected: CommissionDetail = { ...base, status: 'Collected', confirmedAmount: 2000, collectedTotal: 2000, outstanding: 0, canReview: true }
+    mockApi({ signedIn: admin, routes: routes(calls, collected, (c) => ({ ...c, status: 'UnderReview', claims: [claim] })) })
+    await renderApp('/commissions/c1')
+    // R05-04: the partner can ask back what it already paid.
+    const open = await screen.findByRole('button', { name: 'افتح مطالبة مراجعة' }, slow)
+    await act(async () => fireEvent.click(open))
+    let dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('شو صار؟'), { target: { value: 'الجامعة بتطالب بالمبلغ' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/claims'))).toBe(true))
+
+    const decide = await screen.findByRole('button', { name: 'قرّر' }, slow)
+    await act(async () => fireEvent.click(decide))
+    dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'خسارة معتمدة' })))
+    expect(within(dialog).getByText(/اعكسوا بالخزنة يلي الجهة بتستردّه/)).toBeInTheDocument()
+  })
+
+  it('a commission written off with nothing collected has nothing left to claim', async () => {
+    const closed: CommissionDetail = {
+      ...base,
+      status: 'Closed',
+      confirmedAmount: 2000,
+      losses: 2000,
+      outstanding: 0,
+      claims: [{ ...claim, decision: 'LossApproved', approvedLoss: 2000 }],
+    }
+    mockApi({ signedIn: admin, routes: routes([], closed) })
+    await renderApp('/commissions/c1')
+    await screen.findByText('الجامعة رفضت', {}, slow)
+    expect(screen.queryByRole('button', { name: 'افتح مطالبة مراجعة' })).not.toBeInTheDocument()
+  })
+
   it('a loss on a student without an agent has nobody to recover it from', async () => {
     const open: CommissionDetail = { ...base, status: 'UnderReview', agent: null, claims: [claim], canReview: true }
     mockApi({ signedIn: admin, routes: routes([], open) })

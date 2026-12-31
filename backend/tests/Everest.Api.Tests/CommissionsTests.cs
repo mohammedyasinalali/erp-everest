@@ -125,6 +125,57 @@ public class CommissionsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_commission_already_collected_still_gets_its_claim_when_the_application_closes()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
+        var application = await ApplicationAsync(admissions, universityId, catalog: ceo);
+        var appId = application.Application.Id;
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"/api/applications/{appId}/route", new { agreementId = partner.Versions[0].Id }));
+        await PaidAsync(admissions, appId);
+        var url = $"/api/commissions/{(await FindAsync(finance, application.Application.Code))!.Id}";
+        await TestMoney.ProveAsync(finance, url, "PaymentProof", "EnrollmentConfirmed");
+        await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
+        var safe = await TestMoney.SafeAsync(factory, 0);
+        var collected = await ReadAsync<CommissionDetail>(await TestMoney.CollectAsync(finance, url, "Cash", 1500, safe));
+        Assert.Equal(PartnerCommissionStatus.Collected, collected.Status);
+
+        // R05-04: the partner can come back on a commission it already paid. Finance opens the claim by hand…
+        var byHand = await TestMoney.ClaimAsync(finance, url, "PartnerDisputed", "الجامعة بتطالب بالمبلغ");
+        Assert.Equal(PartnerCommissionStatus.UnderReview, byHand.Status);
+        var restored = await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync(
+            $"/api/commissions/claims/{byHand.Claims[0].Id}/decide", new { decision = "Restored", note = "الجامعة تراجعت" }));
+        Assert.Equal(PartnerCommissionStatus.Collected, restored.Status);
+
+        // …and the university refusing the student after payment opens one by itself, and the deputy hears of it.
+        var reject = new MultipartFormDataContent { { new StringContent("Rejected"), "stage" }, { new StringContent("الجامعة رفضت الطالب"), "note" } };
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{appId}/stage", reject));
+        var open = await ReadAsync<CommissionDetail>(await ceo.GetAsync(url));
+        Assert.Equal(PartnerCommissionStatus.UnderReview, open.Status);
+        var claim = Assert.Single(open.Claims, c => c.Decision is null);
+        Assert.Equal(ClaimReason.ApplicationClosed, claim.Reason);
+        var bell = (await deputy.GetFromJsonAsync<Everest.Api.Notifications.NotificationsResponse>("/api/notifications", Json))!.Items;
+        Assert.Contains(bell, n => n.Type == Everest.Domain.Notifications.NotificationType.CommissionClaimOpened
+            && n.Data["code"] == application.Application.Code && n.Data["claimReason"] == "ApplicationClosed");
+
+        // Nothing is settled by itself. While Everest still holds all of it there is no loss to write off…
+        var decide = $"/api/commissions/claims/{claim.Id}/decide";
+        var early = await ceo.PostAsJsonAsync(decide, new { decision = "LossApproved", approvedLoss = 1500, note = "خسارة معتمدة" });
+        Assert.Equal(HttpStatusCode.BadRequest, early.StatusCode);
+        // …what the partner takes back leaves through the treasury first, and then the loss is approved.
+        var receipt = (await ReadAsync<Everest.Api.Treasury.LocationView>(await finance.GetAsync($"/api/treasury/locations/{safe}"))).Movements.Single();
+        await ReadAsync<Everest.Api.Treasury.MovementRow>(await deputy.PostAsJsonAsync(
+            $"/api/treasury/movements/{receipt.Id}/reverse", new { reason = "الجامعة استردت العمولة" }));
+        var closed = await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync(
+            decide, new { decision = "LossApproved", approvedLoss = 1500, note = "خسارة معتمدة" }));
+        Assert.Equal((PartnerCommissionStatus.Closed, 1500m, 0m), (closed.Status, closed.Losses, closed.Outstanding));
+    }
+
+    [Fact]
     public async Task A_fee_change_reprices_it_and_a_new_route_is_refused_once_confirmed()
     {
         var ceo = await factory.AdminAsync();

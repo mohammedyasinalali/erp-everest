@@ -30,6 +30,8 @@ internal static class AgentTabEndpoints
         agents.MapGet("/{id:guid}/commissions", CommissionsAsync);
         agents.MapPost("/{id:guid}/commissions/request-payout", RequestPayoutAsync)
             .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ManageCommissions));
+        agents.MapPost("/{id:guid}/commissions/withdraw-payout", WithdrawPayoutAsync)
+            .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ManageCommissions));
         agents.MapPost("/{id:guid}/commissions/approve-payout", ApprovePayoutAsync)
             .RequireAuthorization(Policies.For(Infrastructure.Identity.Permissions.ApprovePayouts));
         agents.MapGet("/{id:guid}/report", ReportAsync).AuditView("Agent", AuditActions.Download);
@@ -117,6 +119,38 @@ internal static class AgentTabEndpoints
         }
 
         return TypedResults.Ok(new PayoutResult(asked.Count, Left(asked), due.Count - asked.Count));
+    }
+
+    /// <summary>
+    /// Accounting takes back the payouts it asked for, before the CEO approved them: each share is owed again, so it can
+    /// be corrected or its dispute settled, and is asked for from the start. Nothing left the treasury, so nothing
+    /// moves in it.
+    /// </summary>
+    private static async Task<Results<Ok<PayoutResult>, NotFound, ProblemHttpResult>> WithdrawPayoutAsync(
+        Guid id, EverestDbContext db)
+    {
+        if (!await db.Agents.AnyAsync(a => a.Id == id))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var requested = await db.Commissions.Where(c => c.AgentId == id && c.Status == CommissionStatus.PayoutRequested).ToListAsync();
+        foreach (var commission in requested)
+        {
+            commission.WithdrawPayoutRequest();
+        }
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The CEO approved one at the same moment: nothing was taken back.
+            return Problems.Conflict("commissions_changed", "The commissions changed meanwhile. Reload and try again.");
+        }
+
+        return TypedResults.Ok(new PayoutResult(requested.Count, Left(requested), 0));
     }
 
     private static List<MoneyDto> Left(IEnumerable<Commission> commissions) =>

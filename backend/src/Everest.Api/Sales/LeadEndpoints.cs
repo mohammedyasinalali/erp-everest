@@ -311,6 +311,13 @@ internal static class LeadEndpoints
             return Problems.Validation("applicationId", "Pick one of this student's applications.");
         }
 
+        // R05-02: with the agent's share on that registration, the cashback never passes Everest's own commission.
+        if (request.ApplicationId is { } linked
+            && await Commissions.AgentShares.CashbackLeftAsync(db, linked, program.Currency, request.Cashback, lead.Offer?.Id) is { } left)
+        {
+            return Commissions.AgentShares.CashbackProblem(http.User, left, program.Currency);
+        }
+
         var isNew = lead.Offer is null;
         var saved = await SaveAsync(db, http.User, clock.Today, lead, () =>
         {
@@ -345,9 +352,18 @@ internal static class LeadEndpoints
         return data;
     }
 
-    private static Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ApproveOfferAsync(
-        Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier) =>
-        DecideAsync(id, http, db, notifier, (lead, me) =>
+    private static async Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ApproveOfferAsync(
+        Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
+    {
+        // A cashback counts from its approval, and by then the agent's share may have taken what was left (R05-02).
+        var waiting = await Visible(db, http.User).AsNoTracking().Where(l => l.Id == id).Select(l => l.Offer).SingleOrDefaultAsync();
+        if (waiting is { Status: OfferStatus.PendingApproval, ApplicationId: { } applicationId }
+            && await Commissions.AgentShares.CashbackLeftAsync(db, applicationId, waiting.Currency, waiting.Cashback, waiting.Id) is { } left)
+        {
+            return Commissions.AgentShares.CashbackProblem(http.User, left, waiting.Currency);
+        }
+
+        return await DecideAsync(id, http, db, notifier, (lead, me) =>
         {
             // What is approved is what the customer was told, and that was only good until its date.
             if (OfferOf(lead).IsPast(clock.Today))
@@ -357,6 +373,7 @@ internal static class LeadEndpoints
 
             lead.Offer!.Approve(me, clock.Now, request.Note);
         });
+    }
 
     private static Task<Results<Ok<LeadDetail>, NotFound, ValidationProblem, ProblemHttpResult>> RejectOfferAsync(
         Guid id, DecideOfferRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier) =>

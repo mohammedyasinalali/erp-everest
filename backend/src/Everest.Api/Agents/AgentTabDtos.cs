@@ -53,7 +53,10 @@ public record StaffCommissionRow(
     /// <summary>Accounting may approve it: entered, and by someone else.</summary>
     bool CanApprove,
     MoneyDto? EverestCommission,
-    /// <summary>How far the share is above Everest's commission now (R05-02): a difference to review, never a debt.</summary>
+    /// <summary>
+    /// How far the share is above Everest's commission now (R05-02): a difference to review, never a debt. A share
+    /// already paid shows it too.
+    /// </summary>
     MoneyDto? Difference,
     DateOnly? EverestReducedOn,
     /// <summary>A review claim is open on Everest's commission.</summary>
@@ -66,7 +69,13 @@ public record StaffCommissionRow(
     MoneyDto? Agreed = null,
     string? DifferenceReason = null);
 
-public record StaffCommissions(List<StaffCommissionRow> Rows, bool CanEnter, bool CanRequestPayout, bool CanApprovePayout);
+public record StaffCommissions(
+    List<StaffCommissionRow> Rows,
+    bool CanEnter,
+    bool CanRequestPayout,
+    bool CanApprovePayout,
+    /// <summary>A payout was asked for and the viewer may take the request back.</summary>
+    bool CanWithdrawPayout = false);
 
 /// <summary>The safe or account a currency is paid from, with its rate to the dollar when it isn't dollars.</summary>
 public record PayoutSource(Currency Currency, Guid LocationId, decimal? UsdRate = null);

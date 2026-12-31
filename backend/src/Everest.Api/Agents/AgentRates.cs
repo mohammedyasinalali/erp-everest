@@ -54,14 +54,12 @@ internal static class AgentRates
     {
         var ids = enrollmentIds.ToList();
         var facts = await db.Enrollments.AsNoTracking().Where(e => ids.Contains(e.Id))
-            .Select(e => new
-            {
-                e.Id, e.UniversityId, e.Program, e.EnrolledOn,
-                AgentId = e.Commission != null ? (Guid?)e.Commission.AgentId : e.Student.AgentId,
-            })
+            .Select(e => new { e.Id, e.UniversityId, e.Program, e.EnrolledOn })
             .ToListAsync();
-        return await AgreedAsync(db, facts.Where(f => f.AgentId is not null)
-            .Select(f => new ShareFacts(f.Id, f.AgentId!.Value, f.UniversityId, f.Program, f.EnrolledOn)).ToList());
+        // The table of the agent the share is owed to, who isn't always the student's (R03-03).
+        var agents = await Commissions.AgentShares.AgentsAsync(db, ids);
+        return await AgreedAsync(db, facts.Where(f => agents.GetValueOrDefault(f.Id) is not null)
+            .Select(f => new ShareFacts(f.Id, agents[f.Id]!.Value, f.UniversityId, f.Program, f.EnrolledOn)).ToList());
     }
 
     /// <summary>

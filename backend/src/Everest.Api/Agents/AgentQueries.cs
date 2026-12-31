@@ -20,8 +20,9 @@ internal static class AgentQueries
         db.Installments.Where(i => i.Enrollment.Student.AgentId == agentId);
 
     /// <summary>
-    /// R03-04: the first confirmed payment fixes whose book the student's profit counts in — the agent's
-    /// account owner at that moment. Later payments and transfers don't change it.
+    /// R03-04: the first confirmed payment fixes whose book the student's profit counts in — the account owner, at
+    /// that moment, of the agent the registration came through (the winner of a source dispute, not always the
+    /// student's agent: R03-03). Later payments, transfers and disputes don't change it.
     /// </summary>
     public static async Task CreditFirstPaymentAsync(this EverestDbContext db, Enrollment enrollment, DateTimeOffset at)
     {
@@ -30,9 +31,10 @@ internal static class AgentQueries
             return;
         }
 
-        var owner = await db.Students.Where(s => s.Id == enrollment.StudentId)
-            .Select(s => s.Agent == null ? null : s.Agent.OwnerId)
-            .SingleOrDefaultAsync();
+        var agentId = await Commissions.AgentShares.SourceAsync(db, enrollment.Id);
+        var owner = agentId is { } id
+            ? await db.Agents.Where(a => a.Id == id).Select(a => a.OwnerId).SingleOrDefaultAsync()
+            : null;
         enrollment.CreditOwnerOnce(owner, at);
     }
 
