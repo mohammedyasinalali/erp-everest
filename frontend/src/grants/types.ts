@@ -47,9 +47,14 @@ export interface GrantSaleRow {
   cancelledFor: GrantSaleCancellation | null
   cancelledOn: string | null
   cancelReason: string | null
+  /** Cancelled: what goes back to the buyer of what the sale brought in, owed in the treasury. */
   refund: number | null
   obligationId: string | null
   owed: number | null
+  /** What the sale brought in, as cash or as another party paid for the company. Empty for a buyer the reader doesn't see. */
+  received: number | null
+  /** Cancelled: what the company kept of that, which is in the grant result. */
+  kept: number | null
 }
 
 export interface GrantRow {
@@ -173,6 +178,9 @@ export interface GrantResultLine {
   result: number
   withdrawn: number
   withdrawnLoss: number
+  /** Sales cancelled in that time that left the company something of what they brought in. */
+  cancelled: number
+  kept: number
   net: number
 }
 

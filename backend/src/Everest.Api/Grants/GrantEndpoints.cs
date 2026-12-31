@@ -151,6 +151,7 @@ internal static class GrantEndpoints
         var obligationIds = sales.Select(s => s.ObligationId).OfType<Guid>().ToList();
         var owed = await db.Obligations.Where(o => obligationIds.Contains(o.Id))
             .ToDictionaryAsync(o => o.Id, o => o.CancelledAt == null ? o.Amount - o.Settled : 0);
+        var received = await ReceivedAsync(db, obligationIds);
         return sales.Select(s =>
         {
             var application = s.ApplicationId is { } a && applications.GetValueOrDefault(a) is { } found && seen.Contains(found.StudentId) ? found : null;
@@ -160,13 +161,31 @@ internal static class GrantEndpoints
                 GrantBuyer.Agent => !seenAgents.Contains(b),
                 _ => false,
             };
-            // What a buyer they don't see still owes is that buyer's account, not the stock's result.
+            // What a buyer they don't see still owes or has paid is that buyer's account, not the stock's result.
             var debt = hidden ? null : s.ObligationId;
+            var income = s.ObligationId is { } paid ? received.GetValueOrDefault(paid) : 0;
             return new GrantSaleRow(s.Id, s.GrantId, s.Kind, s.Buyer, hidden ? null : s.BuyerId, hidden ? "" : s.BuyerName, sellers.GetValueOrDefault(s.SellerId, ""),
                 s.Price, s.Capital, s.DirectCosts, s.Result, s.Currency, s.SoldOn, s.DocumentRef, application?.Code, application?.Student,
                 s.Issuance, s.DeliveredOn, s.LossApproved, s.Status, s.CancelledFor, s.CancelledOn, s.CancelReason, s.Refund, debt,
-                debt is { } o ? owed.GetValueOrDefault(o) : null);
+                debt is { } o ? owed.GetValueOrDefault(o) : null, hidden ? null : income,
+                s.Status == GrantSaleStatus.Cancelled ? income - (s.Refund ?? 0) : null);
         }).ToList();
+    }
+
+    /// <summary>
+    /// What each sale's debt brought in: the receipts set against it, and what the buyer paid another party for the
+    /// company by a two-party settlement. The buyer's own balance set against it is not money in.
+    /// </summary>
+    private static async Task<Dictionary<Guid, decimal>> ReceivedAsync(EverestDbContext db, List<Guid> obligationIds)
+    {
+        var live = await db.Allocations
+            .Where(a => a.ReversedAt == null && a.Kind != AllocationKind.Offset
+                && (obligationIds.Contains(a.TargetId) || (a.SourceId != null && obligationIds.Contains(a.SourceId.Value))))
+            .Select(a => new { a.TargetId, a.SourceId, a.Amount })
+            .ToListAsync();
+        // A settlement entered from the other party's page has the sale's debt as its source.
+        return live.GroupBy(a => obligationIds.Contains(a.TargetId) ? a.TargetId : a.SourceId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Amount));
     }
 
     /// <summary>The unsold stock per currency, at capital and at market price: an estimate, never realised profit (R06-05).</summary>
@@ -736,8 +755,11 @@ internal static class GrantEndpoints
         (await db.GrantAttempts.SingleOrDefaultAsync(a => a.GrantId == grantId && a.Outcome == GrantAttemptOutcome.Waiting))?.Drop(on);
 
     /// <summary>
-    /// Cancels a sale (R06 rules 05, 06): the grant goes back to stock, an offset is undone and what the buyer owes is
-    /// withdrawn. Money already received stays settled: giving it back is a payment in the treasury, by the contract.
+    /// Cancels a sale (R06 rules 05, 06) and leaves nothing of it behind: the grant goes back to stock, whatever of the
+    /// buyer's own balance was set against the price is undone on both sides, from whichever page it was entered, and
+    /// what the buyer still owes is withdrawn. What the sale brought in stays on record, as cash received or as another
+    /// party paid for the company: what goes back of it, by the contract, opens as a debt the company owes the buyer,
+    /// paid from the treasury like any debt, and the rest is kept in the grant result.
     /// </summary>
     private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CancelSaleAsync(
         Guid id, CancelSaleRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
@@ -760,22 +782,45 @@ internal static class GrantEndpoints
         var me = http.User.UserId();
         try
         {
-            sale.Cancel(grant, request.Reason, request.Refund, request.Note, day);
+            var settling = sale.ObligationId is { } debtId ? await SettlingAsync(db, debtId) : [];
+            // What the sale brought in can't be undone from here: a receipt set against its debt, or another party paid
+            // by the buyer for the company on a signed authorization. Only the buyer's own balance set against it is.
+            var received = settling.Where(a => a.Kind != AllocationKind.Offset).Sum(a => a.Amount);
+            sale.Cancel(grant, request.Reason, received, request.Refund, request.Note, day);
             await DropAttemptAsync(db, grant.Id, day);
             if (sale.ObligationId is { } obligationId)
             {
                 var owed = await db.Obligations.SingleAsync(o => o.Id == obligationId);
-                var offsets = await db.Allocations.Where(a => a.TargetId == obligationId && a.SourceId != null && a.ReversedAt == null).ToListAsync();
-                foreach (var offset in offsets)
+                foreach (var offset in settling.Where(a => a.Kind == AllocationKind.Offset))
                 {
-                    var source = await db.Obligations.SingleAsync(o => o.Id == offset.SourceId);
-                    offset.Reverse(owed, source, me, clock.Now, "Grant sale cancelled");
-                    await Commissions.AgentDebts.FollowAsync(db, day, source);
+                    // Entered from the other debt's page, the sale's debt is the source and that debt the target.
+                    var otherId = offset.TargetId == obligationId ? offset.SourceId!.Value : offset.TargetId;
+                    var other = await db.Obligations.SingleAsync(o => o.Id == otherId);
+                    var (target, source) = offset.TargetId == obligationId ? (owed, other) : (other, owed);
+                    offset.Reverse(target, source, me, clock.Now, "Grant sale cancelled");
+                    await Commissions.AgentDebts.FollowAsync(db, day, other);
                 }
 
-                if (owed.Settled == 0 && owed.CancelledAt is null)
+                if (owed.CancelledAt is null && owed.Settled == 0)
                 {
                     owed.Cancel(me, clock.Now, $"Grant G-{grant.Number} sale cancelled");
+                }
+                else if (owed.CancelledAt is null && owed.Balance > 0)
+                {
+                    // Part of the price came in and stays on record. The rest is credited back and set against the
+                    // debt, so the buyer owes nothing more for a grant that is back in stock.
+                    var credit = new Obligation(ObligationKind.Debt, ObligationDirection.OwedByUs, owed.PartyKind, owed.PartyId, owed.PartyName,
+                        owed.Balance, owed.Currency, day, null, $"Grant G-{grant.Number} sale cancelled: the unpaid part withdrawn", me);
+                    db.Obligations.Add(credit);
+                    db.Allocations.Add(Allocation.Between(credit, owed, owed.Balance, day, me, clock.Now, "Grant sale cancelled", null));
+                }
+
+                if (sale.Refund is > 0)
+                {
+                    // Owed to the buyer from this day and paid from the treasury like any debt. It is money taken in
+                    // and given back, not spending, so no cost centre carries it.
+                    db.Obligations.Add(new Obligation(ObligationKind.Debt, ObligationDirection.OwedByUs, owed.PartyKind, owed.PartyId, owed.PartyName,
+                        sale.Refund.Value, owed.Currency, day, null, $"Grant G-{grant.Number} sale cancelled: owed back to the buyer", me));
                 }
             }
         }
@@ -791,6 +836,29 @@ internal static class GrantEndpoints
 
         await tx.CommitAsync();
         return TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
+    }
+
+    /// <summary>
+    /// What settles a sale's debt now, on either side of it, with that debt and every debt set against it locked, so
+    /// nothing is allocated or undone under the cancel.
+    /// </summary>
+    private static async Task<List<Allocation>> SettlingAsync(EverestDbContext db, Guid obligationId)
+    {
+        var live = db.Allocations.Where(a => a.ReversedAt == null && (a.TargetId == obligationId || a.SourceId == obligationId));
+        var locked = new HashSet<Guid>();
+        while (true)
+        {
+            // Once the sale's debt is locked nothing new is set against it: a second pass only catches what came in between.
+            var ids = (await live.Select(a => new { a.TargetId, a.SourceId }).ToListAsync())
+                .SelectMany(a => new[] { a.TargetId, a.SourceId ?? a.TargetId })
+                .Append(obligationId).Where(locked.Add).Order().ToArray();
+            if (ids.Length == 0)
+            {
+                return await live.ToListAsync();
+            }
+
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM obligations WHERE id = ANY({ids}) ORDER BY id FOR UPDATE");
+        }
     }
 
     /// <summary>Posted receipts in a currency with money not yet set against anything, newest first.</summary>
@@ -832,7 +900,9 @@ internal static class GrantEndpoints
     /// <summary>
     /// The disposal result (R06-04) over sales made between <paramref name="from"/> and <paramref name="to"/>: price
     /// less capital and costs, by source, university and month, less the capital of grants withdrawn in that time.
-    /// The stock is apart, at capital and market price, and never counted as realised (R06-05).
+    /// A sale cancelled since is out of it, its grant being back in stock; what was kept of what it brought in, by the
+    /// contract, is added on the day it was cancelled. The stock is apart, at capital and market price, and never
+    /// counted as realised (R06-05).
     /// </summary>
     private static async Task<Ok<GrantResultsView>> ResultsAsync(HttpContext http, EverestDbContext db, CompanyClock clock, DateOnly? from, DateOnly? to)
     {
@@ -844,23 +914,32 @@ internal static class GrantEndpoints
         var withdrawn = await db.Grants.AsNoTracking()
             .Where(g => g.Status == GrantStatus.Withdrawn && g.WithdrawnOn >= start && g.WithdrawnOn <= end)
             .ToListAsync();
-        var saleGrantIds = sales.Select(s => s.GrantId).Distinct().ToList();
+        var cancelled = await db.GrantSales.AsNoTracking()
+            .Where(s => s.Status == GrantSaleStatus.Cancelled && s.CancelledOn >= start && s.CancelledOn <= end && s.ObligationId != null)
+            .ToListAsync();
+        var received = await ReceivedAsync(db, cancelled.Select(s => s.ObligationId!.Value).ToList());
+        var retained = cancelled.Select(s => (Sale: s, Kept: received.GetValueOrDefault(s.ObligationId!.Value) - (s.Refund ?? 0)))
+            .Where(r => r.Kept != 0).ToList();
+        var saleGrantIds = sales.Concat(retained.Select(r => r.Sale)).Select(s => s.GrantId).Distinct().ToList();
         var saleGrants = await db.Grants.AsNoTracking().Where(g => saleGrantIds.Contains(g.Id)).ToDictionaryAsync(g => g.Id);
         var universityIds = saleGrants.Values.Concat(withdrawn).Select(g => g.UniversityId).Distinct().ToList();
         var universities = await db.Universities.Where(u => universityIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name);
 
         List<GrantResultLine> By(Func<Grant, DateOnly, string> key)
         {
-            var lines = sales.Select(s => (Key: key(saleGrants[s.GrantId], s.SoldOn), s.Currency, Sale: (GrantSale?)s, Lost: (Grant?)null))
-                .Concat(withdrawn.Select(g => (Key: key(g, g.WithdrawnOn!.Value), g.Currency, Sale: (GrantSale?)null, Lost: (Grant?)g)));
+            var lines = sales.Select(s => (Key: key(saleGrants[s.GrantId], s.SoldOn), s.Currency, Sale: (GrantSale?)s, Lost: (Grant?)null, Kept: (decimal?)null))
+                .Concat(withdrawn.Select(g => (Key: key(g, g.WithdrawnOn!.Value), g.Currency, Sale: (GrantSale?)null, Lost: (Grant?)g, Kept: (decimal?)null)))
+                .Concat(retained.Select(r => (Key: key(saleGrants[r.Sale.GrantId], r.Sale.CancelledOn!.Value), r.Sale.Currency, Sale: (GrantSale?)null,
+                    Lost: (Grant?)null, Kept: (decimal?)r.Kept)));
             return lines.GroupBy(l => (l.Key, l.Currency)).OrderBy(g => g.Key.Key).ThenBy(g => g.Key.Currency).Select(g =>
             {
                 var sold = g.Where(l => l.Sale is not null).Select(l => l.Sale!).ToList();
                 var lost = g.Where(l => l.Lost is not null).Select(l => l.Lost!).ToList();
+                var kept = g.Where(l => l.Kept is not null).Select(l => l.Kept!.Value).ToList();
                 var result = sold.Sum(s => s.Result);
                 var loss = lost.Sum(x => x.Valuation ?? 0);
                 return new GrantResultLine(g.Key.Key, g.Key.Currency, sold.Count, sold.Sum(s => s.Price), sold.Sum(s => s.Capital),
-                    sold.Sum(s => s.DirectCosts), result, lost.Count, loss, result - loss);
+                    sold.Sum(s => s.DirectCosts), result, lost.Count, loss, kept.Count, kept.Sum(), result - loss + kept.Sum());
             }).ToList();
         }
 

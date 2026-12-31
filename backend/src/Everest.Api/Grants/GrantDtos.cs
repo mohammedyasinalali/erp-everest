@@ -33,7 +33,11 @@ public record GrantRow(
     int? ReplacedByNumber,
     GrantSaleRow? Sale);
 
-/// <summary>One sale (record SALE). The result is the price less the capital and direct costs.</summary>
+/// <summary>
+/// One sale (record SALE). The result is the price less the capital and direct costs. <c>Received</c> is what it
+/// brought in, as cash or as another party paid for the company; cancelled, <c>Refund</c> of that is owed back in the
+/// treasury and <c>Kept</c> is the rest, which stays in the grant result.
+/// </summary>
 public record GrantSaleRow(
     Guid Id,
     Guid GrantId,
@@ -60,7 +64,9 @@ public record GrantSaleRow(
     string? CancelReason,
     decimal? Refund,
     Guid? ObligationId,
-    decimal? Owed);
+    decimal? Owed,
+    decimal? Received,
+    decimal? Kept);
 
 /// <summary>One attempt to use a grant at its university (R06-03). The student shows to those who see them.</summary>
 public record GrantAttemptRow(
@@ -167,6 +173,10 @@ public record GrantAttemptRequest([MaxLength(40)] string? Application, DateOnly?
 
 public record GrantAnswerRequest(bool Accepted, DateOnly? On, [MaxLength(1000)] string? Note);
 
+/// <summary>
+/// Cancels a sale. <see cref="Refund"/> is how much of what it brought in goes back to the buyer, by the contract:
+/// said whenever something came in (zero when the company keeps it all), and left out when nothing did.
+/// </summary>
 public record CancelSaleRequest(GrantSaleCancellation Reason, decimal? Refund, [MaxLength(1000)] string? Note, DateOnly? On);
 
 public record SwapGrantRequest(
@@ -188,9 +198,12 @@ public record GrantReceiptOption(Guid Id, DateOnly On, decimal Amount, decimal F
 /// <summary>Something the company owes an agent, which a grant sale can be set against.</summary>
 public record GrantOffsetOption(Guid Id, DateOnly OpenedOn, decimal Balance, Currency Currency, string Reason);
 
-/// <summary>The disposal result for one group (R06-04): sales, their capital and costs, and the losses on withdrawn grants.</summary>
+/// <summary>
+/// The disposal result for one group (R06-04): sales, their capital and costs, the losses on withdrawn grants, and what
+/// was kept of what sales cancelled in that time had brought in, their grants being back in stock.
+/// </summary>
 public record GrantResultLine(string Key, Currency Currency, int Sales, decimal Revenue, decimal Capital, decimal DirectCosts, decimal Result,
-    int Withdrawn, decimal WithdrawnLoss, decimal Net);
+    int Withdrawn, decimal WithdrawnLoss, int Cancelled, decimal Kept, decimal Net);
 
 public record GrantAgeLine(Currency Currency, string Bucket, int Count, decimal Capital);
 

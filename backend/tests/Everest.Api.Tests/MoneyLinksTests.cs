@@ -261,6 +261,42 @@ public class MoneyLinksTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_cancelled_grant_sale_gives_back_what_was_set_against_it_from_the_commissions_page()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await FinanceAsync();
+        var agentId = await AgentAsync(ceo);
+        var enrollmentId = await OwedShareAsync(ceo, agentId, 1000);
+        var debt = Assert.Single(await OwedToAsync(finance, agentId));
+
+        // A grant sold to the agent on credit at 1000, against a document.
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var grant = (await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants",
+            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0 }), HttpStatusCode.Created)).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 700 }));
+        var sale = (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+        {
+            kind = "Deferred", buyer = "Agent", buyerId = agentId, price = 1000, directCosts = 0, documentRef = "تعهد الوكيل 9",
+        }))).Grant.Sale!;
+        var receivable = sale.ObligationId!.Value;
+
+        // Later the price is set against the share from the commission's own page in the treasury: there the commission is
+        // what is settled and the sale's debt is the other side.
+        (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(debt.Id, 1000, source: receivable))).EnsureSuccessStatusCode();
+        Assert.Equal(CommissionStatus.Paid, (await ShareAsync(ceo, agentId, enrollmentId)).Status);
+        Assert.Equal(0m, (await ObligationAsync(finance, receivable)).Balance);
+
+        // The sale is cancelled and the grant is back in stock: the share is owed again in full, as a payout to ask for from
+        // the start, and the agent owes nothing for the grant.
+        var cancelled = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/sales/{sale.Id}/cancel",
+            new { reason = "NotAdmitted", note = "لم يُقبل الطالب" }));
+        Assert.Equal(Everest.Domain.Grants.GrantStatus.InStock, cancelled.Grant.Status);
+        Assert.Equal(1000m, Assert.Single(await OwedToAsync(finance, agentId)).Balance);
+        Assert.Equal(CommissionStatus.Due, (await ShareAsync(ceo, agentId, enrollmentId)).Status);
+        Assert.Equal(ObligationStatus.Cancelled, (await ObligationAsync(finance, receivable)).Status);
+    }
+
+    [Fact]
     public async Task An_advance_to_the_agent_covers_later_commissions_without_paying_again()
     {
         var ceo = await factory.AdminAsync();

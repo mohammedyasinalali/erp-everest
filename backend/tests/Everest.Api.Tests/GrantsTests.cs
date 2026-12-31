@@ -85,6 +85,28 @@ public class GrantsTests(ApiFactory factory)
     private static async Task<ObligationRow> ObligationAsync(HttpClient ceo, Guid id) =>
         (await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{id}"))).Obligation;
 
+    /// <summary>November's result line of one university, as the API sends it.</summary>
+    private static async Task<JsonElement> ResultOfAsync(HttpClient client, string university)
+    {
+        using var json = JsonDocument.Parse(await client.GetStringAsync("/api/grants/results?from=2026-11-01&to=2026-11-30"));
+        return json.RootElement.GetProperty("byUniversity").EnumerateArray().Single(l => l.GetProperty("key").GetString() == university).Clone();
+    }
+
+    /// <summary>The only sale on a grant's page, as the API sends it.</summary>
+    private static async Task<JsonElement> SaleOfAsync(HttpClient client, Guid grantId)
+    {
+        using var json = JsonDocument.Parse(await client.GetStringAsync($"/api/grants/{grantId}"));
+        return json.RootElement.GetProperty("sales").EnumerateArray().Single().Clone();
+    }
+
+    /// <summary>The one field a refused request names.</summary>
+    private static async Task<string> RefusedFieldAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return Assert.Single(problem.RootElement.GetProperty("errors").EnumerateObject()).Name;
+    }
+
     [Fact]
     public async Task A_sale_on_credit_cannot_fall_due_before_it()
     {
@@ -170,6 +192,167 @@ public class GrantsTests(ApiFactory factory)
         Assert.Equal((GrantSaleStatus.Cancelled, GrantIssuance.Refused), (cancelled.Sales.Single().Status, cancelled.Sales.Single().Issuance));
         Assert.Equal(2000m, (await ObligationAsync(ceo, owedToAgent.Id)).Balance);
         Assert.Equal(ObligationStatus.Cancelled, (await ObligationAsync(ceo, sale.ObligationId!.Value)).Status);
+    }
+
+    [Fact]
+    public async Task A_cancelled_credit_sale_leaves_nothing_owed_for_the_grant()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var agentId = await AgentAsync(ceo);
+        var grant = (await GrantAsync(finance, await ProgramsTests.UniversityAsync(ceo))).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+        var sale = (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+        {
+            kind = "Deferred", buyer = "Agent", buyerId = agentId, price = 1900, directCosts = 0, documentRef = "تعهد الوكيل 31", dueOn = "2026-12-31",
+        }))).Grant.Sale!;
+        var receivable = sale.ObligationId!.Value;
+
+        // The agent paid 500 of the 1900: the receipt is set against what the agent owes, in the treasury.
+        var receipt = await ReceiptAsync(ceo, 500);
+        (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(receivable, 500, movement: receipt))).EnsureSuccessStatusCode();
+        Assert.Equal(1400m, (await ObligationAsync(ceo, receivable)).Balance);
+
+        // Cancelled, the grant is back in stock: the 1400 never paid is no longer owed, and the 500 received stays received.
+        var cancelled = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/sales/{sale.Id}/cancel",
+            new { reason = "StudentWithdrew", refund = 0, note = "انسحب الطالب" }));
+        Assert.Equal(GrantStatus.InStock, cancelled.Grant.Status);
+        var after = await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{receivable}"));
+        Assert.Equal((0m, ObligationStatus.Settled), (after.Obligation.Balance, after.Obligation.Status));
+        Assert.Contains(after.Allocations, a => a.MovementId == receipt && a.Amount == 500 && a.ReversedAt is null);
+        Assert.Empty((await ReadAsync<ObligationsView>(await ceo.GetAsync($"/api/treasury/obligations?partyKind=Agent&partyId={agentId}"))).Items);
+    }
+
+    [Fact]
+    public async Task What_a_cancelled_sale_gives_back_is_owed_in_the_treasury_and_what_it_keeps_is_in_the_result()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var grant = (await GrantAsync(finance, await ProgramsTests.UniversityAsync(ceo))).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+        var buyer = $"أهل الطالب {Guid.NewGuid():N}"[..24];
+        object Paid(Guid receipt) => new { kind = "Paid", buyer = "Other", buyerName = buyer, price = 1900, directCosts = 0, movementId = receipt };
+        var sale = (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", Paid(await ReceiptAsync(ceo, 1900))))).Grant.Sale!;
+
+        // The student withdrew: by the contract 1500 of the 1900 paid goes back and the company keeps 400.
+        var cancelled = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/sales/{sale.Id}/cancel",
+            new { reason = "StudentWithdrew", refund = 1500, note = "انسحب الطالب: العقد يرد 1500" }));
+        Assert.Equal(GrantStatus.InStock, cancelled.Grant.Status);
+
+        // What goes back is a debt the company owes the buyer, not a figure on the sale...
+        var owedBack = Assert.Single(
+            (await ReadAsync<ObligationsView>(await finance.GetAsync("/api/treasury/obligations?direction=OwedByUs&partyKind=Other"))).Items,
+            o => o.PartyName == buyer);
+        Assert.Equal((ObligationKind.Debt, 1500m, 1500m), (owedBack.Kind, owedBack.Amount, owedBack.Balance));
+
+        // ...paid from the treasury like any debt, and no more than is owed.
+        var safe = await TestMoney.SafeAsync(factory, 5000);
+        Task<HttpResponseMessage> Pay(decimal amount) => finance.PostAsync("/api/treasury/movements", TestMoney.Form(
+            ("kind", "Payment"), ("fromId", safe), ("amount", amount), ("settlesId", owedBack.Id), ("counterparty", buyer), ("exceptionReason", "Receipt to follow")));
+        Assert.Equal("exceeds", await CodeAsync(await Pay(1600)));
+        await ReadAsync<MovementRow>(await Pay(1500), HttpStatusCode.Created);
+        Assert.Equal(ObligationStatus.Settled, (await ObligationAsync(ceo, owedBack.Id)).Status);
+        Assert.Equal(3500m, await TestMoney.BalanceAsync(finance, safe));
+
+        // The 400 kept is in the grant result of the month it was cancelled in: the cancelled sale itself adds nothing.
+        var result = await ResultOfAsync(ceo, cancelled.Grant.University);
+        Assert.Equal((0, 400m, 400m), (result.GetProperty("sales").GetInt32(), result.GetProperty("kept").GetDecimal(), result.GetProperty("net").GetDecimal()));
+        var row = await SaleOfAsync(ceo, grant.Id);
+        Assert.Equal((1900m, 1500m, 400m),
+            (row.GetProperty("received").GetDecimal(), row.GetProperty("refund").GetDecimal(), row.GetProperty("kept").GetDecimal()));
+
+        // Sold again at 1900, the result grows by that sale's own 300 only (R06-04).
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", Paid(await ReceiptAsync(ceo, 1900))));
+        result = await ResultOfAsync(ceo, cancelled.Grant.University);
+        Assert.Equal((1, 300m, 400m, 700m), (result.GetProperty("sales").GetInt32(), result.GetProperty("result").GetDecimal(),
+            result.GetProperty("kept").GetDecimal(), result.GetProperty("net").GetDecimal()));
+    }
+
+    [Fact]
+    public async Task A_refund_is_said_when_cash_came_in_and_is_never_more_than_it()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        async Task<GrantSaleRow> SoldAsync(object sale)
+        {
+            var grant = (await GrantAsync(finance, universityId)).Grant;
+            await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+            return (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", sale))).Grant.Sale!;
+        }
+
+        Task<HttpResponseMessage> Cancel(Guid saleId, decimal? refund) =>
+            finance.PostAsJsonAsync($"/api/grants/sales/{saleId}/cancel", new { reason = "StudentWithdrew", refund, note = "انسحب الطالب" });
+
+        // A credit sale at 1900: the agent paid 500 in cash, and 300 the company owed them was set against it.
+        var agentId = await AgentAsync(ceo);
+        var balance = await OweAgentAsync(ceo, agentId, 300);
+        var credit = await SoldAsync(new { kind = "Deferred", buyer = "Agent", buyerId = agentId, price = 1900, directCosts = 0, documentRef = "تعهد الوكيل 32" });
+        var receivable = credit.ObligationId!.Value;
+        (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(receivable, 500, movement: await ReceiptAsync(ceo, 500)))).EnsureSuccessStatusCode();
+        (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(receivable, 300, source: balance.Id))).EnsureSuccessStatusCode();
+
+        // Cash came in, so cancelling says how much of it goes back: silence would keep it all, or owe it all, by guess.
+        Assert.Equal("refund", await RefusedFieldAsync(await Cancel(credit.Id, null)));
+        // No more than came in as cash, whatever the price was or was set against it.
+        Assert.Equal("refund", await RefusedFieldAsync(await Cancel(credit.Id, 600)));
+
+        // 200 goes back: the agent is owed that, and again the whole 300 that was set against the sale, and owes nothing
+        // for the grant. The company keeps 300, out of the cash alone.
+        await ReadAsync<GrantDetail>(await Cancel(credit.Id, 200));
+        var open = (await ReadAsync<ObligationsView>(await ceo.GetAsync($"/api/treasury/obligations?partyKind=Agent&partyId={agentId}"))).Items;
+        Assert.All(open, o => Assert.Equal(ObligationDirection.OwedByUs, o.Direction));
+        Assert.Equal([200m, 300m], open.Select(o => o.Balance).Order());
+        Assert.Equal(300m, (await ObligationAsync(ceo, balance.Id)).Balance);
+        var row = await SaleOfAsync(ceo, credit.GrantId);
+        Assert.Equal((500m, 200m, 300m),
+            (row.GetProperty("received").GetDecimal(), row.GetProperty("refund").GetDecimal(), row.GetProperty("kept").GetDecimal()));
+
+        // A sale set against the agent's balance brought in no cash: there is nothing to give back, the balance is owed again.
+        var other = await AgentAsync(ceo);
+        var owedToAgent = await OweAgentAsync(ceo, other, 2000);
+        var offset = await SoldAsync(new { kind = "Offset", buyer = "Agent", buyerId = other, price = 1900, directCosts = 0, offsetObligationId = owedToAgent.Id });
+        Assert.Equal("refund", await RefusedFieldAsync(await Cancel(offset.Id, 100)));
+        await ReadAsync<GrantDetail>(await Cancel(offset.Id, null));
+        Assert.Equal(2000m, (await ObligationAsync(ceo, owedToAgent.Id)).Balance);
+    }
+
+    [Fact]
+    public async Task What_the_buyer_paid_another_party_for_a_cancelled_sale_stays_paid_and_goes_back_by_the_contract()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var agentId = await AgentAsync(ceo);
+        var grant = (await GrantAsync(finance, await ProgramsTests.UniversityAsync(ceo))).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+        var sale = (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+        {
+            kind = "Deferred", buyer = "Agent", buyerId = agentId, price = 1900, directCosts = 0, documentRef = "تعهد الوكيل 33",
+        }))).Grant.Sale!;
+        var receivable = sale.ObligationId!.Value;
+
+        // The company owed another agent 500 and the buyer paid them directly, on their signed word: a settlement between
+        // two parties, entered once from each debt's page. No cash went through the treasury.
+        var paid = await OweAgentAsync(ceo, await AgentAsync(ceo), 500);
+        (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(paid.Id, 300, source: receivable, file: true))).EnsureSuccessStatusCode();
+        (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(receivable, 200, source: paid.Id, file: true))).EnsureSuccessStatusCode();
+        Task<HttpResponseMessage> Cancel(decimal? refund) =>
+            finance.PostAsJsonAsync($"/api/grants/sales/{sale.Id}/cancel", new { reason = "NotAdmitted", refund, note = "رفضت الجامعة الطالب" });
+
+        // That 500 is what the sale brought in, as cash would be: cancelling says how much of it goes back.
+        Assert.Equal("refund", await RefusedFieldAsync(await Cancel(null)));
+        await ReadAsync<GrantDetail>(await Cancel(500));
+
+        // The other agent was really paid and stays paid: owing them again would pay the same debt twice.
+        var settled = await ObligationAsync(ceo, paid.Id);
+        Assert.Equal((0m, ObligationStatus.Settled), (settled.Balance, settled.Status));
+
+        // The buyer is owed the 500 back and owes nothing for a grant that is back in stock.
+        var open = Assert.Single((await ReadAsync<ObligationsView>(await ceo.GetAsync($"/api/treasury/obligations?partyKind=Agent&partyId={agentId}"))).Items);
+        Assert.Equal((ObligationDirection.OwedByUs, 500m), (open.Direction, open.Balance));
+        var row = await SaleOfAsync(ceo, grant.Id);
+        Assert.Equal((500m, 500m, 0m),
+            (row.GetProperty("received").GetDecimal(), row.GetProperty("refund").GetDecimal(), row.GetProperty("kept").GetDecimal()));
     }
 
     [Fact]
@@ -460,12 +643,14 @@ public class GrantsTests(ApiFactory factory)
         var list = (await ReadAsync<GrantsView>(await manager.GetAsync("/api/grants"))).Rows;
         var shown = list.Single(g => g.Id == ownGrant.Id).Sale!;
         Assert.Equal((own, ownGrant.Sale!.BuyerName, ownGrant.Sale.ObligationId), (shown.BuyerId, shown.BuyerName, shown.ObligationId));
+        Assert.Equal(0m, shown.Received);
         var hidden = list.Single(g => g.Id == otherGrant.Id).Sale!;
         Assert.Equal((1900m, 300m), (hidden.Price, hidden.Result));
         Assert.Null(hidden.BuyerId);
         Assert.Equal("", hidden.BuyerName);
         Assert.Null(hidden.ObligationId);
         Assert.Null(hidden.Owed);
+        Assert.Null(hidden.Received);
         var detail = (await ReadAsync<GrantDetail>(await manager.GetAsync($"/api/grants/{otherGrant.Id}"))).Sales.Single();
         Assert.Null(detail.BuyerId);
         Assert.Equal("", detail.BuyerName);

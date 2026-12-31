@@ -30,7 +30,7 @@ import {
   type GrantSaleRow,
   type WithdrawalReason,
 } from '../../grants/types'
-import { formatDate, formatMoney, parseAmount, todayIso, type Currency } from '../../lib/format'
+import { formatDate, formatMoney, isolated, parseAmount, todayIso, type Currency } from '../../lib/format'
 import { useUniversities } from '../../students/api'
 import { emptySale, grantProblem, saleBody, saleCheck, saleProblem, type SaleDraft } from '../../grants/sale'
 import { termsBody, termsCheck, termsDraft } from '../../grants/terms'
@@ -334,10 +334,15 @@ function SalesTable({ sales, currency }: { sales: GrantSaleRow[]; currency: Curr
               </td>
               <td>
                 {s.status === 'Cancelled' ? (
-                  <span className="pill rejected">
-                    {t(`grants.cancellations.${s.cancelledFor}`)}
-                    {s.refund !== null && <> · {money(s.refund)}</>}
-                  </span>
+                  <>
+                    <span className="pill rejected">{t(`grants.cancellations.${s.cancelledFor}`)}</span>
+                    {!!s.refund && (
+                      <small className="muted"> · {t('grants.refunded')}: {money(s.refund)}</small>
+                    )}
+                    {!!s.kept && (
+                      <small className="muted"> · {t('grants.kept')}: {money(s.kept)}</small>
+                    )}
+                  </>
                 ) : (
                   <>
                     {t(`grants.issuances.${s.issuance}`)}
@@ -695,19 +700,25 @@ function TrackDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => voi
   )
 }
 
+/**
+ * Cancels a sale. What goes back to the buyer comes out of what the sale brought in and is said whenever something did:
+ * zero when the company keeps it all. For a buyer the reader doesn't see, the API alone knows what came in.
+ */
 function CancelDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const cancel = useCancelSale()
   const [reason, setReason] = useState<GrantSaleCancellation>('NotAdmitted')
   const [refund, setRefund] = useState('')
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
 
-  const back = parseAmount(refund)
+  const received = sale.received
+  const back = /^0(\.0{1,2})?$/.test(refund.trim()) ? 0 : parseAmount(refund)
+  const money = (amount: number) => isolated(formatMoney({ amount, currency: sale.currency }, i18n.language))
 
   function submit() {
     cancel.mutate(
-      { id: sale.id, reason, refund: back, note: note.trim(), on: null },
+      { id: sale.id, reason, refund: received === 0 ? null : back, note: note.trim(), on: null },
       {
         onSuccess: onClose,
         onError: (e) => setProblem(grantProblem(e, t, { refund: t('grants.errors.refund'), sale: t('grants.errors.saleCancelled') })),
@@ -723,7 +734,7 @@ function CancelDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => vo
       submitLabel={t('common.save')}
       submitting={cancel.isPending}
       check={() => ({
-        refund: !!refund.trim() && (back === null ? t('form.amount') : back > sale.price && t('grants.errors.refund')),
+        refund: received !== 0 && !!refund.trim() && (back === null || (received !== null && back > received)) && t('grants.errors.refund'),
       })}
       problem={problem}
       onSubmit={submit}
@@ -739,10 +750,20 @@ function CancelDialog({ sale, onClose }: { sale: GrantSaleRow; onClose: () => vo
           ))}
         </select>
       </label>
-      <label className="field">
-        <span>{t('grants.refund')}</span>
-        <input name="refund" inputMode="decimal" dir="ltr" value={refund} onChange={(e) => setRefund(e.target.value)} />
-      </label>
+      {received === 0 ? (
+        <p className="muted">{t('grants.nothingReceived')}</p>
+      ) : (
+        <label className="field">
+          <span>{t('grants.refund')}</span>
+          <input name="refund" inputMode="decimal" dir="ltr" required={received !== null} value={refund} onChange={(e) => setRefund(e.target.value)} />
+          {received !== null && (
+            <small className="muted">
+              {t('grants.refundNote', { received: money(received) })}
+              {back !== null && back <= received && <> {t('grants.keeps', { amount: money(received - back) })}</>}
+            </small>
+          )}
+        </label>
+      )}
       <label className="field">
         <span>{t('grants.fields.note')}</span>
         <input name="note" required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />

@@ -49,7 +49,7 @@ public class GrantTests
         Assert.Throws<DomainException>(() => Try(sale, first));
 
         // The student withdrew and it's sold again: the agreement still allows only two.
-        sale.Cancel(grant, GrantSaleCancellation.StudentWithdrew, null, "Withdrew", Day);
+        sale.Cancel(grant, GrantSaleCancellation.StudentWithdrew, 1900, 1900, "Withdrew", Day);
         Assert.Throws<DomainException>(() => Try(sale, first));
         Assert.Throws<DomainException>(() => Try(SellToAgent(grant, 1900), first));
     }
@@ -193,15 +193,33 @@ public class GrantTests
     {
         var grant = Valued();
         var sale = SellToAgent(grant, 1900);
-        Assert.Throws<DomainException>(() => sale.Cancel(grant, GrantSaleCancellation.StudentWithdrew, 2000, "Too much", Day));
-        sale.Cancel(grant, GrantSaleCancellation.NotAdmitted, 1900, "Not admitted", Day.AddDays(5));
-        Assert.Equal((GrantSaleStatus.Cancelled, GrantIssuance.Refused), (sale.Status, sale.Issuance));
+        string? Refused(decimal received, decimal? refund) => Assert.Throws<DomainException>(() =>
+            sale.Cancel(grant, GrantSaleCancellation.StudentWithdrew, received, refund, "Withdrew", Day)).Field;
+
+        // What goes back is said whenever something came in, and is never more than came in.
+        Assert.Equal("refund", Refused(1900, null));
+        Assert.Equal("refund", Refused(500, 600));
+        Assert.Equal("refund", Refused(1900, 100.555m));
+        // The sale can't have brought in more than its price.
+        Assert.Null(Refused(2000, 0));
+        Assert.Equal(GrantStatus.Sold, grant.Status);
+
+        sale.Cancel(grant, GrantSaleCancellation.NotAdmitted, 1900, 1500, "Not admitted", Day.AddDays(5));
+        Assert.Equal((GrantSaleStatus.Cancelled, GrantIssuance.Refused, 1500m), (sale.Status, sale.Issuance, sale.Refund!.Value));
         Assert.Equal(GrantStatus.InStock, grant.Status);
-        Assert.Throws<DomainException>(() => sale.Cancel(grant, GrantSaleCancellation.Mistake, null, "Again", Day.AddDays(5)));
+        Assert.Throws<DomainException>(() => sale.Cancel(grant, GrantSaleCancellation.Mistake, 1900, 1900, "Again", Day.AddDays(5)));
 
         // The grant can be sold again.
-        Assert.Equal(400m, SellToAgent(grant, 2000).Result);
+        var again = SellToAgent(grant, 2000, GrantSaleKind.Offset);
+        Assert.Equal(400m, again.Result);
         Assert.Equal(GrantStatus.Sold, grant.Status);
+
+        // Set against the agent's balance, it brought in nothing: there is nothing to give back.
+        Assert.Equal("refund", Assert.Throws<DomainException>(() =>
+            again.Cancel(grant, GrantSaleCancellation.Mistake, 0, 100, "Wrong agent", Day.AddDays(6))).Field);
+        again.Cancel(grant, GrantSaleCancellation.Mistake, 0, null, "Wrong agent", Day.AddDays(6));
+        Assert.Null(again.Refund);
+        Assert.Equal(GrantStatus.InStock, grant.Status);
     }
 
     [Fact]

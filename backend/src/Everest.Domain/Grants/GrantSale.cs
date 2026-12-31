@@ -114,7 +114,10 @@ public class GrantSale : Entity
 
     public string? CancelReason { get; private set; }
 
-    /// <summary>What was given back to the buyer, by the contract.</summary>
+    /// <summary>
+    /// What goes back to the buyer of what the sale brought in, by the contract: owed in the treasury from the day it
+    /// was cancelled. Nothing when nothing came in.
+    /// </summary>
     public decimal? Refund { get; private set; }
 
     public DateTimeOffset RecordedAt { get; private set; }
@@ -218,9 +221,11 @@ public class GrantSale : Entity
 
     /// <summary>
     /// Cancels it (R06 rules 05 and 06): the grant goes back to stock. A refusal for non-admission is kept apart from a
-    /// student who withdrew; the refund follows the contract and is recorded, not computed.
+    /// student who withdrew. What goes back of what it brought in (<paramref name="received"/>: cash, or another party
+    /// paid for the company) follows the contract: it is said, not computed, and is never more than came in. The rest is
+    /// what the company keeps.
     /// </summary>
-    public void Cancel(Grant grant, GrantSaleCancellation reason, decimal? refund, string? note, DateOnly on)
+    public void Cancel(Grant grant, GrantSaleCancellation reason, decimal received, decimal? refund, string? note, DateOnly on)
     {
         if (Status != GrantSaleStatus.Active)
         {
@@ -237,13 +242,28 @@ public class GrantSale : Entity
             throw new DomainException("It can't be cancelled before it was sold.");
         }
 
-        if (refund is { } r)
+        if (received < 0 || received > Price)
         {
-            _ = new Money(r, Currency);
-            if (r < 0 || r > Price)
+            throw new DomainException("That isn't what this sale brought in.");
+        }
+
+        if (received == 0)
+        {
+            // Set against the buyer's own balance or still unpaid: undoing that is all there is to give back.
+            if (refund is not (null or 0))
             {
-                throw new DomainException("The refund is between zero and the price.", "refund");
+                throw new DomainException("Nothing came in for this sale, so there is nothing to give back.", "refund");
             }
+
+            refund = null;
+        }
+        else if (refund is not { } back)
+        {
+            throw new DomainException("Say how much of what the sale brought in goes back: zero when the company keeps it all.", "refund");
+        }
+        else if (back < 0 || back > received || decimal.Round(back, 2) != back)
+        {
+            throw new DomainException("What goes back is between zero and what the sale brought in, with at most two decimals.", "refund");
         }
 
         CancelReason = Guard.Required(note, "The reason");
