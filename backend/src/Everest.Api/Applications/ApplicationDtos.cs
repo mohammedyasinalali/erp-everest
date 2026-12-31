@@ -119,6 +119,7 @@ public record PortalSaveStudentRequest(
     [Required, MaxLength(100)] string FirstName,
     [Required, MaxLength(99)] string LastName,
     [MaxLength(100)] string? Nationality,
+    // The passport and its country are needed every time an agent saves a file: StudentRecords.PassportMissing.
     [MaxLength(50)] string? PassportNumber,
     [MaxLength(2)] string? PassportCountry,
     DateOnly? BirthDate,

@@ -86,6 +86,11 @@ internal static class PortalApplicationEndpoints
     private static async Task<Results<Created<PortalStudentProfile>, ValidationProblem, ProblemHttpResult>> CreateStudentAsync(
         PortalSaveStudentRequest request, HttpContext http, EverestDbContext db)
     {
+        if (StudentRecords.PassportMissing(request.PassportNumber, request.PassportCountry) is { } missing)
+        {
+            return missing;
+        }
+
         if (await StudentRecords.FindDuplicateAsync(db, http.User, request.PassportNumber, request.PassportCountry, null) is { } duplicate)
         {
             return duplicate;
@@ -125,7 +130,10 @@ internal static class PortalApplicationEndpoints
         return student is null ? TypedResults.NotFound() : TypedResults.Ok(await ProfileAsync(db, student, Agent(http)));
     }
 
-    /// <summary>The agent fixes their student's details; a passport already on file is changed only by admissions.</summary>
+    /// <summary>
+    /// The agent fixes their student's details; a passport already on file is changed only by admissions, and a file
+    /// that has none yet isn't saved without it.
+    /// </summary>
     private static async Task<Results<Ok<PortalStudentProfile>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateStudentAsync(
         Guid id, PortalSaveStudentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
@@ -133,6 +141,11 @@ internal static class PortalApplicationEndpoints
         if (student is null)
         {
             return TypedResults.NotFound();
+        }
+
+        if (StudentRecords.PassportMissing(request.PassportNumber, request.PassportCountry) is { } missing)
+        {
+            return missing;
         }
 
         if (student.ChangesPassport(request.PassportNumber, request.PassportCountry))

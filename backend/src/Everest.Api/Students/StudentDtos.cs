@@ -128,6 +128,7 @@ public record SaveStudentRequest(
     [Required, MaxLength(100)] string FirstName,
     [Required, MaxLength(99)] string LastName,
     [MaxLength(100)] string? Nationality,
+    /// <summary>Needed, with its country, to open a file (R01-01); only a file from the old records is saved without it.</summary>
     [MaxLength(50)] string? PassportNumber,
     [MaxLength(40)] string? Phone,
     [EmailAddress, MaxLength(254)] string? Email,

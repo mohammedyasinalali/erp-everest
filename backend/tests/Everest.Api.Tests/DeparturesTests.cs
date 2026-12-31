@@ -302,7 +302,7 @@ public class DeparturesTests(ApiFactory factory)
         var ceo = await factory.AdminAsync();
         var (leaving, email) = await factory.NewUserWithEmailAsync("Staff", position: "AdmissionsOfficer");
         var record = await EmployeeAsync(ceo, (await MeAsync(leaving)).Id, department: "HumanResources");
-        var details = new { firstName = "طالب", lastName = "تسليم", nationality = (string?)null, passportNumber = (string?)null, phone = "+90 100", email = (string?)null, agentId = (Guid?)null };
+        var details = new { firstName = "طالب", lastName = "تسليم", nationality = (string?)null, passportNumber = TestPapers.NewPassport(), passportCountry = "SY", phone = "+90 100", email = (string?)null, agentId = (Guid?)null };
         var student = await ReadAsync<Everest.Api.Students.StudentProfile>(await ceo.PostAsJsonAsync("/api/students", details), HttpStatusCode.Created);
         await factory.MakeResponsibleAsync(leaving, student.Id);
         var opened = await OpenAsync(ceo, record.Id);

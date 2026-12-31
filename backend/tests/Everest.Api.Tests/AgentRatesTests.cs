@@ -186,7 +186,7 @@ public class AgentRatesTests(ApiFactory factory)
         // With no line that fits, the share is entered as before.
         var bare = await AgentAsync(owner);
         var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students",
-            new { firstName = "طالب", lastName = "بلا جدول", agentId = bare.Id }), HttpStatusCode.Created);
+            new { firstName = "طالب", lastName = "بلا جدول", passportNumber = TestPapers.NewPassport(), passportCountry = "SY", agentId = bare.Id }), HttpStatusCode.Created);
         var free = await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments", Registration(250)), HttpStatusCode.Created);
         Assert.Null(free.Commission!.Agreed);
     }

@@ -147,6 +147,62 @@ public class ApplicationsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_file_is_not_opened_without_the_passport_so_a_refused_duplicate_cant_come_back_without_it()
+    {
+        var manager = await factory.NewAgentsStaffAsync();
+        var consultant = await factory.NewUserAsync("Staff", position: "SalesConsultant");
+        var owner = await factory.NewUserAsync("Agent", await AgentAsync(manager));
+        var otherAgentId = await AgentAsync(manager);
+        var other = await factory.NewUserAsync("Agent", otherAgentId);
+        var passport = "Kx" + Random.Shared.NextInt64(1_000_000, 9_999_999);
+        await ReadAsync<PortalStudentProfile>(
+            await owner.PostAsJsonAsync("/api/portal/students", StudentBody(passport)), HttpStatusCode.Created);
+
+        // The same passport in another letter case, with spaces and dashes, is the same student (R01-01).
+        foreach (var again in new[] { StudentBody(passport.ToLowerInvariant().Insert(3, " - "), "sy"), StudentBody(passport.ToUpperInvariant()) })
+        {
+            var seen = await ProblemAsync(await other.PostAsJsonAsync("/api/portal/students", again), HttpStatusCode.Conflict);
+            Assert.Equal("duplicate_passport", seen.GetProperty("code").GetString());
+        }
+
+        // Refused as a duplicate, the other agent can't send the same student again without the number or its country,
+        // and neither can an employee who opens files.
+        static object Without(string? number, string? country) =>
+            new { firstName = "ريم", lastName = "الحسن", passportNumber = number, passportCountry = country };
+        foreach (var (number, country, field) in new (string?, string?, string)[]
+                 {
+                     (null, "SY", "passportNumber"), ("   ", "SY", "passportNumber"), (passport, null, "passportCountry"), (passport, " ", "passportCountry"),
+                 })
+        {
+            foreach (var (client, url) in new[] { (other, "/api/portal/students"), (consultant, "/api/students") })
+            {
+                var refused = await client.PostAsJsonAsync(url, Without(number, country));
+                Assert.True(refused.StatusCode == HttpStatusCode.BadRequest, $"{url} without {field}: {refused.StatusCode}");
+                var errors = (await ProblemAsync(refused, HttpStatusCode.BadRequest)).GetProperty("errors").EnumerateObject().Select(e => e.Name);
+                Assert.Contains(errors, e => string.Equals(e, field, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        Assert.Empty(await ReadAsync<List<PortalStudentRow>>(await other.GetAsync("/api/portal/students")));
+
+        // A file that came without a passport (an old record): its agent doesn't save it without one either, while
+        // staff still correct such a file, and the agent then completes it.
+        var oldId = await factory.WithDbAsync(async db =>
+        {
+            var old = new Everest.Domain.Students.Student("سامر", "قديم", await db.Agents.SingleAsync(a => a.Id == otherAgentId));
+            db.Students.Add(old);
+            await db.SaveChangesAsync();
+            return old.Id;
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.PutAsJsonAsync($"/api/portal/students/{oldId}", Without(null, null))).StatusCode);
+        await ReadAsync<StudentProfile>(await manager.PutAsJsonAsync(
+            $"/api/students/{oldId}", new { firstName = "سامر", lastName = "القديم", agentId = otherAgentId }));
+        var completed = await ReadAsync<PortalStudentProfile>(
+            await other.PutAsJsonAsync($"/api/portal/students/{oldId}", StudentBody(Passport())));
+        Assert.NotNull(completed.PassportNumber);
+    }
+
+    [Fact]
     public async Task Changing_a_passport_on_file_is_for_admissions_and_the_old_one_stays_in_the_log()
     {
         // Sales open students' files without being told whose a student is, or changing a passport on file.

@@ -7,6 +7,9 @@ internal static class TestPapers
 {
     public static readonly string[] Bachelor = ["Passport", "NationalId", "Diploma", "Transcript"];
 
+    /// <summary>A passport number nobody has: a file isn't opened without one (R01-01).</summary>
+    public static string NewPassport() => $"T{Guid.NewGuid():N}"[..14].ToUpperInvariant();
+
     /// <summary><paramref name="student"/> is <c>/api/students/{id}</c> or <c>/api/portal/students/{id}</c>; no kinds: a bachelor's papers.</summary>
     public static async Task UploadAsync(HttpClient client, string student, params string[] kinds)
     {

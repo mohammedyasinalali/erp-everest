@@ -174,6 +174,11 @@ internal static class StudentEndpoints
             return Problems.Forbidden("student_create_not_allowed", "A student's file is opened by admissions, the managers or sales.");
         }
 
+        if (StudentRecords.PassportMissing(request.PassportNumber, request.PassportCountry) is { } missing)
+        {
+            return missing;
+        }
+
         var scope = MarketScope.For(http.User);
         var agent = request.AgentId is { } agentId ? await scope.Agents(db.Agents).SingleOrDefaultAsync(a => a.Id == agentId) : null;
         if (request.AgentId is not null && agent is null)

@@ -21,6 +21,16 @@ internal static class StudentRecords
     public const string DuplicatePassport = "duplicate_passport";
 
     /// <summary>
+    /// A file is opened with the passport and the country that issued it (R01-01): without them nothing tells that the
+    /// student is already on file, so leaving the number out would get around <see cref="FindDuplicateAsync"/>. 400
+    /// naming what is missing, or null. Only records brought in from the old files come without one.
+    /// </summary>
+    public static ValidationProblem? PassportMissing(string? number, string? country) =>
+        string.IsNullOrWhiteSpace(number) ? Problems.Validation("passportNumber", "The passport number is required.")
+        : string.IsNullOrWhiteSpace(country) ? Problems.Validation("passportCountry", "The passport's issuing country is required.")
+        : null;
+
+    /// <summary>
     /// 409 when another student already has this passport from this country. Staff learn which file it is;
     /// only those allowed (R01-01) learn who is responsible for it. Agents learn nothing about the other file.
     /// </summary>

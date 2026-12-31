@@ -43,8 +43,8 @@ public class StudentsTests(ApiFactory factory)
                 firstName = "طالب",
                 lastName = $"{Guid.NewGuid():N}"[..8],
                 nationality = "سوريا",
-                // Passports are unique per issuing country, so the shared helper leaves it empty.
-                passportNumber = (string?)null,
+                passportNumber = TestPapers.NewPassport(),
+                passportCountry = "SY",
                 phone = "+90 500",
                 email = (string?)null,
                 agentId,
@@ -296,19 +296,20 @@ public class StudentsTests(ApiFactory factory)
             firstName = "  ريم ",
             lastName = " الحسن",
             nationality = "الأردن",
-            passportNumber = (string?)null,
+            passportNumber = student.PassportNumber,
+            passportCountry = student.PassportCountry,
             phone = (string?)null,
             email = "reem@example.com",
             agentId,
         }));
         Assert.Equal("ريم الحسن", updated.FullName);
-        Assert.Null(updated.PassportNumber);
+        Assert.Equal(student.PassportNumber, updated.PassportNumber);
         Assert.Equal(agentId, updated.Agent!.Id);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.PutAsJsonAsync($"/api/students/{student.Id}", new
         {
-            firstName = "x", lastName = "y", nationality = (string?)null, passportNumber = (string?)null, phone = (string?)null,
-            email = (string?)null, agentId = Guid.NewGuid(),
+            firstName = "x", lastName = "y", nationality = (string?)null, passportNumber = student.PassportNumber,
+            passportCountry = student.PassportCountry, phone = (string?)null, email = (string?)null, agentId = Guid.NewGuid(),
         })).StatusCode);
 
         var enrollment = await ReadAsync<EnrollmentView>(await EnrollAsync(staff, student.Id, university.Id), HttpStatusCode.Created);

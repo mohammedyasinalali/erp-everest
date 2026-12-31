@@ -19,7 +19,7 @@ public class StudentServicesTests(ApiFactory factory)
         var agent = await ReadAsync<AgentProfile>(await ceo.PostAsJsonAsync("/api/agents",
             new { marketId = Market.ArabId, fullName = "وكيل خدمات", country = "Turkey", city = "Istanbul", phone = "+90 1" }), HttpStatusCode.Created);
         var student = await ReadAsync<StudentProfile>(
-            await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "خدمات", agentId = agent.Id }), HttpStatusCode.Created);
+            await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "خدمات", passportNumber = TestPapers.NewPassport(), passportCountry = "SY", agentId = agent.Id }), HttpStatusCode.Created);
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var enrollment = await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments",
             new { universityId, enrolledOn = on, program = "Medicine", installments = Array.Empty<object>() }), HttpStatusCode.Created);

@@ -37,7 +37,7 @@ public class VisibilityTests(ApiFactory factory)
 
     private static async Task<StudentProfile> StudentAsync(HttpClient client, Guid? agentId = null) =>
         await ReadAsync<StudentProfile>(
-            await client.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = $"{Guid.NewGuid():N}"[..10], agentId }),
+            await client.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = $"{Guid.NewGuid():N}"[..10], passportNumber = TestPapers.NewPassport(), passportCountry = "SY", agentId }),
             HttpStatusCode.Created);
 
     private static async Task<HttpStatusCode> OpenAsync(HttpClient client, Guid studentId) =>

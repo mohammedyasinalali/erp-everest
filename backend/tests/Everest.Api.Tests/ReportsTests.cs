@@ -64,7 +64,7 @@ public class ReportsTests(ApiFactory factory)
             new { name = "2015-2016", startsOn = "2013-01-01", endsOn = "2013-06-30", target = 5 })).StatusCode);
 
         // One student registered at two universities: two registrations, one person.
-        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "الموسم القديم" }), HttpStatusCode.Created);
+        var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students", new { firstName = "طالب", lastName = "الموسم القديم", passportNumber = TestPapers.NewPassport(), passportCountry = "SY" }), HttpStatusCode.Created);
         foreach (var on in new[] { "2016-01-10", "2016-02-01" })
         {
             var universityId = await ProgramsTests.UniversityAsync(ceo);
@@ -163,7 +163,7 @@ public class ReportsTests(ApiFactory factory)
         foreach (var agentId in new[] { agent.GetProperty("id").GetGuid(), (Guid?)null })
         {
             var student = await ReadAsync<StudentProfile>(await ceo.PostAsJsonAsync("/api/students",
-                new { firstName = "طالب", lastName = "الفلتر", agentId }), HttpStatusCode.Created);
+                new { firstName = "طالب", lastName = "الفلتر", passportNumber = TestPapers.NewPassport(), passportCountry = "SY", agentId }), HttpStatusCode.Created);
             await ReadAsync<EnrollmentView>(await ceo.PostAsJsonAsync($"/api/students/{student.Id}/enrollments", new
             {
                 universityId = await ProgramsTests.UniversityAsync(ceo), enrolledOn = "2026-11-10", program = "Law", installments = Array.Empty<object>(),
