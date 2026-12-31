@@ -736,8 +736,9 @@ internal static class GrantEndpoints
         (await db.GrantAttempts.SingleOrDefaultAsync(a => a.GrantId == grantId && a.Outcome == GrantAttemptOutcome.Waiting))?.Drop(on);
 
     /// <summary>
-    /// Cancels a sale (R06 rules 05, 06): the grant goes back to stock, an offset is undone and what the buyer owes is
-    /// withdrawn. Money already received stays settled: giving it back is a payment in the treasury, by the contract.
+    /// Cancels a sale (R06 rules 05, 06) and leaves nothing of it behind: the grant goes back to stock, whatever was set
+    /// against the price is undone on both sides, from whichever page it was entered, and what the buyer still owes is
+    /// withdrawn. Money already received stays received: giving it back is a payment in the treasury, by the contract.
     /// </summary>
     private static async Task<Results<Ok<GrantDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CancelSaleAsync(
         Guid id, CancelSaleRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
@@ -764,18 +765,30 @@ internal static class GrantEndpoints
             await DropAttemptAsync(db, grant.Id, day);
             if (sale.ObligationId is { } obligationId)
             {
+                var settling = await SettlingAsync(db, obligationId);
                 var owed = await db.Obligations.SingleAsync(o => o.Id == obligationId);
-                var offsets = await db.Allocations.Where(a => a.TargetId == obligationId && a.SourceId != null && a.ReversedAt == null).ToListAsync();
-                foreach (var offset in offsets)
+                foreach (var offset in settling.Where(a => a.SourceId is not null))
                 {
-                    var source = await db.Obligations.SingleAsync(o => o.Id == offset.SourceId);
-                    offset.Reverse(owed, source, me, clock.Now, "Grant sale cancelled");
-                    await Commissions.AgentDebts.FollowAsync(db, day, source);
+                    // Entered from the other debt's page, the sale's debt is the source and that debt the target.
+                    var otherId = offset.TargetId == obligationId ? offset.SourceId!.Value : offset.TargetId;
+                    var other = await db.Obligations.SingleAsync(o => o.Id == otherId);
+                    var (target, source) = offset.TargetId == obligationId ? (owed, other) : (other, owed);
+                    offset.Reverse(target, source, me, clock.Now, "Grant sale cancelled");
+                    await Commissions.AgentDebts.FollowAsync(db, day, other);
                 }
 
-                if (owed.Settled == 0 && owed.CancelledAt is null)
+                if (owed.CancelledAt is null && owed.Settled == 0)
                 {
                     owed.Cancel(me, clock.Now, $"Grant G-{grant.Number} sale cancelled");
+                }
+                else if (owed.CancelledAt is null && owed.Balance > 0)
+                {
+                    // Part of the price came in as cash and stays on record. The rest is credited back and set against
+                    // the debt, so the buyer owes nothing more for a grant that is back in stock.
+                    var credit = new Obligation(ObligationKind.Debt, ObligationDirection.OwedByUs, owed.PartyKind, owed.PartyId, owed.PartyName,
+                        owed.Balance, owed.Currency, day, null, $"Grant G-{grant.Number} sale cancelled: the unpaid part withdrawn", me);
+                    db.Obligations.Add(credit);
+                    db.Allocations.Add(Allocation.Between(credit, owed, owed.Balance, day, me, clock.Now, "Grant sale cancelled", null));
                 }
             }
         }
@@ -791,6 +804,29 @@ internal static class GrantEndpoints
 
         await tx.CommitAsync();
         return TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
+    }
+
+    /// <summary>
+    /// What settles a sale's debt now, on either side of it, with that debt and every debt set against it locked, so
+    /// nothing is allocated or undone under the cancel.
+    /// </summary>
+    private static async Task<List<Allocation>> SettlingAsync(EverestDbContext db, Guid obligationId)
+    {
+        var live = db.Allocations.Where(a => a.ReversedAt == null && (a.TargetId == obligationId || a.SourceId == obligationId));
+        var locked = new HashSet<Guid>();
+        while (true)
+        {
+            // Once the sale's debt is locked nothing new is set against it: a second pass only catches what came in between.
+            var ids = (await live.Select(a => new { a.TargetId, a.SourceId }).ToListAsync())
+                .SelectMany(a => new[] { a.TargetId, a.SourceId ?? a.TargetId })
+                .Append(obligationId).Where(locked.Add).Order().ToArray();
+            if (ids.Length == 0)
+            {
+                return await live.ToListAsync();
+            }
+
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM obligations WHERE id = ANY({ids}) ORDER BY id FOR UPDATE");
+        }
     }
 
     /// <summary>Posted receipts in a currency with money not yet set against anything, newest first.</summary>

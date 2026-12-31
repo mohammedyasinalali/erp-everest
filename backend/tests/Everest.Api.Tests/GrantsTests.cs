@@ -173,6 +173,35 @@ public class GrantsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_cancelled_credit_sale_leaves_nothing_owed_for_the_grant()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var agentId = await AgentAsync(ceo);
+        var grant = (await GrantAsync(finance, await ProgramsTests.UniversityAsync(ceo))).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+        var sale = (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
+        {
+            kind = "Deferred", buyer = "Agent", buyerId = agentId, price = 1900, directCosts = 0, documentRef = "تعهد الوكيل 31", dueOn = "2026-12-31",
+        }))).Grant.Sale!;
+        var receivable = sale.ObligationId!.Value;
+
+        // The agent paid 500 of the 1900: the receipt is set against what the agent owes, in the treasury.
+        var receipt = await ReceiptAsync(ceo, 500);
+        (await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(receivable, 500, movement: receipt))).EnsureSuccessStatusCode();
+        Assert.Equal(1400m, (await ObligationAsync(ceo, receivable)).Balance);
+
+        // Cancelled, the grant is back in stock: the 1400 never paid is no longer owed, and the 500 received stays received.
+        var cancelled = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync($"/api/grants/sales/{sale.Id}/cancel",
+            new { reason = "StudentWithdrew", refund = 0, note = "انسحب الطالب" }));
+        Assert.Equal(GrantStatus.InStock, cancelled.Grant.Status);
+        var after = await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{receivable}"));
+        Assert.Equal((0m, ObligationStatus.Settled), (after.Obligation.Balance, after.Obligation.Status));
+        Assert.Contains(after.Allocations, a => a.MovementId == receipt && a.Amount == 500 && a.ReversedAt is null);
+        Assert.Empty((await ReadAsync<ObligationsView>(await ceo.GetAsync($"/api/treasury/obligations?partyKind=Agent&partyId={agentId}"))).Items);
+    }
+
+    [Fact]
     public async Task A_bought_grant_is_dated_earlier_only_by_the_deputy_or_the_ceo()
     {
         var ceo = await factory.AdminAsync();
