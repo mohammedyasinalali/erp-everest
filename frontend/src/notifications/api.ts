@@ -15,6 +15,7 @@ export type NotificationType =
   | 'OfferDecided'
   | 'PermissionsRevoked'
   | 'CertificateUploaded'
+  | 'ApplicationRouteWithdrawn'
 
 export interface NotificationItem {
   id: string

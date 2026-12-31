@@ -403,6 +403,21 @@ describe('Student profile', () => {
     await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('العمولة اندفعت أو تغيّرت هلأ'))
   })
 
+  it('corrects only the date of a registration that came from an application', async () => {
+    const applied: StudentProfile = { ...omar, enrollments: [{ ...omar.enrollments[0], fromApplication: true }] }
+    mockApi({ signedIn: { ...staff, permissions: ['applications.edit_registered'] }, routes: routes([], applied) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    const edit = within(card).getAllByRole('button', { name: 'تعديل' }).find((b) => !b.classList.contains('link-btn'))!
+    await act(async () => fireEvent.click(edit))
+
+    const dialog = screen.getByRole('dialog', { name: 'تعديل التسجيل' })
+    expect(within(dialog).getByText(/الجامعة والاختصاص بيتغيروا من الطلب/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('الجامعة')).toBeDisabled()
+    expect(within(dialog).getByLabelText('الاختصاص (اختياري)')).toBeDisabled()
+    expect(within(dialog).getByLabelText('تاريخ التسجيل')).toBeEnabled()
+  })
+
   it("starts the share from the agent's table and asks why when it isn't that", async () => {
     const calls: Call[] = []
     const agreed = { kind: 'PercentOfEverest' as const, rate: 40, amount: { amount: 600, currency: 'USD' as const }, unknown: null }

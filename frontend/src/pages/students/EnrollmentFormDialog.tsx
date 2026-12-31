@@ -75,6 +75,8 @@ export default function EnrollmentFormDialog({
   }
 
   const editing = enrollment !== undefined
+  // An application's registration follows it: here only its date is corrected.
+  const follows = !!enrollment?.fromApplication
   const entersShare = !editing && !!student.agent && student.canSetCommission
   // What the agent's own commission table gives for this university, program and day.
   const agreed = useRateMatch(
@@ -124,11 +126,13 @@ export default function EnrollmentFormDialog({
       setProblem(
         err instanceof ApiError && err.code === 'duplicate_name'
           ? { fields: { name: t('settings.universities.duplicate') } }
-          : refused(err, t, {
-              universityId: t('form.needsChoice'),
-              commission: t('students.commission.ownerOnly'),
-              commissionReason: t('students.commission.reasonNeeded'),
-            }),
+          : err instanceof ApiError && err.code === 'from_application'
+            ? { text: t('students.enrollment.fromApplication') }
+            : refused(err, t, {
+                universityId: t('form.needsChoice'),
+                commission: t('students.commission.ownerOnly'),
+                commissionReason: t('students.commission.reasonNeeded'),
+              }),
       )
     }
   }
@@ -137,7 +141,7 @@ export default function EnrollmentFormDialog({
     <Dialog
       open={open}
       title={editing ? t('students.enrollment.editTitle') : t('students.enrollment.addTitle')}
-      subtitle={student.fullName}
+      subtitle={follows ? `${student.fullName} · ${t('students.enrollment.fromApplication')}` : student.fullName}
       submitLabel={t('common.save')}
       submitting={pending}
       check={check}
@@ -147,7 +151,7 @@ export default function EnrollmentFormDialog({
     >
       <label className="field">
         <span>{t('students.enrollment.university')}</span>
-        <select name="universityId" required value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
+        <select name="universityId" required disabled={follows} value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
           <option value="" disabled>
             {t('students.enrollment.chooseUniversity')}
           </option>
@@ -175,7 +179,14 @@ export default function EnrollmentFormDialog({
       <div className="field-row">
         <label className="field">
           <span>{t('students.enrollment.program')}</span>
-          <input name="program" maxLength={200} value={program} onChange={(e) => setProgram(e.target.value)} onBlur={() => setProgramAsked(program)} />
+          <input
+            name="program"
+            maxLength={200}
+            disabled={follows}
+            value={program}
+            onChange={(e) => setProgram(e.target.value)}
+            onBlur={() => setProgramAsked(program)}
+          />
         </label>
         <label className="field">
           <span>{t('students.enrollment.enrolledOn')}</span>

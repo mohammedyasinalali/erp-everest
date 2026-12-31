@@ -61,6 +61,8 @@ export interface EnrollmentView {
   } | null
   /** Whose book the profit counts in: the agent's account owner at the first confirmed payment. */
   creditedTo?: string | null
+  /** Made from an application: its university and program are changed there. */
+  fromApplication?: boolean
   installments: StudentInstallment[]
   total: Money[]
   paid: Money[]

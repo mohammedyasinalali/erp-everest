@@ -433,13 +433,23 @@ internal static class StudentEndpoints
         return TypedResults.Created($"/api/students/{id}", await ViewAsync(db, enrollment.Id, clock.Today));
     }
 
-    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem>> UpdateEnrollmentAsync(
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateEnrollmentAsync(
         Guid id, UpdateEnrollmentRequest request, EverestDbContext db, CompanyClock clock)
     {
         var enrollment = await db.Enrollments.SingleOrDefaultAsync(e => e.Id == id);
         if (enrollment is null)
         {
             return TypedResults.NotFound();
+        }
+
+        // A registration made from an application follows it: its university and program change there, where the
+        // route and Everest's commission are kept in step with them (R04-01). Here only its date is corrected.
+        var program = string.IsNullOrWhiteSpace(request.Program) ? null : request.Program.Trim();
+        if ((request.UniversityId != enrollment.UniversityId || program != enrollment.Program)
+            && await db.Applications.AnyAsync(a => a.EnrollmentId == id))
+        {
+            return Problems.Conflict("from_application",
+                "This registration came from an application; change its university or program there.");
         }
 
         var university = await db.Universities.SingleOrDefaultAsync(u => u.Id == request.UniversityId);

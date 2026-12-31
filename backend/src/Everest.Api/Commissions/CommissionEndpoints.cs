@@ -722,6 +722,30 @@ internal static class CommissionHooks
     }
 
     /// <summary>
+    /// The application leaves its university, and with it the route its commission was priced from (R04-01). A
+    /// commission that was only a forecast goes: the route chosen next opens it again from that agreement. One the
+    /// deputy confirmed, or with a collection or a claim, is never rewritten by itself.
+    /// </summary>
+    /// <returns>False when the commission stands, so the application stays where it is.</returns>
+    public static async Task<bool> RouteWithdrawnAsync(EverestDbContext db, StudentApplication application)
+    {
+        var commission = await db.PartnerCommissions.Include(c => c.Claims).Include(c => c.Collections)
+            .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
+        if (commission is null)
+        {
+            return true;
+        }
+
+        if (commission.IsConfirmed || commission.Collections.Count > 0 || commission.Claims.Count > 0)
+        {
+            return false;
+        }
+
+        db.PartnerCommissions.Remove(commission);
+        return true;
+    }
+
+    /// <summary>
     /// What the student paid the university so far: the confirmed receipts on the registration's installments, those
     /// just confirmed and not saved yet included. Null when nothing was paid, or in more than one currency, which is
     /// worked out by hand (R04-02).

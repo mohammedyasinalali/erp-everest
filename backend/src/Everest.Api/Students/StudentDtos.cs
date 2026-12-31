@@ -79,7 +79,9 @@ public record EnrollmentView(
     /// The agent a share on this registration is for: the one it was recorded for, otherwise the agent the registration
     /// came through, who isn't always the student's (R03-03). Null when nobody is owed one.
     /// </summary>
-    NamedRef? ShareAgent = null);
+    NamedRef? ShareAgent = null,
+    /// <summary>Made from an application: its university and program are changed there, and it is cancelled there.</summary>
+    bool FromApplication = false);
 
 public record StudentProfile(
     Guid Id,

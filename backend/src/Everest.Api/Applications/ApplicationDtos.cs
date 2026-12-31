@@ -55,7 +55,9 @@ public record ApplicationDetail(
     /// <summary>Everest's commission on it, for those who manage commissions.</summary>
     Everest.Api.Commissions.ApplicationCommission? Commission = null,
     /// <summary>The viewer sees the agent's page too; one who is only responsible for the student doesn't.</summary>
-    bool CanOpenAgent = false);
+    bool CanOpenAgent = false,
+    /// <summary>For whoever chooses the route: another one now needs its reason in writing (R04-01, after payment).</summary>
+    bool RouteNeedsReason = false);
 
 public record ApplicationsPage(List<ApplicationRow> Items, bool HasMore, Dictionary<ApplicationStage, int> Counts);
 

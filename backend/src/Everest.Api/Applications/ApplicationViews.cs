@@ -130,7 +130,8 @@ internal static class ApplicationViews
                 : null,
             !a.IsClosed && user.Can(Permissions.ChooseRoute),
             user.Can(Permissions.ManageCommissions) ? await CommissionAsync(db, a.Id) : null,
-            row.Agent is { } agent && await MarketScope.OfAgent(db, MarketScope.For(user), agent.Id));
+            row.Agent is { } agent && await MarketScope.OfAgent(db, MarketScope.For(user), agent.Id),
+            !a.IsClosed && user.Can(Permissions.ChooseRoute) && a.RouteNeedsReason);
     }
 
     private static async Task<Everest.Api.Commissions.ApplicationCommission?> CommissionAsync(EverestDbContext db, Guid applicationId)

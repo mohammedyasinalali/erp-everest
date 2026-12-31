@@ -97,6 +97,7 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   ApplicationChanged: { icon: 'alert', tone: 'warn' },
   ApplicationCancelled: { icon: 'alert', tone: 'warn' },
   CertificateUploaded: { icon: 'file', tone: 'warn' },
+  ApplicationRouteWithdrawn: { icon: 'alert', tone: 'warn' },
   OfferApprovalNeeded: { icon: 'file', tone: 'warn' },
   OfferDecided: { icon: 'check', tone: 'info' },
   AgentTransferRequested: { icon: 'alert', tone: 'warn' },

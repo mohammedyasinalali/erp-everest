@@ -976,6 +976,7 @@
       "AgentShareAboveEverest": "{{code}} başvurusunda {{agent}} payı Everest komisyonunun {{differenceMoney}} üzerinde, incelenecek",
       "ApplicationCancelled": "{{student}} başvurusu ({{code}}) kayıttan önce iptal edildi: {{reason}}",
       "CertificateUploaded": "Acente {{student}} başvurusu ({{code}}) için öğrenci belgesini yükledi: kontrol edip başvuruyu tamamlayın",
+      "ApplicationRouteWithdrawn": "{{student}} başvurusu ({{code}}) {{university}} üniversitesine taşındı: başvuru yolu geri çekildi, yeniden seçin",
       "OfferApprovalNeeded": "{{name}} için teklif ({{program}}) onayınızı bekliyor",
       "OfferDecided_approved": "{{name}} için teklif onaylandı",
       "OfferDecided_rejected": "{{name}} için teklif reddedildi"
@@ -1104,6 +1105,7 @@
     "enrollment": {
       "addTitle": "Üniversiteye kaydet",
       "editTitle": "Kaydı düzenle",
+      "fromApplication": "Bu kayıt bir başvurudan geldi: üniversite ve bölüm başvurudan değiştirilir.",
       "university": "Üniversite",
       "chooseUniversity": "Üniversite seçin",
       "program": "Bölüm (isteğe bağlı)",
@@ -1670,7 +1672,8 @@
     "edit": {
       "title": "Başvuruyu düzenle",
       "beforeRegistration": "Kayıttan önce: kabul müdürü bilgilendirilir; her sürüm etkinlik kaydında kalır.",
-      "afterRegistration": "Kayıttan sonra: yalnızca yardımcı veya CEO; her sürüm saklanır."
+      "afterRegistration": "Kayıttan sonra: yalnızca yardımcı veya CEO; her sürüm saklanır.",
+      "routeHint": "Başka bir üniversiteye taşınırsa başvuru yolu geri çekilir ve CEO yeniden seçer."
     },
     "cancel": {
       "action": "Başvuruyu iptal et",
@@ -1694,6 +1697,7 @@
       "admissionsOnly": "Bu işlem kabul birimine aittir.",
       "changed": "Başvuru az önce değişti. Yenileyip tekrar deneyin.",
       "stageNotAllowed": "Buradan o aşamaya geçemez.",
+      "routeFixed": "Bu başvurunun Everest komisyonu onaylanmış, tahsil edilmiş veya inceleme altında; başka bir üniversiteye taşınamaz. Başvuruyu iptal edip diğer üniversiteye yeniden başvurun.",
       "invalid": "Eksik veya hatalı bir şey var.",
       "papersMissing": "Bu programın derecesi için eksik belgeler var. Önce öğrencinin dosyasına yükleyin."
     },

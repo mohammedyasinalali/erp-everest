@@ -196,6 +196,143 @@ public class PartnersTests(ApiFactory factory)
             o => o.PartnerId == company.Id);
     }
 
+    /// <summary>
+    /// The route is the CEO's choice for the university the application goes to (R04-01). Moved to another university,
+    /// an application doesn't take the old route along, and Everest's commission isn't priced from the old agreement.
+    /// </summary>
+    [Fact]
+    public async Task An_application_moved_to_another_university_gives_its_route_back_to_the_ceo()
+    {
+        var ceo = await factory.AdminAsync();
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var marketing = await factory.NewUserAsync("Staff", position: "Marketing");
+        var from = await ProgramsTests.UniversityAsync(ceo);
+        var to = await ProgramsTests.UniversityAsync(ceo);
+        var own = await InForceAsync(ceo, new { kind = "University", universityId = from }, Terms(15));
+        // A company that covers both universities: its route to the first still isn't a choice made for the second.
+        var company = await InForceAsync(ceo, new { kind = "Company", name = $"شركة {Guid.NewGuid():N}"[..14], country = "Turkey" },
+            Terms(15, universities: [from, to]));
+        var direct = await InForceAsync(ceo, new { kind = "University", universityId = to }, Terms(10));
+        var elsewhere = await ProgramsTests.CreateAsync(ceo, ProgramsTests.Body(to, name: "Architecture", annualFee: 8000));
+        static object Change(Guid programId, decimal fee) => new { programId, intakeYear = 2027, intakeTerm = "Fall", fee };
+        async Task<List<Everest.Api.Commissions.CommissionRow>> CommissionsAsync(ApplicationDetail of) =>
+            (await finance.GetFromJsonAsync<Everest.Api.Commissions.CommissionsPage>($"/api/commissions?all=true&search={of.Application.Code}", Json))!.Items;
+        async Task<(ApplicationDetail Application, string Url)> RoutedAsync(string program, PartnerDetail through)
+        {
+            var made = await ApplicationAsync(admissions, from, program: program, catalog: ceo);
+            var at = $"/api/applications/{made.Application.Id}";
+            await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{at}/route", new { agreementId = through.Versions[0].Id }));
+            return (made, at);
+        }
+
+        var (application, url) = await RoutedAsync("Computer Engineering", own);
+        Assert.Equal(1500m, Assert.Single(await CommissionsAsync(application)).Entitlement.Amount);
+
+        // Inside the same university the route stays, and the forecast follows the new fee.
+        var cheaper = await ReadAsync<ApplicationDetail>(await admissions.PutAsJsonAsync(url, Change(application.Application.Program.Id, 9000)));
+        Assert.Equal(own.Id, cheaper.Route!.PartnerId);
+        Assert.Equal(1350m, Assert.Single(await CommissionsAsync(application)).Entitlement.Amount);
+
+        // Marketing has no say in an application.
+        Assert.False((await marketing.PutAsJsonAsync(url, Change(elsewhere.Id, 8000))).IsSuccessStatusCode);
+
+        // Admissions move it to the other university: the route doesn't come along and the forecast priced from it goes.
+        var moved = await ReadAsync<ApplicationDetail>(await admissions.PutAsJsonAsync(url, Change(elsewhere.Id, 8000)));
+        Assert.Equal(to, moved.Application.University.Id);
+        Assert.Null(moved.Route);
+        Assert.Empty(await CommissionsAsync(application));
+        var waiting = await ReadAsync<ApplicationDetail>(await ceo.GetAsync(url));
+        Assert.Null(waiting.Route);
+        Assert.True(waiting.CanChooseRoute);
+        using (var notes = JsonDocument.Parse(await ceo.GetStringAsync("/api/notifications")))
+        {
+            Assert.Contains(notes.RootElement.GetProperty("items").EnumerateArray(), n =>
+                n.GetProperty("type").GetString() == "ApplicationRouteWithdrawn"
+                && n.GetProperty("data").GetProperty("code").GetString() == application.Application.Code);
+        }
+
+        // Choosing it again is still the CEO's alone, among the agreements of the new university: 8000 × 10%.
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admissions.PutAsJsonAsync($"{url}/route", new { agreementId = direct.Versions[0].Id })).StatusCode);
+        var routed = await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{url}/route", new { agreementId = direct.Versions[0].Id }));
+        Assert.Equal(direct.Id, routed.Route!.PartnerId);
+        var priced = Assert.Single(await CommissionsAsync(application));
+        Assert.Equal((direct.Name, 800m), (priced.Partner, priced.Entitlement.Amount));
+
+        // After payment a move is an exception: the route chosen again needs its reason in writing.
+        var (paid, paidUrl) = await RoutedAsync("Law", company);
+        var receipt = new MultipartFormDataContent { { new StringContent("PaymentUnderReview"), "stage" } };
+        var pdf = new ByteArrayContent("%PDF-1.4 receipt"u8.ToArray());
+        pdf.Headers.ContentType = new("application/pdf");
+        receipt.Add(pdf, "file", "receipt.pdf");
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"{paidUrl}/stage", receipt));
+        Assert.Null((await ReadAsync<ApplicationDetail>(await admissions.PutAsJsonAsync(paidUrl, Change(elsewhere.Id, 8000)))).Route);
+        Assert.Empty(await CommissionsAsync(paid));
+        Assert.True((await ceo.GetFromJsonAsync<JsonElement>(paidUrl)).GetProperty("routeNeedsReason").GetBoolean());
+        var noReason = await ceo.PutAsJsonAsync($"{paidUrl}/route", new { agreementId = direct.Versions[0].Id });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+        Assert.Contains("\"note\"", await noReason.Content.ReadAsStringAsync());
+        var excepted = await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{paidUrl}/route",
+            new { agreementId = direct.Versions[0].Id, note = "الطالب انتقل للجامعة التانية بعد الدفع، بموافقة الجامعتين" }));
+        Assert.StartsWith("الطالب انتقل", excepted.Route!.Note);
+        Assert.Equal(800m, Assert.Single(await CommissionsAsync(paid)).Entitlement.Amount);
+
+        // A commission the deputy confirmed isn't rewritten by moving the application: the move is refused.
+        var (settled, settledUrl) = await RoutedAsync("Medicine", company);
+        var everest = $"/api/commissions/{Assert.Single(await CommissionsAsync(settled)).Id}";
+        await TestMoney.ProveAsync(finance, everest, "PaymentProof", "EnrollmentConfirmed");
+        await ReadAsync<Everest.Api.Commissions.CommissionDetail>(await ceo.PostAsJsonAsync($"{everest}/confirm", new { }));
+        var refused = await admissions.PutAsJsonAsync(settledUrl, Change(elsewhere.Id, 8000));
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("route_fixed", await CodeAsync(refused));
+        var kept = await ReadAsync<ApplicationDetail>(await ceo.GetAsync(settledUrl));
+        Assert.Equal((from, company.Id), (kept.Application.University.Id, kept.Route!.PartnerId));
+        Assert.Equal(1500m, Assert.Single(await CommissionsAsync(settled)).Entitlement.Amount);
+    }
+
+    /// <summary>The registration isn't another door to move an application's university past its route.</summary>
+    [Fact]
+    public async Task A_registration_made_from_an_application_changes_its_university_on_the_application()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var other = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
+        var application = await ApplicationAsync(admissions, universityId, catalog: ceo);
+        var url = $"/api/applications/{application.Application.Id}";
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{url}/route", new { agreementId = partner.Versions[0].Id }));
+        static MultipartFormDataContent Letter(string stage)
+        {
+            var pdf = new ByteArrayContent("%PDF-1.4 letter"u8.ToArray());
+            pdf.Headers.ContentType = new("application/pdf");
+            return new MultipartFormDataContent { { new StringContent(stage), "stage" }, { pdf, "file", "letter.pdf" } };
+        }
+
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"{url}/stage", Letter("PreliminaryAcceptance")));
+        var registered = await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"{url}/stage", Letter("FinalAcceptance")));
+        var registration = $"/api/enrollments/{registered.EnrollmentId}";
+
+        // On the registration only its date is corrected: the university and the program follow the application.
+        var refused = await deputy.PutAsJsonAsync(registration, new { universityId = other, enrolledOn = "2026-11-16", program = "Computer Engineering" });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("from_application", await CodeAsync(refused));
+        var dated = await ReadAsync<EnrollmentView>(
+            await deputy.PutAsJsonAsync(registration, new { universityId, enrolledOn = "2026-11-10", program = "Computer Engineering" }));
+        Assert.Equal((new DateOnly(2026, 11, 10), universityId), (dated.EnrolledOn, dated.University.Id));
+
+        // On the application the deputy moves it: the registration follows, and the route goes back to the CEO.
+        var elsewhere = await ProgramsTests.CreateAsync(ceo, ProgramsTests.Body(other, name: "Architecture", annualFee: 8000));
+        var moved = await ReadAsync<ApplicationDetail>(await deputy.PutAsJsonAsync(
+            url, new { programId = elsewhere.Id, intakeYear = 2027, intakeTerm = "Fall", fee = 8000 }));
+        Assert.Null(moved.Route);
+        var profile = await ReadAsync<StudentProfile>(await deputy.GetAsync($"/api/students/{application.Application.Student.Id}"));
+        var enrollment = Assert.Single(profile.Enrollments);
+        Assert.Equal((other, "Architecture", new DateOnly(2026, 11, 10)), (enrollment.University.Id, enrollment.Program, enrollment.EnrolledOn));
+    }
+
     [Fact]
     public async Task Agreements_are_for_management_finance_and_university_relations()
     {

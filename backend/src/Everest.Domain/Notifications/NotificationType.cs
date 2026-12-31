@@ -143,4 +143,10 @@ public enum NotificationType
 
     /// <summary>To admissions: an agent uploaded the student certificate and it waits for their check (R01-02).</summary>
     CertificateUploaded,
+
+    /// <summary>
+    /// To whoever chooses routes (the CEO): an application moved to another university, so the route chosen for the
+    /// old one was withdrawn and waits to be chosen again (R04-01).
+    /// </summary>
+    ApplicationRouteWithdrawn,
 }

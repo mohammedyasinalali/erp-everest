@@ -143,6 +143,8 @@ export interface ApplicationDetail {
   route?: ApplicationRoute | null
   /** The CEO chooses the route. */
   canChooseRoute?: boolean
+  /** Another route now needs its reason in writing: the student has paid, and a route is chosen or was withdrawn since. */
+  routeNeedsReason?: boolean
   /** Everest's commission on it, for those who manage commissions. */
   commission?: ApplicationCommission | null
 }

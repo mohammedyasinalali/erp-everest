@@ -113,7 +113,8 @@ internal static class StudentViews
             installments.Select(i => ToRow(i, today)).ToList(),
             MoneyTotals.Sum(installments.Select(i => i.Amount)),
             MoneyTotals.Sum(installments.Where(i => i.StatusOn(today) == InstallmentStatus.Confirmed).Select(i => i.Amount)),
-            e.CanBeDeleted && !fromApplication);
+            e.CanBeDeleted && !fromApplication,
+            FromApplication: fromApplication);
     }
 
     public static StudentInstallmentRow ToRow(Installment i, DateOnly today)
