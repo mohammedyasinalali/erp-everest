@@ -647,6 +647,8 @@
     "everest": "Everest's commission",
     "difference": "{{amount}} above Everest's commission, to review",
     "reducedOn": "reduced {{date}}",
+    "registrationCancelled": "Registration cancelled",
+    "cancelledDifference": "{{amount}} already settled on a cancelled registration, to review",
     "underReview": "Claim open",
     "enteredBy": "Entered by {{name}}",
     "approvedBy": "Approved by {{name}}",
@@ -1148,6 +1150,10 @@
     "enrollment": {
       "addTitle": "Enroll at a university",
       "editTitle": "Edit enrollment",
+      "cancelled": "Cancelled",
+      "cancelledBy": "Cancelled on {{date}} by {{name}}. It is kept as it was and counts nowhere.",
+      "cancelledOn": "Cancelled on {{date}}. It is kept as it was and counts nowhere.",
+      "cancelledKept": "This registration was cancelled: it is kept as it was, and nothing on it changes.",
       "fromApplication": "It came from an application: the university and the program are changed there.",
       "university": "University",
       "chooseUniversity": "Choose a university",
@@ -1212,6 +1218,7 @@
       "student": "Delete {{name}}?",
       "enrollment": "Delete the enrollment at {{university}}?",
       "installment": "Delete installment {{number}} at {{university}}?",
+      "share": "Remove the agent's commission at {{university}}?",
       "cannotUndo": "This can't be undone."
     },
     "noPlan": "No installments",
@@ -1743,6 +1750,7 @@
       "admissionsOnly": "This is for admissions.",
       "changed": "Someone just changed this application. Reload and try again.",
       "stageNotAllowed": "It can't move to that stage from here.",
+      "receiptPending": "A payment receipt on this registration is waiting for review. Confirm or reject it first.",
       "routeFixed": "Everest's commission on this application is confirmed, collected or under review, so it can't move to another university. Cancel it and apply to the other university.",
       "invalid": "Something is missing or wrong.",
       "papersMissing": "Papers for this program's degree are missing. Upload them to the student's file first."

@@ -348,7 +348,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     private IQueryable<Enrollment> RegistrationsIn(Range r, Scope s)
     {
-        var registrations = db.Enrollments.AsNoTracking().Where(e => e.EnrolledOn >= r.From && e.EnrolledOn <= r.To);
+        var registrations = db.Enrollments.AsNoTracking().Live().Where(e => e.EnrolledOn >= r.From && e.EnrolledOn <= r.To);
         return s.ByMarket ? registrations.Where(e => StudentsIn(s).Contains(e.StudentId)) : registrations;
     }
 
@@ -430,7 +430,7 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     private record CommissionRow(Guid AgentId, string Agent, string Student, CommissionStatus Status, Currency Currency, decimal Amount);
 
     private Task<List<CommissionRow>> CommissionRowsAsync(CommissionStatus[] statuses, Scope s) =>
-        db.Commissions.AsNoTracking()
+        db.Commissions.AsNoTracking().Live()
             .Where(c => statuses.Contains(c.Status))
             .Where(c => !s.ByMarket || c.Agent.MarketId == s.Market)
             .Where(c => s.Currency == null || c.Amount.Currency == s.Currency)
@@ -626,8 +626,8 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
     [
         new("CommissionsToReview", await db.PartnerCommissions.CountAsync(Commissions.CommissionEndpoints.WaitsForReview), "/commissions?status=Met"),
         new("ClaimsOpen", await db.PartnerCommissions.CountAsync(c => c.Status == PartnerCommissionStatus.UnderReview), "/commissions?status=UnderReview"),
-        new("SharesToApprove", await db.Commissions.CountAsync(c => c.Status == CommissionStatus.Entered), "/management/shares"),
-        new("PayoutsRequested", await db.Commissions.CountAsync(c => c.Status == CommissionStatus.PayoutRequested), "/management/payouts"),
+        new("SharesToApprove", await db.Commissions.Live().CountAsync(c => c.Status == CommissionStatus.Entered), "/management/shares"),
+        new("PayoutsRequested", await db.Commissions.Live().CountAsync(c => c.Status == CommissionStatus.PayoutRequested), "/management/payouts"),
         new("OffersPending", await db.Offers.CountAsync(o => o.Status == OfferStatus.PendingApproval), "/sales?view=offers"),
         new("LeaveRequests", await db.LeaveRequests.CountAsync(l => l.Status == LeaveStatus.Pending), "/"),
         new("ReceiptsToReview", await db.PaymentReceipts.CountAsync(p => p.Status == ReceiptStatus.Pending), "/agents"),

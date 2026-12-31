@@ -534,6 +534,39 @@ describe('Student profile', () => {
     expect(screen.queryByRole('link', { name: 'نزّل كل الأوراق' })).not.toBeInTheDocument()
   })
 
+  it('keeps a cancelled registration as it was, with nothing to do on it but take the unpaid share off', async () => {
+    const calls: Call[] = []
+    const deputy: CurrentUser = { ...staff, permissions: ['enrollments.manage', 'applications.edit_registered', 'students.edit'] }
+    const live = omar.enrollments[0]
+    const kept: StudentProfile = {
+      ...omar,
+      enrollments: [
+        {
+          ...live,
+          cancelled: { at: '2026-11-10T09:00:00Z', by: 'نائب المدير', reason: 'الطالب غيّر رأيه' },
+          canSetCommission: false,
+          canClearCommission: true,
+          installments: [{ ...live.installments[1], status: 'AwaitingReceipt', canEdit: false, canDelete: false }],
+        },
+      ],
+    }
+    mockApi({ signedIn: deputy, routes: routes(calls, kept) })
+    await renderApp('/students/s1')
+
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(within(card).getByRole('note')).toHaveTextContent(/نائب المدير.*الطالب غيّر رأيه/)
+    // The deputy changes a registration and runs its plan, and gets none of it on a cancelled one.
+    for (const name of ['تعديل', 'حذف', '+ قسط', 'تسجيل دفعة']) expect(within(card).queryByRole('button', { name })).not.toBeInTheDocument()
+    // Its unpaid installment isn't chased as a missing receipt, and its share isn't shown as owed.
+    expect(within(within(card).getAllByRole('row')[1]).getByText('ملغي')).toBeInTheDocument()
+    expect(within(card).getByText('التسجيل ملغي')).toBeInTheDocument()
+
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'شيل العمولة' })))
+    const dialog = screen.getByRole('dialog', { name: /شيل عمولة الوكيل/ })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حذف' })))
+    expect(calls[0]).toMatchObject({ url: '/api/enrollments/e1/commission', method: 'PUT', body: { amount: null, reason: null } })
+  })
+
   it('deletes a student with no enrollments and goes back to the list', async () => {
     const calls: Call[] = []
     const empty = { ...omar, enrollments: [] }

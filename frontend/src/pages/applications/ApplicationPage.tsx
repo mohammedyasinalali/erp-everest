@@ -49,6 +49,7 @@ function applicationProblem(err: unknown, t: TFunction): FormProblem {
     if (err.code === 'application_changed') return { text: t('applications.errors.changed') }
     if (err.code === 'stage_not_allowed') return { text: t('applications.errors.stageNotAllowed') }
     if (err.code === 'route_fixed') return { fields: { programId: t('applications.errors.routeFixed') } }
+    if (err.code === 'receipt_pending') return { text: t('applications.errors.receiptPending') }
   }
   return refused(err, t, {
     programId: t('form.needsChoice'),

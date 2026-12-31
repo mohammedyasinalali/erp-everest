@@ -620,6 +620,8 @@
     "everest": "Everest komisyonu",
     "difference": "Everest komisyonundan {{amount}} fazla, incelenecek",
     "reducedOn": "{{date}} düştü",
+    "registrationCancelled": "Kayıt iptal edildi",
+    "cancelledDifference": "{{amount}} iptal edilen bir kayıt için ödendi veya mahsup edildi, incelenecek",
     "underReview": "Açık talep var",
     "enteredBy": "Giren: {{name}}",
     "approvedBy": "Onaylayan: {{name}}",
@@ -1105,6 +1107,10 @@
     "enrollment": {
       "addTitle": "Üniversiteye kaydet",
       "editTitle": "Kaydı düzenle",
+      "cancelled": "İptal edildi",
+      "cancelledBy": "{{date}} tarihinde {{name}} tarafından iptal edildi. Olduğu gibi saklanır ve hiçbir rakama girmez.",
+      "cancelledOn": "{{date}} tarihinde iptal edildi. Olduğu gibi saklanır ve hiçbir rakama girmez.",
+      "cancelledKept": "Bu kayıt iptal edildi: olduğu gibi saklanır, üzerinde hiçbir şey değişmez.",
       "fromApplication": "Bu kayıt bir başvurudan geldi: üniversite ve bölüm başvurudan değiştirilir.",
       "university": "Üniversite",
       "chooseUniversity": "Üniversite seçin",
@@ -1168,6 +1174,7 @@
       "student": "{{name}} silinsin mi?",
       "enrollment": "{{university}} kaydı silinsin mi?",
       "installment": "{{university}} {{number}}. taksit silinsin mi?",
+      "share": "{{university}} kaydındaki temsilci komisyonu kaldırılsın mı?",
       "cannotUndo": "Bu işlem geri alınamaz."
     },
     "noPlan": "Taksit yok",
@@ -1697,6 +1704,7 @@
       "admissionsOnly": "Bu işlem kabul birimine aittir.",
       "changed": "Başvuru az önce değişti. Yenileyip tekrar deneyin.",
       "stageNotAllowed": "Buradan o aşamaya geçemez.",
+      "receiptPending": "Bu kayıtta incelenmeyi bekleyen bir ödeme dekontu var. Önce onaylayın veya reddedin.",
       "routeFixed": "Bu başvurunun Everest komisyonu onaylanmış, tahsil edilmiş veya inceleme altında; başka bir üniversiteye taşınamaz. Başvuruyu iptal edip diğer üniversiteye yeniden başvurun.",
       "invalid": "Eksik veya hatalı bir şey var.",
       "papersMissing": "Bu programın derecesi için eksik belgeler var. Önce öğrencinin dosyasına yükleyin."

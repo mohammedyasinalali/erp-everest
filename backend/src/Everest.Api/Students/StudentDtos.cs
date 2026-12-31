@@ -57,6 +57,9 @@ public record EnrollmentCommission(
     MoneyDto? Agreed = null,
     string? DifferenceReason = null);
 
+/// <summary>The application that made the registration was cancelled (R01-04): it is kept, and counts nowhere.</summary>
+public record EnrollmentCancellation(DateTimeOffset At, string? By, string Reason);
+
 public record EnrollmentView(
     Guid Id,
     NamedRef University,
@@ -81,7 +84,10 @@ public record EnrollmentView(
     /// </summary>
     NamedRef? ShareAgent = null,
     /// <summary>Made from an application: its university and program are changed there, and it is cancelled there.</summary>
-    bool FromApplication = false);
+    bool FromApplication = false,
+    EnrollmentCancellation? Cancelled = null,
+    /// <summary>On a cancelled registration: the signed-in user may take away the share that wasn't paid.</summary>
+    bool CanClearCommission = false);
 
 public record StudentProfile(
     Guid Id,

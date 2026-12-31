@@ -73,6 +73,10 @@ export interface EnrollmentView {
   shareAgent?: NamedRef | null
   /** What the agent's own commission table gives for this registration, for whoever enters the share. */
   agreed?: AgreedShare | null
+  /** Cancelled with its application: kept as it was, counted nowhere, and nothing on it changes. */
+  cancelled?: { at: string; by: string | null; reason: string } | null
+  /** The viewer takes the unpaid share off a cancelled registration: the one thing still done on it. */
+  canClearCommission?: boolean
 }
 
 export interface StudentProfile {

@@ -184,8 +184,8 @@ internal static class AgentShares
 
     /// <summary>
     /// The registrations whose share waits for review, so nothing is paid or set against it: another source claims it
-    /// (R03-03), Everest's commission went below the share or isn't known yet, or a review claim is open on it (R05-02).
-    /// Shown as a difference to review; nothing is taken back automatically.
+    /// (R03-03), Everest's commission went below the share or isn't known yet, a review claim is open on it (R05-02), or
+    /// the registration itself was cancelled (R01-04). Shown as a difference to review; nothing is taken back automatically.
     /// </summary>
     public static async Task<HashSet<Guid>> HeldAsync(EverestDbContext db, IReadOnlyCollection<Commission> shares)
     {
@@ -194,8 +194,9 @@ internal static class AgentShares
         var disputed = await Disputes.DisputeEndpoints.DisputedEnrollments(db).Where(e => ids.Contains(e)).ToListAsync();
         var applied = await db.Applications.Where(a => a.EnrollmentId != null && ids.Contains(a.EnrollmentId.Value))
             .Select(a => a.EnrollmentId!.Value).ToListAsync();
+        var cancelled = await Common.LiveRegistrations.CancelledAsync(db, ids);
         return shares
-            .Where(c => disputed.Contains(c.EnrollmentId)
+            .Where(c => disputed.Contains(c.EnrollmentId) || cancelled.Contains(c.EnrollmentId)
                         || (everest.GetValueOrDefault(c.EnrollmentId) is { } side
                             ? side.Commission.OpenClaim is not null || Refusal(c.Amount, side) is not null
                             : applied.Contains(c.EnrollmentId)))

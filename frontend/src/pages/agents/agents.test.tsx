@@ -479,6 +479,33 @@ describe('Agent profile', () => {
     expect(screen.queryByRole('button', { name: 'سحب طلب الصرف' })).not.toBeInTheDocument()
   })
 
+  it('marks the share of a cancelled registration and asks no payout for it', async () => {
+    const held = {
+      id: 'c1', enrollmentId: 'e1', studentId: 's1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 450, currency: 'USD' },
+      status: 'Due', paidOn: null, enteredBy: null, approvedBy: null, canApprove: false, everestCommission: null, difference: null,
+      everestReducedOn: null, everestUnderReview: false, remaining: 450, obligationId: null, registrationCancelled: true,
+    }
+    const paid = { ...held, id: 'c2', enrollmentId: 'e2', studentName: 'يوسف كردي', status: 'Paid', paidOn: '2026-09-01', remaining: 0, difference: { amount: 450, currency: 'USD' } }
+    mockApi({
+      signedIn: admin,
+      routes: agentRoutes([], [
+        (url, method) =>
+          url.endsWith('/ahmad/commissions') && method === 'GET'
+            ? json({ rows: [held, paid], canEnter: true, canRequestPayout: true, canApprovePayout: true })
+            : undefined,
+      ]),
+    })
+    await renderApp('/agents/ahmad')
+    const tab = await screen.findByRole('tab', { name: /العمولات/ })
+    await act(async () => fireEvent.click(tab))
+
+    expect((await screen.findByText('عمر الشامي')).closest('tr')!).toHaveTextContent('التسجيل ملغي')
+    // Nothing is owed on it, so there is nothing to ask a payout for.
+    expect(screen.getByRole('button', { name: 'طلب صرف المستحقة' })).toBeDisabled()
+    // What was already paid on a cancelled registration is a difference to review, in its own words.
+    expect(screen.getByText('يوسف كردي').closest('tr')!).toHaveTextContent(/مدفوعة أو داخلة بمقاصة على تسجيل ملغي/)
+  })
+
   it('says why a share waits: Everest has no commission of its own yet', async () => {
     mockApi({
       signedIn: admin,

@@ -74,6 +74,10 @@ internal sealed class EnrollmentConfiguration : IEntityTypeConfiguration<Enrollm
         builder.HasOne(e => e.Commission).WithOne(c => c.Enrollment).HasForeignKey<Commission>(c => c.EnrollmentId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.CreditedOwnerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => e.CreditedOwnerId);
+        builder.Property(e => e.CancelReason).HasMaxLength(Enrollment.MaxCancelReasonLength);
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.CancelledById).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.CancelledById);
+        builder.Ignore(e => e.IsCancelled);
     }
 }
 

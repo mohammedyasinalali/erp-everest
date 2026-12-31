@@ -39,7 +39,8 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const locations = useTreasury(confirming === 'approve').data?.locations.filter((l) => !l.closedOn) ?? []
   const data = commissions.data
-  const due = data?.rows.filter((c) => c.status === 'Due') ?? []
+  // A share on a cancelled registration is owed to nobody: there is nothing to ask a payout for.
+  const due = data?.rows.filter((c) => c.status === 'Due' && !c.registrationCancelled) ?? []
   const asked = data?.rows.filter((c) => c.status === 'PayoutRequested') ?? []
   const pending = confirming === 'request' ? request : confirming === 'withdraw' ? withdraw : approvePayout
   const chosen = confirming === 'request' ? due : asked
@@ -300,7 +301,7 @@ function Row({
         )}
         {c.difference && (
           <small className="danger-text" style={{ display: 'block' }}>
-            {t('commissions.difference', { amount: formatMoney(c.difference, lang) })}
+            {t(c.registrationCancelled ? 'commissions.cancelledDifference' : 'commissions.difference', { amount: formatMoney(c.difference, lang) })}
             {c.everestReducedOn && ` · ${t('commissions.reducedOn', { date: formatDate(c.everestReducedOn, lang, { withYear: true }) })}`}
           </small>
         )}
@@ -322,6 +323,11 @@ function Row({
         >
           {t(`commissions.${c.status}`)}
         </span>
+        {c.registrationCancelled && (
+          <small className="danger-text" style={{ display: 'block' }}>
+            {t('commissions.registrationCancelled')}
+          </small>
+        )}
         {who && (
           <small className="muted" style={{ display: 'block' }}>
             {who}

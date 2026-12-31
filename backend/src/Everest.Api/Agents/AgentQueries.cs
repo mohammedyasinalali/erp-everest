@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Everest.Api.Common;
 using Everest.Domain.Students;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -11,13 +12,17 @@ namespace Everest.Api.Agents;
 /// </summary>
 internal static class AgentQueries
 {
-    /// <summary>Due on or before today with no pending or confirmed receipt (never uploaded, or rejected).</summary>
+    /// <summary>
+    /// Due on or before today with no pending or confirmed receipt (never uploaded, or rejected). Nothing is due on a
+    /// registration that was cancelled (R01-04).
+    /// </summary>
     public static Expression<Func<Installment, bool>> MissingReceipt(DateOnly today) =>
-        i => i.DueOn <= today
-             && !i.Receipts.Any(r => r.Status == ReceiptStatus.Pending || r.Status == ReceiptStatus.Confirmed);
+        LiveRegistrations.OnLive(i => i.DueOn <= today
+            && !i.Receipts.Any(r => r.Status == ReceiptStatus.Pending || r.Status == ReceiptStatus.Confirmed));
 
+    /// <summary>The installments of the agent's students, on registrations that stand.</summary>
     public static IQueryable<Installment> InstallmentsOf(this EverestDbContext db, Guid agentId) =>
-        db.Installments.Where(i => i.Enrollment.Student.AgentId == agentId);
+        db.Installments.Live().Where(i => i.Enrollment.Student.AgentId == agentId);
 
     /// <summary>
     /// R03-04: the first confirmed payment fixes whose book the student's profit counts in — the account owner, at

@@ -25,7 +25,8 @@ internal static class StudentViews
             .Where(e => e.StudentId == s.Id)
             .OrderByDescending(e => e.EnrolledOn)
             .ToListAsync();
-        var credited = await Agents.AgentEndpoints.OwnerNamesAsync(db, enrollments.Select(e => e.CreditedOwnerId));
+        var credited = await Agents.AgentEndpoints.OwnerNamesAsync(
+            db, enrollments.SelectMany(e => new[] { e.CreditedOwnerId, e.CancelledById }));
         var fromApplications = await FromApplicationsAsync(db, enrollments.Select(e => e.Id));
         // Whose share each registration carries: its own agent's once recorded, otherwise the agent it came through, who
         // isn't always the student's (R03-03). The table's answer goes only to whoever enters the share.
@@ -59,10 +60,13 @@ internal static class StudentViews
             s.Email,
             s.Agent is { } agent ? new NamedRef(agent.Id, agent.FullName) : null,
             s.CreatedAt,
-            enrollments.Select(e => ToView(e, today, fromApplications.Contains(e.Id)) with
+            enrollments.Select(e => ToView(
+                e, today, fromApplications.Contains(e.Id), e.CancelledById is { } by ? credited.GetValueOrDefault(by) : null) with
             {
                 CreditedTo = e.CreditedOwnerId is { } o ? credited.GetValueOrDefault(o) : null,
-                CanSetCommission = mayEnter.Contains(e.Id),
+                // On a cancelled registration nothing is entered: a share not paid yet can only be taken away.
+                CanSetCommission = mayEnter.Contains(e.Id) && !e.IsCancelled,
+                CanClearCommission = mayEnter.Contains(e.Id) && e.IsCancelled && e.Commission is { IsOpen: true, Settled: 0m },
                 // What the table gave and why the share isn't that are the agent's terms: for whoever enters or approves it.
                 Commission = e.Commission is null || approves || mayEnter.Contains(e.Id)
                     ? ToView(e, today).Commission
@@ -97,7 +101,8 @@ internal static class StudentViews
             .Select(a => a.EnrollmentId!.Value).ToListAsync()).ToHashSet();
     }
 
-    public static EnrollmentView ToView(Enrollment e, DateOnly today, bool fromApplication = false)
+    /// <param name="cancelledBy">Who cancelled it, for a cancelled one.</param>
+    public static EnrollmentView ToView(Enrollment e, DateOnly today, bool fromApplication = false, string? cancelledBy = null)
     {
         var installments = e.Installments.OrderBy(i => i.Number).ToList();
         return new EnrollmentView(
@@ -110,17 +115,19 @@ internal static class StudentViews
                     MoneyDto.From(c.Amount), c.Status, c.PaidOn, new NamedRef(c.AgentId, c.Agent.FullName),
                     c.AgreedAmount is { } agreed ? new MoneyDto(agreed, c.AgreedCurrency!.Value) : null, c.DifferenceReason)
                 : null,
-            installments.Select(i => ToRow(i, today)).ToList(),
+            installments.Select(i => ToRow(i, today, e.IsCancelled)).ToList(),
             MoneyTotals.Sum(installments.Select(i => i.Amount)),
             MoneyTotals.Sum(installments.Where(i => i.StatusOn(today) == InstallmentStatus.Confirmed).Select(i => i.Amount)),
             e.CanBeDeleted && !fromApplication,
-            FromApplication: fromApplication);
+            FromApplication: fromApplication,
+            Cancelled: e.CancelledAt is { } at ? new EnrollmentCancellation(at, cancelledBy, e.CancelReason!) : null);
     }
 
-    public static StudentInstallmentRow ToRow(Installment i, DateOnly today)
+    /// <param name="kept">An installment of a cancelled registration: shown as it was, with nothing late and nothing to do.</param>
+    public static StudentInstallmentRow ToRow(Installment i, DateOnly today, bool kept = false)
     {
         var status = i.StatusOn(today);
-        var missing = status is InstallmentStatus.AwaitingReceipt or InstallmentStatus.Rejected;
+        var missing = !kept && status is InstallmentStatus.AwaitingReceipt or InstallmentStatus.Rejected;
         return new StudentInstallmentRow(
             i.Id,
             i.Number,
@@ -129,8 +136,8 @@ internal static class StudentViews
             status,
             missing ? Math.Max(0, today.DayNumber - i.DueOn.DayNumber) : 0,
             i.LatestReceipt is { } r ? AgentViews.ToDto(r) : null,
-            !i.HasLiveReceipt,
-            i.Receipts.Count == 0);
+            !kept && !i.HasLiveReceipt,
+            !kept && i.Receipts.Count == 0);
     }
 
     /// <summary>"%text%" for ILIKE, with the wildcard characters in the text escaped.</summary>

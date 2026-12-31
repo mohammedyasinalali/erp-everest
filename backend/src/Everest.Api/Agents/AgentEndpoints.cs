@@ -165,7 +165,7 @@ internal static class AgentEndpoints
             .ToListAsync();
         var pending = await scope.Receipts(db.PaymentReceipts, db).CountAsync(r =>
             r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.Student.AgentId != null);
-        var due = await scope.Commissions(db.Commissions, db).Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
+        var due = await scope.Commissions(db.Commissions, db).Live().Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
             .Select(c => new { c.Amount.Currency, Left = c.Amount.Amount - c.Settled }).ToListAsync();
 
         return TypedResults.Ok(new AgentsSummary(
@@ -248,8 +248,9 @@ internal static class AgentEndpoints
         var monthStart = new DateOnly(today.Year, today.Month, 1);
         var installments = db.InstallmentsOf(agent.Id);
         var commissions = await db.Commissions.Where(c => c.AgentId == agent.Id)
-            .Select(c => new { c.Status, c.Amount, c.Settled }).ToListAsync();
-        var due = commissions.Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
+            .Select(c => new { c.Status, c.Amount, c.Settled, c.EnrollmentId }).ToListAsync();
+        var cancelled = await LiveRegistrations.CancelledAsync(db, commissions.Select(c => c.EnrollmentId));
+        var due = commissions.Where(c => !cancelled.Contains(c.EnrollmentId) && Commissions.AgentShares.Owed.Contains(c.Status))
             .Select(c => new Money(c.Amount.Amount - c.Settled, c.Amount.Currency)).ToList();
 
         return new AgentProfile(
@@ -264,7 +265,7 @@ internal static class AgentEndpoints
             agent.ContractEndsOn,
             agent.Notes,
             await db.Students.CountAsync(s => s.AgentId == agent.Id),
-            await db.Enrollments.CountAsync(e => e.Student.AgentId == agent.Id && e.EnrolledOn >= monthStart),
+            await db.Enrollments.Live().CountAsync(e => e.Student.AgentId == agent.Id && e.EnrolledOn >= monthStart),
             await installments.CountAsync(AgentQueries.MissingReceipt(today)),
             await db.PendingReceiptsOf(agent.Id).CountAsync(),
             due.Count,
@@ -435,7 +436,7 @@ internal static class AgentEndpoints
 
     private static async Task<Dictionary<Guid, List<MoneyDto>>> DueCommissionsByAgentAsync(EverestDbContext db, List<Guid> agentIds)
     {
-        var rows = await db.Commissions
+        var rows = await db.Commissions.Live()
             .Where(c => Commissions.AgentShares.Owed.Contains(c.Status) && agentIds.Contains(c.AgentId))
             .Select(c => new { c.AgentId, c.Amount.Currency, Left = c.Amount.Amount - c.Settled })
             .ToListAsync();

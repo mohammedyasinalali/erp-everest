@@ -37,7 +37,7 @@ internal static class FundingEndpoints
         var installments = api.MapGroup("/installments").WithTags("Funding").RequireAuthorization(manage)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfInstallment));
         installments.MapGet("/{id:guid}/funding/cash", CashAsync);
-        installments.MapPut("/{id:guid}/funding", SaveAsync);
+        installments.MapPut("/{id:guid}/funding", SaveAsync).AddEndpointFilter(LiveRegistrations.StandingInstallment);
         installments.MapDelete("/{id:guid}/funding", RemoveAsync);
         installments.MapPost("/{id:guid}/funding/agreement", AttachAsync).DisableAntiforgery();
     }

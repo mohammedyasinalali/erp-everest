@@ -4596,6 +4596,19 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid?>("CancelledById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -4631,6 +4644,9 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_enrollments");
+
+                    b.HasIndex("CancelledById")
+                        .HasDatabaseName("ix_enrollments_cancelled_by_id");
 
                     b.HasIndex("CreditedOwnerId")
                         .HasDatabaseName("ix_enrollments_credited_owner_id");
@@ -8481,6 +8497,12 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Everest.Domain.Students.Enrollment", b =>
                 {
+                    b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_enrollments_users_cancelled_by_id");
+
                     b.HasOne("Everest.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("CreditedOwnerId")

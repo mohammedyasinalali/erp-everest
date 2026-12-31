@@ -131,11 +131,13 @@ internal static class AgentViews
                 c.Status,
                 c.PaidOn,
                 Remaining = c.Amount.Amount - c.Settled,
+                c.EnrollmentId,
             })
             .ToListAsync();
+        var cancelled = await LiveRegistrations.CancelledAsync(db, rows.Select(c => c.EnrollmentId));
 
         return rows.Select(c => new AgentCommissionRow(
-            c.Id, c.Student, c.University, MoneyDto.From(c.Amount), c.Status, c.PaidOn, c.Remaining)).ToList();
+            c.Id, c.Student, c.University, MoneyDto.From(c.Amount), c.Status, c.PaidOn, c.Remaining, cancelled.Contains(c.EnrollmentId))).ToList();
     }
 
     /// <summary>The agent's commissions for staff: who entered and approved each, against Everest's own commission.</summary>
@@ -153,6 +155,7 @@ internal static class AgentViews
                 University = c.Enrollment.University.Name,
             })
             .ToListAsync();
+        var cancelled = await LiveRegistrations.CancelledAsync(db, rows.Select(r => r.Commission.EnrollmentId));
         var userIds = rows.SelectMany(r => new[] { r.Commission.EnteredById, r.Commission.ApprovedById })
             .OfType<Guid>().Distinct().ToList();
         var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
@@ -184,17 +187,20 @@ internal static class AgentViews
                 c.PaidOn,
                 c.EnteredById is { } entered ? names.GetValueOrDefault(entered) : null,
                 c.ApprovedById is { } approved ? names.GetValueOrDefault(approved) : null,
-                manages && c.Status == CommissionStatus.Entered && c.EnteredById != me
+                manages && !cancelled.Contains(c.EnrollmentId) && c.Status == CommissionStatus.Entered && c.EnteredById != me
                     && (e is not null || (reviews && !applied.Contains(c.EnrollmentId))),
                 e is null ? null : new MoneyDto(e.Room, e.Commission.Currency),
-                // A share already paid shows it too: Everest's commission can go down after the payout (R05-02).
-                over,
+                // On a cancelled registration, what was already paid or set against the share is what there is to review.
+                // On any other a share already paid shows the difference too: Everest's commission can go down after
+                // the payout (R05-02).
+                cancelled.Contains(c.EnrollmentId) ? (c.Settled > 0 ? new MoneyDto(c.Settled, c.Amount.Currency) : null) : over,
                 e?.Commission.ReducedOn,
                 e?.Commission.OpenClaim is not null,
                 c.Remaining,
                 c.ObligationId,
                 c.AgreedAmount is { } agreed ? new MoneyDto(agreed, c.AgreedCurrency!.Value) : null,
-                c.DifferenceReason);
+                c.DifferenceReason,
+                cancelled.Contains(c.EnrollmentId));
         }).ToList();
 
         return new StaffCommissions(
@@ -209,11 +215,12 @@ internal static class AgentViews
 
     public static async Task<AgentReport> ReportAsync(EverestDbContext db, Guid agentId, DateOnly today)
     {
-        var enrollments = await db.Enrollments.Where(e => e.Student.AgentId == agentId)
+        // A cancelled registration is in none of it: not as a student brought, nor by its receipts or its share.
+        var enrollments = await db.Enrollments.Live().Where(e => e.Student.AgentId == agentId)
             .Select(e => e.EnrolledOn).ToListAsync();
-        var receipts = await db.PaymentReceipts.Where(r => r.Installment.Enrollment.Student.AgentId == agentId)
+        var receipts = await db.PaymentReceipts.Live().Where(r => r.Installment.Enrollment.Student.AgentId == agentId)
             .Select(r => r.SubmittedAt).ToListAsync();
-        var commissions = await db.Commissions.Where(c => c.AgentId == agentId)
+        var commissions = await db.Commissions.Live().Where(c => c.AgentId == agentId)
             .Select(c => new { c.Enrollment.EnrolledOn, c.Amount }).ToListAsync();
         var confirmed = await db.InstallmentsOf(agentId)
             .CountAsync(i => i.Receipts.Any(r => r.Status == ReceiptStatus.Confirmed));

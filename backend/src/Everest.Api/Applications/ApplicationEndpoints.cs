@@ -480,6 +480,14 @@ internal static class ApplicationEndpoints
             return refused;
         }
 
+        // What a receipt under review says about a payment is settled before its registration is closed for good.
+        if (application.EnrollmentId is { } registration
+            && await db.PaymentReceipts.AnyAsync(r => r.Status == ReceiptStatus.Pending && r.Installment.EnrollmentId == registration))
+        {
+            return Problems.Conflict("receipt_pending",
+                "A payment receipt on this registration is waiting for review. Confirm or reject it first.");
+        }
+
         Everest.Domain.Partners.PartnerCommission? claimed;
         var beforeRegistration = !application.IsRegistered;
         try

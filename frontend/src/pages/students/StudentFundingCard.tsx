@@ -107,15 +107,17 @@ export default function StudentFundingCard({ studentId, enrollments }: { student
                         </>
                       ) : (
                         <td colSpan={4} className="muted">
-                          {t('funding.notSplit')}
+                          {enrollment.cancelled ? t('students.enrollment.cancelled') : t('funding.notSplit')}
                         </td>
                       )}
                       <td>
                         {manage && (
                           <div className="actions">
-                            <button type="button" className="btn sm" onClick={() => setEditing({ enrollment, installment, split })}>
-                              {split ? t('common.edit') : t('funding.split')}
-                            </button>
+                            {!enrollment.cancelled && (
+                              <button type="button" className="btn sm" onClick={() => setEditing({ enrollment, installment, split })}>
+                                {split ? t('common.edit') : t('funding.split')}
+                              </button>
+                            )}
                             {split && split.advance > 0 && (
                               <label className="btn sm">
                                 {t('funding.attach')}

@@ -97,7 +97,7 @@ internal static class DashboardEndpoints
                 r.SubmittedAt,
             })
             .ToListAsync();
-        var due = (await scope.Commissions(db.Commissions, db).Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
+        var due = (await scope.Commissions(db.Commissions, db).Live().Where(c => Commissions.AgentShares.Owed.Contains(c.Status))
                 .Select(c => new { c.Amount.Currency, Left = c.Amount.Amount - c.Settled }).ToListAsync())
             .Select(c => new Everest.Domain.Common.Money(c.Left, c.Currency)).ToList();
 

@@ -125,7 +125,9 @@ internal static class BudgetEndpoints
             .OrderBy(e => e.EnrolledOn).ThenBy(e => e.Id)
             .Select(e => new { e.Id, Student = e.Student.FullName, University = e.University.Name, e.EnrolledOn, ViaAgent = e.Student.AgentId != null })
             .ToListAsync();
-        var inPeriod = registrations.Where(r => r.EnrolledOn >= start && r.EnrolledOn < end).ToList();
+        // A cancelled registration keeps what was spent on it and takes no part of what is shared out.
+        var cancelled = await LiveRegistrations.CancelledAsync(db, registrations.Select(r => r.Id));
+        var inPeriod = registrations.Where(r => !cancelled.Contains(r.Id) && r.EnrolledOn >= start && r.EnrolledOn < end).ToList();
         var codes = await CodesAsync(db, registrations.Select(r => r.Id).Cast<Guid?>());
 
         var direct = new Dictionary<Guid, decimal>();
@@ -164,7 +166,7 @@ internal static class BudgetEndpoints
         }
 
         var rows = registrations
-            .Where(r => r.EnrolledOn >= start && r.EnrolledOn < end || direct.ContainsKey(r.Id))
+            .Where(r => (!cancelled.Contains(r.Id) && r.EnrolledOn >= start && r.EnrolledOn < end) || direct.ContainsKey(r.Id))
             .Select(r => new RegistrationCost(r.Id, codes.GetValueOrDefault(r.Id), r.Student, r.University, r.EnrolledOn, r.ViaAgent,
                 direct.GetValueOrDefault(r.Id), departments.GetValueOrDefault(r.Id), general.GetValueOrDefault(r.Id)))
             .ToList();

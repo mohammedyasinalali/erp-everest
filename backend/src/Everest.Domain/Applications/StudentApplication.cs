@@ -273,6 +273,8 @@ public class StudentApplication : Entity
         var why = Guard.Required(reason, "reason");
         var what = Guard.Required(notes, "notes");
         CancelReason = why;
+        // A registration it made is cancelled with it and kept (R01-04): it counts nowhere from here on.
+        Enrollment?.Cancel(why, byUserId, now);
         Record(ApplicationStage.Cancelled, $"{why}\n{what}", byUserId, now);
     }
 

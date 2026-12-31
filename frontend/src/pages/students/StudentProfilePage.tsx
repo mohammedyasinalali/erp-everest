@@ -18,6 +18,7 @@ import {
   useDeleteInstallment,
   useDeleteStudent,
   useReviewStudentReceipt,
+  useSetCommission,
   useStudent,
 } from '../../students/api'
 import { toRegistered } from '../../students/registered'
@@ -43,6 +44,7 @@ type Confirm =
   | { kind: 'student' }
   | { kind: 'enrollment'; enrollment: EnrollmentView }
   | { kind: 'installment'; installment: StudentInstallment; enrollment: EnrollmentView }
+  | { kind: 'share'; enrollment: EnrollmentView }
 
 function Profile({ student: s }: { student: StudentProfile }) {
   const { t, i18n } = useTranslation()
@@ -70,6 +72,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const deleteStudent = useDeleteStudent()
   const deleteEnrollment = useDeleteEnrollment()
   const deleteInstallment = useDeleteInstallment()
+  const clearShare = useSetCommission()
   const review = useReviewStudentReceipt()
 
   function onReviewError(err: unknown) {
@@ -82,6 +85,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
     if (confirm.kind === 'student')
       deleteStudent.mutate(s.id, { ...done, onSuccess: () => void navigate('/students', { replace: true }) })
     else if (confirm.kind === 'enrollment') deleteEnrollment.mutate(confirm.enrollment.id, done)
+    else if (confirm.kind === 'share') clearShare.mutate({ enrollmentId: confirm.enrollment.id, amount: null }, done)
     else deleteInstallment.mutate(confirm.installment.id, done)
   }
 
@@ -183,7 +187,8 @@ function Profile({ student: s }: { student: StudentProfile }) {
               </p>
             </div>
             <div className="actions">
-              {mayEditRegistered && (
+              {e.cancelled && <span className="pill muted">{t('students.enrollment.cancelled')}</span>}
+              {mayEditRegistered && !e.cancelled && (
                 <button type="button" className="btn sm" onClick={() => setEditingEnrollment(e)}>
                   {t('common.edit')}
                 </button>
@@ -193,13 +198,22 @@ function Profile({ student: s }: { student: StudentProfile }) {
                   {t('common.delete')}
                 </button>
               )}
-              {mayManageEnrollments && (
+              {mayManageEnrollments && !e.cancelled && (
                 <button type="button" className="btn sm" onClick={() => setInstallmentFor({ enrollment: e, installment: null })}>
                   + {t('students.installment.add')}
                 </button>
               )}
             </div>
           </div>
+
+          {e.cancelled && (
+            <p className="notice" role="note">
+              {e.cancelled.by
+                ? t('students.enrollment.cancelledBy', { date: formatDate(e.cancelled.at, lang, { withYear: true }), name: e.cancelled.by })
+                : t('students.enrollment.cancelledOn', { date: formatDate(e.cancelled.at, lang, { withYear: true }) })}{' '}
+              <span dir="auto">{t('commissions.reason', { reason: e.cancelled.reason })}</span>
+            </p>
+          )}
 
           <div className="enrollment-facts">
             <span>
@@ -214,11 +228,15 @@ function Profile({ student: s }: { student: StudentProfile }) {
                 {e.commission ? (
                   <>
                     <b dir="ltr">{formatMoney(e.commission.amount, lang)}</b>{' '}
-                    <span className={`pill ${commissionStatusPill[e.commission.status]}`}>
-                      {e.commission.status === 'Paid'
-                        ? t('students.commission.paidOn', { date: formatDate(e.commission.paidOn!, lang) })
-                        : t(`commissions.${e.commission.status}`)}
-                    </span>
+                    {e.cancelled && e.commission.status !== 'Paid' ? (
+                      <span className="pill muted">{t('commissions.registrationCancelled')}</span>
+                    ) : (
+                      <span className={`pill ${commissionStatusPill[e.commission.status]}`}>
+                        {e.commission.status === 'Paid'
+                          ? t('students.commission.paidOn', { date: formatDate(e.commission.paidOn!, lang) })
+                          : t(`commissions.${e.commission.status}`)}
+                      </span>
+                    )}
                     {e.commission.agent.id !== s.agent?.id && <small className="muted"> · {e.commission.agent.name}</small>}
                     {e.commission.agreed &&
                       (e.commission.agreed.amount !== e.commission.amount.amount || e.commission.agreed.currency !== e.commission.amount.currency) && (
@@ -240,6 +258,11 @@ function Profile({ student: s }: { student: StudentProfile }) {
                 {e.canSetCommission && e.commission?.status !== 'Paid' && e.commission?.status !== 'PayoutRequested' && (
                   <button type="button" className="link-btn" onClick={() => setCommissionFor(e)}>
                     {e.commission ? t('common.edit') : t('students.commission.set')}
+                  </button>
+                )}
+                {e.canClearCommission && (
+                  <button type="button" className="link-btn danger-text" onClick={() => setConfirm({ kind: 'share', enrollment: e })}>
+                    {t('students.commission.remove')}
                   </button>
                 )}
               </span>
@@ -269,7 +292,11 @@ function Profile({ student: s }: { student: StudentProfile }) {
                       <td>{formatMoney(i.amount, lang)}</td>
                       <td>{formatDate(i.dueOn, lang, { withYear: true })}</td>
                       <td>
-                        <ReceiptStatusPill row={i} />
+                        {e.cancelled && i.status !== 'Confirmed' && i.status !== 'PendingReview' ? (
+                          <span className="pill muted">{t('students.enrollment.cancelled')}</span>
+                        ) : (
+                          <ReceiptStatusPill row={i} />
+                        )}
                       </td>
                       <td className="act">
                         {i.latestReceipt?.file && i.status !== 'Rejected' && (
@@ -409,11 +436,13 @@ function Profile({ student: s }: { student: StudentProfile }) {
               ? t('students.confirm.enrollment', { university: confirm.enrollment.university.name })
               : confirm?.kind === 'installment'
                 ? t('students.confirm.installment', { number: confirm.installment.number, university: confirm.enrollment.university.name })
-                : ''
+                : confirm?.kind === 'share'
+                  ? t('students.confirm.share', { university: confirm.enrollment.university.name })
+                  : ''
         }
         subtitle={t('students.confirm.cannotUndo')}
         submitLabel={t('common.delete')}
-        submitting={deleteStudent.isPending || deleteEnrollment.isPending || deleteInstallment.isPending}
+        submitting={deleteStudent.isPending || deleteEnrollment.isPending || deleteInstallment.isPending || clearShare.isPending}
         danger
         onClose={() => setConfirm(null)}
         onSubmit={runConfirm}

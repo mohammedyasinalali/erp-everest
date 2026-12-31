@@ -36,7 +36,9 @@ public record AgentDocumentsResponse(List<AgentDocumentRow> Documents, List<Agen
 public record AgentCommissionRow(
     Guid Id, string StudentName, string UniversityName, MoneyDto Amount, CommissionStatus Status, DateOnly? PaidOn,
     /// <summary>Still owed: less what was set against a grant or an advance.</summary>
-    decimal Remaining);
+    decimal Remaining,
+    /// <summary>Its registration was cancelled: nothing more is paid on it.</summary>
+    bool RegistrationCancelled = false);
 
 /// <summary>A row on the agent's commissions tab, for staff. Everest's own commission only for those who manage commissions.</summary>
 public record StaffCommissionRow(
@@ -67,7 +69,12 @@ public record StaffCommissionRow(
     Guid? ObligationId,
     /// <summary>What the agent's own table gave when the share was entered, and why the share isn't that (R05-01).</summary>
     MoneyDto? Agreed = null,
-    string? DifferenceReason = null);
+    string? DifferenceReason = null,
+    /// <summary>
+    /// Its registration was cancelled (R01-04): nothing more is paid on it, and what was already paid or set against it
+    /// is the <see cref="Difference"/> to review.
+    /// </summary>
+    bool RegistrationCancelled = false);
 
 public record StaffCommissions(
     List<StaffCommissionRow> Rows,
