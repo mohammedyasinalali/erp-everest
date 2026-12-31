@@ -233,6 +233,22 @@ public class Commission : Entity
         PayoutRequestedAt = at;
     }
 
+    /// <summary>
+    /// The payout asked for is taken back before the CEO approved it: the commission is owed again, can be corrected,
+    /// and is asked for from the start.
+    /// </summary>
+    public void WithdrawPayoutRequest()
+    {
+        if (Status != CommissionStatus.PayoutRequested)
+        {
+            throw new DomainException("No payout is waiting for this commission.");
+        }
+
+        Status = CommissionStatus.Due;
+        PayoutRequestedById = null;
+        PayoutRequestedAt = null;
+    }
+
     /// <summary>The CEO approves the payout: what was left of the commission is paid.</summary>
     public void ApprovePayout(Guid byUserId, DateTimeOffset at, DateOnly paidOn)
     {

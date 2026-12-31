@@ -211,6 +211,15 @@ export function useRequestPayout(id: string) {
   })
 }
 
+/** Accounting takes back the payouts it asked for, before the CEO approved them: the shares are owed again. */
+export function useWithdrawPayout(id: string) {
+  const invalidate = useInvalidateMoney()
+  return useMutation({
+    mutationFn: () => api.post<PayoutResult>(`/agents/${id}/commissions/withdraw-payout`, {}),
+    onSuccess: invalidate,
+  })
+}
+
 /** The CEO approves the payouts accounting asked for: they are paid out of the treasury. */
 export function useApprovePayout(id: string) {
   const invalidate = useInvalidateMoney()

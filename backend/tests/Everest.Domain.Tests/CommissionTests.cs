@@ -52,9 +52,10 @@ public class CommissionTests
         var finance = Guid.NewGuid();
         var ceo = Guid.NewGuid();
         var at = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.FromHours(3));
-        var enrollment = TestData.Enrollment(TestData.Agent());
+        var agent = TestData.Agent();
+        var enrollment = TestData.Enrollment(agent);
 
-        var share = enrollment.EnterShare(TestData.Usd(500), owner, at);
+        var share = enrollment.EnterShare(agent.Id, TestData.Usd(500), owner, at);
         Assert.Equal(CommissionStatus.Entered, share.Status);
         Assert.Throws<DomainException>(() => share.Approve(owner, at, awaitingCertificate: false));
         Assert.Throws<DomainException>(() => share.RequestPayout(finance, at));
@@ -64,17 +65,58 @@ public class CommissionTests
         Assert.Equal((CommissionStatus.Due, finance), (share.Status, share.ApprovedById!.Value));
 
         // A correction after approval goes back to accounting.
-        enrollment.EnterShare(TestData.Usd(450), owner, at);
+        enrollment.EnterShare(agent.Id, TestData.Usd(450), owner, at);
         Assert.Equal((CommissionStatus.Entered, (Guid?)null), (share.Status, share.ApprovedById));
         share.Approve(finance, at, awaitingCertificate: false);
 
         Assert.Throws<DomainException>(() => share.ApprovePayout(ceo, at, new DateOnly(2026, 12, 15)));
         share.RequestPayout(finance, at);
-        Assert.Throws<DomainException>(() => enrollment.EnterShare(TestData.Usd(400), owner, at));
+        Assert.Throws<DomainException>(() => enrollment.EnterShare(agent.Id, TestData.Usd(400), owner, at));
         Assert.Throws<DomainException>(() => enrollment.ClearCommission());
         Assert.False(enrollment.CanBeDeleted);
 
         share.ApprovePayout(ceo, at, new DateOnly(2026, 12, 15));
         Assert.Equal((CommissionStatus.Paid, 450m, ceo), (share.Status, share.Amount.Amount, share.PayoutApprovedById!.Value));
+    }
+
+    [Fact]
+    public void A_payout_request_is_taken_back_only_while_it_waits()
+    {
+        var finance = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.FromHours(3));
+        var agent = TestData.Agent();
+        var enrollment = TestData.Enrollment(agent);
+        var share = enrollment.EnterShare(agent.Id, TestData.Usd(500), Guid.NewGuid(), at);
+        share.Approve(finance, at, awaitingCertificate: false);
+        Assert.Throws<DomainException>(share.WithdrawPayoutRequest);
+
+        share.RequestPayout(finance, at);
+        share.WithdrawPayoutRequest();
+        Assert.Equal((CommissionStatus.Due, (Guid?)null, (DateTimeOffset?)null), (share.Status, share.PayoutRequestedById, share.PayoutRequestedAt));
+        // Owed again: it can be corrected, and nothing is left for the CEO to approve.
+        Assert.Throws<DomainException>(() => share.ApprovePayout(Guid.NewGuid(), at, new DateOnly(2026, 12, 15)));
+        enrollment.EnterShare(agent.Id, TestData.Usd(450), Guid.NewGuid(), at);
+
+        share.Approve(finance, at, awaitingCertificate: false);
+        share.RequestPayout(finance, at);
+        share.ApprovePayout(Guid.NewGuid(), at, new DateOnly(2026, 12, 15));
+        Assert.Throws<DomainException>(share.WithdrawPayoutRequest);
+    }
+
+    [Fact]
+    public void A_new_share_is_for_the_agent_the_registration_came_through()
+    {
+        var at = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.FromHours(3));
+        var onFile = TestData.Agent();
+        var winner = TestData.Agent();
+        var enrollment = TestData.Enrollment(onFile);
+
+        // Nobody brought it: no share, whoever is on the student's file.
+        Assert.Throws<DomainException>(() => enrollment.EnterShare(null, TestData.Usd(500), Guid.NewGuid(), at));
+        // A settled dispute gave the application to another agent than the student's (R03-03).
+        var share = enrollment.EnterShare(winner.Id, TestData.Usd(500), Guid.NewGuid(), at);
+        Assert.Equal(winner.Id, share.AgentId);
+        // Once recorded it stays with that agent, whoever is named when it's corrected.
+        Assert.Equal(winner.Id, enrollment.EnterShare(onFile.Id, TestData.Usd(450), Guid.NewGuid(), at).AgentId);
     }
 }

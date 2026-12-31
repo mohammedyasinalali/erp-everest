@@ -130,7 +130,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/agents/{id}/installments` | Installments with receipt status, most urgent first |
 | `POST /api/receipts/{id}/confirm` · `/reject` `{reason}` | Review a receipt (409 if it was already reviewed) |
 | `GET /api/agents/{id}/documents` · `POST` (multipart) | Papers and missing required ones; upload PDF/images ≤ 10 MB |
-| `GET /api/agents/{id}/commissions` · `POST …/commissions/pay-due` | Commissions; mark all due as paid |
+| `GET /api/agents/{id}/commissions` · `POST …/commissions/request-payout` · `…/withdraw-payout` · `…/approve-payout` | The agent's shares. Accounting asks for the payout of what is owed, and can take the request back until it is approved; the CEO approves it and it is paid from the treasury |
 | `GET /api/agents/{id}/report` | Totals and monthly activity (last 12 months) |
 | `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
 
@@ -190,7 +190,7 @@ PDFs are made with [QuestPDF](https://www.questpdf.com/) under its Community lic
 | `POST /api/installments/{id}/payment` (multipart: `paidOn`, `amount`, `currency`, `file`) | Staff record a payment with its bank receipt; confirmed at once, the agent is notified |
 | `GET /api/universities` · `POST` · `PUT /api/universities/{id}` | Universities (unique names) with student counts |
 
-Installments are numbered by due date and renumbered after every change. A student who came directly has no agent and no commission. Commissions already recorded stay with the agent they were recorded for, even if the student's agent changes.
+Installments are numbered by due date and renumbered after every change. A student who came directly has no agent and no commission. A registration's commission is for the agent it came through: the agent on its application, who a settled source dispute may have changed, or the student's agent when it was entered by hand. Commissions already recorded stay with the agent they were recorded for, even if the student's agent changes.
 
 ## Employees and leave API
 

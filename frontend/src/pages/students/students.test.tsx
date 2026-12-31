@@ -91,6 +91,7 @@ const omar: StudentProfile = {
       paid: [],
       canDelete: false,
       canSetCommission: true,
+      shareAgent: { id: 'a1', name: 'أحمد العلي' },
     },
   ],
 }
@@ -429,6 +430,33 @@ describe('Student profile', () => {
       method: 'PUT',
       body: { amount: { amount: 500, currency: 'USD' }, reason: 'الوكيل قبل بأقل' },
     })
+  })
+
+  it("names the agent the share is for when a dispute gave the registration to another than the student's", async () => {
+    const won: StudentProfile = {
+      ...omar,
+      enrollments: [{ ...omar.enrollments[0], commission: null, shareAgent: { id: 'a2', name: 'خالد العمر' } }],
+    }
+    mockApi({ signedIn: officer, routes: routes([], won) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(card).toHaveTextContent('خالد العمر')
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'حطّ عمولة' })))
+    const dialog = screen.getByRole('dialog', { name: 'عمولة الوكيل' })
+    expect(dialog).toHaveTextContent('Bahçeşehir University · خالد العمر')
+    expect(dialog).not.toHaveTextContent('أحمد العلي')
+  })
+
+  it('nobody is owed a share on a registration no agent brought', async () => {
+    const nobody: StudentProfile = {
+      ...omar,
+      enrollments: [{ ...omar.enrollments[0], commission: null, shareAgent: null, canSetCommission: false }],
+    }
+    mockApi({ signedIn: officer, routes: routes([], nobody) })
+    await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    expect(within(card).queryByRole('button', { name: 'حطّ عمولة' })).not.toBeInTheDocument()
+    expect(card).not.toHaveTextContent('العمولة')
   })
 
   it('shows what the table gave and why next to a share that differs', async () => {

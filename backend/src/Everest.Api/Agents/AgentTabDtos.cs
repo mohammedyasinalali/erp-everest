@@ -66,7 +66,13 @@ public record StaffCommissionRow(
     MoneyDto? Agreed = null,
     string? DifferenceReason = null);
 
-public record StaffCommissions(List<StaffCommissionRow> Rows, bool CanEnter, bool CanRequestPayout, bool CanApprovePayout);
+public record StaffCommissions(
+    List<StaffCommissionRow> Rows,
+    bool CanEnter,
+    bool CanRequestPayout,
+    bool CanApprovePayout,
+    /// <summary>A payout was asked for and the viewer may take the request back.</summary>
+    bool CanWithdrawPayout = false);
 
 /// <summary>The safe or account a currency is paid from, with its rate to the dollar when it isn't dollars.</summary>
 public record PayoutSource(Currency Currency, Guid LocationId, decimal? UsdRate = null);

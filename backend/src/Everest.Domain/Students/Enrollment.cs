@@ -25,8 +25,8 @@ public class Enrollment : Entity
     public Commission? Commission { get; private set; }
 
     /// <summary>
-    /// The employee whose book the profit counts in: the agent's account owner at the first confirmed
-    /// payment (R03-04). Fixed once set, so a later transfer doesn't move the student.
+    /// The employee whose book the profit counts in: the account owner, at the first confirmed payment, of the agent
+    /// the registration came through (R03-04). Fixed once set, so a later transfer doesn't move the student.
     /// </summary>
     public Guid? CreditedOwnerId { get; private set; }
 
@@ -155,21 +155,26 @@ public class Enrollment : Entity
         return Commission;
     }
 
-    /// <summary>The agent's account owner enters (or corrects) the agent's share: it waits for accounting (R05-01).</summary>
-    public Commission EnterShare(Money amount, Guid byUserId, DateTimeOffset at)
+    /// <summary>
+    /// The agent's account owner enters (or corrects) the agent's share: it waits for accounting (R05-01). A new share
+    /// is for <paramref name="agentId"/>, the agent this registration came through, who isn't always the student's
+    /// agent: a settled source dispute may have given the application to another (R03-03). A share already recorded
+    /// stays with the agent it was recorded for.
+    /// </summary>
+    public Commission EnterShare(Guid? agentId, Money amount, Guid byUserId, DateTimeOffset at)
     {
-        if (Student.AgentId is null)
-        {
-            throw new DomainException("Student has no agent, so no commission is owed.");
-        }
-
         if (Commission is not null)
         {
             Commission.Enter(amount, byUserId, at);
             return Commission;
         }
 
-        Commission = new Commission(this, Student.AgentId.Value, amount, byUserId, at);
+        if (agentId is not { } agent)
+        {
+            throw new DomainException("No agent brought this registration, so no commission is owed.");
+        }
+
+        Commission = new Commission(this, agent, amount, byUserId, at);
         return Commission;
     }
 }

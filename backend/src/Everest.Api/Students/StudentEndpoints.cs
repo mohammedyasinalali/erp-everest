@@ -414,7 +414,8 @@ internal static class StudentEndpoints
                     return Problems.Validation("commissionReason", Agents.AgentRates.ReasonMessage);
                 }
 
-                Agents.AgentRates.Keep(enrollment.EnterShare(share, http.User.UserId(), clock.Now), agreed, request.CommissionReason);
+                Agents.AgentRates.Keep(
+                    enrollment.EnterShare(student.AgentId, share, http.User.UserId(), clock.Now), agreed, request.CommissionReason);
             }
         }
         catch (DomainException ex)
@@ -482,16 +483,17 @@ internal static class StudentEndpoints
     private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem, ProblemHttpResult>> SetCommissionAsync(
         Guid id, SetCommissionRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
-        var enrollment = await db.Enrollments.Include(e => e.Student).ThenInclude(s => s.Agent).Include(e => e.Commission)
-            .SingleOrDefaultAsync(e => e.Id == id);
+        var enrollment = await db.Enrollments.Include(e => e.Commission).SingleOrDefaultAsync(e => e.Id == id);
         if (enrollment is null)
         {
             return TypedResults.NotFound();
         }
 
-        var agentId = enrollment.Commission?.AgentId ?? enrollment.Student.AgentId;
+        // The agent the registration came through, who isn't always the student's: a settled dispute may have given
+        // the application to another (R03-03). A share already recorded stays with its agent.
+        var agentId = enrollment.Commission?.AgentId ?? await Commissions.AgentShares.SourceAsync(db, id);
         var agent = agentId is { } a ? await db.Agents.SingleOrDefaultAsync(x => x.Id == a) : null;
-        // A student without an agent is refused below: nobody is owed a commission.
+        // A registration nobody brought is refused below: nobody is owed a commission.
         if (agent is not null && !Commissions.AgentShares.CanEnter(http.User, agent))
         {
             return Problems.Forbidden("agent_owner_only", "The agent's account owner enters the agent's share.");
@@ -515,7 +517,7 @@ internal static class StudentEndpoints
                 }
 
                 await Commissions.AgentDebts.WithdrawAsync(db, enrollment.Commission, http.User.UserId(), clock.Now);
-                Agents.AgentRates.Keep(enrollment.EnterShare(share, http.User.UserId(), clock.Now), agreed, request.Reason);
+                Agents.AgentRates.Keep(enrollment.EnterShare(agentId, share, http.User.UserId(), clock.Now), agreed, request.Reason);
             }
             else
             {

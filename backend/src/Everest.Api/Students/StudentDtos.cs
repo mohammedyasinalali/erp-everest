@@ -74,7 +74,12 @@ public record EnrollmentView(
     /// <summary>The signed-in user enters the agent's share on it (the account owner, the deputy, the CEO).</summary>
     bool CanSetCommission = false,
     /// <summary>What the agent's own commission table gives for this registration, for whoever enters the share.</summary>
-    Everest.Api.Agents.AgreedShare? Agreed = null);
+    Everest.Api.Agents.AgreedShare? Agreed = null,
+    /// <summary>
+    /// The agent a share on this registration is for: the one it was recorded for, otherwise the agent the registration
+    /// came through, who isn't always the student's (R03-03). Null when nobody is owed one.
+    /// </summary>
+    NamedRef? ShareAgent = null);
 
 public record StudentProfile(
     Guid Id,

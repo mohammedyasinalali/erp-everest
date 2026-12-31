@@ -168,7 +168,8 @@ internal static class DisputeEndpoints
 
     /// <summary>
     /// Settles it for one claim. When another source wins, the application moves to it and the losing agent's unpaid
-    /// share is removed, so that only one source benefits from the registration.
+    /// share is removed, with the payout asked for it if one was, so that only one source benefits from the
+    /// registration. The share is then the winner's to be entered (see <see cref="Commissions.AgentShares.SourcesAsync"/>).
     /// </summary>
     private static async Task<Results<Ok<DisputeView>, NotFound, ValidationProblem, ProblemHttpResult>> ResolveAsync(
         Guid id, ResolveDisputeRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
@@ -212,10 +213,17 @@ internal static class DisputeEndpoints
                 var enrollment = await db.Enrollments.Include(e => e.Commission).SingleAsync(e => e.Id == enrollmentId);
                 if (enrollment.Commission is { } share && share.AgentId != source)
                 {
-                    if (share.Status is CommissionStatus.Paid or CommissionStatus.PayoutRequested || share.Settled > 0)
+                    // Money that already went to the losing agent comes back first: one registration never pays two.
+                    if (share.Status == CommissionStatus.Paid || share.Settled > 0)
                     {
                         return Problems.Conflict("commission_paid",
-                            "The losing agent's share was already paid or asked for. Settle the payment first.");
+                            "The losing agent's share was already paid, in full or in part. Reverse that payment in the treasury first, then settle the dispute.");
+                    }
+
+                    // A payout only asked for moved nothing: the request goes with the share.
+                    if (share.Status == CommissionStatus.PayoutRequested)
+                    {
+                        share.WithdrawPayoutRequest();
                     }
 
                     await Commissions.AgentDebts.WithdrawAsync(db, share, http.User.UserId(), clock.Now);

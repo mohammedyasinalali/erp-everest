@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Everest.Api.Auth;
 using Everest.Domain.Agents;
+using Everest.Domain.Applications;
 using Everest.Domain.Common;
 using Everest.Domain.Partners;
 using Everest.Domain.Sales;
@@ -25,6 +26,45 @@ internal static class AgentShares
     public static bool CanEnter(ClaimsPrincipal user, Agent? agent) =>
         user.Can(Permissions.ReviewCommissions)
         || (agent?.OwnerId is { } owner && owner == user.UserId() && (!user.InHandover() || user.Can(Permissions.ManageAgents)));
+
+    /// <summary>
+    /// The agent each registration came through, who alone is owed a share on it (R03-03): the agent on the application
+    /// that made it, which a settled source dispute may have given to another agent or to nobody. An application with
+    /// no agent on record and no dispute settled on it, and a registration entered by hand, go by the student's agent.
+    /// </summary>
+    public static async Task<Dictionary<Guid, Guid?>> SourcesAsync(EverestDbContext db, IReadOnlyCollection<Guid> enrollmentIds)
+    {
+        var ofStudent = await db.Enrollments.AsNoTracking().Where(e => enrollmentIds.Contains(e.Id))
+            .Select(e => new { e.Id, e.Student.AgentId })
+            .ToListAsync();
+        var applications = await db.Applications.AsNoTracking()
+            .Where(a => a.EnrollmentId != null && enrollmentIds.Contains(a.EnrollmentId.Value))
+            .Select(a => new
+            {
+                EnrollmentId = a.EnrollmentId!.Value,
+                a.AgentId,
+                Settled = db.SourceDisputes.Any(d => d.ApplicationId == a.Id && d.Status == DisputeStatus.Resolved),
+            })
+            .ToDictionaryAsync(a => a.EnrollmentId);
+        return ofStudent.ToDictionary(
+            e => e.Id,
+            e => applications.TryGetValue(e.Id, out var made) ? made.AgentId ?? (made.Settled ? null : e.AgentId) : e.AgentId);
+    }
+
+    public static async Task<Guid?> SourceAsync(EverestDbContext db, Guid enrollmentId) =>
+        (await SourcesAsync(db, [enrollmentId])).GetValueOrDefault(enrollmentId);
+
+    /// <summary>
+    /// Whose share each registration carries: a share already recorded stays with the agent it was recorded for; a new
+    /// one is for the agent the registration came through. Null when nobody is owed one.
+    /// </summary>
+    public static async Task<Dictionary<Guid, Guid?>> AgentsAsync(EverestDbContext db, IReadOnlyCollection<Guid> enrollmentIds)
+    {
+        var recorded = await db.Commissions.AsNoTracking().Where(c => enrollmentIds.Contains(c.EnrollmentId))
+            .ToDictionaryAsync(c => c.EnrollmentId, c => c.AgentId);
+        var sources = await SourcesAsync(db, enrollmentIds);
+        return sources.ToDictionary(s => s.Key, s => recorded.TryGetValue(s.Key, out var agent) ? agent : s.Value);
+    }
 
     /// <summary>
     /// Everest's commission on the application that made this registration, if there is one, with the cashback the

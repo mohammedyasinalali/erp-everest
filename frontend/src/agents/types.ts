@@ -279,6 +279,8 @@ export interface StaffCommissions {
   canEnter: boolean
   canRequestPayout: boolean
   canApprovePayout: boolean
+  /** A payout was asked for and the viewer may take the request back. */
+  canWithdrawPayout: boolean
 }
 
 /** The payout: each currency comes out of one safe or account. */

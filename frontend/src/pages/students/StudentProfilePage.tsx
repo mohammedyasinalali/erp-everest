@@ -208,7 +208,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
                 {formatMoneyList(e.paid, lang, e.total[0]?.currency)} / {formatMoneyList(e.total, lang)}
               </b>
             </span>
-            {(s.agent || e.commission) && (
+            {(e.shareAgent || e.commission) && (
               <span>
                 {t('students.commission.short')}{' '}
                 {e.commission ? (
@@ -231,7 +231,11 @@ function Profile({ student: s }: { student: StudentProfile }) {
                     {e.creditedTo && <small className="muted"> · {t('agents.owner.creditedTo', { name: e.creditedTo })}</small>}
                   </>
                 ) : (
-                  <span className="muted">{t('students.commission.none')}</span>
+                  <>
+                    <span className="muted">{t('students.commission.none')}</span>
+                    {/* A settled source dispute can give the registration to another agent than the student's (R03-03). */}
+                    {e.shareAgent && e.shareAgent.id !== s.agent?.id && <small className="muted"> · {e.shareAgent.name}</small>}
+                  </>
                 )}{' '}
                 {e.canSetCommission && e.commission?.status !== 'Paid' && e.commission?.status !== 'PayoutRequested' && (
                   <button type="button" className="link-btn" onClick={() => setCommissionFor(e)}>
@@ -357,7 +361,7 @@ function Profile({ student: s }: { student: StudentProfile }) {
       <CommissionDialog
         open={commissionFor !== null}
         enrollment={commissionFor}
-        agentName={s.agent?.name ?? ''}
+        agentName={commissionFor?.shareAgent?.name ?? s.agent?.name ?? ''}
         onClose={() => setCommissionFor(null)}
       />
 
