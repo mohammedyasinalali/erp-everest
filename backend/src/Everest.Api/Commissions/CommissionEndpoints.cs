@@ -795,7 +795,8 @@ internal static class CommissionHooks
 
     /// <summary>
     /// The application was rejected or cancelled. If the student had paid, or the commission was confirmed, a review
-    /// claim is opened for the deputy (R05-04: never settled automatically). Otherwise it was only a forecast and goes.
+    /// claim is opened for the deputy (R05-04: never settled automatically), on a commission the partner already paid
+    /// too: that is when it asks for the money back. Otherwise it was only a forecast and goes.
     /// </summary>
     /// <returns>The commission a claim was opened on, to tell those who decide once it's saved.</returns>
     public static async Task<PartnerCommission?> ApplicationClosedAsync(
@@ -804,7 +805,7 @@ internal static class CommissionHooks
         var commission = await db.PartnerCommissions.Include(c => c.Claims).Include(c => c.Collections)
             .Include(c => c.Agreement).ThenInclude(a => a.Partner)
             .SingleOrDefaultAsync(c => c.ApplicationId == application.Id);
-        if (commission is null || commission.OpenClaim is not null || commission.Status is PartnerCommissionStatus.Closed)
+        if (commission is null || !commission.CanBeReviewed)
         {
             return null;
         }
@@ -812,11 +813,6 @@ internal static class CommissionHooks
         if (!wasPaid && !commission.IsConfirmed && commission.Collections.Count == 0 && commission.Claims.Count == 0)
         {
             db.PartnerCommissions.Remove(commission);
-            return null;
-        }
-
-        if (commission.Status is PartnerCommissionStatus.Collected)
-        {
             return null;
         }
 

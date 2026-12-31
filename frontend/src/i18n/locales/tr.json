@@ -2099,6 +2099,7 @@
       "recovery": "Acenteden geri alınan",
       "recoverAmount": "Acenteden geri alınacak tutar",
       "recoverHint": "Kasada acentenin borcu olarak kaydedilir; finans tahsil eder ya da mahsup eder. Kendiliğinden kesinti yapılmaz.",
+      "collectedHint": "Tamamı tahsil edildi, henüz kayıp yok. Önce ortağın geri aldığını hazinede ters kaydedin, sonra kaybı onaylayın.",
       "recovered": "Acenteden dönen",
       "outOf": "/",
       "recoveryCancelled": "borç kasada iptal edildi",

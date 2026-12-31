@@ -414,6 +414,13 @@ public class PartnerCommission : Entity
         }
     }
 
+    /// <summary>
+    /// Whether a review claim can be opened: none is open, and there is something left to review. A commission already
+    /// collected can still be claimed back by the partner (R05-04: the university refuses the student after it paid);
+    /// only one written off with nothing collected has nothing left.
+    /// </summary>
+    public bool CanBeReviewed => OpenClaim is null && (Status != PartnerCommissionStatus.Closed || CollectedTotal > 0);
+
     /// <summary>Opens a review claim (R05-04). The commission stays where it is until the claim is decided.</summary>
     public CommissionClaim OpenReview(ClaimReason reason, string details, Guid? byUserId, DateTimeOffset at)
     {
@@ -422,9 +429,9 @@ public class PartnerCommission : Entity
             throw new DomainException("A review claim is already open on this commission.");
         }
 
-        if (Status is PartnerCommissionStatus.Closed or PartnerCommissionStatus.Collected)
+        if (!CanBeReviewed)
         {
-            throw new DomainException("This commission is settled.");
+            throw new DomainException("This commission was written off and nothing of it was collected: there is nothing left to review.");
         }
 
         var claim = new CommissionClaim(this, reason, details, Status, byUserId, at);
@@ -454,7 +461,10 @@ public class PartnerCommission : Entity
             _ = new Money(loss, Currency);
             if (loss > Outstanding)
             {
-                throw new DomainException($"The loss can't be more than what is outstanding ({Outstanding:0.##} {Currency}).", "approvedLoss");
+                // What was collected is still held: it is a loss only once it went back to the partner.
+                throw new DomainException(Outstanding == 0 && CollectedTotal > 0
+                    ? "All of it was collected, so nothing is lost yet. Reverse in the treasury what the partner takes back, then approve the loss."
+                    : $"The loss can't be more than what is outstanding ({Outstanding:0.##} {Currency}).", "approvedLoss");
             }
 
             if (recoverFromAgent is { } back)

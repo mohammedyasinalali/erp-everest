@@ -66,7 +66,8 @@ function Commission({ c }: { c: CommissionDetail }) {
   const openClaim = c.claims.find((x) => x.decision === null) ?? null
   const editable = beforeConfirmation.includes(c.status)
   const collecting = c.status === 'Confirmed' || c.status === 'Invoiced' || c.status === 'PartlyCollected'
-  const settled = c.status === 'Collected' || c.status === 'Closed'
+  // A commission the partner already paid can still be claimed back (R05-04); one written off with nothing collected can't.
+  const reviewable = c.status !== 'Closed' || c.collectedTotal > 0
   const [dialog, setDialog] = useState<null | 'amounts' | 'confirm' | 'invoice' | 'collect' | 'claim' | 'decide'>(null)
   const close = () => setDialog(null)
 
@@ -255,7 +256,7 @@ function Commission({ c }: { c: CommissionDetail }) {
               {t('partnerCommissions.claims.decide')}
             </button>
           )}
-          {!openClaim && !settled && (
+          {!openClaim && reviewable && (
             <button type="button" className="btn" onClick={() => setDialog('claim')}>
               {t('partnerCommissions.claims.openAction')}
             </button>
@@ -991,6 +992,11 @@ function DecideDialog({ c, claim, onClose }: { c: CommissionDetail; claim: Claim
           <p className="muted">
             {t('partnerCommissions.collect.outstanding')}: <bdi>{formatMoney({ amount: c.outstanding, currency: c.currency }, i18n.language)}</bdi>
           </p>
+          {c.outstanding === 0 && c.collectedTotal > 0 && (
+            <p className="notice" role="status">
+              {t('partnerCommissions.claims.collectedHint')}
+            </p>
+          )}
           {c.agent && (
             <fieldset className="field">
               <legend>{t('partnerCommissions.claims.recovery')}</legend>

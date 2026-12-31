@@ -2147,6 +2147,7 @@
       "recovery": "Recovered from the agent",
       "recoverAmount": "Amount to recover from the agent",
       "recoverHint": "It's recorded as a debt of the agent in the treasury, for finance to collect or offset. Nothing is deducted by itself.",
+      "collectedHint": "All of it was collected, so nothing is lost yet. Reverse in the treasury what the partner takes back, then approve the loss.",
       "recovered": "Back from the agent",
       "outOf": "of",
       "recoveryCancelled": "the debt was cancelled in the treasury",
