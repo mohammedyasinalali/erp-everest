@@ -2628,6 +2628,7 @@
       "commission_payout": "Acente komisyonu, CEO onayından sonra acente sayfasından ödenir.",
       "payout_approval": "Acente komisyonunu avans veya başka bir borçla mahsup etmek onu öder: bunu CEO yapar.",
       "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin.",
+      "payroll_debt": "Bu bir bordro borcu: bordrodan, CEO'nun onayladığı bir düzeltmeyle düzeltin.",
       "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin.",
       "founder_exceeds": "Sermaye veya borçtan bu kadar kalmadı. Fazlasını çekiş olarak kaydedin."
     },
@@ -2743,6 +2744,8 @@
       "commission": "Acente komisyonu. Acentenin satın aldığı hibenin bedeli veya ondan geri alınan kayıp burada mahsup edilir. Avansla veya başka bir borçla mahsup, kalanın ödenmesi gibi, CEO'nundur.",
       "commissionLink": "Acente sayfasını aç",
       "commissionsWithheld": "Acentenin komisyonları burada sunulmaz: bir komisyonu avans veya borçla mahsup etmek, ödeme onayı gibi, CEO'nundur.",
+      "payroll": "Bordro borcu: buradan ödenir veya mahsup edilir; yalnızca bordrodan, CEO'nun onayladığı bir düzeltmeyle düzeltilir.",
+      "payrollLink": "Bordroyu aç",
       "dueTooEarly": "Açılış günü veya sonrası olmalı.",
       "originGone": "Bu hareket ters kaydedilmiş ya da harcama olarak yazılmış; ondan bir şey açılamaz. Sayfayı yenileyin."
     },

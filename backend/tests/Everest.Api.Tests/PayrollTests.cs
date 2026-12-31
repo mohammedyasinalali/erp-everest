@@ -132,6 +132,17 @@ public class PayrollTests(ApiFactory factory)
         var obligations = await ReadAsync<ObligationsView>(await ceo.GetAsync($"/api/treasury/obligations?partyKind=Employee&partyId={staffId}"));
         var debt = obligations.Items.Single();
         Assert.Equal((ObligationDirection.OwedByUs, 1500m), (debt.Direction, debt.Amount));
+
+        // R09-03: what a payslip owes is corrected in payroll, by an adjustment the CEO approves. The treasury doesn't cancel
+        // it, or the payslip would go on showing as left what nobody owes any more.
+        foreach (var supervisor in new[] { deputy, ceo })
+        {
+            var cancelled = await supervisor.PostAsJsonAsync($"/api/treasury/obligations/{debt.Id}/cancel", new { reason = "entered by mistake" });
+            Assert.Equal((HttpStatusCode.Conflict, "payroll_debt"), (cancelled.StatusCode, await CodeAsync(cancelled)));
+        }
+
+        Assert.Equal((true, row.PayslipId), (debt.IsPayroll, debt.PayslipId));
+        Assert.Equal(1500m, (await ReadAsync<PayslipView>(await deputy.GetAsync($"/api/payroll/payslips/{row.PayslipId}"))).Left);
         var safe = await SafeAsync(ceo, await IdOfAsync(ceo), 5000);
         await MoveAsync(ceo, "Payment", safe.Id, 900, ("settlesId", debt.Id));
         slip = await ReadAsync<PayslipView>(await deputy.GetAsync($"/api/payroll/payslips/{row.PayslipId}"));
@@ -149,6 +160,10 @@ public class PayrollTests(ApiFactory factory)
         Assert.Equal((1500m, 500m), (slip.Net, slip.Left));
         var back = await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{adjustment.ObligationId}"));
         Assert.Equal((ObligationDirection.OwedToUs, 100m), (back.Obligation.Direction, back.Obligation.Amount));
+        // The adjustment's own debt is payroll's too.
+        Assert.Equal((true, row.PayslipId), (back.Obligation.IsPayroll, back.Obligation.PayslipId));
+        Assert.Equal("payroll_debt", await CodeAsync(
+            await deputy.PostAsJsonAsync($"/api/treasury/obligations/{adjustment.ObligationId}/cancel", new { reason = "entered by mistake" })));
     }
 
     [Fact]

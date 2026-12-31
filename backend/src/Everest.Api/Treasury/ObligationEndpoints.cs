@@ -195,13 +195,14 @@ internal static class ObligationEndpoints
         var ids = list.Select(o => o.Id).ToList();
         var commissions = (await db.Commissions.AsNoTracking().Where(c => c.ObligationId != null && ids.Contains(c.ObligationId.Value))
             .Select(c => c.ObligationId!.Value).ToListAsync()).ToHashSet();
+        var payslips = await Payroll.PayrollDebts.PayslipsAsync(db, ids);
         var today = clock.Today;
         return list.Select(o => new ObligationRow(
             o.Id, o.Kind, o.Direction, o.PartyKind, o.PartyId, o.PartyName, o.Amount, o.Currency, o.Settled, o.Balance, o.Status, o.OpenedOn,
             o.DueOn, o.DaysOverdue(today), o.Reason, o.LegacyRef, o.OriginMovementId,
             o.OriginMovementId is { } m ? origins.GetValueOrDefault(m) : null,
             users.GetValueOrDefault(o.CreatedById), o.CancelReason, o.CostCentreId, o.SpendingClass, o.EnrollmentId,
-            commissions.Contains(o.Id))).ToList();
+            commissions.Contains(o.Id), payslips.ContainsKey(o.Id), payslips.TryGetValue(o.Id, out var payslip) ? payslip : null)).ToList();
     }
 
     // ── Entering ─────────────────────────────────────────────────────────────
@@ -323,6 +324,13 @@ internal static class ObligationEndpoints
         if (await Commissions.AgentDebts.IsCommissionAsync(db, id))
         {
             return Problems.Conflict("commission_debt", "It's an agent's commission: change or remove the share on the registration instead.");
+        }
+
+        // A payslip's debt is payroll's (R09-03): cancelled here, the payslip would go on showing it as left, with no
+        // adjustment linked to it and nothing asked of the CEO.
+        if (await Payroll.PayrollDebts.IsPayrollAsync(db, id))
+        {
+            return Payroll.PayrollDebts.CancelProblem();
         }
 
         try

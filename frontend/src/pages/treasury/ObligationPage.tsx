@@ -71,7 +71,7 @@ function Obligation({ view }: { view: ObligationView }) {
           </p>
         </div>
         <div className="actions">
-          {supervise && o.status !== 'Cancelled' && o.settled === 0 && !o.isCommission && (
+          {supervise && o.status !== 'Cancelled' && o.settled === 0 && !o.isCommission && !o.isPayroll && (
             <button type="button" className="btn" onClick={() => { setReason(''); setProblem(null); setAsking({ action: 'cancel' }) }}>
               {t('treasury.obligations.cancel')}
             </button>
@@ -112,6 +112,12 @@ function Obligation({ view }: { view: ObligationView }) {
           </p>
         )}
         {view.commissionsWithheld && !o.isCommission && <p className="muted">{t('treasury.obligations.commissionsWithheld')}</p>}
+        {o.isPayroll && (
+          <p className="muted">
+            {t('treasury.obligations.payroll')}{' '}
+            {o.payslipId && can(user, 'payroll.manage') && <Link to={`/payroll/payslips/${o.payslipId}`}>{t('treasury.obligations.payrollLink')}</Link>}
+          </p>
+        )}
         {o.cancelReason && <p className="notice">{t('treasury.obligations.cancelled', { reason: o.cancelReason })}</p>}
         {o.createdBy && <small className="muted">{o.createdBy}</small>}
       </section>

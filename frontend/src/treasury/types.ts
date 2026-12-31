@@ -191,6 +191,9 @@ export interface ObligationRow {
   enrollmentId?: string | null
   /** An agent's commission: paid from the agent's page once the CEO approves the payout. */
   isCommission?: boolean
+  /** What a payslip or its adjustment owes: corrected in payroll, never cancelled here. */
+  isPayroll?: boolean
+  payslipId?: string | null
 }
 
 export interface AllocationRow {

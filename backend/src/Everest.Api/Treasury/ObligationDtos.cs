@@ -28,7 +28,11 @@ public record ObligationRow(
     SpendingClass? SpendingClass = null,
     Guid? EnrollmentId = null,
     /// <summary>An agent's commission: paid from the agent's page once the CEO approves the payout.</summary>
-    bool IsCommission = false);
+    bool IsCommission = false,
+    /// <summary>What a payslip or its adjustment owes: corrected in payroll, never cancelled here (R09-03).</summary>
+    bool IsPayroll = false,
+    /// <summary>The payslip it comes from, for a payroll debt.</summary>
+    Guid? PayslipId = null);
 
 /// <summary>One allocation as seen from an obligation: what settled it, and what was on the other side.</summary>
 public record AllocationRow(

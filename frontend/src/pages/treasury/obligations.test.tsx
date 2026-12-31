@@ -61,6 +61,10 @@ function routes(calls: Call[]): Route[] {
       if (url.includes('/api/treasury/obligations/owed-a')) {
         return json({ ...view, obligation: { ...sameAgent, isCommission: true }, allocations: [], counterparts: [advance], canOpenAgent: true } satisfies ObligationView)
       }
+      if (url.includes('/api/treasury/obligations/salary')) {
+        const salary = { ...sameAgent, id: 'salary', partyKind: 'Employee' as const, partyName: 'موظف', reason: 'Payroll 2026-10', isPayroll: true, payslipId: 'p1' }
+        return json({ ...view, obligation: salary, allocations: [], counterparts: [] } satisfies ObligationView)
+      }
       if (url.includes('/api/treasury/obligations')) {
         return json({
           totals: [{ direction: 'OwedToUs', kind: 'Advance', currency: 'USD', balance: 15500, count: 1, overdue: 0 }],
@@ -108,6 +112,13 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     })
     await renderApp('/treasury/obligations/adv')
     expect(await screen.findByText(/عمولات الوكيل ما بتنعرض هون للمقاصة/, {}, slow)).toBeInTheDocument()
+  })
+
+  it("leaves what a payslip owes to payroll: no cancelling it here", async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/treasury/obligations/salary')
+    expect(await screen.findByRole('link', { name: 'افتح كشف الراتب' }, slow)).toHaveAttribute('href', '/payroll/payslips/p1')
+    expect(screen.queryByRole('button', { name: 'ألغِ الذمة' })).not.toBeInTheDocument()
   })
 
   it('offsets an advance against the same agent and needs the authorization for another party', async () => {

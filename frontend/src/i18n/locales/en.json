@@ -2676,6 +2676,7 @@
       "commission_payout": "An agent's commission is paid from the agent's page, once the CEO approves the payout.",
       "payout_approval": "Setting an agent's commission against an advance or another debt pays it: the CEO does it.",
       "commission_debt": "It is an agent's commission: change or remove the share on the registration.",
+      "payroll_debt": "It is what a payslip owes: correct it in payroll, with an adjustment on the payslip that the CEO approves.",
       "allocated": "Reverse its allocations and cancel the debts opened from it first.",
       "founder_exceeds": "That much of the capital or loan isn't left. Record the rest as a drawing."
     },
@@ -2791,6 +2792,8 @@
       "commission": "An agent's commission. The price of a grant the agent bought, or a loss taken back from them, is set against it here. Setting it against an advance or any other debt, like paying the rest, is for the CEO.",
       "commissionLink": "Open the agent's page",
       "commissionsWithheld": "The agent's commissions aren't offered here: setting a commission against an advance or a debt is for the CEO, as approving a payout is.",
+      "payroll": "What a payslip owes: it is paid or offset here, and corrected only in payroll, with an adjustment the CEO approves.",
+      "payrollLink": "Open the payslip",
       "dueTooEarly": "It must be the opening day or later.",
       "originGone": "That movement was reversed or booked as spending, so nothing opens from it. Reload the page."
     },
