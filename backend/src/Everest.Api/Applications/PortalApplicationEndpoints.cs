@@ -16,7 +16,7 @@ namespace Everest.Api.Applications;
 
 /// <summary>
 /// The agent's side: they open the student's file, upload the papers and apply to universities;
-/// then upload the bank receipt and, after final acceptance, the student certificate.
+/// then upload the bank receipt and, after final acceptance, the student certificate for admissions to check.
 /// </summary>
 internal static class PortalApplicationEndpoints
 {
@@ -295,24 +295,8 @@ internal static class PortalApplicationEndpoints
     }
 
     /// <summary>The bank receipt (first payment or the full amount). Allowed before the offer letter too.</summary>
-    private static Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ReceiptAsync(
-        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock, Notifier notifier) =>
-        UploadAndMoveAsync(id, ApplicationStage.PaymentUnderReview, file, http, db, storage, clock, notifier);
-
-    /// <summary>The öğrenci belgesi, after final acceptance: the application is complete.</summary>
-    private static Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CertificateAsync(
-        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock, Notifier notifier) =>
-        UploadAndMoveAsync(id, ApplicationStage.Completed, file, http, db, storage, clock, notifier);
-
-    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> UploadAndMoveAsync(
-        Guid id,
-        ApplicationStage stage,
-        IFormFile? file,
-        HttpContext http,
-        EverestDbContext db,
-        IFileStorage storage,
-        CompanyClock clock,
-        Notifier notifier)
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> ReceiptAsync(
+        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock, Notifier notifier)
     {
         var application = await MineAsync(http, db, id);
         if (application is null)
@@ -320,13 +304,14 @@ internal static class PortalApplicationEndpoints
             return TypedResults.NotFound();
         }
 
+        const ApplicationStage stage = ApplicationStage.PaymentUnderReview;
         if (!application.NextStages.Contains(stage))
         {
             return Problems.Conflict("stage_not_allowed", $"The application can't go from {application.Stage} to {stage}.");
         }
 
-        var kind = StudentApplication.RequiredFile(stage)!.Value;
-        var (stored, error) = await StudentRecords.AttachAsync(application, kind, file, storage, http.User.UserId(), Agent(http));
+        var (stored, error) = await StudentRecords.AttachAsync(
+            application, ApplicationFileKind.PaymentReceipt, file, storage, http.User.UserId(), Agent(http));
         if (error is not null)
         {
             return Problems.Validation("file", error);
@@ -350,6 +335,48 @@ internal static class PortalApplicationEndpoints
 
         await notifier.ToPositionsAsync(
             ApplicationEndpoints.AdmissionsPositions, NotificationType.ApplicationStageChanged,
+            ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application), studentId: application.StudentId);
+        return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
+    }
+
+    /// <summary>
+    /// The öğrenci belgesi, after final acceptance. The agent's own upload only puts it on file and tells admissions:
+    /// they check what an agent sends (R01-02), and the application is complete, and the agent's share owed, when they
+    /// accept it by moving the stage (R05-01).
+    /// </summary>
+    private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> CertificateAsync(
+        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, Notifier notifier)
+    {
+        var application = await MineAsync(http, db, id);
+        if (application is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!application.NextStages.Contains(ApplicationStage.Completed))
+        {
+            return Problems.Conflict("stage_not_allowed", "The student certificate comes after the final acceptance.");
+        }
+
+        var (stored, error) = await StudentRecords.AttachAsync(
+            application, ApplicationFileKind.StudentCertificate, file, storage, http.User.UserId(), Agent(http));
+        if (error is not null)
+        {
+            return Problems.Validation("file", error);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch
+        {
+            await storage.DeleteAsync(stored!.StorageKey);
+            throw;
+        }
+
+        await notifier.ToPositionsAsync(
+            ApplicationEndpoints.AdmissionsPositions, NotificationType.CertificateUploaded,
             ApplicationEndpoints.Data(application), ApplicationEndpoints.Link(application), studentId: application.StudentId);
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User, Agent(http)));
     }

@@ -116,6 +116,12 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
         </p>
       )}
 
+      {a.stage === 'FinalAcceptance' && d.files.some((f) => f.kind === 'StudentCertificate' && f.byAgent) && (
+        <p className="notice" role="status">
+          {t('applications.certificateWaiting')}
+        </p>
+      )}
+
       <section className="card">
         <dl className="app-facts">
           <div>

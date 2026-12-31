@@ -33,6 +33,8 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
   if (a.stage === 'MissingPapers') steps.push('resubmit')
   if (['Submitted', 'MissingPapers', 'PreliminaryAcceptance'].includes(a.stage)) steps.push('receipt')
   if (a.stage === 'FinalAcceptance') steps.push('certificate')
+  // The agent's own certificate only goes on file: admissions check it, then complete the application.
+  const certificateWaiting = a.stage === 'FinalAcceptance' && d.files.some((f) => f.kind === 'StudentCertificate')
 
   return (
     <>
@@ -72,6 +74,12 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
       {a.stage === 'PreliminaryAcceptance' && a.offerExpiresOn && (
         <p className="notice" role="status">
           {t('portal.applications.offerUntil', { date: formatDate(a.offerExpiresOn, lang, { withYear: true }) })}
+        </p>
+      )}
+
+      {certificateWaiting && (
+        <p className="notice" role="status">
+          {t('portal.applications.certificateWaiting')}
         </p>
       )}
 

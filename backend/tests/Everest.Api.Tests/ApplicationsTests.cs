@@ -516,7 +516,10 @@ public class ApplicationsTests(ApiFactory factory)
 
         await ReadAsync<ApplicationDetail>(await admissions.PostAsync(
             $"/api/applications/{id}/stage", FileForm(("stage", "FinalAcceptance"))));
-        var done = await ReadAsync<ApplicationDetail>(await agent.PostAsync($"/api/portal/applications/{id}/certificate", FileForm()));
+        // The agent's certificate goes on file; admissions check it and complete the application.
+        var sent = await ReadAsync<ApplicationDetail>(await agent.PostAsync($"/api/portal/applications/{id}/certificate", FileForm()));
+        Assert.Equal(ApplicationStage.FinalAcceptance, sent.Application.Stage);
+        var done = await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{id}/stage", Fields(("stage", "Completed"))));
         Assert.Equal(ApplicationStage.Completed, done.Application.Stage);
         Assert.Contains(done.Files, f => f.Kind == ApplicationFileKind.StudentCertificate && f.ByAgent);
         Assert.Contains(done.Files, f => f.Kind == ApplicationFileKind.FinalAcceptance && !f.ByAgent);
@@ -533,5 +536,65 @@ public class ApplicationsTests(ApiFactory factory)
         var letters = profile.Applications.Single().Letters!;
         Assert.Equal([ApplicationFileKind.PreliminaryAcceptance, ApplicationFileKind.FinalAcceptance], letters.Select(l => l.Kind));
         Assert.Equal(HttpStatusCode.OK, (await agent.GetAsync($"/api/files/{letters[1].File.Id}")).StatusCode);
+    }
+
+    /// <summary>Admissions check what an agent sends (R01-02), and nothing becomes owed to the agent on their own word (R05-01).</summary>
+    [Fact]
+    public async Task An_agents_student_certificate_waits_for_admissions_and_makes_no_share_due()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var admissions = await AdmissionsAsync();
+        var agentId = await AgentAsync(await factory.NewMarketManagerAsync());
+        var agent = await factory.NewUserAsync("Agent", agentId);
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await PartnersTests.InForceAsync(ceo, new { kind = "University", universityId }, PartnersTests.Terms(15));
+        var applied = await PartnersTests.ApplicationAsync(ceo, universityId, agentId: agentId);
+        var id = applied.Application.Id;
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"/api/applications/{id}/route", new { agreementId = partner.Versions[0].Id }));
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{id}/stage", FileForm(("stage", "PreliminaryAcceptance"))));
+        var registered = await ReadAsync<ApplicationDetail>(
+            await admissions.PostAsync($"/api/applications/{id}/stage", FileForm(("stage", "FinalAcceptance"))));
+
+        // The agent's share is entered and approved: it waits for the student certificate.
+        var share = $"/api/enrollments/{registered.EnrollmentId}/commission";
+        await ReadAsync<EnrollmentView>(await ceo.PutAsJsonAsync(share, new { amount = new { amount = 500, currency = "USD" } }));
+        await ReadAsync<EnrollmentView>(await finance.PostAsync($"{share}/approve", null));
+        async Task<Everest.Api.Agents.StaffCommissionRow> ShareAsync() => Assert.Single(
+            (await ReadAsync<Everest.Api.Agents.StaffCommissions>(await finance.GetAsync($"/api/agents/{agentId}/commissions"))).Rows);
+        Assert.Equal(Everest.Domain.Students.CommissionStatus.AwaitingCertificate, (await ShareAsync()).Status);
+
+        // The agent doesn't move the stage themselves, and their own certificate only goes on file.
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await agent.PostAsync($"/api/applications/{id}/stage", FileForm(("stage", "Completed")))).StatusCode);
+        var uploaded = await ReadAsync<ApplicationDetail>(await agent.PostAsync($"/api/portal/applications/{id}/certificate", FileForm()));
+        Assert.Equal(ApplicationStage.FinalAcceptance, uploaded.Application.Stage);
+        Assert.Contains(uploaded.Files, f => f.Kind == ApplicationFileKind.StudentCertificate && f.ByAgent);
+        var waiting = await ShareAsync();
+        Assert.Equal(Everest.Domain.Students.CommissionStatus.AwaitingCertificate, waiting.Status);
+        Assert.Null(waiting.ObligationId);
+        Assert.Equal(0, (await ReadAsync<Everest.Api.Portal.PortalCommissions>(await agent.GetAsync("/api/portal/commissions"))).DueCount);
+        var asked = await ReadAsync<Everest.Api.Agents.PayoutResult>(
+            await finance.PostAsJsonAsync($"/api/agents/{agentId}/commissions/request-payout", new { }));
+        Assert.Equal(0, asked.Count);
+
+        // Admissions are told it waits for them.
+        using (var notes = JsonDocument.Parse(await admissions.GetStringAsync("/api/notifications")))
+        {
+            Assert.Contains(notes.RootElement.GetProperty("items").EnumerateArray(), n =>
+                n.GetProperty("type").GetString() == "CertificateUploaded"
+                && n.GetProperty("data").GetProperty("code").GetString() == applied.Application.Code);
+        }
+
+        // They accept it with the certificate already on file: now the application is complete and the share is owed.
+        var done = await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{id}/stage", Fields(("stage", "Completed"))));
+        Assert.Equal(ApplicationStage.Completed, done.Application.Stage);
+        var due = await ShareAsync();
+        Assert.Equal(Everest.Domain.Students.CommissionStatus.Due, due.Status);
+        Assert.NotNull(due.ObligationId);
+        Assert.Equal(1, (await ReadAsync<Everest.Api.Portal.PortalCommissions>(await agent.GetAsync("/api/portal/commissions"))).DueCount);
+
+        // Completed: there is nothing left for the agent to send.
+        Assert.Equal(HttpStatusCode.Conflict, (await agent.PostAsync($"/api/portal/applications/{id}/certificate", FileForm())).StatusCode);
     }
 }

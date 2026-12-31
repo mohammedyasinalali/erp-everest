@@ -240,7 +240,7 @@
       },
       "hints": {
         "receipt": "A first payment or the full amount. Everest checks it, then the final acceptance comes.",
-        "certificate": "The öğrenci belgesi from the university. Uploading it completes the application.",
+        "certificate": "The öğrenci belgesi from the university. Everest checks it, then the application is completed.",
         "resubmit": "Upload the missing papers to the student's file first, then send it back for review."
       },
       "send": "Send for review",
@@ -249,7 +249,8 @@
         "Rejected": "Rejected because:",
         "Cancelled": "Cancelled:"
       },
-      "offerUntil": "The preliminary acceptance is valid until {{date}}."
+      "offerUntil": "The preliminary acceptance is valid until {{date}}.",
+      "certificateWaiting": "The student certificate is uploaded and waits for Everest's review. The application is completed once it is accepted."
     }
   },
   "agents": {
@@ -1014,6 +1015,7 @@
       "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}",
       "AgentShareAboveEverest": "The share of {{agent}} on {{code}} is {{differenceMoney}} above Everest's commission, to review",
       "ApplicationCancelled": "{{student}}'s application ({{code}}) was cancelled before registration: {{reason}}",
+      "CertificateUploaded": "The agent uploaded the student certificate for {{student}}'s application ({{code}}): check it, then complete the application",
       "OfferApprovalNeeded": "The offer for {{name}} ({{program}}) is waiting for your approval",
       "OfferDecided_approved": "The offer for {{name}} was approved",
       "OfferDecided_rejected": "The offer for {{name}} was rejected"
@@ -1656,6 +1658,7 @@
     "offerExpires": "Offer valid until",
     "registration": "Registration",
     "registered": "Registered — see installments on the student page",
+    "certificateWaiting": "The agent uploaded the student certificate. It waits for admissions to check it and complete the application.",
     "nextStep": "Next step",
     "files": "Application papers",
     "history": "Stage history",

@@ -253,7 +253,7 @@
       },
       "hints": {
         "receipt": "دفعة أولى أو المبلغ كامل. إيفرست بتراجعه وبعدها بيطلع القبول النهائي.",
-        "certificate": "الـ öğrenci belgesi من الجامعة. بعد رفعها بيكتمل الطلب.",
+        "certificate": "الـ öğrenci belgesi من الجامعة. إيفرست بتراجعها وبعدها بيكتمل الطلب.",
         "resubmit": "ارفع الأوراق الناقصة بملف الطالب أولاً، بعدين ابعت الطلب للمراجعة."
       },
       "send": "ابعت للمراجعة",
@@ -262,7 +262,8 @@
         "Rejected": "سبب الرفض:",
         "Cancelled": "انلغى:"
       },
-      "offerUntil": "القبول المبدئي صالح لـ {{date}}."
+      "offerUntil": "القبول المبدئي صالح لـ {{date}}.",
+      "certificateWaiting": "وثيقة الطالب انرفعت وناطرة مراجعة إيفرست. الطلب بيكتمل بعد ما تنقبل."
     }
   },
   "agents": {
@@ -1060,6 +1061,7 @@
       "CommissionClaimDecided": "انحسمت مطالبة عمولة {{code}}: {{claimDecision}}",
       "AgentShareAboveEverest": "حصة الوكيل {{agent}} على الطلب {{code}} أعلى من عمولة إيفرست بـ {{differenceMoney}}، للمراجعة",
       "ApplicationCancelled": "انلغى طلب {{student}} ({{code}}) قبل التسجيل: {{reason}}",
+      "CertificateUploaded": "الوكيل رفع وثيقة الطالب لطلب {{student}} ({{code}}): راجعها وبعدين كمّل الطلب",
       "OfferApprovalNeeded": "عرض سعر {{name}} ({{program}}) بيستنى موافقتك",
       "OfferDecided_approved": "انوافق على عرض سعر {{name}}",
       "OfferDecided_rejected": "انرفض عرض سعر {{name}}"
@@ -1711,6 +1713,7 @@
     "offerExpires": "آخر موعد للقبول المبدئي",
     "registration": "التسجيل",
     "registered": "مسجّل — شوف الأقساط بصفحة الطالب",
+    "certificateWaiting": "الوكيل رفع وثيقة الطالب. ناطرة قسم القبول يراجعها ويكمّل الطلب.",
     "nextStep": "الخطوة الجاية",
     "files": "أوراق الطلب",
     "history": "سجل المراحل",

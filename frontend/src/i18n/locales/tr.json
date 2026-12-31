@@ -223,7 +223,7 @@
       },
       "hints": {
         "receipt": "İlk ödeme veya tamamı. Everest kontrol eder, ardından kesin kabul gelir.",
-        "certificate": "Üniversiteden öğrenci belgesi. Yüklenince başvuru tamamlanır.",
+        "certificate": "Üniversiteden öğrenci belgesi. Everest kontrol eder, ardından başvuru tamamlanır.",
         "resubmit": "Önce eksik evrakı öğrenci dosyasına yükleyin, sonra incelemeye gönderin."
       },
       "send": "İncelemeye gönder",
@@ -232,7 +232,8 @@
         "Rejected": "Ret nedeni:",
         "Cancelled": "İptal:"
       },
-      "offerUntil": "Ön kabul {{date}} tarihine kadar geçerli."
+      "offerUntil": "Ön kabul {{date}} tarihine kadar geçerli.",
+      "certificateWaiting": "Öğrenci belgesi yüklendi ve Everest'in incelemesini bekliyor. Kabul edilince başvuru tamamlanır."
     }
   },
   "agents": {
@@ -974,6 +975,7 @@
       "CommissionClaimDecided": "{{code}} komisyonundaki talep karara bağlandı: {{claimDecision}}",
       "AgentShareAboveEverest": "{{code}} başvurusunda {{agent}} payı Everest komisyonunun {{differenceMoney}} üzerinde, incelenecek",
       "ApplicationCancelled": "{{student}} başvurusu ({{code}}) kayıttan önce iptal edildi: {{reason}}",
+      "CertificateUploaded": "Acente {{student}} başvurusu ({{code}}) için öğrenci belgesini yükledi: kontrol edip başvuruyu tamamlayın",
       "OfferApprovalNeeded": "{{name}} için teklif ({{program}}) onayınızı bekliyor",
       "OfferDecided_approved": "{{name}} için teklif onaylandı",
       "OfferDecided_rejected": "{{name}} için teklif reddedildi"
@@ -1610,6 +1612,7 @@
     "offerExpires": "Teklif geçerlilik tarihi",
     "registration": "Kayıt",
     "registered": "Kayıtlı — taksitler öğrenci sayfasında",
+    "certificateWaiting": "Acente öğrenci belgesini yükledi. Kabul biriminin kontrol edip başvuruyu tamamlaması bekleniyor.",
     "nextStep": "Sonraki adım",
     "files": "Başvuru evrakı",
     "history": "Aşama geçmişi",
