@@ -35,6 +35,17 @@ public static class PermissionHolders
             && !decided.Any(d => db.Employees.Any(e => e.Id == d.EmployeeId && e.UserId == u.Id)));
     }
 
+    /// <summary>
+    /// Active company accounts whose leaving wasn't decided: who can still be told what they answer for by name, such
+    /// as a student or an advance. Once the leaving is decided the account answers for nothing any more (R09-04).
+    /// </summary>
+    public static IQueryable<ApplicationUser> NotLeaving(this EverestDbContext db)
+    {
+        var decided = Decided(db);
+        return db.Users.Where(u => u.IsActive && u.Position != null
+            && !decided.Any(d => db.Employees.Any(e => e.Id == d.EmployeeId && e.UserId == u.Id)));
+    }
+
     /// <summary>The departures that were decided and aren't closed: the account is stopped, or in its handover.</summary>
     private static IQueryable<Departure> Decided(EverestDbContext db) =>
         db.Departures.Where(d => d.Status == DepartureStatus.Open && d.Decision != DepartureDecision.Pending);

@@ -167,20 +167,22 @@ internal static class FundingEndpoints
         }
 
         var me = http.User.UserId();
+        // With nobody named, an advance is answered for by whoever answers for the student (R02-04).
+        var responsible = request.ResponsibleId
+            ?? (request.Advance > 0 ? await AdvanceAnswerable.ForAsync(db, installment.Enrollment.StudentId, installment.EnrollmentId) : null);
         await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
             if (funding is null)
             {
                 funding = new InstallmentFunding(installment, installment.Enrollment.StudentId, request.StudentShare, request.Cashback,
-                    request.Advance, request.AdvanceDueOn, request.ResponsibleId ?? installment.Enrollment.CreditedOwnerId,
-                    request.Guarantors, request.Note, me);
+                    request.Advance, request.AdvanceDueOn, responsible, request.Guarantors, request.Note, me);
                 db.InstallmentFundings.Add(funding);
             }
             else
             {
                 funding.Update(installment.Amount.Amount, request.StudentShare, request.Cashback, request.Advance, request.AdvanceDueOn,
-                    request.ResponsibleId, request.Guarantors, request.Note);
+                    responsible, request.Guarantors, request.Note);
             }
 
             if (funding.Advance > 0 && funding.AdvanceObligationId is null)
@@ -320,6 +322,62 @@ internal static class FundingEndpoints
 }
 
 /// <summary>
+/// Who answers for a student's advance (R02-04) when nobody is named on the split, or the one named has left: the
+/// employee the registration counts for, else the one responsible for the student (the sales consultant of a student
+/// who came directly, or whoever the managers chose), else the owner of the agent's account, else the consultant whose
+/// inquiry became the student. An account that is stopped, or whose leaving was decided, answers for nothing any more
+/// (R09-04): the next one does.
+/// </summary>
+internal static class AdvanceAnswerable
+{
+    /// <summary>Who answers for it now, when anybody does.</summary>
+    public static async Task<Guid?> ForAsync(EverestDbContext db, Guid studentId, Guid enrollmentId, Guid? named = null) =>
+        (await ChainAsync(db, studentId, enrollmentId, named)).Answers;
+
+    /// <summary>
+    /// Who is told of a late advance besides the deputy: whoever answers for it, and their manager. When everyone who
+    /// answered for it has left and nobody took the student over, the manager of the first of them still hears of it.
+    /// </summary>
+    public static async Task<List<Guid>> ToTellAsync(EverestDbContext db, InstallmentFunding funding)
+    {
+        var (answers, first) = await ChainAsync(db, funding.StudentId, funding.EnrollmentId, funding.ResponsibleId);
+        var to = new List<Guid>();
+        if (answers is { } consultant)
+        {
+            to.Add(consultant);
+        }
+
+        if ((answers ?? first) is { } managed)
+        {
+            var manager = await db.Employees.Where(e => e.UserId == managed && e.ManagerId != null).Select(e => e.ManagerId).FirstOrDefaultAsync();
+            if (manager is { } m && await db.NotLeaving().AnyAsync(u => u.Id == m))
+            {
+                to.Add(m);
+            }
+        }
+
+        return to;
+    }
+
+    /// <summary>The first in the order who is still with the company, and the first in the order whoever they are.</summary>
+    private static async Task<(Guid? Answers, Guid? First)> ChainAsync(EverestDbContext db, Guid studentId, Guid enrollmentId, Guid? named)
+    {
+        var student = await db.Students.AsNoTracking().Where(s => s.Id == studentId)
+            .Select(s => new { s.ResponsibleId, s.AgentId }).SingleOrDefaultAsync();
+        var chain = new List<Guid?>
+        {
+            named,
+            await db.Enrollments.Where(e => e.Id == enrollmentId).Select(e => e.CreditedOwnerId).SingleOrDefaultAsync(),
+            student?.ResponsibleId,
+            student?.AgentId is { } agent ? await db.Agents.Where(a => a.Id == agent).Select(a => a.OwnerId).SingleOrDefaultAsync() : null,
+            await db.Leads.Where(l => l.StudentId == studentId).OrderBy(l => l.ConvertedAt).Select(l => (Guid?)l.ConsultantId).FirstOrDefaultAsync(),
+        }.Where(c => c is not null).Distinct().ToList();
+        var here = await db.NotLeaving().Where(u => chain.Contains(u.Id)).Select(u => u.Id).ToListAsync();
+        return (chain.FirstOrDefault(c => here.Contains(c!.Value)), chain.FirstOrDefault());
+    }
+}
+
+/// <summary>
 /// Alerts a late advance (R02-04) to the consultant answerable for it, their manager and the deputy, once a day while
 /// the student still owes it.
 /// </summary>
@@ -346,17 +404,9 @@ public sealed class AdvanceAlerts(EverestDbContext db, Notifier notifier, Compan
         {
             var f = item.Funding;
             f.MarkAlerted(today);
+            // The one named on the split, or else whoever answers for the student now, and their manager.
             var to = new List<Guid>(deputies);
-            if (f.ResponsibleId is { } consultant)
-            {
-                to.Add(consultant);
-                var manager = await db.Employees.Where(e => e.UserId == consultant && e.ManagerId != null)
-                    .Select(e => e.ManagerId).FirstOrDefaultAsync();
-                if (manager is { } m)
-                {
-                    to.Add(m);
-                }
-            }
+            to.AddRange(await AdvanceAnswerable.ToTellAsync(db, f));
 
             await db.SaveChangesAsync();
             await notifier.ToUsersAsync(to.Distinct().ToList(), NotificationType.AdvanceLate, new Dictionary<string, string>
