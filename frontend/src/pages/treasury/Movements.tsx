@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
-import { formatDate, formatMoney } from '../../lib/format'
+import { formatDate, formatMoney, isolated } from '../../lib/format'
 import { useAttachEvidence, useMovementAction, type MovementAction } from '../../treasury/api'
 import { treasuryRefusal } from '../../treasury/refusal'
 import type { MovementRow } from '../../treasury/types'
@@ -98,6 +98,13 @@ export default function Movements({ rows, rights, empty, today }: { rows: Moveme
                       <small className="muted">≈ {formatMoney({ amount: m.usdEquivalent, currency: 'USD' }, lang)}</small>
                     </div>
                   )}
+                  {m.free != null && m.free < m.amount && (
+                    <div dir="auto">
+                      <small className="muted">
+                        {t('treasury.movements.free', { amount: isolated(formatMoney({ amount: m.free, currency: m.currency }, lang)) })}
+                      </small>
+                    </div>
+                  )}
                 </td>
                 <td>
                   <span className={pill[m.status]}>{t(`treasury.statuses.${m.status}`)}</span>
@@ -187,7 +194,7 @@ export default function Movements({ rows, rights, empty, today }: { rows: Moveme
       </Dialog>
       {opening && today && (
         <ObligationDialog open onClose={() => setOpening(null)} today={today} canBackdate={rights.supervise} origin={opening}
-          originLeft={opening.amount} />
+          originLeft={opening.free ?? opening.amount} />
       )}
     </>
   )

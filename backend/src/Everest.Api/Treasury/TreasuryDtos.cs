@@ -52,7 +52,9 @@ public record MovementRow(
     SpendingClass? SpendingClass = null,
     Guid? EnrollmentId = null,
     /// <summary>Who recorded it: they may refuse it in transit, and may not approve their own funding.</summary>
-    Guid RecordedById = default);
+    Guid RecordedById = default,
+    /// <summary>What's left of it not set against anything. Given only for a payment that no longer says what it's for.</summary>
+    decimal? Free = null);
 
 public record CountRow(
     Guid Id,
@@ -97,7 +99,12 @@ public record TreasuryOverview(
     SpendingView? Spending,
     List<ObligationTotal> Obligations,
     /// <summary>The day the books opened: what's dated before it is an opening balance (R08-01). Null while no safe or account is open.</summary>
-    DateOnly? BooksOpenedOn = null);
+    DateOnly? BooksOpenedOn = null,
+    /// <summary>
+    /// Payments that went out and no longer say what they're for (R08-02): the advance they opened was cancelled, or what
+    /// they paid was taken back. They wait here to be set against something again, or reversed.
+    /// </summary>
+    List<MovementRow>? FreePayments = null);
 
 public record LocationView(LocationRow Location, List<MovementRow> Movements, List<CountRow> Counts, DateOnly Today, DateOnly? ClosedThrough);
 

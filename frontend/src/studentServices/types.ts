@@ -106,6 +106,8 @@ export interface FundingRow {
   guarantors: string | null
   agreement: { id: string; fileName: string } | null
   note: string | null
+  /** Whether the user may remove the split: while the advance stands, that cancels a debt, which is the deputy's or the CEO's. */
+  canRemove?: boolean
 }
 
 export interface CashbackLine {

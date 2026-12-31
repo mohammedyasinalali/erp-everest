@@ -68,6 +68,8 @@ export interface MovementRow {
   costCentreId?: string | null
   spendingClass?: SpendingClass | null
   enrollmentId?: string | null
+  /** What is left of it not set against anything. Given only for a payment that no longer says what it is for. */
+  free?: number | null
 }
 
 export interface CountRow {
@@ -118,6 +120,8 @@ export interface TreasuryOverview {
   obligations: ObligationTotal[]
   /** The day the books opened: what is dated before it is an opening balance. Null while no safe or account is open. */
   booksOpenedOn?: string | null
+  /** Payments that went out and no longer say what they are for: the advance they opened was cancelled, or what they paid was taken back. */
+  freePayments?: MovementRow[]
 }
 
 export interface LocationView {

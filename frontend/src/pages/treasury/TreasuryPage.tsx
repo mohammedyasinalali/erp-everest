@@ -185,6 +185,14 @@ function Overview({ o }: { o: TreasuryOverview }) {
         <Movements rows={o.waiting} rights={rights} empty={t('treasury.nothingWaiting')} />
       </section>
 
+      {o.freePayments && o.freePayments.length > 0 && (
+        <section className="card" aria-labelledby="t-free">
+          <h2 id="t-free">{t('treasury.freePayments.title')}</h2>
+          <p className="muted">{t('treasury.freePayments.hint')}</p>
+          <Movements rows={o.freePayments} rights={rights} empty="" today={o.today} />
+        </section>
+      )}
+
       {o.openDifferences.length > 0 && (
         <section className="card" aria-labelledby="t-differences">
           <h2 id="t-differences">{t('treasury.counts.open')}</h2>

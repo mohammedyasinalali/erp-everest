@@ -2509,6 +2509,10 @@
     "waiting": "Yolda veya onay bekliyor",
     "nothingWaiting": "Yolda bir şey yok.",
     "needsProof": "Belgesi eksik hareketler",
+    "freePayments": {
+      "title": "Ne için olduğu belli olmayan ödemeler",
+      "hint": "Kasadan çıktılar; açtıkları avans iptal edildi ya da ödedikleri geri alındı. Her birinden avans veya borç açın, öğrencinin taksit dağıtımında seçin ya da para geri geldiyse ters kayıt yapın."
+    },
     "kinds": {
       "Receipt": "Tahsilat",
       "Payment": "Ödeme",
@@ -2644,7 +2648,8 @@
       "noProof": "Belgesiz",
       "attach": "Belge ekle",
       "reversed": "Ters kaydedildi",
-      "takenBy": "alan {{name}}"
+      "takenBy": "alan {{name}}",
+      "free": "{{amount}} kadarı hiçbir şeye bağlı değil"
     },
     "actions": {
       "confirm": "Ulaştı",
@@ -3410,13 +3415,14 @@
     "attach": "Sözleşme ekle",
     "remove": "Dağıtımı sil",
     "removeTitle": "{{number}}. taksitin dağıtımını sil ({{university}})",
-    "removeAdvance": "Geri ödeme yapılmadıysa öğrencinin avansı iptal edilir. Ödeme hazinede kalır: para döndüyse ters kayıt yapın veya yeni dağıtımda seçin.",
+    "removeAdvance": "Geri ödeme yapılmadıysa öğrencinin avansı iptal edilir. Ödeme hazinede kalır ve orada ne için olduğu belli olmayan ödemeler arasında görünür: para döndüyse ters kayıt yapın veya yeni dağıtımda seçin.",
     "dialogTitle": "{{number}}. taksiti dağıt · {{university}}",
     "dialogSubtitle": "Taksit {{amount}}. Üniversiteye kalan otomatik hesaplanır.",
     "cashbackAvailable": "Kullanılabilir onaylı nakit iade: {{amount}}",
     "noCashback": "Bu kayıtta onaylı nakit iade yok.",
     "advanceNote": "Avans hazineden çıkar ve geri ödenene kadar öğrencinin üzerinde kalır.",
     "advanceFixed": "Öğrenci bu avansı zaten borçlu. Değiştirmek için dağıtımı silip yeniden girin.",
+    "advanceFixedAsk": "Öğrenci bu avansı zaten borçlu. Değiştirmek için müdür yardımcısı veya CEO dağıtımı siler, sonra yeniden girilir.",
     "dueOn": "Avans geri ödeme tarihi",
     "responsible": "Sorumlu danışman",
     "responsibleDefault": "Kaydın danışmanı",
@@ -3426,6 +3432,7 @@
       "parts": "Tutarları kontrol edin: parçalar taksiti aşamaz ve borçlanılan avans değişmez.",
       "cashback": "Onaylanandan fazla nakit iade. Kullanılabilir: {{available}}.",
       "paid": "Öğrenci avansın bir kısmını geri ödedi. Önce hazinede ters kayıt yapın.",
+      "cancelNotAllowed": "Bu dağıtımı silmek öğrencinin borçlu olduğu avansı iptal eder: bunu müdür yardımcısı veya CEO yapar.",
       "paymentUsed": "O ödemede bu kadar tutar kalmadı.",
       "over": "Parçaların toplamı taksitten fazla ({{amount}}).",
       "movement": "Bu ödeme artık kullanılamaz. Başka birini seçin."

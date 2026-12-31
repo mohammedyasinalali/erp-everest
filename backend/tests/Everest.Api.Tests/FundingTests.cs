@@ -7,6 +7,8 @@ using Everest.Api.Auth;
 using Everest.Api.Sales;
 using Everest.Api.Students;
 using Everest.Api.StudentServices;
+using Everest.Api.Treasury;
+using Everest.Domain.Treasury;
 using Everest.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,10 +96,76 @@ public class FundingTests(ApiFactory factory)
         Assert.Equal((200m, 200m), (view.Cashback.Single(c => c.EnrollmentId == enrollmentId).Approved, view.Cashback.Single().Used));
 
         // Removing the split cancels the advance the student owed while nothing was paid.
-        Assert.Equal(HttpStatusCode.NoContent, (await finance.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ceo.DeleteAsync(url)).StatusCode);
         Assert.Empty((await ReadAsync<StudentFundingView>(await ceo.GetAsync($"/api/students/{studentId}/funding"))).Rows);
         Assert.Equal(HttpStatusCode.Forbidden, (await (await factory.NewUserAsync("Staff", position: "SalesConsultant"))
             .PutAsJsonAsync(url, new { studentShare = 1, cashback = 0, advance = 0 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Removing_a_split_cancels_an_owed_advance_only_for_who_may_cancel_it_in_the_treasury()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var (studentId, _, installmentId) = await RegisteredAsync(ceo, 0);
+        var url = $"/api/installments/{installmentId}/funding";
+        async Task<FundingRow?> SplitAsync() =>
+            (await ReadAsync<StudentFundingView>(await ceo.GetAsync($"/api/students/{studentId}/funding"))).Rows.SingleOrDefault();
+        async Task<List<MovementRow>> FreePaymentsAsync() =>
+            (await ReadAsync<TreasuryOverview>(await finance.GetAsync("/api/treasury"))).FreePayments ?? [];
+
+        async Task<bool> MayRemoveAsync(HttpClient who) =>
+            (await ReadAsync<StudentFundingView>(await who.GetAsync($"/api/students/{studentId}/funding"))).Rows.Single().CanRemove;
+
+        // A split with no advance cancels nothing: it stays with whoever splits installments.
+        Assert.True((await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, new { studentShare = 500, cashback = 0, advance = 0 }))).CanRemove);
+        Assert.Equal(HttpStatusCode.NoContent, (await finance.DeleteAsync(url)).StatusCode);
+
+        // With an advance the student owes, removing the split cancels that debt. The treasury asks the deputy or the
+        // CEO for the same act (R07-04), so it isn't finance's here either.
+        var split = await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, new
+        {
+            studentShare = 500, cashback = 0, advance = 300, advanceDueOn = "2027-01-15", locationId = await TestMoney.SafeAsync(factory, 1000),
+        }));
+        var payment = split.AdvanceMovementId!.Value;
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await finance.PostAsJsonAsync($"/api/treasury/obligations/{split.AdvanceObligationId}/cancel", new { reason = "Entered twice" })).StatusCode);
+        var refused = await finance.DeleteAsync(url);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("advance_cancel_not_allowed", await CodeAsync(refused));
+        Assert.Equal(300m, (await SplitAsync())!.AdvanceOwed);
+        // The screen is told who may, so it offers the removal to nobody else.
+        Assert.Equal((false, true, true), (await MayRemoveAsync(finance), await MayRemoveAsync(deputy), await MayRemoveAsync(ceo)));
+        // While the advance stands, its payment says what it's for.
+        Assert.DoesNotContain(await FreePaymentsAsync(), m => m.Id == payment);
+
+        // The deputy removes it, and the advance goes with it.
+        Assert.Equal(HttpStatusCode.NoContent, (await deputy.DeleteAsync(url)).StatusCode);
+        Assert.Null(await SplitAsync());
+        var advance = (await ReadAsync<ObligationView>(await ceo.GetAsync($"/api/treasury/obligations/{split.AdvanceObligationId}"))).Obligation;
+        Assert.Equal(ObligationStatus.Cancelled, advance.Status);
+
+        // The money did go out. Its payment no longer says what it's for, and whoever sees the treasury sees it waiting.
+        var left = Assert.Single(await FreePaymentsAsync(), m => m.Id == payment);
+        Assert.Equal((CashMovementKind.Payment, 300m, (decimal?)300m), (left.Kind, left.Amount, left.Free));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await (await factory.NewUserAsync("Staff", position: "Marketing")).GetAsync("/api/treasury")).StatusCode);
+
+        // An advance cancelled in the treasury itself leaves its split nothing to cancel: finance removes that one.
+        // The payment it went out with is picked again, so it says what it's for once more.
+        split = await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url,
+            new { studentShare = 500, cashback = 0, advance = 300, advanceDueOn = "2027-01-15", movementId = payment }));
+        Assert.DoesNotContain(await FreePaymentsAsync(), m => m.Id == payment);
+        await ReadAsync<ObligationRow>(await deputy.PostAsJsonAsync($"/api/treasury/obligations/{split.AdvanceObligationId}/cancel",
+            new { reason = "The student left" }));
+        Assert.Contains(await FreePaymentsAsync(), m => m.Id == payment);
+        Assert.True(await MayRemoveAsync(finance));
+        Assert.Equal(HttpStatusCode.NoContent, (await finance.DeleteAsync(url)).StatusCode);
+
+        // Reversed because the money came back, it's gone from the list.
+        await ReadAsync<MovementRow>(await deputy.PostAsJsonAsync($"/api/treasury/movements/{payment}/reverse", new { reason = "Money returned" }));
+        Assert.DoesNotContain(await FreePaymentsAsync(), m => m.Id == payment);
     }
 
     [Fact]

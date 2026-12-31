@@ -75,6 +75,27 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
         return allocated.Concat(opened).Concat(collected).Concat(founder).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Sum));
     }
 
+    /// <summary>
+    /// Posted payments that no longer say what they're for (R08-02): not booked to a cost centre, and with money not set
+    /// against any debt, advance or account. It happens when the advance a payment opened is cancelled, or what it paid
+    /// is taken back. Each with what's left of it, newest first.
+    /// </summary>
+    public async Task<List<MovementRow>> FreePaymentsAsync()
+    {
+        var unbooked = await db.CashMovements.AsNoTracking()
+            .Where(m => m.Kind == CashMovementKind.Payment && m.Status == CashMovementStatus.Posted && m.ReversedById == null
+                && m.CostCentreId == null)
+            .Select(m => new { m.Id, m.Amount })
+            .ToListAsync();
+        var used = await UsedAsync(unbooked.Select(m => m.Id).ToList());
+        var free = unbooked.Where(m => m.Amount > used.GetValueOrDefault(m.Id))
+            .ToDictionary(m => m.Id, m => m.Amount - used.GetValueOrDefault(m.Id));
+        var ids = free.Keys.ToList();
+        return (await MovementRowsAsync(db.CashMovements.Where(m => ids.Contains(m.Id))))
+            .Select(m => m with { Free = free[m.Id] })
+            .ToList();
+    }
+
     public async Task<DateOnly?> ClosedThroughAsync() =>
         await db.TreasuryCloses.AsNoTracking().OrderByDescending(c => c.At).Select(c => (DateOnly?)c.Through).FirstOrDefaultAsync();
 

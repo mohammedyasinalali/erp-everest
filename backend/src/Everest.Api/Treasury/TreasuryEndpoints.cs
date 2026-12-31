@@ -78,7 +78,8 @@ internal static class TreasuryEndpoints
                 .Select(g => new ObligationTotal(g.Key.Direction, g.Key.Kind, g.Key.Currency, g.Sum(o => o.Amount - o.Settled), g.Count(),
                     g.Count(o => o.DueOn != null && o.DueOn < today)))
                 .ToListAsync(),
-            await books.OpenedOnAsync()));
+            await books.OpenedOnAsync(),
+            await books.FreePaymentsAsync()));
     }
 
     /// <summary>What an employee holds for the company, and what's on its way to them.</summary>

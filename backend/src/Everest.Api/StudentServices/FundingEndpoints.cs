@@ -42,7 +42,8 @@ internal static class FundingEndpoints
         installments.MapPost("/{id:guid}/funding/agreement", AttachAsync).DisableAntiforgery();
     }
 
-    private static async Task<Results<Ok<StudentFundingView>, NotFound>> OfStudentAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<StudentFundingView>, NotFound>> OfStudentAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         if (!await db.Students.AnyAsync(s => s.Id == id))
         {
@@ -56,7 +57,7 @@ internal static class FundingEndpoints
             .Select(a => new CashbackLine(a.EnrollmentId, a.Currency, a.Amount,
                 fundings.Where(f => f.EnrollmentId == a.EnrollmentId && f.Currency == a.Currency).Sum(f => f.Cashback)))
             .ToList();
-        return TypedResults.Ok(new StudentFundingView(await RowsAsync(db, clock, fundings), cashback));
+        return TypedResults.Ok(new StudentFundingView(await RowsAsync(db, clock, fundings, http.User), cashback));
     }
 
     private record Approved(Guid EnrollmentId, Currency Currency, decimal Amount);
@@ -73,7 +74,8 @@ internal static class FundingEndpoints
         .Select(g => new Approved(g.Key.EnrollmentId, g.Key.Currency, g.Sum(x => x.Cashback)))
         .ToList();
 
-    private static async Task<List<FundingRow>> RowsAsync(EverestDbContext db, CompanyClock clock, List<InstallmentFunding> fundings)
+    private static async Task<List<FundingRow>> RowsAsync(
+        EverestDbContext db, CompanyClock clock, List<InstallmentFunding> fundings, System.Security.Claims.ClaimsPrincipal user)
     {
         var installmentIds = fundings.Select(f => f.InstallmentId).ToList();
         var installments = await db.Installments.Where(i => installmentIds.Contains(i.Id))
@@ -81,7 +83,10 @@ internal static class FundingEndpoints
             .ToDictionaryAsync(i => i.Id);
         var obligationIds = fundings.Where(f => f.AdvanceObligationId != null).Select(f => f.AdvanceObligationId!.Value).ToList();
         var owed = await db.Obligations.Where(o => obligationIds.Contains(o.Id))
-            .Select(o => new { o.Id, o.OriginMovementId, Owed = o.CancelledAt == null ? o.Amount - o.Settled : 0 }).ToDictionaryAsync(o => o.Id);
+            .Select(o => new { o.Id, o.OriginMovementId, Owed = o.CancelledAt == null ? o.Amount - o.Settled : 0, Stands = o.CancelledAt == null })
+            .ToDictionaryAsync(o => o.Id);
+        var manages = user.Can(Permissions.ManageFunding);
+        var cancels = user.Can(Permissions.SuperviseTreasury);
         var userIds = fundings.Where(f => f.ResponsibleId != null).Select(f => f.ResponsibleId!.Value).Distinct().ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).Select(u => new { u.Id, u.FullName }).ToDictionaryAsync(u => u.Id, u => u.FullName);
         var fileIds = fundings.Where(f => f.AgreementFileId != null).Select(f => f.AgreementFileId!.Value).ToList();
@@ -101,7 +106,8 @@ internal static class FundingEndpoints
                     f.Guarantors,
                     f.AgreementFileId is { } a ? new FileRef(a, files.GetValueOrDefault(a, "")) : null,
                     f.Note,
-                    f.AdvanceObligationId is { } ob ? owed.GetValueOrDefault(ob)?.OriginMovementId : null);
+                    f.AdvanceObligationId is { } ob ? owed.GetValueOrDefault(ob)?.OriginMovementId : null,
+                    manages && (cancels || f.AdvanceObligationId is not { } standing || owed.GetValueOrDefault(standing)?.Stands != true));
             })
             .OrderBy(r => r.University).ThenBy(r => r.InstallmentNumber)
             .ToList();
@@ -238,12 +244,14 @@ internal static class FundingEndpoints
             return Problems.Conflict("stale", "This changed meanwhile. Reload and try again.");
         }
 
-        return TypedResults.Ok((await RowsAsync(db, clock, [funding]))[0]);
+        return TypedResults.Ok((await RowsAsync(db, clock, [funding], http.User))[0]);
     }
 
     /// <summary>
-    /// Removes a split entered by mistake, and the advance the student owes on it while nothing was paid back. The money
-    /// did go out: its payment stays in the treasury, free to be chosen when the split is entered again, or reversed there.
+    /// Removes a split entered by mistake, and the advance the student owes on it while nothing was paid back. Cancelling
+    /// that advance is the deputy's or the CEO's, as it is in the treasury (R07-04): a split with no advance standing
+    /// stays with whoever splits installments. The money did go out: its payment stays in the treasury, shown there as a
+    /// payment that no longer says what it's for, to be chosen when the split is entered again, or reversed.
     /// </summary>
     private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> RemoveAsync(
         Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
@@ -257,13 +265,19 @@ internal static class FundingEndpoints
         if (funding.AdvanceObligationId is { } o)
         {
             var obligation = await db.Obligations.SingleAsync(x => x.Id == o);
-            if (obligation.Settled != 0)
-            {
-                return Problems.Conflict("advance_paid", "The student already paid back part of the advance. Reverse it in the treasury first.");
-            }
-
             if (obligation.CancelledAt is null)
             {
+                if (!http.User.Can(Permissions.SuperviseTreasury))
+                {
+                    return Problems.Forbidden("advance_cancel_not_allowed",
+                        "Removing this split cancels the advance the student owes: the deputy or the CEO does that.");
+                }
+
+                if (obligation.Settled != 0)
+                {
+                    return Problems.Conflict("advance_paid", "The student already paid back part of the advance. Reverse it in the treasury first.");
+                }
+
                 obligation.Cancel(http.User.UserId(), clock.Now, "Installment split removed");
             }
         }
@@ -275,7 +289,7 @@ internal static class FundingEndpoints
 
     /// <summary>Attaches the signed advance agreement (PDF or a photo).</summary>
     private static async Task<Results<Ok<FundingRow>, NotFound, ValidationProblem>> AttachAsync(
-        Guid id, IFormFile? file, EverestDbContext db, IFileStorage storage, CompanyClock clock)
+        Guid id, IFormFile? file, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock)
     {
         var funding = await db.InstallmentFundings.SingleOrDefaultAsync(f => f.InstallmentId == id);
         if (funding is null)
@@ -301,7 +315,7 @@ internal static class FundingEndpoints
             throw;
         }
 
-        return TypedResults.Ok((await RowsAsync(db, clock, [funding]))[0]);
+        return TypedResults.Ok((await RowsAsync(db, clock, [funding], http.User))[0]);
     }
 }
 

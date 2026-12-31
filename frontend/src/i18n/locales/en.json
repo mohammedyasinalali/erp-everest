@@ -2557,6 +2557,10 @@
     "waiting": "On its way or waiting for approval",
     "nothingWaiting": "Nothing on its way.",
     "needsProof": "Movements missing proof",
+    "freePayments": {
+      "title": "Payments that no longer say what they're for",
+      "hint": "They went out of the treasury, and the advance they opened was cancelled or what they paid was taken back. Open an advance or a debt from each, pick it in the student's installment split, or reverse it if the money came back."
+    },
     "kinds": {
       "Receipt": "Receipt",
       "Payment": "Payment",
@@ -2692,7 +2696,8 @@
       "noProof": "No proof",
       "attach": "Attach proof",
       "reversed": "Reversed",
-      "takenBy": "taken by {{name}}"
+      "takenBy": "taken by {{name}}",
+      "free": "{{amount}} of it not set against anything"
     },
     "actions": {
       "confirm": "Arrived",
@@ -3458,13 +3463,14 @@
     "attach": "Attach agreement",
     "remove": "Remove split",
     "removeTitle": "Remove the split of installment {{number}} ({{university}})",
-    "removeAdvance": "The student's advance is cancelled, as long as nothing was paid back. The payment stays in the treasury: reverse it if the money came back, or pick it in the new split.",
+    "removeAdvance": "The student's advance is cancelled, as long as nothing was paid back. The payment stays in the treasury, listed there as one that no longer says what it's for: reverse it if the money came back, or pick it in the new split.",
     "dialogTitle": "Split installment {{number}} · {{university}}",
     "dialogSubtitle": "The installment is {{amount}}. What's left for the university is worked out.",
     "cashbackAvailable": "Approved cashback available: {{amount}}",
     "noCashback": "No approved cashback on this registration.",
     "advanceNote": "The advance goes out of the treasury and stays on the student until it is paid back.",
     "advanceFixed": "The student already owes this advance. Remove the split and enter it again to change it.",
+    "advanceFixedAsk": "The student already owes this advance. To change it, the deputy or the CEO removes the split, then it's entered again.",
     "dueOn": "Advance due back",
     "responsible": "Consultant answerable",
     "responsibleDefault": "The registration's consultant",
@@ -3474,6 +3480,7 @@
       "parts": "Check the amounts: the parts can't pass the installment, and an owed advance can't change.",
       "cashback": "More cashback than approved. Available: {{available}}.",
       "paid": "The student already paid back part of the advance. Reverse it in the treasury first.",
+      "cancelNotAllowed": "Removing this split cancels the advance the student owes: the deputy or the CEO does that.",
       "paymentUsed": "That payment has less than this left.",
       "over": "The parts add up to more than the installment ({{amount}}).",
       "movement": "That payment can't be used any more. Choose another."

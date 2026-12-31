@@ -424,8 +424,10 @@ public class MoneyLinksTests(ApiFactory factory)
         await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, Split(300)));
         Assert.Equal(700m, await BalanceAsync(finance, safe));
 
-        // Removed and entered again with the payment that already went out: the safe pays once.
-        Assert.Equal(HttpStatusCode.NoContent, (await finance.DeleteAsync(url)).StatusCode);
+        // Removed and entered again with the payment that already went out: the safe pays once. Removing it cancels
+        // the advance the student owes, which is the deputy's or the CEO's.
+        Assert.Equal(HttpStatusCode.Forbidden, (await finance.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await (await DeputyAsync()).DeleteAsync(url)).StatusCode);
         using var cash = JsonDocument.Parse(await finance.GetStringAsync($"{url}/cash"));
         Assert.Contains(cash.RootElement.GetProperty("payments").EnumerateArray(), p => p.GetProperty("id").GetGuid() == owed.OriginMovementId);
         await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, Split(300, payment: owed.OriginMovementId)));
