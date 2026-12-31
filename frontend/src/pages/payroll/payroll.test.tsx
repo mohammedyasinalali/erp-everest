@@ -23,6 +23,7 @@ const item = (over: Partial<ItemRow>): ItemRow => ({
   payslipId: null,
   canDecide: (over.approval ?? 'Pending') === 'Pending',
   calculation: null,
+  canRefuse: false,
   ...over,
 })
 
@@ -36,11 +37,15 @@ const month: MonthView = {
   lastClosed: null,
   rows: [
     { employeeId: 'e1', employee: 'موظف تجريبي', department: 'Admissions', currency: 'USD', daysInMonth: 31, paidDays: 15, gross: 1500, deductions: 0,
-      net: 1500, payslipId: null, dueOn: null, paid: null, problem: null },
+      net: 1500, payslipId: null, dueOn: null, paid: null, problem: null, contractWaiting: false },
     { employeeId: 'e2', employee: 'بلا عقد', department: 'Sales', currency: null, daysInMonth: 31, paidDays: 0, gross: 0, deductions: 0, net: 0,
-      payslipId: null, dueOn: null, paid: null, problem: 'no_contract' },
+      payslipId: null, dueOn: null, paid: null, problem: 'no_contract', contractWaiting: false },
   ],
-  items: [item({}), item({ id: 'i2', kind: 'Incentive', amount: 500, approval: 'Approved', disputed: true, disputeNote: 'الهدف محل خلاف' })],
+  // Nothing in it waits for the CEO, or it couldn't be closed: the overtime is approved, the incentive only contested.
+  items: [
+    item({ approval: 'Approved' }),
+    item({ id: 'i2', kind: 'Incentive', amount: 500, approval: 'Approved', disputed: true, disputeNote: 'الهدف محل خلاف' }),
+  ],
 }
 
 const payslip: PayslipView = {
@@ -93,12 +98,49 @@ describe('Payroll', { timeout: 20000 }, () => {
     expect(within(rows).getByText('15 من 31 يوم')).toBeInTheDocument()
     expect(within(rows).getByText('ما في عقد معتمد')).toBeInTheDocument()
     expect(screen.getByText('محل خلاف')).toBeInTheDocument()
+    // What's contested isn't paid with the month: it moves on when the month closes.
+    expect(screen.getByText(/بند واحد محل خلاف ما بيندفع مع هالشهر: بينتقل للشهر الجاي/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /سكّر تشرين الأول/ }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/رح ينعمل كشف راتب واحد/)).toBeInTheDocument()
+    // Nobody is left out without a word: whoever gets no payslip is named before the close.
+    expect(within(dialog).getByText(/ما رح ينعمل كشف لـ بلا عقد/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'سكّر الشهر' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/payroll/months/2026-10/close'))).toBe(true))
+  })
+
+  it('does not close over a contract that waits for the CEO, and lets only who may refuse a contested item', async () => {
+    const waiting: MonthView = {
+      ...month,
+      cannotClose: 'contract_pending',
+      rows: [month.rows[0], { ...month.rows[1], contractWaiting: true }],
+      items: [
+        item({ id: 'i2', kind: 'Incentive', amount: 500, approval: 'Approved', disputed: true, disputeNote: 'الهدف محل خلاف', canRefuse: true }),
+        item({ id: 'i3', kind: 'Deduction', amount: 50, approval: 'Approved', disputed: true, disputeNote: 'الخصم محل خلاف' }),
+      ],
+    }
+    const calls: Call[] = []
+    const held: Route = (url) => (url.includes('/api/payroll/months/2026-10') ? json(waiting) : undefined)
+    mockApi({ signedIn: admin, routes: [held, ...routes(calls)] })
+    await renderApp('/payroll?month=2026-10')
+
+    // It says whose contract is in the way, on the row and in the reason, and the month can't be closed.
+    const [rows] = await screen.findAllByRole('table', {}, { timeout: 5000 })
+    expect(within(rows).getByText('العقد بيستنى موافقة')).toBeInTheDocument()
+    expect(screen.getByText(/في نسخة عقد لسا بتستنى موافقة المدير التنفيذي: بلا عقد\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /سكّر تشرين الأول/ })).toBeDisabled()
+
+    // A dispute ends against an approved item only for who the server says may refuse it, and nobody approves it twice.
+    expect(screen.queryByRole('button', { name: 'ارفض · موظف تجريبي · خصم' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'وافق · موظف تجريبي · حافز' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'ارفض · موظف تجريبي · حافز' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'السبب' }), { target: { value: 'الهدف ما تحقق' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'ارفض' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.includes('/payroll/items/i2/decide'))?.body).toEqual({ approve: false, note: 'الهدف ما تحقق' }),
+    )
   })
 
   it('says under each field of a new item what is wrong', async () => {

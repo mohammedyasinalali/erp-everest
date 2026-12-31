@@ -2881,18 +2881,24 @@
     "paidOf": "{{paid}} paid",
     "due": "due {{date}}",
     "draft": "Draft",
+    "contractWaiting": "Contract waiting for approval",
     "closeTitle": "Close the month",
     "closeHint": "Closing fixes every employee's payslip and opens what they're owed in the treasury, to be paid from there. After that, any correction is an adjustment linked to the payslip.",
     "close": "Close {{month}}",
     "closeConfirm": "Close the month",
     "closeWarning": "{{count}} payslips will be made and can't be edited afterwards. Go ahead?",
     "closeWarning_one": "1 payslip will be made and can't be edited afterwards. Go ahead?",
+    "closeWithout": "No payslip for {{names}}: no approved contract pays any day of this month.",
+    "closeCarry": "{{count}} contested items aren't paid with this month: they move to next month, still contested, until they're settled or refused.",
+    "closeCarry_one": "1 contested item isn't paid with this month: it moves to next month, still contested, until it's settled or refused.",
     "cannotClose": {
       "not_ended": "The month hasn't ended: it closes on its last day or after.",
       "previous_open": "Close the month before first.",
       "later_closed": "A later month is already closed.",
       "closed": "This month is already closed.",
-      "currency": "An employee's month mixes two currencies."
+      "currency": "An employee's month mixes two currencies.",
+      "contract_pending": "A contract version still waits for the CEO's approval: {{who}}. Nothing in a closed month can be approved, so it's approved or refused first.",
+      "items_pending": "An item still waits for the CEO's approval: {{who}}. Nothing in a closed month can be approved, so it's approved or refused first."
     },
     "problems": {
       "no_contract": "No approved contract",
@@ -2948,7 +2954,7 @@
       "note": "What it's for",
       "contested": "Contested: {{note}}",
       "dispute": "Mark as contested",
-      "disputeHint": "A contested item isn't carried into the payslip until it's settled.",
+      "disputeHint": "A contested item isn't carried into the payslip until it's settled. If its month closes first, it moves to the next month, still contested.",
       "contestedWhat": "What's contested",
       "settle": "Settled"
     },

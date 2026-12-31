@@ -2833,18 +2833,24 @@
     "paidOf": "{{paid}} ödendi",
     "due": "vade {{date}}",
     "draft": "Taslak",
+    "contractWaiting": "Sözleşme onay bekliyor",
     "closeTitle": "Ayı kapat",
     "closeHint": "Kapatma her çalışanın bordrosunu sabitler ve kasada ona borçlu olunanı açar; ödeme oradan yapılır. Sonrasında her düzeltme bordroya bağlı bir mahsuptur.",
     "close": "{{month}} kapat",
     "closeConfirm": "Ayı kapat",
     "closeWarning": "{{count}} bordro oluşturulacak ve sonra düzenlenemeyecek. Devam edilsin mi?",
     "closeWarning_one": "1 bordro oluşturulacak ve sonra düzenlenemeyecek. Devam edilsin mi?",
+    "closeWithout": "{{names}} için bordro oluşturulmayacak: bu ayın hiçbir gününü ödeyen onaylı sözleşme yok.",
+    "closeCarry": "{{count}} itirazlı kalem bu ayla ödenmez: çözülene veya reddedilene kadar itirazlı olarak sonraki aya geçer.",
+    "closeCarry_one": "1 itirazlı kalem bu ayla ödenmez: çözülene veya reddedilene kadar itirazlı olarak sonraki aya geçer.",
     "cannotClose": {
       "not_ended": "Ay bitmedi: son gününde veya sonrasında kapanır.",
       "previous_open": "Önce önceki ayı kapatın.",
       "later_closed": "Daha sonraki bir ay zaten kapalı.",
       "closed": "Bu ay zaten kapalı.",
-      "currency": "Bir çalışanın ayında iki para birimi var."
+      "currency": "Bir çalışanın ayında iki para birimi var.",
+      "contract_pending": "Bir sözleşme sürümü hâlâ CEO onayını bekliyor: {{who}}. Kapalı bir ayda hiçbir şey onaylanamaz; önce onaylanmalı veya reddedilmeli.",
+      "items_pending": "Bir kalem hâlâ CEO onayını bekliyor: {{who}}. Kapalı bir ayda hiçbir şey onaylanamaz; önce onaylanmalı veya reddedilmeli."
     },
     "problems": {
       "no_contract": "Onaylı sözleşme yok",
@@ -2900,7 +2906,7 @@
       "note": "Ne için",
       "contested": "İtirazlı: {{note}}",
       "dispute": "İtirazlı işaretle",
-      "disputeHint": "İtirazlı kalem çözülene kadar bordroya aktarılmaz.",
+      "disputeHint": "İtirazlı kalem çözülene kadar bordroya aktarılmaz. Ayı önce kapanırsa, itirazlı olarak sonraki aya geçer.",
       "contestedWhat": "İtiraz konusu",
       "settle": "Çözüldü"
     },

@@ -71,71 +71,100 @@ internal static class PayrollEndpoints
         var employees = await EmployeesInAsync(db, m);
         var items = await db.PayItems.AsNoTracking().Where(i => i.Month == m).OrderBy(i => i.Kind).ToListAsync();
         List<PayRow> rows;
+        string? cannotClose = null;
         if (closed is not null)
         {
             var slips = await db.Payslips.AsNoTracking().Where(p => p.Month == m).ToListAsync();
             var paid = await PaidAsync(db, slips);
             var names = await db.Employees.AsNoTracking().Where(e => slips.Select(s => s.EmployeeId).Contains(e.Id))
                 .ToDictionaryAsync(e => e.Id);
+            // Whoever worked the month and got no payslip stays on it, so nobody is left out of a closed month without a word.
+            var days = DateTime.DaysInMonth(m.Year, m.Month);
             rows = slips.Select(s => new PayRow(s.EmployeeId, names[s.EmployeeId].FullName, names[s.EmployeeId].Department, s.Currency,
                     s.DaysInMonth, s.PaidDays, s.Gross, s.Deductions, s.Net, s.Id, s.DueOn, paid.GetValueOrDefault(s.Id), null))
+                .Concat(employees.Where(e => !names.ContainsKey(e.Id))
+                    .Select(e => new PayRow(e.Id, e.FullName, e.Department, null, days, 0, 0, 0, 0, null, null, null, "no_contract")))
                 .OrderBy(r => r.Employee).ToList();
         }
         else
         {
             rows = [];
-            foreach (var (employee, draft, problem) in await DraftsAsync(db, m, employees, items))
+            var drafts = await DraftsAsync(db, m, employees, items);
+            foreach (var (employee, draft, problem, waiting) in drafts)
             {
                 rows.Add(new PayRow(employee.Id, employee.FullName, employee.Department, draft?.Currency,
                     draft?.DaysInMonth ?? DateTime.DaysInMonth(m.Year, m.Month), draft?.PaidDays ?? 0, draft?.Gross ?? 0, draft?.Deductions ?? 0,
-                    draft?.Net ?? 0, null, null, null, problem));
+                    draft?.Net ?? 0, null, null, null, problem, waiting));
             }
+
+            cannotClose = await CannotCloseAsync(db, m, clock.Today) ?? Undecided(drafts, items);
         }
 
         var lastClosed = await db.PayrollMonths.AsNoTracking().MaxAsync(p => (DateOnly?)p.Month);
         return new MonthView(
             m, clock.Today, closed is not null, closed?.ClosedAt,
             closed is null ? null : await db.Users.Where(u => u.Id == closed.ClosedById).Select(u => u.FullName).SingleOrDefaultAsync(),
-            closed is not null ? null : await CannotCloseAsync(db, m, clock.Today),
-            lastClosed, rows, await ItemRowsAsync(db, user, items));
+            cannotClose, lastClosed, rows, await ItemRowsAsync(db, user, items));
     }
 
-    /// <summary>Everyone employed for at least a day of the month.</summary>
+    /// <summary>
+    /// Everyone employed for at least a day of the month, and whoever has something coming in it after they left: an item
+    /// that counts, such as a contested incentive carried here and settled since.
+    /// </summary>
     private static Task<List<Employee>> EmployeesInAsync(EverestDbContext db, DateOnly month)
     {
         var end = End(month);
-        return db.Employees.AsNoTracking().Where(e => e.HiredOn <= end && (e.LeftOn == null || e.LeftOn >= month)).OrderBy(e => e.FullName).ToListAsync();
+        return db.Employees.AsNoTracking()
+            .Where(e => (e.HiredOn <= end && (e.LeftOn == null || e.LeftOn >= month))
+                || db.PayItems.Any(i => i.EmployeeId == e.Id && i.Month == month && i.Approval == PayApproval.Approved && !i.Disputed))
+            .OrderBy(e => e.FullName).ToListAsync();
     }
 
-    private static async Task<List<(Employee Employee, PayDraft? Draft, string? Problem)>> DraftsAsync(
+    /// <summary>
+    /// Each employee's month from approved contracts only, and whether a version that would pay days of it still waits for
+    /// approval.
+    /// </summary>
+    private static async Task<List<(Employee Employee, PayDraft? Draft, string? Problem, bool Waiting)>> DraftsAsync(
         EverestDbContext db, DateOnly month, List<Employee> employees, List<PayItem> items)
     {
         var ids = employees.Select(e => e.Id).ToList();
         var end = End(month);
-        var contracts = await db.PayContracts.AsNoTracking()
-            .Where(c => ids.Contains(c.EmployeeId) && c.Approval == PayApproval.Approved && c.EffectiveFrom <= end).ToListAsync();
+        var versions = await db.PayContracts.AsNoTracking()
+            .Where(c => ids.Contains(c.EmployeeId) && c.Approval != PayApproval.Rejected && c.EffectiveFrom <= end).ToListAsync();
+        var contracts = versions.Where(c => c.Approval == PayApproval.Approved).ToList();
+        var waiting = versions.Where(c => c.Approval == PayApproval.Pending).Select(c => c.EmployeeId).ToHashSet();
         // No financial effect without approval (R09-01): only approved unpaid leave takes days off.
         var leave = await db.LeaveRequests.AsNoTracking()
             .Where(l => ids.Contains(l.EmployeeId) && l.Type == LeaveType.Unpaid && l.Status == LeaveStatus.Approved && l.StartsOn <= end && l.EndsOn >= month)
             .Select(l => new { l.EmployeeId, l.StartsOn, l.EndsOn })
             .ToListAsync();
-        var result = new List<(Employee, PayDraft?, string?)>();
+        var result = new List<(Employee, PayDraft?, string?, bool)>();
         foreach (var e in employees)
         {
             try
             {
                 var draft = PayCalculator.Draft(month, e.HiredOn, e.LeftOn, contracts.Where(c => c.EmployeeId == e.Id),
                     leave.Where(l => l.EmployeeId == e.Id).Select(l => (l.StartsOn, l.EndsOn)), items.Where(i => i.EmployeeId == e.Id));
-                result.Add((e, draft, draft is null ? "no_contract" : null));
+                result.Add((e, draft, draft is null ? "no_contract" : null, waiting.Contains(e.Id)));
             }
             catch (DomainException)
             {
-                result.Add((e, null, "currency"));
+                result.Add((e, null, "currency", waiting.Contains(e.Id)));
             }
         }
 
         return result;
     }
+
+    /// <summary>
+    /// What in the month still waits for a decision, if anything (R09-02): a contract version or an item nobody approved or
+    /// refused yet. Nothing in a closed month can be approved, so closing over one would leave it unpaid for good, and the
+    /// employee without a word. A contested item isn't in the way: it moves on when the month closes.
+    /// </summary>
+    private static string? Undecided(List<(Employee Employee, PayDraft? Draft, string? Problem, bool Waiting)> drafts, List<PayItem> items) =>
+        drafts.Any(d => d.Waiting) ? "contract_pending" : items.Any(Waits) ? "items_pending" : null;
+
+    private static bool Waits(PayItem item) => item.Approval == PayApproval.Pending && !item.Disputed;
 
     /// <summary>Why the month can't be closed yet, if it can't: it hasn't ended, or the month before is still open.</summary>
     private static async Task<string?> CannotCloseAsync(EverestDbContext db, DateOnly month, DateOnly today)
@@ -158,6 +187,8 @@ internal static class PayrollEndpoints
     /// <summary>
     /// Closes the month on its actual days (R09-02): every employee's payslip is fixed, what was approved and not contested
     /// goes into it, and each one opens what the company owes the employee, due the contract's days after the month.
+    /// It doesn't close over a contract version or an item that still waits for approval, and what's contested moves into
+    /// the next month: nothing undecided is left in a month that can't change any more.
     /// </summary>
     private static async Task<Results<Ok<MonthView>, ValidationProblem, ProblemHttpResult>> CloseAsync(
         string month, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
@@ -187,6 +218,18 @@ internal static class PayrollEndpoints
         var employees = await EmployeesInAsync(db, m);
         var items = await db.PayItems.Where(i => i.Month == m).ToListAsync();
         var drafts = await DraftsAsync(db, m, employees, items);
+        if (Undecided(drafts, items) is { } undecided)
+        {
+            var theirs = items.Where(Waits).Select(i => i.EmployeeId).ToList();
+            var who = undecided == "contract_pending"
+                ? drafts.Where(d => d.Waiting).Select(d => d.Employee.FullName).ToList()
+                : await db.Employees.AsNoTracking().Where(e => theirs.Contains(e.Id)).OrderBy(e => e.FullName).Select(e => e.FullName).ToListAsync();
+            return Problems.Conflict(undecided,
+                $"{string.Join(", ", who)}: {(undecided == "contract_pending" ? "a contract version" : "an item")} still waits for approval. "
+                + "Nothing in a closed month can be approved, so it's approved or refused first.",
+                new Dictionary<string, object?> { ["employees"] = who });
+        }
+
         if (drafts.FirstOrDefault(d => d.Problem == "currency") is { Employee: { } mixed })
         {
             return Problems.Conflict("currency", $"{mixed.FullName}'s month mixes currencies.");
@@ -196,7 +239,7 @@ internal static class PayrollEndpoints
         var centres = await CentresAsync(db);
         db.PayrollMonths.Add(new PayrollMonth(m, clock.Today, me, clock.Now));
         var ready = new List<Payslip>();
-        foreach (var (employee, draft, _) in drafts)
+        foreach (var (employee, draft, _, _) in drafts)
         {
             if (draft is null)
             {
@@ -212,6 +255,13 @@ internal static class PayrollEndpoints
             }
 
             ready.Add(payslip);
+        }
+
+        // R09-03: what's contested was never paid, and it isn't left behind in a month nothing can change any more. It moves
+        // into the next one, still contested, to be settled or refused there.
+        foreach (var contested in items.Where(i => i.Disputed && i.Approval != PayApproval.Rejected))
+        {
+            contested.CarryTo(m.AddMonths(1));
         }
 
         await db.SaveChangesAsync();
@@ -460,7 +510,8 @@ internal static class PayrollEndpoints
         var users = await UsersAsync(db, items.Select(i => i.CreatedById));
         return items.Select(i => new ItemRow(i.Id, i.EmployeeId, employees.GetValueOrDefault(i.EmployeeId) ?? "", i.Month, i.Kind, i.Amount, i.Currency,
             i.Note, i.Approval, i.Disputed, i.DisputeNote, users.GetValueOrDefault(i.CreatedById), i.DecisionNote, i.PayslipId,
-            i.Approval == PayApproval.Pending && may(i.CreatedById, i.EmployeeId), i.Calculation)).ToList();
+            i.Approval == PayApproval.Pending && may(i.CreatedById, i.EmployeeId), i.Calculation,
+            i.Approval == PayApproval.Approved && i.Disputed && i.PayslipId is null && may(i.CreatedById, i.EmployeeId))).ToList();
     }
 
     private static async Task<Results<Created<ItemRow>, NotFound, ValidationProblem, ProblemHttpResult>> AddItemAsync(

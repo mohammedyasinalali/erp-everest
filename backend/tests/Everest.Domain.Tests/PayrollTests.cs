@@ -121,6 +121,41 @@ public class PayrollTests
     }
 
     [Fact]
+    public void A_contested_item_moves_on_with_the_close_and_ends_settled_or_refused()
+    {
+        var november = October.AddMonths(1);
+        var contract = Contract(3100, new DateOnly(2026, 1, 1));
+        var incentive = Item(PayItemKind.Incentive, 500);
+
+        // Only what's contested moves into the next month, and only forward.
+        Assert.Throws<DomainException>(() => incentive.CarryTo(november));
+        incentive.Dispute("the target is contested");
+        Assert.Throws<DomainException>(() => incentive.CarryTo(October));
+        Assert.Throws<DomainException>(() => incentive.CarryTo(new DateOnly(2026, 11, 2)));
+        incentive.CarryTo(november);
+        Assert.Equal((november, true, false), (incentive.Month, incentive.Disputed, incentive.Counts));
+
+        // It was never paid with October; settled, it's paid with November.
+        incentive.SettleDispute();
+        var before = PayCalculator.Draft(October, new DateOnly(2026, 1, 1), null, [contract], [], [incentive])!;
+        var after = PayCalculator.Draft(november, new DateOnly(2026, 1, 1), null, [contract], [], [incentive])!;
+        Assert.Equal((3100m, 3600m), (before.Net, after.Net));
+
+        // What was approved is refused only while it's contested, with a reason: that ends the dispute against it.
+        var bonus = Item(PayItemKind.Incentive, 300);
+        Assert.Throws<DomainException>(() => bonus.Decide(false, Ceo, At, "not due"));
+        bonus.Dispute("the count is contested");
+        Assert.Throws<DomainException>(() => bonus.Decide(true, Ceo, At, null));
+        Assert.Equal("note", Assert.Throws<DomainException>(() => bonus.Decide(false, Ceo, At, " ")).Field);
+        bonus.Decide(false, Ceo, At, "the target wasn't met");
+        Assert.Equal((PayApproval.Rejected, false, false), (bonus.Approval, bonus.Disputed, bonus.Counts));
+
+        // Refused, there's nothing left to contest or to carry.
+        Assert.Throws<DomainException>(() => bonus.Dispute("again"));
+        Assert.Throws<DomainException>(() => bonus.CarryTo(november));
+    }
+
+    [Fact]
     public void A_closed_payslip_never_changes_and_is_corrected_by_a_linked_adjustment()
     {
         var overtime = Item(PayItemKind.Overtime, 200);
