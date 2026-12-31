@@ -303,4 +303,20 @@ describe('Agent portal', () => {
     expect(screen.getByText('1 أيلول 2026')).toBeInTheDocument()
     expect(screen.getByText('3 طلاب')).toBeInTheDocument()
   })
+
+  it("doesn't show the share of a cancelled registration as owed", async () => {
+    const row = { id: 'c1', studentName: 'عمر الشامي', universityName: 'بهتشه شهير', amount: { amount: 450, currency: 'USD' }, status: 'Due', paidOn: null, remaining: 450, registrationCancelled: true }
+    mockApi({
+      signedIn: agent,
+      routes: [
+        (url) =>
+          url.endsWith('/portal/commissions')
+            ? json({ due: [], dueCount: 0, paidSinceStart: [], lastPaidOn: null, lastPayment: [], rows: [row] })
+            : undefined,
+        ...portalRoutes([]),
+      ],
+    })
+    await renderApp('/portal/commissions')
+    expect((await screen.findByText('عمر الشامي')).closest('tr')!).toHaveTextContent('التسجيل ملغي')
+  })
 })

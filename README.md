@@ -182,9 +182,9 @@ PDFs are made with [QuestPDF](https://www.questpdf.com/) under its Community lic
 | `GET /api/students?filter=All\|MissingReceipts\|PendingReview\|Direct&search=&agentId=` | Students with their universities, agent, missing / pending receipts and next due date |
 | `GET /api/students/summary` | Totals for the cards (students, came directly, with missing receipts, receipts to review) |
 | `GET /api/students/{id}` | Profile: details, agent, enrollments with installments, paid / total and commission |
-| `POST /api/students` · `PUT /api/students/{id}` · `DELETE /api/students/{id}` | Add, edit (including changing the agent), delete when there are no enrollments |
+| `POST /api/students` · `PUT /api/students/{id}` · `DELETE /api/students/{id}` | Add (with the passport number and its country, which tell whether the student is already on file), edit (including changing the agent), delete when there are no enrollments |
 | `POST /api/students/{id}/enrollments` | Enroll at a university with an installment plan and optional agent commission |
-| `PUT /api/enrollments/{id}` · `DELETE /api/enrollments/{id}` | Change university, program, date / delete while nothing is paid |
+| `PUT /api/enrollments/{id}` · `DELETE /api/enrollments/{id}` | Change university, program, date / delete while nothing is paid. A registration made from an application changes its university and program on the application (409 `from_application`), and one whose application was cancelled is kept as it was (409 `registration_cancelled`) |
 | `PUT /api/enrollments/{id}/commission` `{amount}` | Set, change or (with `null`) remove the commission until it's paid |
 | `POST /api/enrollments/{id}/installments` · `PUT /api/installments/{id}` · `DELETE /api/installments/{id}` | Add, change (no pending/confirmed receipt), remove (no receipts) |
 | `POST /api/installments/{id}/payment` (multipart: `paidOn`, `amount`, `currency`, `file`) | Staff record a payment with its bank receipt; confirmed at once, the agent is notified |

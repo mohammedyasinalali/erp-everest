@@ -216,6 +216,8 @@ export interface CommissionRow {
   paidOn: string | null
   /** Still owed: less what was set against a grant or an advance. */
   remaining: number
+  /** The registration behind it was cancelled: the share is owed to nobody, and one already paid is a difference to review. */
+  registrationCancelled?: boolean
 }
 
 /** A row on the agent's commissions tab, for staff. */

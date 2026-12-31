@@ -73,9 +73,19 @@ public class StudentApplication : Entity
     /// <summary>Why the route was changed after payment (the documented exception), or the CEO's note.</summary>
     public string? RouteNote { get; private set; }
 
+    /// <summary>
+    /// Who chose the route, and when. Both stay when the route of a paid application is withdrawn, so that the route
+    /// chosen next is known to be a move after payment.
+    /// </summary>
     public Guid? RouteSetById { get; private set; }
 
     public DateTimeOffset? RouteSetAt { get; private set; }
+
+    /// <summary>
+    /// Choosing another route now is the documented exception of R04-01: the student has paid, and the application
+    /// has a route or had one that was withdrawn since.
+    /// </summary>
+    public bool RouteNeedsReason => IsPaid && (AgreementId is not null || RouteSetAt is not null);
 
     /// <summary>The student has paid (or a receipt is in): moving the route now is an exception.</summary>
     public bool IsPaid => Stage is ApplicationStage.PaymentUnderReview or ApplicationStage.FinalAcceptance or ApplicationStage.Completed;
@@ -160,15 +170,36 @@ public class StudentApplication : Entity
 
     public IReadOnlyList<ApplicationStage> NextStages => Next[Stage];
 
-    public void Change(UniversityProgram program, int intakeYear, IntakeTerm intakeTerm, Money fee)
+    /// <summary>
+    /// Another program, semester or fee. At another university the route chosen for the old one doesn't come along:
+    /// choosing it is the CEO's alone (R04-01), so it waits for them again.
+    /// </summary>
+    /// <returns>True when the route was withdrawn.</returns>
+    public bool Change(UniversityProgram program, int intakeYear, IntakeTerm intakeTerm, Money fee)
     {
         if (IsClosed)
         {
             throw new DomainException("A rejected or cancelled application can't be changed.");
         }
 
+        var leavesRoute = AgreementId is not null && program.UniversityId != UniversityId;
         SetProgram(program, intakeYear, intakeTerm, fee);
         Enrollment?.Update(program.University, Enrollment.EnrolledOn, program.Name);
+        if (!leavesRoute)
+        {
+            return false;
+        }
+
+        Agreement = null;
+        AgreementId = null;
+        RouteNote = null;
+        if (!IsPaid)
+        {
+            RouteSetById = null;
+            RouteSetAt = null;
+        }
+
+        return true;
     }
 
     public ApplicationFile AddFile(ApplicationFileKind kind, StoredFile file, Guid? uploadedById, Guid? agentId)
@@ -242,6 +273,8 @@ public class StudentApplication : Entity
         var why = Guard.Required(reason, "reason");
         var what = Guard.Required(notes, "notes");
         CancelReason = why;
+        // A registration it made is cancelled with it and kept (R01-04): it counts nowhere from here on.
+        Enrollment?.Cancel(why, byUserId, now);
         Record(ApplicationStage.Cancelled, $"{why}\n{what}", byUserId, now);
     }
 
@@ -272,7 +305,7 @@ public class StudentApplication : Entity
         }
 
         note = Guard.Optional(note);
-        if (AgreementId is not null && IsPaid && note is null)
+        if (RouteNeedsReason && note is null)
         {
             throw new RouteExceptionRequired();
         }

@@ -247,10 +247,23 @@ internal static class ApplicationEndpoints
             return missing;
         }
 
+        // At another university the route chosen for the old one doesn't stand, nor a commission priced from it.
+        var leavesRoute = application.AgreementId is not null && program.UniversityId != application.UniversityId;
+        if (leavesRoute && !await Commissions.CommissionHooks.RouteWithdrawnAsync(db, application))
+        {
+            return Problems.Conflict("route_fixed",
+                "Everest's commission on this application is confirmed, collected or under review, so it can't move to another university. "
+                + "Cancel it and apply to the other university instead.");
+        }
+
         try
         {
             application.Change(program, request.IntakeYear, request.IntakeTerm, new Money(request.Fee, program.Currency));
-            await Commissions.CommissionHooks.ApplicationChangedAsync(db, application, clock.Today);
+            if (!leavesRoute)
+            {
+                await Commissions.CommissionHooks.ApplicationChangedAsync(db, application, clock.Today);
+            }
+
             await db.SaveChangesAsync();
         }
         catch (DomainException ex)
@@ -270,6 +283,14 @@ internal static class ApplicationEndpoints
         {
             await notifier.ToPositionsAsync(
                 [Positions.AdmissionsManager], NotificationType.ApplicationChanged, Data(application), Link(application), http.User.UserId(),
+                application.StudentId);
+        }
+
+        // Choosing the route is the CEO's alone (R04-01): they are told it waits for them again.
+        if (leavesRoute)
+        {
+            await notifier.ToHoldersAsync(
+                Permissions.ChooseRoute, NotificationType.ApplicationRouteWithdrawn, Data(application), Link(application), http.User.UserId(),
                 application.StudentId);
         }
 
@@ -457,6 +478,14 @@ internal static class ApplicationEndpoints
         if (MayNotChange(http, application) is { } refused)
         {
             return refused;
+        }
+
+        // What a receipt under review says about a payment is settled before its registration is closed for good.
+        if (application.EnrollmentId is { } registration
+            && await db.PaymentReceipts.AnyAsync(r => r.Status == ReceiptStatus.Pending && r.Installment.EnrollmentId == registration))
+        {
+            return Problems.Conflict("receipt_pending",
+                "A payment receipt on this registration is waiting for review. Confirm or reject it first.");
         }
 
         Everest.Domain.Partners.PartnerCommission? claimed;

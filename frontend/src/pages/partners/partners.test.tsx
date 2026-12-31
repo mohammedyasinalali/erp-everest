@@ -122,6 +122,7 @@ const application: ApplicationDetail = {
     expectedCommission: { amount: 1000, currency: 'USD' },
   },
   canChooseRoute: true,
+  routeNeedsReason: true,
 }
 
 const options: RouteOption[] = [
@@ -245,6 +246,23 @@ describe('partners and agreements', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ agreementId: 'v1', note: 'طلب الجامعة' }))
   })
 
+  it('after payment a route withdrawn with the university is chosen again only with a reason', async () => {
+    const calls: Call[] = []
+    const withdrawn: ApplicationDetail = { ...application, route: null }
+    mockApi({ signedIn: admin, routes: applicationRoutes(calls, withdrawn) })
+    await renderApp('/applications/p1')
+
+    const choose = await screen.findByRole('button', { name: 'اختر المسار' }, slow)
+    await act(async () => fireEvent.click(choose))
+    const dialog = screen.getByRole('dialog')
+    const university = await within(dialog).findByRole('radio', { name: /Bahçeşehir University/ }, slow)
+    await act(async () => fireEvent.click(university))
+    expect(within(dialog).getByText(/الطالب دفع: تغيير المسار/)).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(within(dialog).getByRole('textbox', { name: 'سبب الاستثناء' })).toBeInvalid()
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
   it('writes the commission by nationality, degree and faculty, in order', { timeout: 15000 }, async () => {
     const calls: Call[] = []
     mockApi({ signedIn: admin, routes: partnerRoutes(calls, { detail: { ...partner, versions: [draft, active] } }) })
@@ -282,7 +300,12 @@ describe('partners and agreements', () => {
   it('going around a partner with exclusivity needs its reason', async () => {
     const calls: Call[] = []
     const choices = [{ ...options[0], fits: false, expectedCommission: null }, { ...options[1], exclusive: true }]
-    const unpaid: ApplicationDetail = { ...application, route: null, application: { ...application.application, stage: 'Submitted' } }
+    const unpaid: ApplicationDetail = {
+      ...application,
+      route: null,
+      routeNeedsReason: false,
+      application: { ...application.application, stage: 'Submitted' },
+    }
     mockApi({ signedIn: admin, routes: applicationRoutes(calls, unpaid, choices) })
     await renderApp('/applications/p1')
     const choose = await screen.findByRole('button', { name: 'اختر المسار' }, slow)

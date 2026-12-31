@@ -109,4 +109,33 @@ public class EnrollmentTests
         Assert.Equal("Medicine", enrollment.Program);
         Assert.True(enrollment.CanBeDeleted);
     }
+
+    [Fact]
+    public void A_cancelled_registration_is_kept_as_it_was()
+    {
+        var enrollment = TestData.Enrollment();
+        var installment = enrollment.AddInstallment(TestData.Usd(1000), new DateOnly(2026, 9, 1));
+        enrollment.SetCommission(TestData.Usd(400));
+
+        Assert.Throws<DomainException>(() => enrollment.Cancel("  ", Staff, TestData.Now));
+        enrollment.Cancel(" الطالب غيّر رأيه ", Staff, TestData.Now);
+
+        Assert.True(enrollment.IsCancelled);
+        Assert.Equal("الطالب غيّر رأيه", enrollment.CancelReason);
+        Assert.Equal(Staff, enrollment.CancelledById);
+        Assert.Equal(TestData.Now, enrollment.CancelledAt);
+        // Nothing on it changes, it isn't deleted (R01-04), and it isn't cancelled a second time.
+        Assert.False(enrollment.CanBeDeleted);
+        Assert.Throws<DomainException>(() => enrollment.Update(new University("Medipol", "Turkey"), new DateOnly(2026, 10, 1), null));
+        Assert.Throws<DomainException>(() => enrollment.AddInstallment(TestData.Usd(500), new DateOnly(2026, 10, 1)));
+        Assert.Throws<DomainException>(() => enrollment.ChangeInstallment(installment, TestData.Usd(900), new DateOnly(2026, 9, 15)));
+        Assert.Throws<DomainException>(() => enrollment.RemoveInstallment(installment));
+        Assert.Throws<DomainException>(() => enrollment.SetCommission(TestData.Usd(300)));
+        Assert.Throws<DomainException>(() => enrollment.Cancel("مرة تانية", Staff, TestData.Now));
+        Assert.Single(enrollment.Installments);
+
+        // The unpaid share is the one thing still taken off it.
+        enrollment.ClearCommission();
+        Assert.Null(enrollment.Commission);
+    }
 }

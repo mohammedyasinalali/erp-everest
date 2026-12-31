@@ -48,6 +48,8 @@ function applicationProblem(err: unknown, t: TFunction): FormProblem {
     if (err.code === 'papers_missing') return { fields: { programId: t('applications.errors.papersMissing') } }
     if (err.code === 'application_changed') return { text: t('applications.errors.changed') }
     if (err.code === 'stage_not_allowed') return { text: t('applications.errors.stageNotAllowed') }
+    if (err.code === 'route_fixed') return { fields: { programId: t('applications.errors.routeFixed') } }
+    if (err.code === 'receipt_pending') return { text: t('applications.errors.receiptPending') }
   }
   return refused(err, t, {
     programId: t('form.needsChoice'),
@@ -113,6 +115,12 @@ function Detail({ detail: d }: { detail: ApplicationDetail }) {
       {a.stageNote && (a.stage === 'MissingPapers' || a.stage === 'Rejected' || a.stage === 'Cancelled') && (
         <p className="notice" role="status">
           {a.stageNote}
+        </p>
+      )}
+
+      {a.stage === 'FinalAcceptance' && d.files.some((f) => f.kind === 'StudentCertificate' && f.byAgent) && (
+        <p className="notice" role="status">
+          {t('applications.certificateWaiting')}
         </p>
       )}
 
@@ -390,7 +398,12 @@ function EditDialog({ detail, open, onClose }: { detail: ApplicationDetail; open
     <Dialog
       open={open}
       title={t('applications.edit.title')}
-      subtitle={detail.enrollmentId ? t('applications.edit.afterRegistration') : t('applications.edit.beforeRegistration')}
+      subtitle={[
+        detail.enrollmentId ? t('applications.edit.afterRegistration') : t('applications.edit.beforeRegistration'),
+        detail.route && t('applications.edit.routeHint'),
+      ]
+        .filter(Boolean)
+        .join(' ')}
       submitLabel={t('common.save')}
       submitting={update.isPending}
       check={() => ({ fee: parseAmount(fee) === null && t('form.amount') })}
@@ -510,12 +523,12 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const [wasOpen, setWasOpen] = useState(false)
-  const paid = a.stage === 'PaymentUnderReview' || a.stage === 'FinalAcceptance' || a.stage === 'Completed'
-  const moving = detail.route !== null && detail.route !== undefined && agreementId !== detail.route.agreementId
+  // After payment another route is an exception, also when the old one was withdrawn with the application's university.
+  const exception = !!detail.routeNeedsReason && agreementId !== (detail.route?.agreementId ?? '')
   // Another partner has such students alone: going around them is an exception too (R04-02).
   const chosen = options.data?.find((o) => o.agreementId === agreementId)
   const around = chosen && !chosen.exclusive && agreementId !== detail.route?.agreementId ? options.data?.find((o) => o.exclusive) : undefined
-  const needsReason = (paid && moving) || !!around
+  const needsReason = exception || !!around
 
   if (open !== wasOpen) {
     setWasOpen(open)
@@ -586,7 +599,7 @@ function RouteDialog({ detail, open, onClose }: { detail: ApplicationDetail; ope
           </div>
         </fieldset>
       )}
-      {paid && moving && <p className="notice">{t('applications.route.paidHint')}</p>}
+      {exception && <p className="notice">{t('applications.route.paidHint')}</p>}
       {around && <p className="notice">{t('applications.route.exclusiveHint', { partner: around.partnerName })}</p>}
       <label className="field">
         <span>{needsReason ? t('applications.route.reason') : t('applications.route.note')}</span>

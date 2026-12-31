@@ -240,7 +240,7 @@
       },
       "hints": {
         "receipt": "A first payment or the full amount. Everest checks it, then the final acceptance comes.",
-        "certificate": "The öğrenci belgesi from the university. Uploading it completes the application.",
+        "certificate": "The öğrenci belgesi from the university. Everest checks it, then the application is completed.",
         "resubmit": "Upload the missing papers to the student's file first, then send it back for review."
       },
       "send": "Send for review",
@@ -249,7 +249,8 @@
         "Rejected": "Rejected because:",
         "Cancelled": "Cancelled:"
       },
-      "offerUntil": "The preliminary acceptance is valid until {{date}}."
+      "offerUntil": "The preliminary acceptance is valid until {{date}}.",
+      "certificateWaiting": "The student certificate is uploaded and waits for Everest's review. The application is completed once it is accepted."
     }
   },
   "agents": {
@@ -646,6 +647,8 @@
     "everest": "Everest's commission",
     "difference": "{{amount}} above Everest's commission, to review",
     "reducedOn": "reduced {{date}}",
+    "registrationCancelled": "Registration cancelled",
+    "cancelledDifference": "{{amount}} already settled on a cancelled registration, to review",
     "underReview": "Claim open",
     "enteredBy": "Entered by {{name}}",
     "approvedBy": "Approved by {{name}}",
@@ -1014,6 +1017,8 @@
       "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}",
       "AgentShareAboveEverest": "The share of {{agent}} on {{code}} is {{differenceMoney}} above Everest's commission, to review",
       "ApplicationCancelled": "{{student}}'s application ({{code}}) was cancelled before registration: {{reason}}",
+      "CertificateUploaded": "The agent uploaded the student certificate for {{student}}'s application ({{code}}): check it, then complete the application",
+      "ApplicationRouteWithdrawn": "{{student}}'s application ({{code}}) moved to {{university}}: its route was withdrawn, choose it again",
       "OfferApprovalNeeded": "The offer for {{name}} ({{program}}) is waiting for your approval",
       "OfferDecided_approved": "The offer for {{name}} was approved",
       "OfferDecided_rejected": "The offer for {{name}} was rejected"
@@ -1145,6 +1150,11 @@
     "enrollment": {
       "addTitle": "Enroll at a university",
       "editTitle": "Edit enrollment",
+      "cancelled": "Cancelled",
+      "cancelledBy": "Cancelled on {{date}} by {{name}}. It is kept as it was and counts nowhere.",
+      "cancelledOn": "Cancelled on {{date}}. It is kept as it was and counts nowhere.",
+      "cancelledKept": "This registration was cancelled: it is kept as it was, and nothing on it changes.",
+      "fromApplication": "It came from an application: the university and the program are changed there.",
       "university": "University",
       "chooseUniversity": "Choose a university",
       "program": "Program (optional)",
@@ -1208,6 +1218,7 @@
       "student": "Delete {{name}}?",
       "enrollment": "Delete the enrollment at {{university}}?",
       "installment": "Delete installment {{number}} at {{university}}?",
+      "share": "Remove the agent's commission at {{university}}?",
       "cannotUndo": "This can't be undone."
     },
     "noPlan": "No installments",
@@ -1656,6 +1667,7 @@
     "offerExpires": "Offer valid until",
     "registration": "Registration",
     "registered": "Registered — see installments on the student page",
+    "certificateWaiting": "The agent uploaded the student certificate. It waits for admissions to check it and complete the application.",
     "nextStep": "Next step",
     "files": "Application papers",
     "history": "Stage history",
@@ -1713,7 +1725,8 @@
     "edit": {
       "title": "Edit application",
       "beforeRegistration": "Before registration: the admissions manager is notified; every version stays in the activity log.",
-      "afterRegistration": "After registration: only the deputy or CEO; every version is kept."
+      "afterRegistration": "After registration: only the deputy or CEO; every version is kept.",
+      "routeHint": "At another university its route is withdrawn, and the CEO chooses it again."
     },
     "cancel": {
       "action": "Cancel application",
@@ -1737,6 +1750,8 @@
       "admissionsOnly": "This is for admissions.",
       "changed": "Someone just changed this application. Reload and try again.",
       "stageNotAllowed": "It can't move to that stage from here.",
+      "receiptPending": "A payment receipt on this registration is waiting for review. Confirm or reject it first.",
+      "routeFixed": "Everest's commission on this application is confirmed, collected or under review, so it can't move to another university. Cancel it and apply to the other university.",
       "invalid": "Something is missing or wrong.",
       "papersMissing": "Papers for this program's degree are missing. Upload them to the student's file first."
     },

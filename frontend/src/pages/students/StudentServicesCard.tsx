@@ -244,6 +244,8 @@ function ServiceDialog({
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const owed = service?.obligationId != null
   const free = amountOrZero(price) === 0
+  // A new service isn't put on a cancelled registration; one that was already on it still names it.
+  const registrations = enrollments.filter((e) => !e.cancelled || e.id === service?.enrollmentId)
 
   function submit() {
     const c = amountOrZero(cost)
@@ -290,12 +292,12 @@ function ServiceDialog({
           ))}
         </select>
       </label>
-      {enrollments.length > 0 && (
+      {registrations.length > 0 && (
         <label className="field">
           <span>{t('services.enrollment')}</span>
           <select name="enrollmentId" value={enrollmentId} disabled={!!service} onChange={(e) => setEnrollmentId(e.target.value)}>
             <option value="">{t('services.noEnrollment')}</option>
-            {enrollments.map((e) => (
+            {registrations.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.university.name}
               </option>

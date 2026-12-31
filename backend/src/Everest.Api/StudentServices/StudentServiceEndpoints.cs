@@ -165,6 +165,11 @@ internal static class StudentServiceEndpoints
             return invalid;
         }
 
+        if (request.EnrollmentId is { } registration && (await LiveRegistrations.CancelledAsync(db, [registration])).Count > 0)
+        {
+            return Problems.Validation("enrollmentId", "That registration was cancelled. Enter the service on the student alone.");
+        }
+
         StudentService service;
         try
         {

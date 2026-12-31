@@ -55,7 +55,9 @@ public record ApplicationDetail(
     /// <summary>Everest's commission on it, for those who manage commissions.</summary>
     Everest.Api.Commissions.ApplicationCommission? Commission = null,
     /// <summary>The viewer sees the agent's page too; one who is only responsible for the student doesn't.</summary>
-    bool CanOpenAgent = false);
+    bool CanOpenAgent = false,
+    /// <summary>For whoever chooses the route: another one now needs its reason in writing (R04-01, after payment).</summary>
+    bool RouteNeedsReason = false);
 
 public record ApplicationsPage(List<ApplicationRow> Items, bool HasMore, Dictionary<ApplicationStage, int> Counts);
 
@@ -119,6 +121,7 @@ public record PortalSaveStudentRequest(
     [Required, MaxLength(100)] string FirstName,
     [Required, MaxLength(99)] string LastName,
     [MaxLength(100)] string? Nationality,
+    // The passport and its country are needed every time an agent saves a file: StudentRecords.PassportMissing.
     [MaxLength(50)] string? PassportNumber,
     [MaxLength(2)] string? PassportCountry,
     DateOnly? BirthDate,

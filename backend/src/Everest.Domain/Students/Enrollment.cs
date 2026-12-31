@@ -32,6 +32,37 @@ public class Enrollment : Entity
 
     public DateTimeOffset? CreditedAt { get; private set; }
 
+    public const int MaxCancelReasonLength = 500;
+
+    /// <summary>
+    /// When the application that made it was cancelled (R01-04). The registration is kept with everything on it, and
+    /// from then on it counts nowhere and nothing on it changes.
+    /// </summary>
+    public DateTimeOffset? CancelledAt { get; private set; }
+
+    public Guid? CancelledById { get; private set; }
+
+    public string? CancelReason { get; private set; }
+
+    public bool IsCancelled => CancelledAt is not null;
+
+    /// <summary>The documented cancellation (R01-04): who, when and why. Nothing is removed.</summary>
+    public void Cancel(string reason, Guid? byUserId, DateTimeOffset at)
+    {
+        EnsureStanding();
+        CancelReason = Guard.Required(reason, "reason");
+        CancelledById = byUserId;
+        CancelledAt = at;
+    }
+
+    private void EnsureStanding()
+    {
+        if (IsCancelled)
+        {
+            throw new DomainException("This registration was cancelled: it is kept as it was.");
+        }
+    }
+
     /// <summary>Records the owner at the first qualifying payment; does nothing after that.</summary>
     public void CreditOwnerOnce(Guid? ownerId, DateTimeOffset at)
     {
@@ -60,6 +91,7 @@ public class Enrollment : Entity
 
     public void Update(University university, DateOnly enrolledOn, string? program)
     {
+        EnsureStanding();
         University = university;
         UniversityId = university.Id;
         EnrolledOn = enrolledOn;
@@ -68,6 +100,7 @@ public class Enrollment : Entity
 
     public Installment AddInstallment(Money amount, DateOnly dueOn)
     {
+        EnsureStanding();
         var installment = new Installment(this, _installments.Count + 1, amount, dueOn);
         _installments.Add(installment);
         Renumber();
@@ -77,6 +110,7 @@ public class Enrollment : Entity
     /// <summary>Changes an installment's amount or due date; not once a receipt is pending or confirmed.</summary>
     public void ChangeInstallment(Installment installment, Money amount, DateOnly dueOn)
     {
+        EnsureStanding();
         EnsureOwn(installment);
         installment.Change(amount, dueOn);
         Renumber();
@@ -85,6 +119,7 @@ public class Enrollment : Entity
     /// <summary>Removes an installment that has no receipts at all (rejected ones are history worth keeping).</summary>
     public void RemoveInstallment(Installment installment)
     {
+        EnsureStanding();
         EnsureOwn(installment);
         if (installment.Receipts.Count > 0)
         {
@@ -95,9 +130,9 @@ public class Enrollment : Entity
         Renumber();
     }
 
-    /// <summary>Whether the whole enrollment can be deleted: no receipts and no paid commission.</summary>
+    /// <summary>Whether the whole enrollment can be deleted: no receipts and no paid commission. A cancelled one is kept.</summary>
     public bool CanBeDeleted =>
-        _installments.All(i => i.Receipts.Count == 0) && Commission?.Status is not (CommissionStatus.Paid or CommissionStatus.PayoutRequested)
+        !IsCancelled && _installments.All(i => i.Receipts.Count == 0) && Commission?.Status is not (CommissionStatus.Paid or CommissionStatus.PayoutRequested)
         && Commission?.Settled is not > 0;
 
     /// <summary>Removes the commission while it's still due (e.g. it was entered by mistake).</summary>
@@ -140,6 +175,7 @@ public class Enrollment : Entity
     /// </param>
     public Commission SetCommission(Money amount, bool awaitingCertificate = false)
     {
+        EnsureStanding();
         if (Student.AgentId is null)
         {
             throw new DomainException("Student has no agent, so no commission is owed.");
@@ -163,6 +199,7 @@ public class Enrollment : Entity
     /// </summary>
     public Commission EnterShare(Guid? agentId, Money amount, Guid byUserId, DateTimeOffset at)
     {
+        EnsureStanding();
         if (Commission is not null)
         {
             Commission.Enter(amount, byUserId, at);

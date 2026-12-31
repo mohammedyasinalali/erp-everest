@@ -64,9 +64,13 @@ export default function PortalCommissionsPage() {
                             )}
                           </td>
                           <td>
-                            <span className={`pill ${commissionStatusPill[row.status]}`}>
-                              {row.status === 'Paid' ? t('portal.commissions.paidPill') : t(`commissions.${row.status}`)}
-                            </span>
+                            {row.registrationCancelled && row.status !== 'Paid' ? (
+                              <span className="pill muted">{t('commissions.registrationCancelled')}</span>
+                            ) : (
+                              <span className={`pill ${commissionStatusPill[row.status]}`}>
+                                {row.status === 'Paid' ? t('portal.commissions.paidPill') : t(`commissions.${row.status}`)}
+                              </span>
+                            )}
                           </td>
                         </tr>
                       ))}

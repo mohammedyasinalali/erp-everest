@@ -202,10 +202,11 @@ public class PermissionHolesTests(ApiFactory factory)
         return form;
     }
 
-    private static object Details(Guid? agentId, string? phone = null) => new
+    /// <summary><paramref name="passport"/>: the one the file was opened with, which a new file needs (R01-01).</summary>
+    private static object Details(Guid? agentId, string? phone = null, string? passport = null) => new
     {
-        firstName = "طالب", lastName = "معدّل", nationality = (string?)null, passportNumber = (string?)null,
-        phone, email = (string?)null, agentId,
+        firstName = "طالب", lastName = "معدّل", nationality = (string?)null, passportNumber = passport,
+        passportCountry = passport is null ? null : "SY", phone, email = (string?)null, agentId,
     };
 
     private static async Task<string?> CodeAsync(HttpResponseMessage response)
@@ -293,12 +294,13 @@ public class PermissionHolesTests(ApiFactory factory)
         var consultant = await factory.NewUserAsync("Staff", position: "SalesConsultant", markets: [Market.ArabId]);
         foreach (var agentId in new Guid?[] { null, market.AgentId })
         {
-            var opened = await consultant.PostAsJsonAsync("/api/students", Details(agentId));
+            var passport = TestPapers.NewPassport();
+            var opened = await consultant.PostAsJsonAsync("/api/students", Details(agentId, passport: passport));
             Assert.Equal(HttpStatusCode.Created, opened.StatusCode);
             using var own = JsonDocument.Parse(await opened.Content.ReadAsStringAsync());
             Assert.True(own.RootElement.GetProperty("canEdit").GetBoolean());
             Assert.Equal(HttpStatusCode.OK, (await consultant.PutAsJsonAsync(
-                $"/api/students/{own.RootElement.GetProperty("id").GetGuid()}", Details(agentId, "+90 444"))).StatusCode);
+                $"/api/students/{own.RootElement.GetProperty("id").GetGuid()}", Details(agentId, "+90 444", passport))).StatusCode);
         }
 
         Assert.False(await MayEditAsync(consultant));
@@ -332,12 +334,13 @@ public class PermissionHolesTests(ApiFactory factory)
         Assert.Equal(market.AgentId, await AgentOfAsync(market.StudentId));
 
         // A student who hasn't applied anywhere yet: picking the right agent is a correction.
-        var created = await manager.PostAsJsonAsync("/api/students", Details(market.AgentId));
+        var freshPassport = TestPapers.NewPassport();
+        var created = await manager.PostAsJsonAsync("/api/students", Details(market.AgentId, passport: freshPassport));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var fresh = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         Assert.True(fresh.RootElement.GetProperty("canMoveAgent").GetBoolean());
         var freshId = fresh.RootElement.GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.OK, (await manager.PutAsJsonAsync($"/api/students/{freshId}", Details(other.AgentId))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PutAsJsonAsync($"/api/students/{freshId}", Details(other.AgentId, passport: freshPassport))).StatusCode);
         Assert.Equal(other.AgentId, await AgentOfAsync(freshId));
 
         var deputy = await factory.NewUserAsync("Admin", position: "Deputy");

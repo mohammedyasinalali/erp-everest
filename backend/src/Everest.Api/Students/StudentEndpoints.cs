@@ -40,18 +40,22 @@ internal static class StudentEndpoints
 
         var enrollments = api.MapGroup("/enrollments").WithTags("Students").RequireAuthorization(Policies.Staff)
             .AddEndpointFilter(MarketScope.Filter(MarketScope.OfEnrollment));
-        // A registration is changed or removed by the deputy and the CEO only (R01-04).
-        enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
-        enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered));
+        // A registration is changed or removed by the deputy and the CEO only (R01-04). A cancelled one is kept as it
+        // was: nothing on it changes, except that a share not paid yet can still be taken away.
+        enrollments.MapPut("/{id:guid}", UpdateEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered))
+            .AddEndpointFilter(LiveRegistrations.Standing);
+        enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered))
+            .AddEndpointFilter(LiveRegistrations.Standing);
         enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync)
             .InHandover(Permissions.ReviewCommissions, Permissions.ManageAgents);
         enrollments.MapPost("/{id:guid}/commission/approve", ApproveCommissionAsync)
-            .RequireAuthorization(Policies.For(Permissions.ManageCommissions));
+            .RequireAuthorization(Policies.For(Permissions.ManageCommissions)).AddEndpointFilter(LiveRegistrations.Standing);
         enrollments.MapPost("/{id:guid}/installments", AddInstallmentAsync)
-            .RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
+            .RequireAuthorization(Policies.For(Permissions.ManageEnrollments)).AddEndpointFilter(LiveRegistrations.Standing);
 
         var installments = api.MapGroup("/installments").WithTags("Students").RequireAuthorization(Policies.Staff)
-            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfInstallment));
+            .AddEndpointFilter(MarketScope.Filter(MarketScope.OfInstallment))
+            .AddEndpointFilter(LiveRegistrations.StandingInstallment);
         installments.MapPut("/{id:guid}", ChangeInstallmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
         installments.MapDelete("/{id:guid}", DeleteInstallmentAsync).RequireAuthorization(Policies.For(Permissions.ManageEnrollments));
         installments.MapPost("/{id:guid}/payment", RecordPaymentAsync).DisableAntiforgery()
@@ -119,13 +123,14 @@ internal static class StudentEndpoints
                 s.Nationality,
                 s.Phone,
                 Agent = s.Agent == null ? null : new NamedRef(s.Agent.Id, s.Agent.FullName),
-                Universities = db.Enrollments.Where(e => e.StudentId == s.Id)
+                // A cancelled registration is on the student's page only: not a university of theirs here, nor installments.
+                Universities = db.Enrollments.Live().Where(e => e.StudentId == s.Id)
                     .OrderByDescending(e => e.EnrolledOn).Select(e => e.University.Name).ToList(),
-                Installments = db.Installments.Count(i => i.Enrollment.StudentId == s.Id),
+                Installments = db.Installments.Live().Count(i => i.Enrollment.StudentId == s.Id),
                 Missing = db.Installments.Where(i => i.Enrollment.StudentId == s.Id).Count(missing),
                 Pending = db.PaymentReceipts.Count(r =>
                     r.Status == ReceiptStatus.Pending && r.Installment.Enrollment.StudentId == s.Id),
-                NextDue = db.Installments
+                NextDue = db.Installments.Live()
                     .Where(i => i.Enrollment.StudentId == s.Id
                                 && !i.Receipts.Any(r => r.Status == ReceiptStatus.Pending || r.Status == ReceiptStatus.Confirmed))
                     .Min(i => (DateOnly?)i.DueOn),
@@ -172,6 +177,11 @@ internal static class StudentEndpoints
         if (!StudentRecords.StaffMayOpenFile(http.User))
         {
             return Problems.Forbidden("student_create_not_allowed", "A student's file is opened by admissions, the managers or sales.");
+        }
+
+        if (StudentRecords.PassportMissing(request.PassportNumber, request.PassportCountry) is { } missing)
+        {
+            return missing;
         }
 
         var scope = MarketScope.For(http.User);
@@ -428,13 +438,23 @@ internal static class StudentEndpoints
         return TypedResults.Created($"/api/students/{id}", await ViewAsync(db, enrollment.Id, clock.Today));
     }
 
-    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem>> UpdateEnrollmentAsync(
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateEnrollmentAsync(
         Guid id, UpdateEnrollmentRequest request, EverestDbContext db, CompanyClock clock)
     {
         var enrollment = await db.Enrollments.SingleOrDefaultAsync(e => e.Id == id);
         if (enrollment is null)
         {
             return TypedResults.NotFound();
+        }
+
+        // A registration made from an application follows it: its university and program change there, where the
+        // route and Everest's commission are kept in step with them (R04-01). Here only its date is corrected.
+        var program = string.IsNullOrWhiteSpace(request.Program) ? null : request.Program.Trim();
+        if ((request.UniversityId != enrollment.UniversityId || program != enrollment.Program)
+            && await db.Applications.AnyAsync(a => a.EnrollmentId == id))
+        {
+            return Problems.Conflict("from_application",
+                "This registration came from an application; change its university or program there.");
         }
 
         var university = await db.Universities.SingleOrDefaultAsync(u => u.Id == request.UniversityId);
@@ -497,6 +517,11 @@ internal static class StudentEndpoints
         if (agent is not null && !Commissions.AgentShares.CanEnter(http.User, agent))
         {
             return Problems.Forbidden("agent_owner_only", "The agent's account owner enters the agent's share.");
+        }
+
+        if (enrollment.IsCancelled && request.Amount is not null)
+        {
+            return LiveRegistrations.Kept();
         }
 
         try
@@ -760,7 +785,7 @@ internal static class StudentEndpoints
             .OrderBy(u => u.Name)
             .Select(u => new UniversityRow(
                 u.Id, u.Name, u.Country, u.City,
-                db.Enrollments.Where(e => e.UniversityId == u.Id).Select(e => e.StudentId).Distinct().Count(),
+                db.Enrollments.Live().Where(e => e.UniversityId == u.Id).Select(e => e.StudentId).Distinct().Count(),
                 u.LogoFileId != null,
                 u.ProtectionDays))
             .ToListAsync());
@@ -812,7 +837,7 @@ internal static class StudentEndpoints
             return conflict;
         }
 
-        var students = await db.Enrollments.Where(e => e.UniversityId == id).Select(e => e.StudentId).Distinct().CountAsync();
+        var students = await db.Enrollments.Live().Where(e => e.UniversityId == id).Select(e => e.StudentId).Distinct().CountAsync();
         return TypedResults.Ok(new UniversityRow(
             university.Id, university.Name, university.Country, university.City, students, university.LogoFileId is not null,
             university.ProtectionDays));
@@ -849,9 +874,11 @@ internal static class StudentEndpoints
             .AsSplitQuery()
             .SingleOrDefaultAsync(e => e.Installments.Any(i => i.Id == installmentId));
 
-    private static async Task<EnrollmentView> ViewAsync(EverestDbContext db, Guid enrollmentId, DateOnly today) =>
-        StudentViews.ToView(
-            await db.Enrollments.AsNoTracking().WithDetails().SingleAsync(e => e.Id == enrollmentId),
-            today,
-            (await StudentViews.FromApplicationsAsync(db, [enrollmentId])).Count > 0);
+    private static async Task<EnrollmentView> ViewAsync(EverestDbContext db, Guid enrollmentId, DateOnly today)
+    {
+        var enrollment = await db.Enrollments.AsNoTracking().WithDetails().SingleAsync(e => e.Id == enrollmentId);
+        var cancelledBy = (await AgentEndpoints.OwnerNamesAsync(db, [enrollment.CancelledById])).Values.SingleOrDefault();
+        return StudentViews.ToView(
+            enrollment, today, (await StudentViews.FromApplicationsAsync(db, [enrollmentId])).Count > 0, cancelledBy);
+    }
 }

@@ -57,6 +57,9 @@ public record EnrollmentCommission(
     MoneyDto? Agreed = null,
     string? DifferenceReason = null);
 
+/// <summary>The application that made the registration was cancelled (R01-04): it is kept, and counts nowhere.</summary>
+public record EnrollmentCancellation(DateTimeOffset At, string? By, string Reason);
+
 public record EnrollmentView(
     Guid Id,
     NamedRef University,
@@ -79,7 +82,12 @@ public record EnrollmentView(
     /// The agent a share on this registration is for: the one it was recorded for, otherwise the agent the registration
     /// came through, who isn't always the student's (R03-03). Null when nobody is owed one.
     /// </summary>
-    NamedRef? ShareAgent = null);
+    NamedRef? ShareAgent = null,
+    /// <summary>Made from an application: its university and program are changed there, and it is cancelled there.</summary>
+    bool FromApplication = false,
+    EnrollmentCancellation? Cancelled = null,
+    /// <summary>On a cancelled registration: the signed-in user may take away the share that wasn't paid.</summary>
+    bool CanClearCommission = false);
 
 public record StudentProfile(
     Guid Id,
@@ -128,6 +136,7 @@ public record SaveStudentRequest(
     [Required, MaxLength(100)] string FirstName,
     [Required, MaxLength(99)] string LastName,
     [MaxLength(100)] string? Nationality,
+    /// <summary>Needed, with its country, to open a file (R01-01); only a file from the old records is saved without it.</summary>
     [MaxLength(50)] string? PassportNumber,
     [MaxLength(40)] string? Phone,
     [EmailAddress, MaxLength(254)] string? Email,

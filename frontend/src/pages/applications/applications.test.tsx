@@ -329,4 +329,50 @@ describe('Agent portal applications', () => {
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'ابعت للمراجعة' })))
     await waitFor(() => expect(calls[0]).toEqual({ url: '/api/portal/applications/p1/resubmit', method: 'POST', body: { note: null } }))
   })
+
+  it('says the student certificate the agent uploaded waits for review', async () => {
+    const certificate = {
+      id: 'f1',
+      kind: 'StudentCertificate' as const,
+      file: { id: 'x1', fileName: 'belge.pdf', contentType: 'application/pdf', sizeBytes: 1200 },
+      uploadedAt: '2026-12-12T09:00:00Z',
+      byAgent: true,
+    }
+    const waiting: ApplicationDetail = {
+      ...detail,
+      application: { ...row, stage: 'FinalAcceptance' },
+      files: [certificate],
+      nextStages: [],
+      canEdit: false,
+      canCancel: false,
+      canProcess: false,
+    }
+    mockApi({ signedIn: agent, routes: [(url) => (url.endsWith('/api/portal/applications/p1') ? json(waiting) : undefined)] })
+    await renderApp('/portal/applications/p1')
+
+    expect(await screen.findByText(/ناطرة مراجعة إيفرست/, {}, slow)).toBeInTheDocument()
+    // A better copy can still be sent while it waits.
+    expect(screen.getByRole('button', { name: 'ارفع وثيقة الطالب' })).toBeInTheDocument()
+  })
+
+  it('tells admissions that an agent certificate waits for them', async () => {
+    const waiting: ApplicationDetail = {
+      ...detail,
+      application: { ...row, stage: 'FinalAcceptance' },
+      files: [
+        {
+          id: 'f1',
+          kind: 'StudentCertificate',
+          file: { id: 'x1', fileName: 'belge.pdf', contentType: 'application/pdf', sizeBytes: 1200 },
+          uploadedAt: '2026-12-12T09:00:00Z',
+          byAgent: true,
+        },
+      ],
+      nextStages: ['Completed'],
+    }
+    mockApi({ signedIn: staff, routes: [(url) => (url.endsWith('/api/applications/p1') ? json(waiting) : undefined)] })
+    await renderApp('/applications/p1')
+
+    expect(await screen.findByText(/الوكيل رفع وثيقة الطالب/, {}, slow)).toBeInTheDocument()
+  })
 })
