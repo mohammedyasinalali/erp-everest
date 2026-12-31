@@ -142,6 +142,11 @@ export const routes: RouteObject[] = [
               { path: 'employees/:id', lazy: page(() => import('./pages/employees/EmployeeProfilePage')) },
             ],
           },
+          // The management starts a departure from the employee's page; whoever was given the permission, from here.
+          {
+            element: <RequirePermission permission="departures.open" />,
+            children: [{ path: 'departures/start', lazy: page(() => import('./pages/employees/StartDeparturePage')) }],
+          },
           // Given to an employee too, so the permission decides, not the role.
           {
             element: <RequirePermission permission="users.manage" />,

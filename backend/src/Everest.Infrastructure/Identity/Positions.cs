@@ -245,6 +245,12 @@ public static class Permissions
     public const string AssignTasks = "tasks.assign";
 
     /// <summary>
+    /// Start an employee's departure (R09-04): the deputy and the CEO, and whoever they give it to, such as an HR
+    /// employee. It opens the file only; the decision on the account, the assets and closing stay with the management.
+    /// </summary>
+    public const string OpenDepartures = "departures.open";
+
+    /// <summary>
     /// Permissions that only work inside a page another one opens. Whoever is given the first gets the second with it.
     /// Every position that holds the first holds the second too.
     /// </summary>
@@ -288,7 +294,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury, GovernTreasury, FounderAccount,
             ManagePayroll, ApprovePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss, ValueGrants,
-            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms, OpenDepartures,
         ],
         [Positions.Deputy] =
         [
@@ -299,7 +305,7 @@ public static class Permissions
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
             ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
-            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms,
+            ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms, OpenDepartures,
         ],
         [Positions.MarketManager] =
         [

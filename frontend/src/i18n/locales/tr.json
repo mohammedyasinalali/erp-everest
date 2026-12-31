@@ -37,6 +37,7 @@
     "services": "Hizmet takibi",
     "disputes": "Kaynak anlaşmazlıkları",
     "extraPermissions": "Ek yetkiler",
+    "startDeparture": "Ayrılma başlat",
     "myAttendance": "Mesaim",
     "attendance": "Çalışan mesaisi"
   },
@@ -3520,6 +3521,7 @@
     "students.edit": "Öğrenci dosyası açma ve bilgilerini düzenleme",
     "programs.manage": "Üniversiteleri, programları ve ücretlerini yönetme",
     "tasks.assign": "Başkalarına görev verme",
+    "departures.open": "Çalışanın ayrılma sürecini başlatma",
     "founder.account": "Kurucu hesabı"
   },
   "handover": {
@@ -3527,6 +3529,12 @@
     "refused": "Hesabınız devir sürecinde: bu değişiklik yönetimin belirledikleri arasında değil."
   },
   "departure": {
+    "startTitle": "Çalışanın ayrılma sürecini başlat",
+    "startSubtitle": "Ayrılacak çalışanı seçin. Süreç açılır ve yönetimden hesap için karar istenir; gerisi yönetimdedir.",
+    "startNone": "Şu anda ayrılma süreci başlatılabilecek kimse yok.",
+    "started": "{{name}} için ayrılma süreci açıldı ve yönetime iletildi.",
+    "employee": "Çalışan",
+    "department": "Bölüm",
     "title": "İşten ayrılma",
     "open": "Ayrılma sürecini başlat",
     "none": "Bu çalışan için ayrılma süreci yok.",

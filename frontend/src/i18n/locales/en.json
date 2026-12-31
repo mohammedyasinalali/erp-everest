@@ -42,6 +42,7 @@
     "services": "Services follow-up",
     "disputes": "Source disputes",
     "extraPermissions": "Extra permissions",
+    "startDeparture": "Start a departure",
     "myAttendance": "My attendance",
     "attendance": "Staff attendance"
   },
@@ -3568,6 +3569,7 @@
     "students.edit": "Open a student's file and change their details",
     "programs.manage": "Keep universities, programs and their fees",
     "tasks.assign": "Give tasks to others",
+    "departures.open": "Start an employee's departure",
     "founder.account": "The founder's account"
   },
   "handover": {
@@ -3575,6 +3577,12 @@
     "refused": "Your account is in a handover: this change isn't part of what the management named."
   },
   "departure": {
+    "startTitle": "Start an employee's departure",
+    "startSubtitle": "Choose the employee who is leaving. It opens the process and asks the management to decide on the account; the rest stays with the management.",
+    "startNone": "There is nobody whose departure can be started now.",
+    "started": "{{name}}'s departure was opened and sent to the management.",
+    "employee": "Employee",
+    "department": "Department",
     "title": "Leaving",
     "open": "Start the departure",
     "none": "No departure for this employee.",

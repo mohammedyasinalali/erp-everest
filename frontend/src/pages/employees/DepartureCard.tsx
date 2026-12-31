@@ -404,7 +404,18 @@ function Checklist({ departure: d }: { departure: DepartureView }) {
   )
 }
 
-function OpenDialog({ employee: e, open, onClose }: { employee: EmployeeProfile; open: boolean; onClose: () => void }) {
+/** Starts the departure. Also used on its own page by whoever was given the permission to start one. */
+export function OpenDialog({
+  employee: e,
+  open,
+  onClose,
+  onOpened,
+}: {
+  employee: Pick<EmployeeProfile, 'id' | 'fullName' | 'hiredOn'>
+  open: boolean
+  onClose: () => void
+  onOpened?: () => void
+}) {
   const { t } = useTranslation()
   const start = useOpenDeparture(e.id)
   const [lastDay, setLastDay] = useState(todayIso())
@@ -430,7 +441,16 @@ function OpenDialog({ employee: e, open, onClose }: { employee: EmployeeProfile;
       submitting={start.isPending}
       problem={problem}
       onSubmit={() =>
-        start.mutate({ lastDay, reason: reason.trim() || null }, { onSuccess: onClose, onError: (err) => setProblem(departureRefusal(err, t)) })
+        start.mutate(
+          { lastDay, reason: reason.trim() || null },
+          {
+            onSuccess: () => {
+              onOpened?.()
+              onClose()
+            },
+            onError: (err) => setProblem(departureRefusal(err, t)),
+          },
+        )
       }
       onClose={onClose}
     >

@@ -27,6 +27,8 @@ public record AssetRow(
     Guid Id, AssetKind Kind, string Name, string? Identifier, DateOnly GivenOn, DateOnly? ReturnedOn, string? ReturnNote,
     NamedRef? ReturnedTo, string? Note);
 
+public record DepartureCandidate(Guid Id, string Name, Department Department, DateOnly HiredOn);
+
 public record OpenDepartureRequest(DateOnly LastDay, string? Reason);
 
 /// <param name="Decision">Stop or Handover.</param>
@@ -90,7 +92,11 @@ internal static class DepartureEndpoints
         employees.MapGet("/{id:guid}/assets", AssetsAsync);
         employees.MapPost("/{id:guid}/assets", AddAssetAsync);
         employees.MapGet("/{id:guid}/departure", OfEmployeeAsync);
-        employees.MapPost("/{id:guid}/departure", OpenAsync);
+
+        // Starting one is a permission of its own, so the management can give it to an HR employee and take it back.
+        var opening = api.MapGroup("").WithTags("Departures").RequireAuthorization(Policies.For(Permissions.OpenDepartures));
+        opening.MapGet("/departures/candidates", CandidatesAsync);
+        opening.MapPost("/employees/{id:guid}/departure", OpenAsync);
 
         var assets = api.MapGroup("/employee-assets").WithTags("Departures").RequireAuthorization(Policies.Admin);
         assets.MapPut("/{id:guid}", UpdateAssetAsync);
@@ -240,6 +246,32 @@ internal static class DepartureEndpoints
         }
 
         return TypedResults.Ok(views);
+    }
+
+    /// <summary>
+    /// Whose departure can be started: employees still with the company and with none in progress. Names only, for
+    /// whoever was given the permission and doesn't open the employees' pages.
+    /// </summary>
+    private static async Task<Ok<List<DepartureCandidate>>> CandidatesAsync(HttpContext http, EverestDbContext db)
+    {
+        var people = await db.Employees.AsNoTracking()
+            .Where(e => e.Status != EmployeeStatus.Left
+                && !db.Departures.Any(d => d.EmployeeId == e.Id && d.Status == DepartureStatus.Open))
+            .OrderBy(e => e.FullName).ThenBy(e => e.Id)
+            .Select(e => new { e.Id, e.FullName, e.Department, e.HiredOn, e.UserId })
+            .ToListAsync();
+
+        // Not their own leaving, nor one that is the CEO's to handle: starting it would be refused.
+        List<DepartureCandidate> offered = [];
+        foreach (var e in people)
+        {
+            if (await MayHandleAsync(http.User, db, e.UserId))
+            {
+                offered.Add(new DepartureCandidate(e.Id, e.FullName, e.Department, e.HiredOn));
+            }
+        }
+
+        return TypedResults.Ok(offered);
     }
 
     private static async Task<Results<Created<DepartureView>, NotFound, ValidationProblem, ProblemHttpResult>> OpenAsync(
