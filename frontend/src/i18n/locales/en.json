@@ -2795,6 +2795,7 @@
       "payroll": "What a payslip owes: it is paid or offset here, and corrected only in payroll, with an adjustment the CEO approves.",
       "payrollLink": "Open the payslip",
       "dueTooEarly": "It must be the opening day or later.",
+      "openingNote": "Only a balance from before the books opened on {{date}} comes in without a cost centre. The deputy or the CEO enters it, dated before that day.",
       "originGone": "That movement was reversed or booked as spending, so nothing opens from it. Reload the page."
     },
     "allocations": {

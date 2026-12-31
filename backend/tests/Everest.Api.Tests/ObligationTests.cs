@@ -294,6 +294,47 @@ public class ObligationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Only_a_balance_from_before_the_books_opened_comes_in_without_a_cost_centre()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await FinanceAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        // The books open with the first safe or account: in the tests, all of them open on 16 November.
+        var safe = await SafeAsync(ceo, await IdOfAsync(finance), 1000);
+        static string Ref() => $"OLD-{Guid.NewGuid():N}"[..20];
+        object Rent(string? legacyRef, string? openedOn = null, Guid? centre = null) => new
+        {
+            kind = "Debt", direction = "OwedByUs", partyKind = "Other", partyName = "Landlord", amount = 400, currency = "USD", reason = "Rent",
+            legacyRef, openedOn, costCentreId = centre, spendingClass = centre is null ? null : "Fixed",
+        };
+        async Task NeedsCentreAsync(HttpClient client, object debt)
+        {
+            var refused = await client.PostAsJsonAsync("/api/treasury/obligations", debt);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("\"costCentreId\"", await refused.Content.ReadAsStringAsync());
+        }
+
+        // R08-02: text in "old reference" doesn't make this month's bill an old balance. It's spending, booked to its centre.
+        await NeedsCentreAsync(finance, Rent(Ref()));
+        await NeedsCentreAsync(deputy, Rent(Ref(), Today));
+        // Nor does an earlier day alone.
+        await NeedsCentreAsync(deputy, Rent(null, "2026-11-15"));
+
+        // R08-01: an opening balance has its old reference and a day before the books opened. Paying it stays outside
+        // this season's budget: the payment says which debt it pays, and is booked to no centre.
+        var old = await ReadAsync<ObligationRow>(await deputy.PostAsJsonAsync("/api/treasury/obligations", Rent(Ref(), "2026-11-15")), HttpStatusCode.Created);
+        Assert.Equal(((Guid?)null, new DateOnly(2026, 11, 15)), (old.CostCentreId, old.OpenedOn));
+        var paid = await MoveAsync(finance, "Payment", safe.Id, 400, ("settlesId", old.Id));
+        Assert.Null(paid.CostCentreId);
+        Assert.Equal(ObligationStatus.Settled, (await ViewAsync(finance, old.Id)).Obligation.Status);
+
+        // Booked to a centre it's ordinary spending, whatever reference it carries.
+        var centre = await TestMoney.GeneralCentreAsync(finance);
+        var booked = await ReadAsync<ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", Rent(Ref(), null, centre)), HttpStatusCode.Created);
+        Assert.Equal(centre, booked.CostCentreId);
+    }
+
+    [Fact]
     public async Task Approved_personal_funding_is_owed_back_to_the_employee()
     {
         var ceo = await factory.AdminAsync();

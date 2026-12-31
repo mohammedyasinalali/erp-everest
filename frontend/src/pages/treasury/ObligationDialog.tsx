@@ -31,6 +31,7 @@ export default function ObligationDialog({
   canBackdate,
   origin,
   originLeft,
+  booksOpenedOn = null,
 }: {
   open: boolean
   onClose: () => void
@@ -39,6 +40,8 @@ export default function ObligationDialog({
   origin?: MovementRow
   /** What the origin movement still has free. */
   originLeft?: number
+  /** The day the books opened, if they have: only what's dated before it is an opening balance. */
+  booksOpenedOn?: string | null
 }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -57,6 +60,9 @@ export default function ObligationDialog({
   const [booking, setBooking] = useState<Booking>(noBooking)
   // Only a debt the company owes is spending (R08-02).
   const bookable = direction === 'OwedByUs' && kind === 'Debt' && !origin
+  // An opening balance isn't this period's spending (R08-01): it has its old reference and a day before the books opened.
+  // The reference alone doesn't make a debt old.
+  const opening = legacyRef.trim() !== '' && (!booksOpenedOn || openedOn < booksOpenedOn)
 
   function submit() {
     const linked = party.kind !== 'Other'
@@ -175,8 +181,7 @@ export default function ObligationDialog({
         <span>{t('treasury.obligations.reason')}</span>
         <input name="reason" required value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </label>
-      {/* An old balance brought in isn't this month's spending, so it needs no cost centre. */}
-      {bookable && <BookingFields required={!legacyRef.trim()} value={booking} onChange={setBooking} />}
+      {bookable && <BookingFields required={!opening} value={booking} onChange={setBooking} />}
       {!origin && (
         <>
           <label className="field">
@@ -184,6 +189,14 @@ export default function ObligationDialog({
             <input name="legacyRef" value={legacyRef} maxLength={80} onChange={(e) => setLegacyRef(e.target.value)} />
           </label>
           <small className="muted">{t('treasury.location.legacyNote')}</small>
+          {bookable && booksOpenedOn && (
+            <>
+              {' '}
+              <small className="muted">
+                {t('treasury.obligations.openingNote', { date: formatDate(booksOpenedOn, i18n.language, { withYear: true }) })}
+              </small>
+            </>
+          )}
         </>
       )}
     </Dialog>

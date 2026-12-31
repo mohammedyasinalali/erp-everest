@@ -23,7 +23,8 @@ export default function ObligationsPage() {
   const [all, setAll] = useState(false)
   const [adding, setAdding] = useState(false)
   const query = useObligations({ direction, kind, all })
-  const today = useTreasury().data?.today
+  const treasury = useTreasury().data
+  const today = treasury?.today
 
   return (
     <>
@@ -86,7 +87,10 @@ export default function ObligationsPage() {
           </>
         )}
       </QueryState>
-      {adding && today && <ObligationDialog open onClose={() => setAdding(false)} today={today} canBackdate={can(user, 'treasury.supervise')} />}
+      {adding && today && (
+        <ObligationDialog open onClose={() => setAdding(false)} today={today} canBackdate={can(user, 'treasury.supervise')}
+          booksOpenedOn={treasury?.booksOpenedOn ?? null} />
+      )}
     </>
   )
 }

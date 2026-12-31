@@ -93,7 +93,9 @@ public record TreasuryOverview(
     DateOnly FlowsFrom,
     List<FlowLine> Flows,
     SpendingView? Spending,
-    List<ObligationTotal> Obligations);
+    List<ObligationTotal> Obligations,
+    /// <summary>The day the books opened: what's dated before it is an opening balance (R08-01). Null while no safe or account is open.</summary>
+    DateOnly? BooksOpenedOn = null);
 
 public record LocationView(LocationRow Location, List<MovementRow> Movements, List<CountRow> Counts, DateOnly Today, DateOnly? ClosedThrough);
 

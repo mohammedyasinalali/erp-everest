@@ -116,6 +116,8 @@ export interface TreasuryOverview {
   flows: { currency: Currency; in: number; out: number }[]
   spending: SpendingView | null
   obligations: ObligationTotal[]
+  /** The day the books opened: what is dated before it is an opening balance. Null while no safe or account is open. */
+  booksOpenedOn?: string | null
 }
 
 export interface LocationView {

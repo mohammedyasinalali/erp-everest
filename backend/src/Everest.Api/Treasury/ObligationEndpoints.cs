@@ -261,11 +261,22 @@ internal static class ObligationEndpoints
             return bookingProblem;
         }
 
-        // An old balance, or money taken in ahead, isn't this month's spending.
+        // Money taken in ahead isn't spending, and neither is an opening balance (R08-01): it has its reference in the old
+        // records and a day before the books opened. A reference alone doesn't make a debt old: without that day it's
+        // this period's spending, and paying it would pass every budget.
         if (request.CostCentreId is null && request.Direction == ObligationDirection.OwedByUs && request.Kind == ObligationKind.Debt
-            && legacy is null && origin is null)
+            && origin is null)
         {
-            return Problems.Validation("costCentreId", "Choose the cost centre it's booked to.");
+            if (legacy is null)
+            {
+                return Problems.Validation("costCentreId", "Choose the cost centre it's booked to.");
+            }
+
+            if (await books.OpenedOnAsync() is { } opened && day >= opened)
+            {
+                return Problems.Validation("costCentreId",
+                    $"Choose the cost centre it's booked to: only a balance from before the books opened on {opened:yyyy-MM-dd} comes in without one.");
+            }
         }
 
         if (request.CostCentreId is { } centre && request.Amount > 0

@@ -2747,6 +2747,7 @@
       "payroll": "Bordro borcu: buradan ödenir veya mahsup edilir; yalnızca bordrodan, CEO'nun onayladığı bir düzeltmeyle düzeltilir.",
       "payrollLink": "Bordroyu aç",
       "dueTooEarly": "Açılış günü veya sonrası olmalı.",
+      "openingNote": "Yalnızca defterlerin açıldığı {{date}} tarihinden önceki bir bakiye masraf merkezi olmadan girilir. Yardımcı veya CEO, o günden önceki bir tarihle girer.",
       "originGone": "Bu hareket ters kaydedilmiş ya da harcama olarak yazılmış; ondan bir şey açılamaz. Sayfayı yenileyin."
     },
     "allocations": {

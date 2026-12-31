@@ -72,7 +72,7 @@ function routes(calls: Call[]): Route[] {
         } satisfies ObligationsView)
       }
       if (url.endsWith('/api/treasury/allocations')) return json({ ...view.allocations[0], id: 'new' }, 201)
-      if (url.endsWith('/api/treasury')) return json({ today: '2026-11-16' })
+      if (url.endsWith('/api/treasury')) return json({ today: '2026-11-16', booksOpenedOn: '2026-11-16' })
       return undefined
     },
   ]
@@ -112,6 +112,23 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     })
     await renderApp('/treasury/obligations/adv')
     expect(await screen.findByText(/عمولات الوكيل ما بتنعرض هون للمقاصة/, {}, slow)).toBeInTheDocument()
+  })
+
+  it('asks for the cost centre unless the debt is from before the books opened', async () => {
+    mockApi({ signedIn: admin, routes: routes([]) })
+    await renderApp('/treasury/obligations')
+    const add = await screen.findByRole('button', { name: 'ضيف ذمة أو سلفة' }, slow)
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog')
+    const field = <T extends HTMLElement>(name: string) => dialog.querySelector<T>(`[name="${name}"]`)!
+    await act(async () => fireEvent.change(field('direction'), { target: { value: 'OwedByUs' } }))
+    expect(field<HTMLSelectElement>('costCentreId').required).toBe(true)
+    // Text in the old reference doesn't make this month's bill an old balance.
+    await act(async () => fireEvent.change(field('legacyRef'), { target: { value: 'OLD-1' } }))
+    expect(field<HTMLSelectElement>('costCentreId').required).toBe(true)
+    expect(within(dialog).getByText(/قبل فتح الدفاتر/)).toBeInTheDocument()
+    await act(async () => fireEvent.change(field('openedOn'), { target: { value: '2026-11-15' } }))
+    expect(field<HTMLSelectElement>('costCentreId').required).toBe(false)
   })
 
   it("leaves what a payslip owes to payroll: no cancelling it here", async () => {

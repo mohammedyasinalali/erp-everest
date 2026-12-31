@@ -454,14 +454,16 @@ public class MoneyLinksTests(ApiFactory factory)
             originMovementId = booked.Id,
         })).StatusCode);
 
-        // A debt the company owes is spending too, booked when it's entered; an old balance isn't this month's.
+        // A debt the company owes is spending too, booked when it's entered. Text in the old reference doesn't change
+        // that: an opening balance is dated before the books opened (see ObligationTests).
         object Debt(Guid? on, string? legacyRef = null) => new
         {
             kind = "Debt", direction = "OwedByUs", partyKind = "Other", partyName = "مطبعة", amount = 300, currency = "USD", reason = "Print",
             costCentreId = on, spendingClass = on is null ? null : "Variable", legacyRef,
         };
         Assert.Equal(HttpStatusCode.BadRequest, (await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(null))).StatusCode);
-        await ReadAsync<ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(null, $"OLD-{Guid.NewGuid():N}")), HttpStatusCode.Created);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(null, $"OLD-{Guid.NewGuid():N}"))).StatusCode);
         var debt = await ReadAsync<ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", Debt(centre)), HttpStatusCode.Created);
 
         // The payment that pays it needs no centre of its own, settles it at once, and pays no more than is owed.
