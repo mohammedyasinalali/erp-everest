@@ -74,6 +74,7 @@ const sale: GrantSaleRow = {
   id: 's1', grantId: 'g1', kind: 'Deferred', buyer: 'Agent', buyerId: 'a1', buyerName: 'وكيل الشمال', seller: 'سارة', price: 1900, capital: 1600,
   directCosts: 0, result: 300, currency: 'USD', soldOn: '2026-11-20', documentRef: 'تعهد 3', applicationCode: null, student: null, issuance: 'NotIssued',
   deliveredOn: null, lossApproved: false, status: 'Active', cancelledFor: null, cancelledOn: null, cancelReason: null, refund: null, obligationId: null, owed: null,
+  received: 0, kept: null,
 }
 
 function routes(calls: Call[], sell?: () => Response, one: GrantDetail = detail(grant({}))): Route[] {
@@ -86,6 +87,7 @@ function routes(calls: Call[], sell?: () => Response, one: GrantDetail = detail(
       if (url.includes('/receipts')) return json([])
       if (url.endsWith('/sell')) return sell?.() ?? json(detail(grant({ status: 'Sold' })))
       if (url.endsWith('/loss-approval')) return json(detail(grant({ lossFloor: 1500 })))
+      if (url.endsWith('/cancel')) return json(one)
       if (url.includes('/origins')) {
         const covers = url.includes('universityId=u1')
         return json([
@@ -286,6 +288,78 @@ describe('Grants', { timeout: 20000 }, () => {
     await act(async () => fireEvent.change(within(dialog).getByRole('textbox', { name: 'سبب الرفض' }), { target: { value: 'العدد كامل' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
     await waitFor(() => expect(calls.find((c) => c.url.endsWith('/t1/answer'))?.body).toEqual({ accepted: false, on: '2026-12-10', note: 'العدد كامل' }))
+  })
+
+  it('cancelling a sale says what goes back of what it brought in, and asks nothing when nothing came in', async () => {
+    const calls: Call[] = []
+    const part: GrantSaleRow = { ...sale, owed: 1400, received: 500 }
+    const sold: GrantDetail = { ...detail(grant({ status: 'Sold', validUntil: null, sale: part })), sales: [part] }
+    mockApi({ signedIn: finance, routes: routes(calls, undefined, sold) })
+    const { unmount } = await renderApp('/grants/g1')
+    const open = await screen.findByRole('button', { name: 'ألغِ البيع' }, slow)
+    await act(async () => fireEvent.click(open))
+    let dialog = screen.getByRole('dialog')
+    const save = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    const note = () => act(async () => fireEvent.change(within(dialog).getByRole('textbox', { name: 'ملاحظة' }), { target: { value: 'انسحب الطالب' } }))
+    const back = within(dialog).getByRole('textbox', { name: /قديش بيرجع للمشتري/ })
+    const type = (value: string) => act(async () => fireEvent.change(back, { target: { value } }))
+    expect(dialog).toHaveTextContent(/المقبوض عن هالبيع: .?\$500/)
+
+    // Something came in: silence isn't an answer, and no more than came in goes back.
+    await note()
+    await save()
+    expect(back).toHaveAccessibleDescription('هالحقل لازم.')
+    await type('600')
+    await save()
+    expect(back).toHaveAccessibleDescription(/من 0 لحد كامل المقبوض/)
+    expect(calls.some((c) => c.url.endsWith('/cancel'))).toBe(false)
+
+    // Zero says the company keeps it all.
+    await type('0')
+    expect(dialog).toHaveTextContent(/بيبقى للشركة .?\$500/)
+    await type('200')
+    expect(dialog).toHaveTextContent(/بيبقى للشركة .?\$300/)
+    await save()
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/sales/s1/cancel'))?.body).toEqual({ reason: 'NotAdmitted', refund: 200, note: 'انسحب الطالب', on: null }),
+    )
+    unmount()
+    vi.unstubAllGlobals()
+
+    // Set against the agent's balance, the sale brought in no cash: nothing is asked. An earlier cancelled sale shows what
+    // went back and what stayed.
+    const offset: GrantSaleRow = { ...sale, id: 's2', kind: 'Offset' }
+    const gone: GrantSaleRow = { ...part, status: 'Cancelled', cancelledFor: 'StudentWithdrew', cancelledOn: '2026-11-25', cancelReason: 'انسحب', owed: 0, refund: 200, kept: 300 }
+    const again: Call[] = []
+    mockApi({ signedIn: finance, routes: routes(again, undefined, { ...detail(grant({ status: 'Sold', validUntil: null, sale: offset })), sales: [offset, gone] }) })
+    await renderApp('/grants/g1')
+    const cancel = await screen.findByRole('button', { name: 'ألغِ البيع' }, slow)
+    const row = screen.getByText('الطالب تراجع').closest('tr')!
+    expect(row).toHaveTextContent('مردود: $200')
+    expect(row).toHaveTextContent('بقي للشركة: $300')
+    await act(async () => fireEvent.click(cancel))
+    dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByRole('textbox', { name: /قديش بيرجع للمشتري/ })).not.toBeInTheDocument()
+    expect(dialog).toHaveTextContent('ما انقبض شي عن هالبيع')
+    await note()
+    await save()
+    await waitFor(() =>
+      expect(again.find((c) => c.url.endsWith('/sales/s2/cancel'))?.body).toEqual({ reason: 'NotAdmitted', refund: null, note: 'انسحب الطالب', on: null }),
+    )
+  })
+
+  it('the results show what was kept of cancelled sales, inside the net', async () => {
+    const line = { key: 'total', currency: 'USD', sales: 1, revenue: 1900, capital: 1600, directCosts: 0, result: 300, withdrawn: 0, withdrawnLoss: 0, cancelled: 1, kept: 400, net: 700 }
+    const results: Route = (url) =>
+      url.includes('/api/grants/results')
+        ? json({ from: '2026-01-01', to: '2026-12-10', bySource: [], byUniversity: [], byMonth: [], total: [line], stock: [], ages: [], expiringSoon: [] })
+        : undefined
+    mockApi({ signedIn: finance, routes: [results] })
+    await renderApp('/grants/results')
+    const row = (await screen.findByText('كل المنح', {}, slow)).closest('tr')!
+    expect(screen.getByRole('columnheader', { name: 'بقي من بيوع ملغاة' })).toBeInTheDocument()
+    expect(row).toHaveTextContent('$400 ×1')
+    expect(row).toHaveTextContent('$700')
   })
 
   it('the CEO approves a sale under capital in writing', async () => {

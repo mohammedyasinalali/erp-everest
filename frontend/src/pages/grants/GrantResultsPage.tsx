@@ -10,8 +10,9 @@ const isDay = (s: string | null) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s)
 
 /**
  * What selling grants gave (R06-04): price less capital and direct costs, by source, university and month, less the
- * capital of grants written off. The unsold stock is apart, at capital and market price, with its age and what's
- * about to expire (R06-05): never part of realised profit.
+ * capital of grants written off, plus what the company kept of what sales cancelled since had brought in. The unsold
+ * stock is apart, at capital and market price, with its age and what's about to expire (R06-05): never part of realised
+ * profit.
  */
 export default function GrantResultsPage() {
   const { t } = useTranslation()
@@ -89,6 +90,7 @@ function ResultCard({ title, lines, keyLabel }: { title: string; lines: GrantRes
                 <th>{t('grants.sell.directCosts')}</th>
                 <th>{t('grants.result')}</th>
                 <th>{t('grants.results.withdrawnLoss')}</th>
+                <th>{t('grants.results.kept')}</th>
                 <th>{t('grants.results.net')}</th>
               </tr>
             </thead>
@@ -104,6 +106,7 @@ function ResultCard({ title, lines, keyLabel }: { title: string; lines: GrantRes
                   <td>{money(l.directCosts, l.currency)}</td>
                   <td className={tone(l.result)}>{money(l.result, l.currency)}</td>
                   <td>{l.withdrawn > 0 ? <>{money(l.withdrawnLoss, l.currency)} <small className="muted">×{l.withdrawn}</small></> : '—'}</td>
+                  <td>{l.cancelled > 0 ? <>{money(l.kept, l.currency)} <small className="muted">×{l.cancelled}</small></> : '—'}</td>
                   <td className={tone(l.net)}>
                     <strong>{money(l.net, l.currency)}</strong>
                   </td>
