@@ -53,7 +53,10 @@ public record StaffCommissionRow(
     /// <summary>Accounting may approve it: entered, and by someone else.</summary>
     bool CanApprove,
     MoneyDto? EverestCommission,
-    /// <summary>How far the share is above Everest's commission now (R05-02): a difference to review, never a debt.</summary>
+    /// <summary>
+    /// How far the share is above Everest's commission now (R05-02): a difference to review, never a debt. A share
+    /// already paid shows it too.
+    /// </summary>
     MoneyDto? Difference,
     DateOnly? EverestReducedOn,
     /// <summary>A review claim is open on Everest's commission.</summary>

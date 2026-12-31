@@ -133,4 +133,11 @@ public enum NotificationType
 
     /// <summary>To whoever made the offer: it was approved or rejected. Data["status"] says which.</summary>
     OfferDecided,
+
+    /// <summary>
+    /// To those who review commissions: Everest's own commission is below the agent's share on a registration, entered
+    /// or already paid, because it went down or was opened below it (R05-02). A difference to review; nothing is taken
+    /// back by itself.
+    /// </summary>
+    AgentShareAboveEverest,
 }

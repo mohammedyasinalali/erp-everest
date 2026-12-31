@@ -115,6 +115,7 @@ const icons: Record<string, { icon: IconName; tone: 'warn' | 'info' | 'ok' }> = 
   SourceDisputeResolved: { icon: 'check', tone: 'ok' },
   CommissionClaimOpened: { icon: 'alert', tone: 'warn' },
   CommissionClaimDecided: { icon: 'check', tone: 'info' },
+  AgentShareAboveEverest: { icon: 'alert', tone: 'warn' },
   AttendanceRequested: { icon: 'calendar', tone: 'info' },
   AttendanceDecided: { icon: 'check', tone: 'info' },
   PermissionsGranted: { icon: 'check', tone: 'ok' },

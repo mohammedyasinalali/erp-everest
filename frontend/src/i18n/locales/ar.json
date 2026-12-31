@@ -1058,6 +1058,7 @@
       "AttendanceDecided": "{{matter}} يوم {{day}}: {{decision}}",
       "CommissionClaimOpened": "مطالبة مراجعة على عمولة {{code}} ({{partner}}): {{claimReason}}",
       "CommissionClaimDecided": "انحسمت مطالبة عمولة {{code}}: {{claimDecision}}",
+      "AgentShareAboveEverest": "حصة الوكيل {{agent}} على الطلب {{code}} أعلى من عمولة إيفرست بـ {{differenceMoney}}، للمراجعة",
       "ApplicationCancelled": "انلغى طلب {{student}} ({{code}}) قبل التسجيل: {{reason}}",
       "OfferApprovalNeeded": "عرض سعر {{name}} ({{program}}) بيستنى موافقتك",
       "OfferDecided_approved": "انوافق على عرض سعر {{name}}",
@@ -2386,6 +2387,9 @@
       "closed": "ما بيزبط هلق: الاستفسار أو العرض انحسم من قبل. حدّث الصفحة.",
       "country": "اكتب رمز البلد بحرفين، مثل TR.",
       "cashback": "الكاش باك لازم يكون أقل من السعر.",
+      "cashbackExceeds": "الكاش باك وحصة الوكيل سوا ما بيتجاوزوا عمولة إيفرست على هالطلب. نزّل الكاش باك، أو اسأل المحاسبة شو ضل.",
+      "cashbackRoom": "ما ضل من عمولة إيفرست على هالطلب غير {{available}}: حصة الوكيل والكاش باك بيطلعوا منها سوا.",
+      "cashbackNone": "ما ضل شي من عمولة إيفرست على هالطلب للكاش باك: حصة الوكيل أخدتها كلها.",
       "validUntil": "تاريخ الصلاحية ما بيكون يوم مضى."
     }
   },

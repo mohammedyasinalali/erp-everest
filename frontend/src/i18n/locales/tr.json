@@ -972,6 +972,7 @@
       "AttendanceDecided": "{{matter}}, {{day}}: {{decision}}",
       "CommissionClaimOpened": "{{code}} komisyonunda inceleme talebi ({{partner}}): {{claimReason}}",
       "CommissionClaimDecided": "{{code}} komisyonundaki talep karara bağlandı: {{claimDecision}}",
+      "AgentShareAboveEverest": "{{code}} başvurusunda {{agent}} payı Everest komisyonunun {{differenceMoney}} üzerinde, incelenecek",
       "ApplicationCancelled": "{{student}} başvurusu ({{code}}) kayıttan önce iptal edildi: {{reason}}",
       "OfferApprovalNeeded": "{{name}} için teklif ({{program}}) onayınızı bekliyor",
       "OfferDecided_approved": "{{name}} için teklif onaylandı",
@@ -2277,6 +2278,9 @@
       "closed": "Şu anda yapılamaz: talep veya teklif zaten sonuçlanmış. Sayfayı yenileyin.",
       "country": "Ülkenin iki harfli kodunu yazın, örneğin TR.",
       "cashback": "Nakit iade fiyattan az olmalı.",
+      "cashbackExceeds": "Nakit iade ile acente payı birlikte bu başvurudaki Everest komisyonunu aşamaz. Nakit iadeyi düşürün ya da kalanı muhasebeye sorun.",
+      "cashbackRoom": "Bu başvuruda Everest komisyonundan yalnızca {{available}} kaldı: acente payı ve nakit iade birlikte ondan çıkar.",
+      "cashbackNone": "Bu başvuruda nakit iade için Everest komisyonundan bir şey kalmadı: acente payı hepsini alıyor.",
       "validUntil": "Geçerlilik tarihi geçmiş bir gün olamaz."
     }
   },

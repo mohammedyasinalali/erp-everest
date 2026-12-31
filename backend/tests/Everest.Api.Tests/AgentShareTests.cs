@@ -280,4 +280,107 @@ public class AgentShareTests(ApiFactory factory)
         static async Task<ObligationView> ViewAsync(HttpClient client, Guid id) =>
             await ReadAsync<ObligationView>(await client.GetAsync($"/api/treasury/obligations/{id}"));
     }
+
+    [Fact]
+    public async Task Cashback_promised_after_the_share_never_takes_them_above_everests_commission()
+    {
+        var ceo = await factory.AdminAsync();
+        var consultant = await factory.NewUserAsync("Staff", position: "SalesConsultant");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var agent = await AgentAsync(owner);
+        var registered = await RegisteredAsync(factory, agent.Id);
+        // Everest gets 1500, and the agent's share of 1300 was entered first.
+        await ReadAsync<EnrollmentView>(await owner.PutAsJsonAsync(registered.Share, Share(1300)));
+
+        var student = await ReadAsync<StudentProfile>(await ceo.GetAsync($"/api/students/{registered.StudentId}"));
+        var lead = await SalesTests.LeadAsync(consultant, new { fullName = student.FullName, phone = "+90 5", source = "Social" });
+        await ReadAsync<LeadDetail>(await consultant.PostAsJsonAsync($"/api/leads/{lead.Id}/convert",
+            new { passportNumber = student.PassportNumber, passportCountry = student.PassportCountry }));
+        var programId = (await ProgramsTests.CreateAsync(ceo, ProgramsTests.Body(registered.UniversityId, name: "Dentistry", annualFee: 10000))).Id;
+        var offer = $"/api/leads/{lead.Id}/offer";
+
+        // R05-02: 300 of cashback on top of it would pass the 1500, so the offer is refused; 200 is what is left. That
+        // figure tells Everest's commission and the agent's share, so a consultant isn't given it.
+        var over = await consultant.PutAsJsonAsync(offer, new { programId, price = 10000, cashback = 300, applicationId = registered.ApplicationId });
+        Assert.Equal(HttpStatusCode.Conflict, over.StatusCode);
+        var why = await over.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("cashback_exceeds", why.GetProperty("code").GetString());
+        Assert.False(why.TryGetProperty("available", out _));
+        var waiting = await ReadAsync<LeadDetail>(await consultant.PutAsJsonAsync(
+            offer, new { programId, price = 10000, cashback = 200, applicationId = registered.ApplicationId }));
+        Assert.Equal(OfferStatus.PendingApproval, waiting.Offer!.Status);
+
+        // A cashback that isn't approved yet holds nothing: the share goes up to 1500 meanwhile, and the approval is refused.
+        await ReadAsync<EnrollmentView>(await owner.PutAsJsonAsync(registered.Share, Share(1500)));
+        var late = await ceo.PostAsJsonAsync($"{offer}/approve", new { });
+        Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
+        var nothing = await late.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(("cashback_exceeds", 0m), (nothing.GetProperty("code").GetString(), nothing.GetProperty("available").GetDecimal()));
+        await ReadAsync<EnrollmentView>(await owner.PutAsJsonAsync(registered.Share, Share(1300)));
+        var approved = await ReadAsync<LeadDetail>(await ceo.PostAsJsonAsync($"{offer}/approve", new { }));
+        Assert.Equal(OfferStatus.Approved, approved.Offer!.Status);
+    }
+
+    [Fact]
+    public async Task A_drop_in_everests_commission_after_the_share_was_paid_shows_as_a_difference_and_is_told()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var agent = await AgentAsync(owner);
+        var registered = await RegisteredAsync(factory, agent.Id, confirm: 1200, completed: true);
+        await ApprovedShareAsync(owner, finance, registered.Share, 1000);
+        var commissions = $"/api/agents/{agent.Id}/commissions";
+        await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"{commissions}/request-payout", new { }));
+        var paid = await ReadAsync<PayoutResult>(await ceo.PostAsJsonAsync($"{commissions}/approve-payout", await TestMoney.PayoutAsync(factory)));
+        Assert.Equal(1000m, Assert.Single(paid.Total).Amount);
+
+        // Then Everest loses 400 of its own commission: what the agent was paid is 200 above what is left.
+        var claimed = await TestMoney.ClaimAsync(finance, registered.Everest, "PartnerDisputed", "الجامعة بتعترض على جزء");
+        await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"/api/commissions/claims/{claimed.Claims[0].Id}/decide",
+            new { decision = "LossApproved", approvedLoss = 400, note = "خسارة معتمدة" }));
+
+        // R05-02: it shows as a difference to review on a paid share too…
+        var row = Assert.Single((await ReadAsync<StaffCommissions>(await ceo.GetAsync(commissions))).Rows);
+        Assert.Equal((CommissionStatus.Paid, 200m, 800m), (row.Status, row.Difference?.Amount, row.EverestCommission!.Amount));
+        Assert.NotNull(row.EverestReducedOn);
+        // …those who review commissions hear of it, and nothing is taken from the agent by itself.
+        var notice = Assert.Single((await deputy.GetFromJsonAsync<NotificationsResponse>("/api/notifications", Json))!.Items,
+            n => n.Type == NotificationType.AgentShareAboveEverest);
+        Assert.Equal((registered.Code, "200", "USD"), (notice.Data["code"], notice.Data["difference"], notice.Data["currency"]));
+        Assert.Equal($"/agents/{agent.Id}#commissions", notice.Link);
+        Assert.Empty((await ReadAsync<ObligationsView>(await finance.GetAsync(
+            $"/api/treasury/obligations?partyKind=Agent&partyId={agent.Id}&direction=OwedToUs"))).Items);
+    }
+
+    [Fact]
+    public async Task A_share_entered_before_the_route_is_told_when_the_route_prices_everest_below_it()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var owner = await factory.NewUserAsync("Staff", position: "MarketManager");
+        var agent = await AgentAsync(owner);
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
+        var application = await ApplicationAsync(ceo, universityId, agentId: agent.Id);
+        var appId = application.Application.Id;
+
+        // The student is registered before any route is chosen, and the owner enters a share of 1800: Everest has no
+        // commission on it yet, so there is nothing to hold the share to.
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{appId}/stage", Letter("PreliminaryAcceptance")));
+        var registered = await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"/api/applications/{appId}/stage", Letter("FinalAcceptance")));
+        await ReadAsync<EnrollmentView>(await owner.PutAsJsonAsync($"/api/enrollments/{registered.EnrollmentId}/commission", Share(1800)));
+        Assert.DoesNotContain((await deputy.GetFromJsonAsync<NotificationsResponse>("/api/notifications", Json))!.Items,
+            n => n.Type == NotificationType.AgentShareAboveEverest);
+
+        // The CEO chooses the route: 15% of the 10000 fee is 1500, so the share is 300 above Everest's commission from the
+        // start. Nothing went down, and those who review commissions hear of it all the same.
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"/api/applications/{appId}/route", new { agreementId = partner.Versions[0].Id }));
+        var notice = Assert.Single((await deputy.GetFromJsonAsync<NotificationsResponse>("/api/notifications", Json))!.Items,
+            n => n.Type == NotificationType.AgentShareAboveEverest);
+        Assert.Equal((application.Application.Code, "300", "USD"), (notice.Data["code"], notice.Data["difference"], notice.Data["currency"]));
+        Assert.Equal($"/agents/{agent.Id}#commissions", notice.Link);
+    }
 }

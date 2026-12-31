@@ -167,6 +167,27 @@ describe('Sales inquiries', { timeout: 20000 }, () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/api/leads/l1/offer/approve'))).toBe(true))
   })
 
+  it("says why a cashback is refused: with the agent's share it would pass Everest's commission", async () => {
+    // What is left comes only to those who see commissions; a consultant gets the rule alone.
+    for (const [extra, text] of [
+      [{ available: 200, currency: 'USD' }, /ما ضل من عمولة إيفرست على هالطلب غير 200 USD/],
+      [{}, /الكاش باك وحصة الوكيل سوا ما بيتجاوزوا عمولة إيفرست على هالطلب/],
+    ] as const) {
+      mockApi({
+        signedIn: admin,
+        routes: [
+          (url, method) => (method === 'POST' && url.endsWith('/offer/approve') ? json({ title: 'x', code: 'cashback_exceeds', ...extra }, 409) : undefined),
+          ...routes([]),
+        ],
+      })
+      const { unmount } = await renderApp('/sales/l1')
+      const offer = await screen.findByRole('region', { name: 'عرض السعر' }, slow)
+      await act(async () => fireEvent.click(within(offer).getByRole('button', { name: 'موافقة' })))
+      expect(await within(offer).findByText(text, {}, slow)).toBeInTheDocument()
+      unmount()
+    }
+  })
+
   it('an offer past its date says so and is made again before it is approved', async () => {
     const expired: LeadDetail = { ...lead, offer: { ...lead.offer!, validUntil: '2026-11-15', expired: true } }
     mockApi({ signedIn: admin, routes: routes([], expired) })

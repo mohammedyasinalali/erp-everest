@@ -117,6 +117,54 @@ internal static class AgentShares
     }
 
     /// <summary>
+    /// What is left for a cashback on the application when this one is too much (zero when nothing is), or null when it
+    /// fits (R05-02): the agent's share and the cashback come out of Everest's commission together, whichever came
+    /// first. The share counts whatever its status (one already paid is money gone), with the cashback already approved
+    /// on the application by other offers. Nothing to compare while Everest's commission isn't known or is in another
+    /// currency.
+    /// </summary>
+    public static async Task<decimal?> CashbackLeftAsync(
+        EverestDbContext db, Guid applicationId, Currency currency, decimal cashback, Guid? exceptOfferId)
+    {
+        if (cashback <= 0)
+        {
+            return null;
+        }
+
+        var everest = await db.PartnerCommissions.AsNoTracking()
+            .Include(c => c.Claims).Include(c => c.Collections)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(c => c.ApplicationId == applicationId);
+        if (everest is null || everest.Currency != currency)
+        {
+            return null;
+        }
+
+        var promised = await db.Offers.AsNoTracking()
+            .Where(o => o.ApplicationId == applicationId && o.Status == OfferStatus.Approved && o.Currency == currency && o.Id != exceptOfferId)
+            .SumAsync(o => o.Cashback);
+        var shares = await db.Commissions.AsNoTracking()
+            .Where(c => db.Applications.Any(a => a.Id == applicationId && a.EnrollmentId == c.EnrollmentId))
+            .Select(c => new { c.Amount })
+            .ToListAsync();
+        var left = everest.Net - promised - shares.Where(s => s.Amount.Currency == currency).Sum(s => s.Amount.Amount);
+        return cashback <= left ? null : Math.Max(left, 0);
+    }
+
+    /// <summary>
+    /// The refusal of a cashback that is too much. What is left tells Everest's commission and the agent's share, so
+    /// it goes only to those who see them.
+    /// </summary>
+    public static ProblemHttpResult CashbackProblem(ClaimsPrincipal user, decimal left, Currency currency)
+    {
+        const string title = "The cashback and the agent's share together can't be more than Everest's commission on this application.";
+        return user.Can(Permissions.ManageCommissions)
+            ? Common.Problems.Conflict("cashback_exceeds", title,
+                new Dictionary<string, object?> { ["available"] = left, ["currency"] = currency.ToString() })
+            : Common.Problems.Conflict("cashback_exceeds", title);
+    }
+
+    /// <summary>
     /// Why this user can't approve a share Everest has no commission of its own to cap it by (R05-02), or null. An
     /// application waits for its route. A registration entered directly has none, so the deputy or the CEO approves it.
     /// </summary>

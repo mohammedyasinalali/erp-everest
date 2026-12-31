@@ -187,7 +187,8 @@ internal static class AgentViews
                 manages && c.Status == CommissionStatus.Entered && c.EnteredById != me
                     && (e is not null || (reviews && !applied.Contains(c.EnrollmentId))),
                 e is null ? null : new MoneyDto(e.Room, e.Commission.Currency),
-                c.Status == CommissionStatus.Paid ? null : over,
+                // A share already paid shows it too: Everest's commission can go down after the payout (R05-02).
+                over,
                 e?.Commission.ReducedOn,
                 e?.Commission.OpenClaim is not null,
                 c.Remaining,

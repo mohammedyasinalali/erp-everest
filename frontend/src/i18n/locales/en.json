@@ -1012,6 +1012,7 @@
       "AttendanceDecided": "{{matter}} on {{day}}: {{decision}}",
       "CommissionClaimOpened": "Review claim on the commission of {{code}} ({{partner}}): {{claimReason}}",
       "CommissionClaimDecided": "The claim on the commission of {{code}} was decided: {{claimDecision}}",
+      "AgentShareAboveEverest": "The share of {{agent}} on {{code}} is {{differenceMoney}} above Everest's commission, to review",
       "ApplicationCancelled": "{{student}}'s application ({{code}}) was cancelled before registration: {{reason}}",
       "OfferApprovalNeeded": "The offer for {{name}} ({{program}}) is waiting for your approval",
       "OfferDecided_approved": "The offer for {{name}} was approved",
@@ -2325,6 +2326,9 @@
       "closed": "This can't be done now: the inquiry or the offer is already settled. Reload the page.",
       "country": "Enter the country's two-letter code, like TR.",
       "cashback": "The cashback must be less than the price.",
+      "cashbackExceeds": "The cashback and the agent's share together can't be more than Everest's commission on this application. Lower the cashback, or ask accounting what is left.",
+      "cashbackRoom": "Only {{available}} is left of Everest's commission on this application: the agent's share and the cashback come out of it together.",
+      "cashbackNone": "Nothing is left of Everest's commission on this application for a cashback: the agent's share takes it all.",
       "validUntil": "The offer can't be valid until a day that has passed."
     }
   },
