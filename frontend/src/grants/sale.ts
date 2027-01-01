@@ -92,12 +92,14 @@ const refusedFields = [
   'allowedAttempts',
   'attempt',
   'validUntil',
+  'legacyRef',
 ] as const
 
 /** Why the API refused something about a grant, by field. `known` adds what only one form can say. */
 export function grantProblem(e: unknown, t: TFunction, known: Record<string, string> = {}): FormProblem {
   if (e instanceof ApiError) {
     if (e.code === 'stale') return { text: t('grants.errors.stale') }
+    if (e.code === 'legacy_ref_used') return { fields: { legacyRef: t('grants.errors.legacyUsed') } }
     if (e.code === 'backdate_not_allowed') return { text: t('grants.errors.backdate') }
     if (e.code === 'period_closed') return { text: t('grants.errors.closed') }
     if (e.status === 403) return { text: t('grants.errors.forbidden') }

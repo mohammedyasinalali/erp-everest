@@ -105,11 +105,16 @@ public record GrantDetail(
     WithdrawalReason? WithdrawnFor,
     DateOnly? WithdrawnOn,
     Guid? CommissionCollectionId,
-    List<GrantSaleRow> Sales);
+    List<GrantSaleRow> Sales,
+    string? LegacyRef = null);
 
 public record GrantStockTotal(Currency Currency, int Count, decimal Capital, decimal Nominal, decimal? Market, decimal ExpectedDifference);
 
-public record GrantsView(List<GrantRow> Rows, List<GrantStockTotal> Stock);
+/// <param name="BooksOpenedOn">
+/// The day the books opened, if they have, for whoever enters grants. A grant entered into stock from before it, or
+/// while they haven't opened, is opening stock and comes in with its reference in the old records (R08-01).
+/// </param>
+public record GrantsView(List<GrantRow> Rows, List<GrantStockTotal> Stock, DateOnly? BooksOpenedOn = null);
 
 public record SaveGrantRequest(
     GrantSource Source,
@@ -127,7 +132,8 @@ public record SaveGrantRequest(
     [MaxLength(500)] string? Language,
     [MaxLength(1000)] string? Note,
     SellGrantRequest? Sale,
-    int? AllowedAttempts = null);
+    int? AllowedAttempts = null,
+    string? LegacyRef = null);
 
 public record GrantTermsRequest(
     Guid? PartnerId,

@@ -164,6 +164,7 @@ function GrantView({ d }: { d: GrantDetail }) {
           <Fact label={t('grants.fields.validUntil')} value={date(g.validUntil)} />
           <Fact label={t('grants.fields.age')} value={t('grants.days', { count: g.ageDays })} />
           <Fact label={t('grants.fields.reference')} value={d.sourceReference} />
+          <Fact label={t('grants.fields.legacyRef')} value={d.legacyRef && <bdi>{d.legacyRef}</bdi>} />
           <Fact label={t('grants.fields.note')} value={d.note} />
           {g.lossFloor !== null && (
             <Fact label={t('grants.fields.lossFloor')} value={<>{money(g.lossFloor)} · {d.lossApprovedBy} · {d.lossNote}</>} />

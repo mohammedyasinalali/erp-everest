@@ -224,7 +224,7 @@ public class MoneyLinksTests(ApiFactory factory)
         // A grant sold to the agent at 400 against it: no cash moves and 600 is left.
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var grant = (await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants",
-            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0 }), HttpStatusCode.Created)).Grant;
+            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0, legacyRef = GrantsTests.OldRef() }), HttpStatusCode.Created)).Grant;
         await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 300 }));
         var liquidity = await LiquidityAsync(ceo);
         var sold = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
@@ -272,7 +272,7 @@ public class MoneyLinksTests(ApiFactory factory)
         // A grant sold to the agent on credit at 1000, against a document.
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var grant = (await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants",
-            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0 }), HttpStatusCode.Created)).Grant;
+            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0, legacyRef = GrantsTests.OldRef() }), HttpStatusCode.Created)).Grant;
         await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 700 }));
         var sale = (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
         {

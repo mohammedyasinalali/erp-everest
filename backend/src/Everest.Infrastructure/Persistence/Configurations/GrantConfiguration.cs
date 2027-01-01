@@ -35,8 +35,11 @@ internal sealed class GrantConfiguration : IEntityTypeConfiguration<Grant>
         builder.Property(g => g.Language).HasMaxLength(Grant.MaxTextLength);
         builder.Property(g => g.Note).HasMaxLength(Grant.MaxNoteLength);
         builder.Property(g => g.LossNote).HasMaxLength(Grant.MaxNoteLength);
+        builder.Property(g => g.LegacyRef).HasMaxLength(Grant.MaxLegacyRefLength);
         builder.Property<uint>("RowVersion").IsRowVersion();
         builder.HasIndex(g => g.Number).IsUnique();
+        // A grant of the opening stock comes in from the old records once (R08-01).
+        builder.HasIndex(g => g.LegacyRef).IsUnique().HasFilter("legacy_ref IS NOT NULL");
         builder.HasIndex(g => g.Status);
         // A collection is received as one grant; a swap carries it over to the next, which is why it isn't unique.
         builder.HasIndex(g => g.CommissionCollectionId);

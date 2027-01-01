@@ -76,7 +76,7 @@ export default function GrantsPage() {
           </>
         )}
       </QueryState>
-      {adding && <AddGrantDialog onClose={() => setAdding(false)} />}
+      {adding && <AddGrantDialog booksOpenedOn={query.data?.booksOpenedOn} onClose={() => setAdding(false)} />}
     </>
   )
 }
@@ -160,8 +160,15 @@ export function GrantTable({ rows }: { rows: GrantRow[] }) {
   )
 }
 
-function AddGrantDialog({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation()
+function AddGrantDialog({
+  booksOpenedOn,
+  onClose,
+}: {
+  /** The day the books opened; null while they haven't, and not known while the list is still loading. */
+  booksOpenedOn: string | null | undefined
+  onClose: () => void
+}) {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { state } = useAuth()
   const create = useCreateGrant()
@@ -173,10 +180,13 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
   const [nominal, setNominal] = useState('')
   const [cost, setCost] = useState('')
   const [receivedOn, setReceivedOn] = useState(todayIso())
+  const [legacyRef, setLegacyRef] = useState('')
   const [sale, setSale] = useState<SaleDraft>(emptySale)
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const purchase = source === 'Purchased'
   const canSell = can(state.user, 'grants.sell')
+  // What was in stock before the books opened comes in from the old records, with its reference there (R08-01).
+  const opening = !purchase && booksOpenedOn !== undefined && (booksOpenedOn === null || receivedOn < booksOpenedOn)
 
   const check = () => ({
     nominalValue: parseAmount(nominal) === null && t('form.amount'),
@@ -199,6 +209,7 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
         receivedOn,
         cashCost,
         sale: saleRequest,
+        legacyRef: purchase ? null : legacyRef.trim() || null,
       },
       {
         onSuccess: (d) => navigate(`/grants/${d.grant.id}`),
@@ -256,7 +267,23 @@ function AddGrantDialog({ onClose }: { onClose: () => void }) {
           <input name="receivedOn" type="date" required max={todayIso()} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
         </label>
       </div>
-      {purchase && <p className="muted">{t('grants.purchaseNote')}</p>}
+      {purchase ? (
+        <p className="muted">{t('grants.purchaseNote')}</p>
+      ) : (
+        <>
+          <label className="field">
+            <span>{t('grants.fields.legacyRef')}</span>
+            <input name="legacyRef" required={opening} maxLength={80} dir="ltr" value={legacyRef} onChange={(e) => setLegacyRef(e.target.value)} />
+          </label>
+          <small className="muted">
+            {!opening
+              ? t('grants.legacyNote')
+              : booksOpenedOn
+                ? t('grants.openingStock', { date: formatDate(booksOpenedOn, i18n.language, { withYear: true }) })
+                : t('grants.openingStockUnopened')}
+          </small>
+        </>
+      )}
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.location.currency')}</span>

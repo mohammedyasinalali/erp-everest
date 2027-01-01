@@ -141,6 +141,30 @@ public class GrantTests
     }
 
     [Fact]
+    public void Opening_stock_is_what_came_before_the_books_opened_and_carries_its_old_reference()
+    {
+        var opened = new DateOnly(2026, 11, 16);
+        // R08-01: received before the books opened, or entered while they haven't opened at all.
+        Assert.True(Grant.IsOpeningStock(GrantSource.Target, opened.AddDays(-1), opened));
+        Assert.True(Grant.IsOpeningStock(GrantSource.Free, Day, null));
+        Assert.False(Grant.IsOpeningStock(GrantSource.Bonus, opened, opened));
+        // A bought grant comes with its sale: it is never stock from the old records.
+        Assert.False(Grant.IsOpeningStock(GrantSource.Purchased, opened.AddDays(-1), opened));
+        Assert.False(Grant.IsOpeningStock(GrantSource.Purchased, Day, null));
+
+        var grant = new Grant(1, GrantSource.Target, University, Currency.USD, 4000, Day, Ceo, legacyRef: "  OLD-17 ");
+        Assert.Equal("OLD-17", grant.LegacyRef);
+        Assert.Null(new Grant(1, GrantSource.Target, University, Currency.USD, 4000, Day, Ceo, legacyRef: "  ").LegacyRef);
+        Assert.Equal("legacyRef", Assert.Throws<DomainException>(() =>
+            new Grant(1, GrantSource.Target, University, Currency.USD, 4000, Day, Ceo, legacyRef: new string('9', Grant.MaxLegacyRefLength + 1))).Field);
+
+        // The grant it is swapped for is a new one: the reference stays with the one that came in.
+        grant.Value(1600, Ceo, At);
+        var replacement = grant.SwapFor(2, University, 4000, Day, Ceo, null);
+        Assert.Equal(("OLD-17", null), (grant.LegacyRef, replacement.LegacyRef));
+    }
+
+    [Fact]
     public void A_purchase_needs_its_cost_and_who_it_is_bought_from_and_only_a_purchase_has_a_cost()
     {
         Assert.Throws<DomainException>(() => new Grant(1, GrantSource.Purchased, University, Currency.USD, 4000, Day, Ceo, Guid.NewGuid()));
