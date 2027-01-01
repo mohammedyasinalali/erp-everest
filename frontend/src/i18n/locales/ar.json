@@ -1066,6 +1066,7 @@
       "ApplicationCancelled": "انلغى طلب {{student}} ({{code}}) قبل التسجيل: {{reason}}",
       "CertificateUploaded": "الوكيل رفع وثيقة الطالب لطلب {{student}} ({{code}}): راجعها وبعدين كمّل الطلب",
       "ApplicationRouteWithdrawn": "طلب {{student}} ({{code}}) انتقل لـ {{university}}: انسحب مساره، اختاره من جديد",
+      "ApplicationRouteChanged": "{{by}} غيّر مسار طلب {{student}} ({{code}}) بعد الدفع، وصار عن طريق {{partner}}. السبب: {{reason}}",
       "OfferApprovalNeeded": "عرض سعر {{name}} ({{program}}) بيستنى موافقتك",
       "OfferDecided_approved": "انوافق على عرض سعر {{name}}",
       "OfferDecided_rejected": "انرفض عرض سعر {{name}}"

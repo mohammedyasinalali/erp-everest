@@ -149,4 +149,10 @@ public enum NotificationType
     /// old one was withdrawn and waits to be chosen again (R04-01).
     /// </summary>
     ApplicationRouteWithdrawn,
+
+    /// <summary>
+    /// To the deputy, the admissions manager and the employee who answers for the student: the application's route was
+    /// moved after the student paid, with the reason written for it (R04-01: a documented exception, told to those concerned).
+    /// </summary>
+    ApplicationRouteChanged,
 }

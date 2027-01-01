@@ -980,6 +980,7 @@
       "ApplicationCancelled": "{{student}} başvurusu ({{code}}) kayıttan önce iptal edildi: {{reason}}",
       "CertificateUploaded": "Acente {{student}} başvurusu ({{code}}) için öğrenci belgesini yükledi: kontrol edip başvuruyu tamamlayın",
       "ApplicationRouteWithdrawn": "{{student}} başvurusu ({{code}}) {{university}} üniversitesine taşındı: başvuru yolu geri çekildi, yeniden seçin",
+      "ApplicationRouteChanged": "{{by}}, {{student}} başvurusunun ({{code}}) yolunu ödemeden sonra değiştirdi; artık {{partner}} üzerinden. Gerekçe: {{reason}}",
       "OfferApprovalNeeded": "{{name}} için teklif ({{program}}) onayınızı bekliyor",
       "OfferDecided_approved": "{{name}} için teklif onaylandı",
       "OfferDecided_rejected": "{{name}} için teklif reddedildi"

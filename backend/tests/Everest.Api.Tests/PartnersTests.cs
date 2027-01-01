@@ -180,6 +180,67 @@ public class PartnersTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Another_route_after_payment_is_told_to_the_deputy_and_to_those_who_answer_for_the_application()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var manager = await factory.NewUserAsync("Staff", position: "AdmissionsManager");
+        var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
+        var responsible = await factory.NewUserAsync("Staff", position: "SalesConsultant");
+        var outsider = await factory.NewUserAsync("Staff", position: "Hospitality");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        var direct = await InForceAsync(ceo, new { kind = "University", universityId }, Terms(15));
+        var company = await InForceAsync(ceo, new { kind = "Company", name = $"شركة {Guid.NewGuid():N}"[..14], country = "Turkey" },
+            Terms(10, universities: [universityId]));
+        var application = await ApplicationAsync(admissions, universityId, catalog: ceo);
+        var url = $"/api/applications/{application.Application.Id}";
+        await factory.MakeResponsibleAsync(responsible, application.Application.Student.Id);
+
+        async Task<List<JsonElement>> ToldAsync(HttpClient client)
+        {
+            using var notes = JsonDocument.Parse(await client.GetStringAsync("/api/notifications"));
+            return notes.RootElement.GetProperty("items").EnumerateArray()
+                .Where(n => n.GetProperty("type").GetString() == "ApplicationRouteChanged"
+                    && n.GetProperty("data").GetProperty("code").GetString() == application.Application.Code)
+                .Select(n => n.Clone())
+                .ToList();
+        }
+
+        // Before payment the CEO chooses the route and moves it freely: nothing is an exception yet, and nobody is told.
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{url}/route", new { agreementId = direct.Versions[0].Id }));
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{url}/route", new { agreementId = company.Versions[0].Id }));
+        Assert.Empty(await ToldAsync(deputy));
+
+        var form = new MultipartFormDataContent { { new StringContent("PaymentReceipt"), "kind" } };
+        var pdf = new ByteArrayContent("%PDF-1.4 receipt"u8.ToArray());
+        pdf.Headers.ContentType = new("application/pdf");
+        form.Add(pdf, "file", "receipt.pdf");
+        form.Add(new StringContent("PaymentUnderReview"), "stage");
+        await ReadAsync<ApplicationDetail>(await admissions.PostAsync($"{url}/stage", form));
+
+        const string reason = "الجامعة طلبت التحويل المباشر، بموافقة الشركة";
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{url}/route", new { agreementId = direct.Versions[0].Id, note = reason }));
+
+        // R04-01: the documented exception reaches the deputy and those who answer for the application, with its reason.
+        foreach (var client in new[] { deputy, manager, responsible })
+        {
+            var notice = Assert.Single(await ToldAsync(client));
+            var data = notice.GetProperty("data");
+            Assert.Equal((reason, direct.Name), (data.GetProperty("reason").GetString(), data.GetProperty("partner").GetString()));
+            Assert.Equal($"/applications/{application.Application.Id}", notice.GetProperty("link").GetString());
+        }
+
+        // Not whoever chose it, and nobody the application isn't theirs to answer for.
+        Assert.Empty(await ToldAsync(ceo));
+        Assert.Empty(await ToldAsync(admissions));
+        Assert.Empty(await ToldAsync(outsider));
+
+        // Choosing the same route again moves nothing and tells nobody.
+        await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{url}/route", new { agreementId = direct.Versions[0].Id, note = "مرة تانية" }));
+        Assert.Single(await ToldAsync(deputy));
+    }
+
+    [Fact]
     public async Task A_company_route_only_for_the_universities_it_covers()
     {
         var ceo = await factory.AdminAsync();

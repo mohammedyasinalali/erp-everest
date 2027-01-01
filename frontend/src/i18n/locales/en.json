@@ -1020,6 +1020,7 @@
       "ApplicationCancelled": "{{student}}'s application ({{code}}) was cancelled before registration: {{reason}}",
       "CertificateUploaded": "The agent uploaded the student certificate for {{student}}'s application ({{code}}): check it, then complete the application",
       "ApplicationRouteWithdrawn": "{{student}}'s application ({{code}}) moved to {{university}}: its route was withdrawn, choose it again",
+      "ApplicationRouteChanged": "{{by}} moved {{student}}'s application ({{code}}) to another route after payment, now through {{partner}}. Reason: {{reason}}",
       "OfferApprovalNeeded": "The offer for {{name}} ({{program}}) is waiting for your approval",
       "OfferDecided_approved": "The offer for {{name}} was approved",
       "OfferDecided_rejected": "The offer for {{name}} was rejected"
