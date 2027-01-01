@@ -106,6 +106,50 @@ public class AgreementRulesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_company_pays_a_different_rate_at_each_university_by_its_rules()
+    {
+        var ceo = await factory.AdminAsync();
+        var first = await ProgramsTests.UniversityAsync(ceo);
+        var second = await ProgramsTests.UniversityAsync(ceo);
+        var third = await ProgramsTests.UniversityAsync(ceo);
+        static object At(decimal rate, params Guid[] universities) => new
+        {
+            nationalities = Array.Empty<string>(), degrees = Array.Empty<string>(), faculties = Array.Empty<string>(),
+            languages = Array.Empty<string>(), terms = Array.Empty<string>(), rateKind = "Percent", rate, universities,
+        };
+
+        var partner = await ReadAsync<PartnerDetail>(
+            await ceo.PostAsJsonAsync("/api/partners", new { kind = "Company", name = $"شركة {Guid.NewGuid():N}"[..14] }), HttpStatusCode.Created);
+        var draft = (await ReadAsync<PartnerDetail>(await ceo.PostAsJsonAsync($"/api/partners/{partner.Id}/agreements",
+            new { currency = "USD", effectiveFrom = "2027-01-01" }), HttpStatusCode.Created)).Versions[0];
+
+        // R04-02: a rule names only universities the version covers.
+        var refused = await ceo.PutAsJsonAsync($"/api/agreements/{draft.Id}", WithRules([At(20, third)], universities: [first, second]));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("rules[0].universities", await refused.Content.ReadAsStringAsync());
+
+        var saved = await ReadAsync<PartnerDetail>(await ceo.PutAsJsonAsync($"/api/agreements/{draft.Id}",
+            WithRules([At(20, first), At(10)], universities: [first, second])));
+        Assert.Equal([first], saved.Versions[0].Rules[0].Universities!);
+        await ReadAsync<PartnerDetail>(await ceo.PostAsync($"/api/agreements/{draft.Id}/activate", null));
+
+        // The same company, the same student and the same fee: 20% at the first university, 10% at the second.
+        async Task<decimal?> CommissionAtAsync(Guid universityId)
+        {
+            var url = $"/api/applications/{(await ApplicationAsync(ceo, universityId, 6000)).Application.Id}";
+            var option = (await ceo.GetFromJsonAsync<List<RouteOption>>($"{url}/routes", Json))!.Single(o => o.PartnerId == partner.Id);
+            var routed = await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync($"{url}/route", new { agreementId = option.AgreementId }));
+            var commission = await ReadAsync<CommissionDetail>(await ceo.GetAsync($"/api/commissions/{routed.Commission!.Id}"));
+            // What the route offered is what the commission was worked out at.
+            Assert.Equal(option.ExpectedCommission?.Amount, commission.Calculated);
+            return commission.Calculated;
+        }
+
+        Assert.Equal(1200m, await CommissionAtAsync(first));
+        Assert.Equal(600m, await CommissionAtAsync(second));
+    }
+
+    [Fact]
     public async Task Going_around_an_exclusive_partner_needs_its_reason()
     {
         var ceo = await factory.AdminAsync();

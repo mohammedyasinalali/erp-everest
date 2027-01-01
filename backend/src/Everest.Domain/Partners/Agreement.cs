@@ -92,9 +92,9 @@ public class Agreement : Entity
     public decimal Rate { get; private set; }
 
     /// <summary>
-    /// The commission by nationality, degree, faculty, language and semester (R04-02). With any rule, the rules alone
-    /// decide and <see cref="Rate"/> is 0: a student none of them fits is worked out by hand. Without, every student
-    /// gets <see cref="Rate"/>.
+    /// The commission by nationality, degree, faculty, language and semester, and for a company by university (R04-02).
+    /// With any rule, the rules alone decide and <see cref="Rate"/> is 0: a student none of them fits is worked out by
+    /// hand. Without, every student gets <see cref="Rate"/>.
     /// </summary>
     public List<AgreementRule> Rules { get; private set; } = [];
 
@@ -181,10 +181,17 @@ public class Agreement : Entity
         }
 
         CheckRate(rateKind, rate, "The commission", "rate");
+        var covered = universityIds.Distinct().ToList();
         var checkedRules = rules.Select((r, i) => r.Checked(i)).ToList();
         for (var i = 0; i < checkedRules.Count; i++)
         {
             CheckRate(checkedRules[i].RateKind, checkedRules[i].Rate, $"The commission of rule {i + 1}", $"rules[{i}].rate");
+            // A university's own agreement is about that one university: only a company's rules tell universities apart.
+            if (checkedRules[i].Universities!.Except(covered).Any())
+            {
+                throw new DomainException(
+                    $"Rule {i + 1} names a university this version doesn't cover.", $"rules[{i}].universities");
+            }
         }
 
         var list = discounts.Select((d, i) => d with { Label = Guard.Required(d.Label, "Discount", $"discounts[{i}].label") }).ToList();
@@ -205,7 +212,7 @@ public class Agreement : Entity
         Discounts = list;
         Conditions = conditions.Distinct().ToList();
         Collection = collection;
-        UniversityIds = universityIds.Distinct().ToList();
+        UniversityIds = covered;
         Exceptions = Guard.Optional(exceptions);
         Notes = Guard.Optional(notes);
     }

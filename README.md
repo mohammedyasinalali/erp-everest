@@ -237,7 +237,7 @@ A schedule applies from its date, and each attendance day keeps the shift it was
 | Endpoint | Who | Purpose |
 |---|---|---|
 | `GET /api/partners/faculties?universityIds=` | Agreements | The faculties an agreement's rules can name |
-| `PUT /api/agreements/{id}` | Agreements | A draft's terms: one commission for everyone, or ordered rules by passport country, degree, faculty, language and semester (the first that fits decides; none means by hand); exclusivity |
+| `PUT /api/agreements/{id}` | Agreements | A draft's terms: one commission for everyone, or ordered rules by passport country, degree, faculty, language and semester, and on a company's agreement by university, so one company can pay a different commission at each (the first that fits decides; none means by hand); exclusivity |
 | `PUT /api/applications/{id}/route` | CEO | The agreement an application goes by. Going around an exclusive partner needs a note |
 | `POST /api/commissions/{id}/evidence` · `DELETE …/evidence/{condition}` | Finance | Prove a condition with its date and a file or a reference / take the proof off. No money is recorded |
 | `POST /api/commissions/{id}/claims` · `POST /api/commissions/claims/{id}/files` | Finance | Open a review claim, on a commission already collected too / attach a paper to it |

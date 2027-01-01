@@ -2000,6 +2000,7 @@
       "all": "Tümü",
       "hint": "Öğrenciye uyan ilk kural, bu sırayla geçerli olur. Hiçbiri uymazsa otomatik hesaplama yapılmaz, komisyonu finans elle girer.",
       "rule": "Kural {{n}}",
+      "university": "Üniversite",
       "nationality": "Uyruk (pasaport ülkesi)",
       "degree": "Derece",
       "faculty": "Fakülte",

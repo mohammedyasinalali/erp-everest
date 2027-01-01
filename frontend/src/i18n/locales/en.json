@@ -2048,6 +2048,7 @@
       "all": "All",
       "hint": "The first rule that fits the student decides, in this order. If none fits, nothing is worked out by itself and finance enters the commission by hand.",
       "rule": "Rule {{n}}",
+      "university": "University",
       "nationality": "Nationality (passport country)",
       "degree": "Degree",
       "faculty": "Faculty",
