@@ -82,10 +82,16 @@ internal static class AgentTabEndpoints
             ? TypedResults.Ok(await AgentViews.StaffCommissionsAsync(db, id, http.User))
             : TypedResults.NotFound();
 
-    private static async Task<Results<Ok<AgentReport>, NotFound>> ReportAsync(Guid id, EverestDbContext db, CompanyClock clock) =>
-        await db.Agents.AnyAsync(a => a.Id == id)
-            ? TypedResults.Ok(await AgentViews.ReportAsync(db, id, clock.Today))
-            : TypedResults.NotFound();
+    private static async Task<Results<Ok<AgentReport>, NotFound>> ReportAsync(Guid id, EverestDbContext db, CompanyClock clock, AuditLog audit)
+    {
+        if (await db.Agents.Where(a => a.Id == id).Select(a => a.FullName).SingleOrDefaultAsync() is not { } name)
+        {
+            return TypedResults.NotFound();
+        }
+
+        audit.Taken = new Download("Agent", id, null, "Report", name);
+        return TypedResults.Ok(await AgentViews.ReportAsync(db, id, clock.Today));
+    }
 
     /// <summary>
     /// Accounting asks for the payout of what the agent is owed (R05-01). A share now above Everest's commission, or

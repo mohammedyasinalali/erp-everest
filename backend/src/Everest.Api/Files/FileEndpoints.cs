@@ -21,10 +21,10 @@ internal static class FileEndpoints
 
     /// <summary>
     /// Staff can open any file except employee contracts (Human Resources) and archived documents (admins);
-    /// an agent only the receipts they sent and their own documents.
+    /// an agent only the receipts they sent and their own documents. The log line names the file and whose it is.
     /// </summary>
     private static async Task<Results<FileStreamHttpResult, NotFound>> DownloadAsync(
-        Guid id, bool? download, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock)
+        Guid id, bool? download, HttpContext http, EverestDbContext db, IFileStorage storage, CompanyClock clock, AuditLog audit)
     {
         var file = await db.StoredFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id);
         if (file is null)
@@ -63,6 +63,7 @@ internal static class FileEndpoints
             return TypedResults.NotFound();
         }
 
+        audit.Taken = await FileOwners.OfAsync(db, file);
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return download == true
             ? TypedResults.File(stream, file.ContentType, await DocumentFileNameAsync(id, file.FileName, db) ?? file.FileName)
@@ -133,8 +134,9 @@ internal static class FileEndpoints
         var version = await db.DocumentVersions.AsNoTracking().Where(v => v.FileId == fileId)
             .Select(v => new { v.Document.Number, v.Document.Category, Version = v.Number, v.StartsOn })
             .SingleOrDefaultAsync();
-        return version is null
-            ? null
-            : $"DOC-{version.Number:D6}_v{version.Version}_{version.Category}_{version.StartsOn:yyyy-MM-dd}{Path.GetExtension(original)}";
+        return version is null ? null : DocumentFileName(version.Number, version.Version, version.Category, version.StartsOn, original);
     }
+
+    internal static string DocumentFileName(long number, int version, DocumentCategory category, DateOnly startsOn, string original) =>
+        $"DOC-{number:D6}_v{version}_{category}_{startsOn:yyyy-MM-dd}{Path.GetExtension(original)}";
 }
