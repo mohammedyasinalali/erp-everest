@@ -52,6 +52,13 @@ internal static class AuditEndpoints
         ["payroll/payslips"] = "Payslip",
     };
 
+    /// <summary>
+    /// A record's line is written under its own name when it is saved, and under its page's name when it is opened or
+    /// taken. For these the two differ, and the lines already written can't be renamed: either name asks for both, so a
+    /// record's lines are all of them (R10-03).
+    /// </summary>
+    private static readonly string[][] SameRecord = [["Application", "StudentApplication"], ["File", "StoredFile"]];
+
     public static void MapAuditEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/audit", ListAsync).WithTags("Audit").RequireAuthorization(Policies.For(Permissions.ViewAudit));
@@ -120,7 +127,8 @@ internal static class AuditEndpoints
 
         if (!string.IsNullOrWhiteSpace(entityType))
         {
-            query = query.Where(a => a.EntityType == entityType);
+            var names = SameRecord.FirstOrDefault(n => n.Contains(entityType)) ?? [entityType];
+            query = query.Where(a => names.Contains(a.EntityType));
         }
 
         if (!string.IsNullOrWhiteSpace(entityId))

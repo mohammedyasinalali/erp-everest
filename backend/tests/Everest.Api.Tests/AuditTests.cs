@@ -234,6 +234,46 @@ public class AuditTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_records_lines_are_found_under_either_name_the_log_writes_it_by()
+    {
+        var ceo = await factory.AdminAsync();
+        var application = (await PartnersTests.ApplicationAsync(ceo, await ProgramsTests.UniversityAsync(ceo))).Application.Id;
+        Assert.Equal(HttpStatusCode.OK, (await ceo.GetAsync($"/api/applications/{application}")).StatusCode);
+
+        // Saving writes a line under the record's own name, opening it under its page's: one record, and its lines are
+        // all of them whichever name asks (R10-03).
+        foreach (var name in new[] { "Application", "StudentApplication" })
+        {
+            var lines = await LogAsync(ceo, $"entityType={name}&entityId={application}");
+            Assert.Contains(lines, l => l.Action == "create");
+            Assert.Contains(lines, l => l.Action == "view");
+        }
+
+        // The same for a file: stored under one name, taken under the other.
+        var fileId = await factory.WithServicesAsync(async services =>
+        {
+            var key = $"test/{Guid.NewGuid():N}.pdf";
+            await services.GetRequiredService<Everest.Infrastructure.Files.IFileStorage>().SaveAsync(key, new MemoryStream(DocumentScenario.Pdf));
+            var file = new Everest.Domain.Files.StoredFile("loose.pdf", "application/pdf", DocumentScenario.Pdf.Length, key);
+            var db = services.GetRequiredService<Everest.Infrastructure.Persistence.EverestDbContext>();
+            db.StoredFiles.Add(file);
+            await db.SaveChangesAsync();
+            return file.Id;
+        });
+        Assert.Equal(HttpStatusCode.OK, (await ceo.GetAsync($"/api/files/{fileId}")).StatusCode);
+        foreach (var name in new[] { "File", "StoredFile" })
+        {
+            var lines = await LogAsync(ceo, $"entityType={name}&entityId={fileId}");
+            Assert.Contains(lines, l => l.Action == "create");
+            Assert.Contains(lines, l => l.Action == "download");
+        }
+
+        // Narrowed by the kind alone, it is the same: both names' lines.
+        var ofKind = await LogAsync(ceo, "entityType=Application");
+        Assert.Contains(ofKind, l => l.EntityType == "StudentApplication" && l.EntityId == application.ToString());
+    }
+
+    [Fact]
     public async Task The_log_lists_the_accounts_it_is_filtered_by()
     {
         var ceo = await factory.AdminAsync();

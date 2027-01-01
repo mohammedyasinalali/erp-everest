@@ -65,6 +65,13 @@ interface Page {
   only?: (line: Line) => boolean
 }
 
+/**
+ * A record the log writes under two names: its own when it is saved, its page's when it is opened or taken. To whoever
+ * reads the log it is one kind, and either name asks for the lines of both.
+ */
+const sameRecord: Record<string, string> = { StudentApplication: 'Application', StoredFile: 'File' }
+const kindOf = (type: string) => sameRecord[type] ?? type
+
 /** Records with their own page in the app, so a log line can link to what it's about: the path, then the record's id. */
 const pages: Record<string, Page> = {
   Agent: { path: '/agents/' },
@@ -162,6 +169,7 @@ export default function AuditPage() {
   const time = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
   const typeName = (type: string) => t(`audit.types.${type}`, { defaultValue: type })
   const types = Object.keys(t('audit.types', { returnObjects: true }) as Record<string, string>)
+    .filter((type) => !(type in sameRecord))
     .map((type) => ({ type, name: typeName(type) }))
     .sort((a, b) => a.name.localeCompare(b.name, i18n.language))
   const account = (a: AuditAccount) => (
@@ -207,7 +215,7 @@ export default function AuditPage() {
           <label className="field" style={{ margin: 0 }}>
             <span>{t('audit.recordType')}</span>
             {/* Another kind of record can't be the same record. */}
-            <select value={filter.entityType} onChange={(e) => show({ entityType: e.target.value, entityId: '' })}>
+            <select value={kindOf(filter.entityType)} onChange={(e) => show({ entityType: e.target.value, entityId: '' })}>
               <option value="">{t('audit.allTypes')}</option>
               {types.map(({ type, name }) => (
                 <option key={type} value={type}>
@@ -279,7 +287,7 @@ export default function AuditPage() {
                               {e.entityType && e.entityId && !oneRecord && (
                                 <>
                                   {' '}
-                                  <button type="button" className="link-btn" onClick={() => show({ entityType: e.entityType!, entityId: e.entityId! })}>
+                                  <button type="button" className="link-btn" onClick={() => show({ entityType: kindOf(e.entityType!), entityId: e.entityId! })}>
                                     {t('audit.itsLines')}
                                   </button>
                                 </>

@@ -108,6 +108,29 @@ describe('Activity log', { timeout: 20000 }, () => {
     await waitFor(() => expect(asked.at(-1)).toBe('page=1&userId=u2&entityType=Grant'))
   })
 
+  it('offers a kind of record once though the log writes it under two names, and asks for its lines by one', async () => {
+    const asked: string[] = []
+    const routes: Route = (url) => {
+      if (url.endsWith('/api/audit/accounts')) return json([])
+      if (!url.includes('/api/audit?')) return undefined
+      asked.push(url.slice(url.indexOf('?') + 1))
+      return json({
+        items: [line('1', 'update', 'StudentApplication', 'a1', { Stage: ['Draft', 'Submitted'] }), line('2', 'create', 'StoredFile', 'f1')],
+        hasMore: false,
+      })
+    }
+    mockApi({ signedIn: admin, routes: [routes] })
+    await renderApp('/audit?entityType=StudentApplication')
+    // Saving writes an application as StudentApplication and opening it as Application: one kind to whoever reads the log.
+    const kinds = await screen.findByLabelText('على شو', undefined, slow)
+    expect(within(kinds).getAllByRole('option', { name: 'طلب' })).toHaveLength(1)
+    expect(within(kinds).getAllByRole('option', { name: 'ملف' })).toHaveLength(1)
+    expect(kinds).toHaveValue('Application')
+    const row = (await screen.findByText('تعديل', { selector: 'td' }, slow)).closest('tr')!
+    fireEvent.click(within(row).getByRole('button', { name: 'حركاته' }))
+    await waitFor(() => expect(asked.at(-1)).toBe('page=1&entityType=Application&entityId=a1'))
+  })
+
   it('tells the log which page was printed, without what was searched on it', async () => {
     const printed: unknown[] = []
     const print: Route = (url, method, init) => {
