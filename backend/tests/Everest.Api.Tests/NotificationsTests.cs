@@ -195,4 +195,36 @@ public class NotificationsTests(ApiFactory factory)
         var count = await factory.WithDbAsync(db => Task.FromResult(db.Notifications.Count(n => n.UserId == staffId)));
         Assert.Equal(0, count);
     }
+
+    [Fact]
+    public async Task An_instant_alert_is_dated_like_any_other_notice_and_listed_in_its_turn()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var deputyId = (await deputy.GetFromJsonAsync<CurrentUser>("/api/auth/me", Json))!.Id;
+        var started = DateTimeOffset.UtcNow.AddMinutes(-1);
+
+        // An ordinary notice first: a task given to the deputy.
+        var title = $"Task {Guid.NewGuid():N}"[..20];
+        (await ceo.PostAsJsonAsync("/api/tasks", new
+        {
+            title, description = (string?)null, department = "Agents", assigneeId = deputyId, dueOn = "2026-11-20", priority = "Normal", requiresApproval = false,
+        })).EnsureSuccessStatusCode();
+
+        // R12-03: then an agreement comes into force, which alerts the management at once.
+        var university = await ProgramsTests.UniversityAsync(ceo);
+        var partner = await PartnersTests.InForceAsync(ceo, new { kind = "University", universityId = university }, PartnersTests.Terms(12));
+
+        var bell = (await BellAsync(deputy)).Items;
+        var alert = Assert.Single(bell, n => n.Type == NotificationType.Alert && n.Link == $"/partners/{partner.Id}");
+        // The alert is saved with its time. With none it says it is two thousand years old, sorts under every other
+        // notice, and falls off the bell for good once there are enough of them.
+        Assert.True(alert.CreatedAt >= started, $"The alert is dated {alert.CreatedAt:O}.");
+        var task = Assert.Single(bell, n => n.Type == NotificationType.TaskAssigned && n.Data["title"] == title);
+        Assert.True(bell.IndexOf(alert) < bell.IndexOf(task), "The alert came after the task, so it is listed above it.");
+
+        // The kept alert has its time too.
+        var kept = await factory.WithDbAsync(db => Task.FromResult(db.Alerts.Single(a => a.Link == $"/partners/{partner.Id}")));
+        Assert.True(kept.CreatedAt >= started, $"The kept alert is dated {kept.CreatedAt:O}.");
+    }
 }

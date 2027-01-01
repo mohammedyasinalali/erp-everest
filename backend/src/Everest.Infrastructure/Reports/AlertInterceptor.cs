@@ -78,9 +78,11 @@ public sealed class AlertInterceptor(IAuditActorAccessor actors, TimeProvider cl
             .ToListAsync(ct);
         foreach (var c in raised)
         {
-            db.Alerts.Add(new Alert(c.Kind, c.Data, c.Link, now, actor.UserId, c.BySize ? policy!.Version : null));
+            // The context has already stamped its new records by now: what is added here is stamped here.
+            db.Alerts.Add(EverestDbContext.Stamped(new Alert(c.Kind, c.Data, c.Link, now, actor.UserId, c.BySize ? policy!.Version : null)));
             var data = new Dictionary<string, string>(c.Data) { ["kind"] = c.Kind.ToString() };
-            db.Notifications.AddRange(recipients.Select(id => new Notification(id, NotificationType.Alert, new Dictionary<string, string>(data), c.Link)));
+            db.Notifications.AddRange(recipients.Select(id =>
+                EverestDbContext.Stamped(new Notification(id, NotificationType.Alert, new Dictionary<string, string>(data), c.Link))));
         }
     }
 
