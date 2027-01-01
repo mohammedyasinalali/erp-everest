@@ -341,17 +341,17 @@ describe('Student profile', () => {
     const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
     expect(within(card).getByText('$450')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'تعديل' })).not.toBeInTheDocument()
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ تسجيل بجامعة' })))
-    expect(within(screen.getByRole('dialog', { name: 'تسجيل بجامعة' })).queryByLabelText('عمولة أحمد العلي')).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '+ تسجيل قديم' })))
+    expect(within(screen.getByRole('dialog', { name: 'تسجيل قديم بجامعة' })).queryByLabelText('عمولة أحمد العلي')).not.toBeInTheDocument()
   })
 
   it('enrolls at a new university with a generated plan', async () => {
     const calls: Call[] = []
     mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
-    const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
+    const enroll = await screen.findByRole('button', { name: '+ تسجيل قديم' })
     await act(async () => fireEvent.click(enroll))
-    const dialog = screen.getByRole('dialog', { name: 'تسجيل بجامعة' })
+    const dialog = screen.getByRole('dialog', { name: 'تسجيل قديم بجامعة' })
 
     await within(dialog).findByRole('option', { name: 'Bahçeşehir University' })
     fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: '__new__' } })
@@ -489,9 +489,9 @@ describe('Student profile', () => {
     const calls: Call[] = []
     mockApi({ signedIn: officer, routes: routes(calls) })
     await renderApp('/students/s1')
-    const enroll = await screen.findByRole('button', { name: '+ تسجيل بجامعة' })
+    const enroll = await screen.findByRole('button', { name: '+ تسجيل قديم' })
     await act(async () => fireEvent.click(enroll))
-    const dialog = screen.getByRole('dialog', { name: 'تسجيل بجامعة' })
+    const dialog = screen.getByRole('dialog', { name: 'تسجيل قديم بجامعة' })
     await within(dialog).findByRole('option', { name: 'Bahçeşehir University' })
     const university = within(dialog).getByLabelText('الجامعة')
     const amount = within(dialog).getByLabelText('قيمة كل قسط')
@@ -565,6 +565,64 @@ describe('Student profile', () => {
     const dialog = screen.getByRole('dialog', { name: /شيل عمولة الوكيل/ })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حذف' })))
     expect(calls[0]).toMatchObject({ url: '/api/enrollments/e1/commission', method: 'PUT', body: { amount: null, reason: null } })
+  })
+
+  it('asks for a day before the books opened on a registration entered by hand', async () => {
+    const calls: Call[] = []
+    const refusal: Route = (url, method) =>
+      method === 'POST' && url.endsWith('/enrollments') ? json({ title: 'x', errors: { enrolledOn: ['Dated before the books opened.'] } }, 400) : undefined
+    mockApi({ signedIn: officer, routes: [refusal, ...routes(calls, { ...omar, handRegistrationsBefore: '2026-11-16' })] })
+    await renderApp('/students/s1')
+    const enroll = await screen.findByRole('button', { name: '+ تسجيل قديم' })
+    await act(async () => fireEvent.click(enroll))
+    const dialog = screen.getByRole('dialog', { name: 'تسجيل قديم بجامعة' })
+
+    // It says what it is for, and the day is asked for: never today, and not after the day before the books opened.
+    expect(within(dialog).getByRole('note')).toHaveTextContent(/للتسجيلات القديمة فقط.*16.*التسجيل الجديد بيجي من طلب/)
+    const day = within(dialog).getByLabelText('تاريخ التسجيل')
+    expect(day).toHaveValue('')
+    expect(day).toHaveAttribute('max', '2026-11-15')
+
+    // What the API refuses is said on the field, in the reader's language.
+    await within(dialog).findByRole('option', { name: 'Bahçeşehir University' })
+    fireEvent.change(within(dialog).getByLabelText('الجامعة'), { target: { value: 'u1' } })
+    fireEvent.change(day, { target: { value: '2026-11-15' } })
+    fireEvent.change(within(dialog).getByLabelText('عدد الأقساط'), { target: { value: '0' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    expect(await within(dialog).findByText(/تاريخه لازم يكون قبل يوم فتح الدفاتر/)).toBeInTheDocument()
+  })
+
+  it('cancels a registration entered by hand with a reason, and offers that to the deputy and the CEO only', async () => {
+    const calls: Call[] = []
+    const deputy: CurrentUser = { ...staff, permissions: ['enrollments.manage', 'applications.edit_registered', 'students.edit'] }
+    let answer: Response | undefined = json({ title: 'x', code: 'receipt_pending' }, 409)
+    const cancel: Route = (url, method) => (method === 'POST' && url.endsWith('/cancel') ? answer : undefined)
+    mockApi({ signedIn: deputy, routes: [cancel, ...routes(calls)] })
+    const view = await renderApp('/students/s1')
+    const card = (await screen.findByRole('heading', { name: 'Bahçeşehir University' })).closest('section')!
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'إلغاء التسجيل' })))
+    const dialog = screen.getByRole('dialog', { name: 'إلغاء التسجيل بـ Bahçeşehir University؟' })
+    expect(within(dialog).getByText(/بيضل التسجيل بأقساطه ووصولاته متل ما هو/)).toBeInTheDocument()
+
+    // The reason is required, and a receipt under review is decided first.
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'سبب الإلغاء' }), { target: { value: ' الطالب ترك الجامعة ' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء التسجيل' })))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('ناطر المراجعة')
+    answer = undefined
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء التسجيل' })))
+    expect(calls.at(-1)).toEqual({ url: '/api/enrollments/e1/cancel', method: 'POST', body: { reason: 'الطالب ترك الجامعة' } })
+    view.unmount()
+
+    // Not whoever only adds registrations, and not on one that came from an application: that one is cancelled there.
+    mockApi({ signedIn: officer, routes: routes([]) })
+    const theirs = await renderApp('/students/s1')
+    await screen.findByRole('heading', { name: 'Bahçeşehir University' })
+    expect(screen.queryByRole('button', { name: 'إلغاء التسجيل' })).not.toBeInTheDocument()
+    theirs.unmount()
+    mockApi({ signedIn: deputy, routes: routes([], { ...omar, enrollments: [{ ...omar.enrollments[0], fromApplication: true }] }) })
+    await renderApp('/students/s1')
+    await screen.findByRole('heading', { name: 'Bahçeşehir University' })
+    expect(screen.queryByRole('button', { name: 'إلغاء التسجيل' })).not.toBeInTheDocument()
   })
 
   it('deletes a student with no enrollments and goes back to the list', async () => {

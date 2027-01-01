@@ -10,10 +10,13 @@ import { StudentApplicationsCard, StudentHead, StudentInfoCard } from '../../app
 import ReceiptStatusPill from '../../agents/ReceiptStatusPill'
 import { commissionStatusPill } from '../../agents/types'
 import Dialog from '../../components/Dialog'
+import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
 import { formatDate, formatMoney, formatMoneyList } from '../../lib/format'
+import { refused } from '../../lib/refusal'
 import {
+  useCancelEnrollment,
   useDeleteEnrollment,
   useDeleteInstallment,
   useDeleteStudent,
@@ -68,9 +71,13 @@ function Profile({ student: s }: { student: StudentProfile }) {
   const [rejecting, setRejecting] = useState<StudentInstallment | null>(null)
   const [reason, setReason] = useState('')
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [cancelling, setCancelling] = useState<EnrollmentView | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelProblem, setCancelProblem] = useState<FormProblem | null>(null)
   const [error, setError] = useState<string | null>(null)
   const deleteStudent = useDeleteStudent()
   const deleteEnrollment = useDeleteEnrollment()
+  const cancelEnrollment = useCancelEnrollment()
   const deleteInstallment = useDeleteInstallment()
   const clearShare = useSetCommission()
   const review = useReviewStudentReceipt()
@@ -196,6 +203,20 @@ function Profile({ student: s }: { student: StudentProfile }) {
               {mayEditRegistered && e.canDelete && (
                 <button type="button" className="btn sm danger" onClick={() => setConfirm({ kind: 'enrollment', enrollment: e })}>
                   {t('common.delete')}
+                </button>
+              )}
+              {/* Entered by hand: its documented cancellation is here. One from an application is cancelled there. */}
+              {mayEditRegistered && !e.fromApplication && !e.cancelled && (
+                <button
+                  type="button"
+                  className="btn sm danger"
+                  onClick={() => {
+                    setCancelReason('')
+                    setCancelProblem(null)
+                    setCancelling(e)
+                  }}
+                >
+                  {t('students.enrollment.cancel')}
                 </button>
               )}
               {mayManageEnrollments && !e.cancelled && (
@@ -424,6 +445,38 @@ function Profile({ student: s }: { student: StudentProfile }) {
             value={reason}
             onChange={(ev) => setReason(ev.target.value)}
           />
+        </label>
+      </Dialog>
+
+      <Dialog
+        open={cancelling !== null}
+        title={cancelling ? t('students.enrollment.cancelTitle', { university: cancelling.university.name }) : ''}
+        subtitle={t('students.enrollment.cancelNote')}
+        submitLabel={t('students.enrollment.cancel')}
+        submitting={cancelEnrollment.isPending}
+        danger
+        problem={cancelProblem}
+        onClose={() => setCancelling(null)}
+        onSubmit={() => {
+          if (!cancelling) return
+          setCancelProblem(null)
+          cancelEnrollment.mutate(
+            { id: cancelling.id, reason: cancelReason.trim() },
+            {
+              onSuccess: () => setCancelling(null),
+              onError: (err) =>
+                setCancelProblem(
+                  err instanceof ApiError && err.code === 'receipt_pending'
+                    ? { text: t('applications.errors.receiptPending') }
+                    : refused(err, t, { reason: t('form.required') }),
+                ),
+            },
+          )
+        }}
+      >
+        <label className="field">
+          <span>{t('students.enrollment.cancelReason')}</span>
+          <textarea name="reason" required dir="auto" rows={3} maxLength={500} value={cancelReason} onChange={(ev) => setCancelReason(ev.target.value)} />
         </label>
       </Dialog>
 

@@ -90,7 +90,8 @@ internal static class StudentViews
             user.Can(Everest.Infrastructure.Identity.Permissions.AssignStudents),
             s.Agent is { } a && MarketScope.For(user).SeesFully(a.MarketId, a.OwnerId),
             Applications.StudentRecords.StaffMayEdit(user, s),
-            Applications.StudentRecords.StaffMayMoveAgent(user, s, hasApplied: applications.Count > 0 || enrollments.Count > 0));
+            Applications.StudentRecords.StaffMayMoveAgent(user, s, hasApplied: applications.Count > 0 || enrollments.Count > 0),
+            await HandRegistrations.BeforeAsync(db));
     }
 
     /// <summary>Registrations made from an application, which only the application cancels (R01-04).</summary>
