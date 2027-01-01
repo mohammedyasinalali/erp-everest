@@ -246,4 +246,84 @@ public class CancelledRegistrationTests(ApiFactory factory)
         Assert.Equal((CommissionStatus.Paid, true, 500m), (row.Status, row.RegistrationCancelled, row.Difference!.Amount));
         Assert.Equal(0, (await ReadAsync<AgentReport>(await r.Ceo.GetAsync($"{r.AgentUrl}/report"))).ConfirmedInstallments);
     }
+
+    [Fact]
+    public async Task A_registration_added_by_hand_is_cancelled_with_a_reason_and_kept_like_an_applications()
+    {
+        var r = await RegisteredAsync("2026-12-10");
+        var before = (Listed: await ListedAsync(r), Agent: await ReadAsync<AgentProfile>(await r.Ceo.GetAsync(r.AgentUrl)));
+
+        // An old registration of the same student, entered by hand: one installment paid, two late, and a share owed.
+        var universityId = await ProgramsTests.UniversityAsync(r.Ceo);
+        var byHand = await ReadAsync<EnrollmentView>(await r.Finance.PostAsJsonAsync($"{r.StudentUrl}/enrollments", new
+        {
+            universityId,
+            program = "Law",
+            enrolledOn = "2026-10-01",
+            installments = new[]
+            {
+                new { amount = 2000m, currency = "USD", dueOn = "2026-10-05" },
+                new { amount = 2000m, currency = "USD", dueOn = "2026-11-10" },
+                new { amount = 2000m, currency = "USD", dueOn = "2026-11-12" },
+            },
+        }), HttpStatusCode.Created);
+        var url = $"/api/enrollments/{byHand.Id}";
+        await ReadAsync<EnrollmentView>(await r.Finance.PostAsync($"/api/installments/{byHand.Installments[0].Id}/payment", Receipt(2000)));
+        await ReadAsync<EnrollmentView>(await r.Owner.PutAsJsonAsync($"{url}/commission", Share(400)));
+        await ReadAsync<EnrollmentView>(await r.Deputy.PostAsync($"{url}/commission/approve", null));
+        Assert.Equal(before.Agent.DueCommissionCount + 1, (await ReadAsync<AgentProfile>(await r.Ceo.GetAsync(r.AgentUrl))).DueCommissionCount);
+        Task<HttpResponseMessage> CancelAsync(HttpClient by, string reason = "الطالب ترك الجامعة") =>
+            by.PostAsJsonAsync($"{url}/cancel", new { reason });
+
+        // With a payment on it, it can't be removed: its way out is the documented cancellation (R01-04).
+        Assert.Equal("enrollment_in_use", await CodeAsync(await r.Deputy.DeleteAsync(url)));
+        // The deputy's or the CEO's, as after an application's registration: not whoever adds registrations.
+        foreach (var other in new[] { r.Admissions, r.Finance, r.Owner })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await CancelAsync(other)).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await CancelAsync(r.Deputy, " ")).StatusCode);
+
+        // One made from an application is cancelled there, where its route and Everest's commission are settled.
+        var theirs = await r.Deputy.PostAsJsonAsync($"{r.EnrollmentUrl}/cancel", new { reason = "الطالب ترك الجامعة" });
+        Assert.Equal((HttpStatusCode.Conflict, "from_application"), (theirs.StatusCode, await CodeAsync(theirs)));
+
+        // A receipt waiting for review is decided first, as on an application.
+        var uploaded = await ReadAsync<AgentInstallmentRow>(
+            await r.Agent.PostAsync($"/api/portal/installments/{byHand.Installments[1].Id}/receipt", Receipt(2000)), HttpStatusCode.Created);
+        var waits = await CancelAsync(r.Deputy);
+        Assert.Equal((HttpStatusCode.Conflict, "receipt_pending"), (waits.StatusCode, await CodeAsync(waits)));
+        await ReadAsync<AgentInstallmentRow>(await r.Finance.PostAsync($"/api/receipts/{uploaded.LatestReceipt!.Id}/confirm", null));
+
+        var cancelled = await ReadAsync<EnrollmentView>(await CancelAsync(r.Deputy));
+        Assert.Equal("الطالب ترك الجامعة", cancelled.Cancelled!.Reason);
+        Assert.False(string.IsNullOrWhiteSpace(cancelled.Cancelled.By));
+        Assert.Equal((3, false), (cancelled.Installments.Count, cancelled.CanDelete));
+        Assert.Equal(4000m, Assert.Single(cancelled.Paid).Amount);
+
+        // It counts nowhere: the student and the agent stand where they stood before it was entered.
+        var listed = await ListedAsync(r);
+        Assert.Equal(
+            (before.Listed.Universities.Count, before.Listed.Installments, before.Listed.MissingReceipts, before.Listed.NextDueOn),
+            (listed.Universities.Count, listed.Installments, listed.MissingReceipts, listed.NextDueOn));
+        var agent = await ReadAsync<AgentProfile>(await r.Ceo.GetAsync(r.AgentUrl));
+        Assert.Equal(
+            (before.Agent.MissingReceipts, before.Agent.InstallmentCount, before.Agent.DueCommissionCount),
+            (agent.MissingReceipts, agent.InstallmentCount, agent.DueCommissionCount));
+
+        // Kept as it was: nothing on it changes, and it isn't cancelled twice.
+        foreach (var refused in new[]
+                 {
+                     await r.Finance.PostAsJsonAsync($"{url}/installments", new { amount = 900, currency = "USD", dueOn = "2027-01-10" }),
+                     await r.Deputy.DeleteAsync(url),
+                     await CancelAsync(r.Ceo),
+                 })
+        {
+            Assert.Equal((HttpStatusCode.Conflict, "registration_cancelled"), (refused.StatusCode, await CodeAsync(refused)));
+        }
+
+        var kept = (await ReadAsync<StudentProfile>(await r.Deputy.GetAsync(r.StudentUrl))).Enrollments.Single(e => e.Id == byHand.Id);
+        Assert.Equal((false, "الطالب ترك الجامعة"), (kept.FromApplication, kept.Cancelled!.Reason));
+    }
 }

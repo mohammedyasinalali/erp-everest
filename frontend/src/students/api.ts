@@ -141,6 +141,15 @@ export function useDeleteEnrollment() {
   })
 }
 
+/** The documented cancellation of a registration added by hand: kept as it was, counted nowhere. */
+export function useCancelEnrollment() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api.post<EnrollmentView>(`/enrollments/${id}/cancel`, { reason }),
+    onSuccess: refresh,
+  })
+}
+
 export function useSetCommission() {
   const refresh = useRefresh()
   return useMutation({

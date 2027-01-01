@@ -131,7 +131,7 @@ function VersionCard({ partner: p, version: v }: { partner: PartnerDetail; versi
             {v.rules.length === 0 && <b dir="ltr">{rateText(v, lang)}</b>} {t(`partners.bases.${v.base}`)}
             {v.rules.map((r, i) => (
               <div key={i}>
-                {i + 1}. {ruleText(r, t, lang)}: <b dir="ltr">{rateText({ ...r, currency: v.currency }, lang)}</b>
+                {i + 1}. {ruleText(r, t, lang, v.universities)}: <b dir="ltr">{rateText({ ...r, currency: v.currency }, lang)}</b>
               </div>
             ))}
           </dd>
@@ -219,7 +219,7 @@ function Example({ version: v }: { version: AgreementView }) {
           <select value={rule} onChange={(e) => setRule(Number(e.target.value))}>
             {v.rules.map((r, i) => (
               <option key={i} value={i}>
-                {i + 1}. {ruleText(r, t, i18n.language)}
+                {i + 1}. {ruleText(r, t, i18n.language, v.universities)}
               </option>
             ))}
           </select>
@@ -384,6 +384,7 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
               rules={rules}
               onChange={setRules}
               universityIds={p.kind === 'Company' ? terms.universityIds : p.university ? [p.university.id] : []}
+              universities={p.kind === 'Company' ? (universities.data ?? []).filter((u) => terms.universityIds.includes(u.id)) : []}
             />
           </div>
         )}
@@ -504,11 +505,13 @@ function DraftCard({ partner: p, version: v }: { partner: PartnerDetail; version
                     type="checkbox"
                     name="universityIds"
                     checked={terms.universityIds.includes(u.id)}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       set({
                         universityIds: e.target.checked ? [...terms.universityIds, u.id] : terms.universityIds.filter((x) => x !== u.id),
                       })
-                    }
+                      // A rule is only about universities the version covers.
+                      if (!e.target.checked) setRules(rules.map((r) => ({ ...r, universities: r.universities.filter((x) => x !== u.id) })))
+                    }}
                   />{' '}
                   {u.name}
                 </label>

@@ -101,6 +101,8 @@ export interface StudentProfile {
   canEdit: boolean
   /** The viewer gives the student to another agent: before the first application, then the deputy and the CEO. */
   canMoveAgent: boolean
+  /** A registration added by hand is an old one, dated before this day: the day the books opened. Null while they aren't open. */
+  handRegistrationsBefore?: string | null
   /** The viewer enters the agent's share when registering the student (the agent's account owner). */
   canSetCommission: boolean
   /** The student's ID in the old Excel files, when they came from an import. */

@@ -131,6 +131,28 @@ describe('Debts and advances', { timeout: 20000 }, () => {
     expect(field<HTMLSelectElement>('costCentreId').required).toBe(false)
   })
 
+  it("offers an agent to owe the company only to whoever approves payouts", async () => {
+    const finance = { ...admin, permissions: admin.permissions!.filter((p) => p !== 'payouts.approve') }
+    mockApi({ signedIn: finance, routes: routes([]) })
+    await renderApp('/treasury/obligations')
+    const add = await screen.findByRole('button', { name: 'ضيف ذمة أو سلفة' }, slow)
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog')
+    const field = (name: string) => dialog.querySelector<HTMLSelectElement>(`[name="${name}"]`)!
+    const offered = () => [...field('partyKind').options].map((o) => o.value)
+    // Owed to the company: no agent, and the first of the others is chosen.
+    expect(field('direction').value).toBe('OwedToUs')
+    expect(offered()).toEqual(['Partner', 'Student', 'Employee', 'Other'])
+    expect(field('partyKind').value).toBe('Partner')
+    // What the company owes an agent is finance's as before; turning it round drops the agent again.
+    await act(async () => fireEvent.change(field('direction'), { target: { value: 'OwedByUs' } }))
+    expect(offered()).toContain('Agent')
+    await act(async () => fireEvent.change(field('partyKind'), { target: { value: 'Agent' } }))
+    await act(async () => fireEvent.change(field('direction'), { target: { value: 'OwedToUs' } }))
+    expect(offered()).not.toContain('Agent')
+    expect(field('partyKind').value).toBe('Partner')
+  })
+
   it("leaves what a payslip owes to payroll: no cancelling it here", async () => {
     mockApi({ signedIn: admin, routes: routes([]) })
     await renderApp('/treasury/obligations/salary')

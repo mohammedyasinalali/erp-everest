@@ -33,8 +33,8 @@ public class ReportsTests(ApiFactory factory)
     private static decimal Of(List<Everest.Api.Common.MoneyDto> sums, string currency = "USD") =>
         sums.Where(s => s.Currency.ToString() == currency).Sum(s => s.Amount);
 
-    /// <summary>An application routed through a 15% agreement, its commission confirmed and invoiced: ready to collect.</summary>
-    private async Task<string> CollectableAsync(HttpClient ceo, HttpClient finance)
+    /// <summary>An application routed through a 15% agreement: its commission is entered, and nobody confirmed it yet.</summary>
+    private async Task<(string Url, Guid Id)> RoutedAsync(HttpClient ceo, HttpClient finance)
     {
         var admissions = await factory.NewUserAsync("Staff", position: "AdmissionsOfficer");
         var universityId = await ProgramsTests.UniversityAsync(ceo);
@@ -43,10 +43,16 @@ public class ReportsTests(ApiFactory factory)
         await ReadAsync<ApplicationDetail>(await ceo.PutAsJsonAsync(
             $"/api/applications/{application.Application.Id}/route", new { agreementId = partner.Versions[0].Id }));
         var row = (await finance.GetFromJsonAsync<CommissionsPage>($"/api/commissions?all=true&search={application.Application.Code}", Json))!.Items.Single();
-        var url = $"/api/commissions/{row.Id}";
+        return ($"/api/commissions/{row.Id}", row.Id);
+    }
+
+    /// <summary>An application routed through a 15% agreement, its commission confirmed and invoiced: ready to collect.</summary>
+    private async Task<string> CollectableAsync(HttpClient ceo, HttpClient finance)
+    {
+        var (url, id) = await RoutedAsync(ceo, finance);
         await TestMoney.ProveAsync(finance, $"{url}", "PaymentProof", "EnrollmentConfirmed");
         await ReadAsync<CommissionDetail>(await ceo.PostAsJsonAsync($"{url}/confirm", new { }));
-        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/invoice", new { number = $"INV-{row.Id:N}"[..20] }));
+        await ReadAsync<CommissionDetail>(await finance.PostAsJsonAsync($"{url}/invoice", new { number = $"INV-{id:N}"[..20] }));
         return url;
     }
 
@@ -131,7 +137,7 @@ public class ReportsTests(ApiFactory factory)
         Assert.Equal(after.Counts.Applications, (await DetailsAsync(ceo, "applications", q)).Count);
         Assert.Equal(after.Counts.Applicants, (await DetailsAsync(ceo, "applicants", q)).Count);
         var receivables = await DetailsAsync(ceo, "receivables", q);
-        Assert.Equal(Of(after.Receivables.Confirmed) + Of(after.Receivables.Expected), Of(receivables.Sums));
+        Assert.Equal(Of(after.Receivables.Confirmed), Of(receivables.Sums));
         Assert.Equal(after.Profit.Where(p => p.Currency.ToString() == "USD").Sum(p => p.Profit), Of((await DetailsAsync(ceo, "profit", q)).Sums));
         Assert.Equal(after.Commitments.Where(c => c.Amount.Currency.ToString() == "USD").Sum(c => c.Amount.Amount),
             Of((await DetailsAsync(ceo, "commitments", q)).Sums));
@@ -145,6 +151,77 @@ public class ReportsTests(ApiFactory factory)
         Assert.Equal(["Day", "Month", "Year", "Season"], after.Comparisons.Select(c => c.Span));
         Assert.Equal(new DateOnly(2026, 11, 15), after.Comparisons[0].PreviousFrom);
         Assert.Equal((new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 16)), (after.Comparisons[1].PreviousFrom, after.Comparisons[1].PreviousTo));
+    }
+
+    [Fact]
+    public async Task The_receivables_list_marks_confirmed_and_expected_and_totals_them_apart()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var confirmed = (await CollectableAsync(ceo, finance))["/api".Length..];
+        var expected = (await RoutedAsync(ceo, finance)).Url["/api".Length..];
+
+        const string q = "period=month&currency=USD";
+        var card = (await SummaryAsync(ceo, q)).Receivables;
+        var response = await ceo.GetAsync($"/api/reports/management/receivables?{q}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var page = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        static decimal Usd(System.Text.Json.JsonElement sums) => sums.EnumerateArray().Sum(s => s.GetProperty("amount").GetDecimal());
+        var rows = page.RootElement.GetProperty("rows").EnumerateArray().Select(r => (
+            Link: r.GetProperty("link").GetString()!,
+            Part: r.TryGetProperty("part", out var part) ? part.GetString() : null,
+            Amount: r.GetProperty("amount").GetProperty("amount").GetDecimal())).ToList();
+
+        // The list's total is the card's figure: what is confirmed. What is only expected doesn't go into it.
+        Assert.True(Of(card.Expected) > 0);
+        Assert.Equal(Of(card.Confirmed), Usd(page.RootElement.GetProperty("sums")));
+
+        // Each row says which of the two it is, the confirmed ones first.
+        Assert.Equal("Confirmed", rows.Single(r => r.Link == confirmed).Part);
+        Assert.Equal("Expected", rows.Single(r => r.Link == expected).Part);
+        Assert.All(rows, r => Assert.Contains(r.Part, new[] { "Confirmed", "Expected" }));
+        Assert.Equal(rows.OrderBy(r => r.Part == "Confirmed" ? 0 : 1).Select(r => r.Link), rows.Select(r => r.Link));
+
+        // And the two are totalled apart, each as the card has it.
+        Assert.True(page.RootElement.TryGetProperty("parts", out var listed));
+        var parts = listed.EnumerateArray().Select(p => (Part: p.GetProperty("part").GetString(), Count: p.GetProperty("count").GetInt32(), Sum: Usd(p.GetProperty("sums")))).ToList();
+        Assert.Equal(["Confirmed", "Expected"], parts.Select(p => p.Part));
+        Assert.Equal([Of(card.Confirmed), Of(card.Expected)], parts.Select(p => p.Sum));
+        Assert.Equal(parts.Select(p => (p.Count, p.Sum)), parts.Select(p => (rows.Count(r => r.Part == p.Part), rows.Where(r => r.Part == p.Part).Sum(r => r.Amount))));
+        Assert.Equal(page.RootElement.GetProperty("count").GetInt32(), parts.Sum(p => p.Count));
+
+        // A figure with one part has nothing to split.
+        using var whole = System.Text.Json.JsonDocument.Parse(await (await ceo.GetAsync($"/api/reports/management/collections?{q}")).Content.ReadAsStringAsync());
+        Assert.False(whole.RootElement.TryGetProperty("parts", out var none) && none.ValueKind != System.Text.Json.JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task A_season_that_has_not_started_opens_on_this_month()
+    {
+        var ceo = await factory.AdminAsync();
+        var ahead = await SeasonAsync(ceo, "2028-2029", "2028-09-01", "2029-08-31", 100);
+
+        // No period asked for: the season's own runs from its first day to today, and that day hasn't come. The
+        // dashboard opens all the same, on this month, and says which season it is waiting for.
+        var opened = await ceo.GetAsync($"/api/reports/management?season={ahead.Id}");
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        var summary = await ReadAsync<ManagementSummary>(opened);
+        Assert.Equal(("month", new DateOnly(2026, 11, 1), Today), (summary.Period, summary.From, summary.To));
+        Assert.Equal((ahead.Id, new DateOnly(2028, 9, 1), 0), (summary.Season!.Id, summary.Season.StartsOn, summary.Season.Day));
+        Assert.Equal((0, 0, false), (summary.Target!.People.Achieved, summary.Target.Registrations.Achieved, summary.Target.Ended));
+        Assert.Equal("notStarted", summary.Comparisons.Single(c => c.Span == "Season").Unavailable);
+
+        // The rows behind a figure open the same way and add up to it.
+        var rows = await ceo.GetAsync($"/api/reports/management/registrations?season={ahead.Id}");
+        Assert.Equal(HttpStatusCode.OK, rows.StatusCode);
+        var page = await ReadAsync<DetailsPage>(rows);
+        Assert.Equal((new DateOnly(2026, 11, 1), Today, summary.Counts.Registrations), (page.From, page.To, page.Count));
+
+        // Asked for by name, a period keeps its rules: the season's own is still no period before its first day.
+        var asked = await ceo.GetAsync($"/api/reports/management?period=season&season={ahead.Id}");
+        Assert.Equal(HttpStatusCode.BadRequest, asked.StatusCode);
+        Assert.Contains("\"to\"", await asked.Content.ReadAsStringAsync());
+        Assert.Equal("year", (await SummaryAsync(ceo, $"period=year&season={ahead.Id}")).Period);
     }
 
     [Fact]

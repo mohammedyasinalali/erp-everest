@@ -64,6 +64,7 @@ const detail = (g: GrantRow): GrantDetail => ({
   withdrawnOn: null,
   commissionCollectionId: null,
   sales: [],
+  legacyRef: null,
 })
 
 function body(init?: RequestInit) {
@@ -154,7 +155,7 @@ describe('Grants', { timeout: 20000 }, () => {
       }),
     )
     await waitFor(() =>
-      expect(within(dialog).getByRole('textbox', { name: 'سعر البيع' })).toHaveAccessibleDescription(/بدو موافقة المدير التنفيذي أو النائب أول/),
+      expect(within(dialog).getByRole('textbox', { name: 'سعر البيع' })).toHaveAccessibleDescription(/بدو موافقة المدير التنفيذي أول/),
     )
     expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: سعر البيع.')
   })
@@ -215,6 +216,65 @@ describe('Grants', { timeout: 20000 }, () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ source: 'Target', universityId: 'u1', partnerId: 'p1', agreementId: 'v2', allowedAttempts: 3 }),
     )
+  })
+
+  it('asks a grant from before the books opened for its old reference, and says when that one already came in', async () => {
+    const posts: unknown[] = []
+    const stock: Route = (url, method, init) => {
+      if (url.endsWith('/api/grants') && method === 'POST') {
+        posts.push(body(init))
+        return posts.length === 1 ? json({ title: 'Already brought in', status: 409, code: 'legacy_ref_used' }, 409) : json(detail(grant({})), 201)
+      }
+      return url.endsWith('/api/grants') || url.includes('/api/grants?') ? json({ ...list, booksOpenedOn: '2026-11-16' }) : undefined
+    }
+    mockApi({ signedIn: finance, routes: [universities, stock, ...routes([], undefined, { ...detail(grant({})), legacyRef: 'OLD-18' })] })
+    await renderApp('/grants')
+    await screen.findByRole('link', { name: 'G-7' }, slow)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'أضف منحة' })))
+    const dialog = screen.getByRole('dialog')
+    const change = (label: string, value: string) => act(async () => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } }))
+    const save = () => act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' })))
+    await within(dialog).findByRole('option', { name: 'Medipol' }, slow)
+    await change('الجامعة', 'u1')
+    await change('القيمة الاسمية', '4000')
+
+    // Received since the books opened, it may carry a reference and needs none.
+    const reference = within(dialog).getByLabelText('المرجع بالسجلات القديمة')
+    expect(reference).not.toBeRequired()
+    expect(within(dialog).queryByText(/المخزون الافتتاحي/)).not.toBeInTheDocument()
+
+    // From before that day it is opening stock: the form says so and doesn't send it without its reference.
+    await change('تاريخ الاستلام', '2026-10-01')
+    expect(reference).toBeRequired()
+    expect(within(dialog).getByText(/استُلمت قبل فتح الدفاتر/)).toHaveTextContent('16')
+    await save()
+    expect(reference).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(posts).toHaveLength(0)
+
+    // The same reference a second time is refused under its field, in words.
+    await act(async () => fireEvent.change(reference, { target: { value: ' OLD-17 ' } }))
+    await save()
+    await waitFor(() => expect(reference).toHaveAccessibleDescription('في منحة بهالمرجع انفاتت قبل.'), slow)
+    expect(posts[0]).toMatchObject({ source: 'Target', receivedOn: '2026-10-01', legacyRef: 'OLD-17' })
+
+    await act(async () => fireEvent.change(reference, { target: { value: 'OLD-18' } }))
+    await save()
+    // The grant's page shows the reference it came in with.
+    expect(await screen.findByText('OLD-18', undefined, slow)).toBeInTheDocument()
+    expect(screen.getByText('المرجع بالسجلات القديمة')).toBeInTheDocument()
+    expect(posts[1]).toMatchObject({ legacyRef: 'OLD-18' })
+  })
+
+  it('every grant entered while the books have not opened is opening stock', async () => {
+    const unopened: Route = (url, method) =>
+      method === 'GET' && (url.endsWith('/api/grants') || url.includes('/api/grants?')) ? json({ ...list, booksOpenedOn: null }) : undefined
+    mockApi({ signedIn: finance, routes: [universities, unopened, ...routes([])] })
+    await renderApp('/grants')
+    await screen.findByRole('link', { name: 'G-7' }, slow)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'أضف منحة' })))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('المرجع بالسجلات القديمة')).toBeRequired()
+    expect(within(dialog).getByText(/الدفاتر لسا ما انفتحت/)).toBeInTheDocument()
   })
 
   it('finance corrects the terms, and tracks attempts only on a sold grant', async () => {

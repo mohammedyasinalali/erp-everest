@@ -243,9 +243,9 @@ public class AgentShareTests(ApiFactory factory)
         var commissions = $"/api/agents/{agent.Id}/commissions";
         var debt = Assert.Single((await ReadAsync<StaffCommissions>(await finance.GetAsync(commissions))).Rows).ObligationId!.Value;
 
-        // Finance pays the agent 500 ahead: an advance out of the safe, which nobody approves.
+        // The agent was paid 500 ahead: an advance out of the safe, which the CEO opened.
         var safe = await ObligationTests.SafeAsync(ceo, await ObligationTests.IdOfAsync(finance), 5000);
-        await ObligationTests.MoveAsync(finance, "Payment", safe.Id, 500,
+        await ObligationTests.MoveAsync(ceo, "Payment", safe.Id, 500,
             ("advanceTo", "Agent"), ("advancePartyId", agent.Id), ("advanceDueOn", "2026-12-01"));
         var advance = (await ReadAsync<ObligationsView>(await finance.GetAsync(
             $"/api/treasury/obligations?partyKind=Agent&partyId={agent.Id}&direction=OwedToUs"))).Items.Single().Id;

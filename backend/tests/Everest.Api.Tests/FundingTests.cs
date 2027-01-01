@@ -58,6 +58,42 @@ public class FundingTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_advance_says_who_took_the_money_when_it_was_not_the_student()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var (studentId, _, installmentId) = await RegisteredAsync(ceo, 0);
+        var student = (await ReadAsync<StudentProfile>(await ceo.GetAsync($"/api/students/{studentId}"))).FullName;
+        var safe = await TestMoney.SafeAsync(factory, 1000);
+        var url = $"/api/installments/{installmentId}/funding";
+        object Split(string? actualRecipient, Guid? movementId = null) => new
+        {
+            studentShare = 500, cashback = 0, advance = 300, advanceDueOn = "2027-01-15", actualRecipient,
+            locationId = movementId is null ? safe : (Guid?)null, movementId,
+        };
+        async Task<MovementRow> PaymentAsync(FundingRow split) =>
+            (await ReadAsync<LocationView>(await finance.GetAsync($"/api/treasury/locations/{safe}"))).Movements.Single(m => m.Id == split.AdvanceMovementId);
+
+        // R07-03: the advance is the student's. Whoever took the money in hand is written when that is someone else.
+        var taken = await PaymentAsync(await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, Split("  والد الطالب "))));
+        Assert.Equal((CashMovementKind.Payment, student, "والد الطالب"), (taken.Kind, taken.Counterparty, taken.ActualRecipient));
+
+        // A payment already in the treasury says there who took it: the split doesn't say it a second time.
+        Assert.Equal(HttpStatusCode.NoContent, (await ceo.DeleteAsync(url)).StatusCode);
+        var again = await finance.PutAsJsonAsync(url, Split("عم الطالب", taken.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Contains("\"actualRecipient\"", await again.Content.ReadAsStringAsync());
+        var picked = await PaymentAsync(await ReadAsync<FundingRow>(await finance.PutAsJsonAsync(url, Split(null, taken.Id))));
+        Assert.Equal((taken.Id, "والد الطالب"), (picked.Id, picked.ActualRecipient));
+
+        // Nothing written: the student took it, as before.
+        Assert.Equal(HttpStatusCode.NoContent, (await ceo.DeleteAsync(url)).StatusCode);
+        var (_, _, otherInstallment) = await RegisteredAsync(ceo, 0);
+        var own = await ReadAsync<FundingRow>(await finance.PutAsJsonAsync($"/api/installments/{otherInstallment}/funding", Split(null)));
+        Assert.Null((await PaymentAsync(own)).ActualRecipient);
+    }
+
+    [Fact]
     public async Task The_student_the_cashback_and_the_advance_are_kept_apart_and_the_advance_is_owed()
     {
         var ceo = await factory.AdminAsync();

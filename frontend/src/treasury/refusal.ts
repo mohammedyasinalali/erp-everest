@@ -6,7 +6,7 @@ import { refused } from '../lib/refusal'
 const aboutDay = ['period_closed', 'backdate_not_allowed', 'future_date']
 const others = [
   'insufficient', 'allocated', 'location_closed', 'commission_held', 'commission_payout', 'commission_debt', 'payroll_debt',
-  'payout_approval', 'founder_exceeds',
+  'payout_approval', 'agent_advance', 'founder_exceeds',
 ]
 
 /** Why the treasury refused a form: its own rules by code, or the fields it named. `day` is the form's day, when the user can change it. */

@@ -99,7 +99,7 @@ public class GrantSale : Entity
     /// <summary>What the buyer owes for it: settled by a receipt, by an offset or later.</summary>
     public Guid? ObligationId { get; private set; }
 
-    /// <summary>Whether the sale was at or under the capital, on the CEO's or the deputy's approval.</summary>
+    /// <summary>Whether the sale was at or under the capital, on the CEO's approval.</summary>
     public bool LossApproved { get; private set; }
 
     public Guid? LossApprovedById { get; private set; }

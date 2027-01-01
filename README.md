@@ -130,7 +130,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/agents/{id}/installments` | Installments with receipt status, most urgent first |
 | `POST /api/receipts/{id}/confirm` · `/reject` `{reason}` | Review a receipt (409 if it was already reviewed) |
 | `GET /api/agents/{id}/documents` · `POST` (multipart) | Papers and missing required ones; upload PDF/images ≤ 10 MB |
-| `GET /api/agents/{id}/commissions` · `POST …/commissions/request-payout` · `…/withdraw-payout` · `…/approve-payout` | The agent's shares. Accounting asks for the payout of what is owed, and can take the request back until it is approved; the CEO approves it and it is paid from the treasury |
+| `GET /api/agents/{id}/commissions` · `POST …/commissions/request-payout` · `…/withdraw-payout` · `…/approve-payout` | The agent's shares. Accounting asks for the payout of what is owed, and can take the request back until it is approved; the CEO approves it and it is paid from the treasury, to the agent. `actualRecipient` names whoever took the money in hand when that was someone else |
 | `GET /api/agents/{id}/report` | Totals and monthly activity (last 12 months) |
 | `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
 
@@ -183,8 +183,9 @@ PDFs are made with [QuestPDF](https://www.questpdf.com/) under its Community lic
 | `GET /api/students/summary` | Totals for the cards (students, came directly, with missing receipts, receipts to review) |
 | `GET /api/students/{id}` | Profile: details, agent, enrollments with installments, paid / total and commission |
 | `POST /api/students` · `PUT /api/students/{id}` · `DELETE /api/students/{id}` | Add (with the passport number and its country, which tell whether the student is already on file), edit (including changing the agent), delete when there are no enrollments |
-| `POST /api/students/{id}/enrollments` | Enroll at a university with an installment plan and optional agent commission |
-| `PUT /api/enrollments/{id}` · `DELETE /api/enrollments/{id}` | Change university, program, date / delete while nothing is paid. A registration made from an application changes its university and program on the application (409 `from_application`), and one whose application was cancelled is kept as it was (409 `registration_cancelled`) |
+| `POST /api/students/{id}/enrollments` | Enter an old registration by hand, with an installment plan and optional agent commission: dated before the day the books opened (400 on `enrolledOn` from that day on). A new registration comes from an application |
+| `PUT /api/enrollments/{id}` · `DELETE /api/enrollments/{id}` | Change university, program, date / delete while nothing is paid. A registration made from an application changes its university and program on the application (409 `from_application`); one entered by hand keeps a date before the books opened; and a cancelled one is kept as it was (409 `registration_cancelled`) |
+| `POST /api/enrollments/{id}/cancel` `{reason}` | The deputy or the CEO cancels a registration entered by hand, with a reason: it is kept with its installments and receipts and counts nowhere from then on. A receipt under review is decided first (409 `receipt_pending`); one made from an application is cancelled on the application (409 `from_application`) |
 | `PUT /api/enrollments/{id}/commission` `{amount}` | Set, change or (with `null`) remove the commission until it's paid |
 | `POST /api/enrollments/{id}/installments` · `PUT /api/installments/{id}` · `DELETE /api/installments/{id}` | Add, change (no pending/confirmed receipt), remove (no receipts) |
 | `POST /api/installments/{id}/payment` (multipart: `paidOn`, `amount`, `currency`, `file`) | Staff record a payment with its bank receipt; confirmed at once, the agent is notified |
@@ -199,13 +200,15 @@ Installments are numbered by due date and renumbered after every change. A stude
 | `GET /api/employees?department=&status=Active\|Left&search=` | Admin | List with "away today", annual leave left, pending requests |
 | `GET /api/employees/summary` | Admin | Employees, away today, pending requests, former |
 | `GET /api/employees/{id}` · `POST /api/employees` · `PUT /api/employees/{id}` | Admin | Profile with balance and leave history; add; edit (incl. linking an Admin/Staff login) |
-| `POST /api/employees/{id}/departure` · `POST /api/departures/{id}/decide` · `/complete` · `/cancel` | Admin | Leaving: open it, decide on the account (stop it, or a handover with named permissions until a set time), close it once devices, tasks and custody are settled, or call it off |
+| `POST /api/employees/{id}/departure` · `POST /api/departures/{id}/decide` · `/complete` · `/cancel` | Admin | Leaving: open it, decide on the account (stop it, or a handover with named permissions until a set time), close it once devices, tasks, custody and what the employee owes the company are settled, or call it off |
 | `POST /api/employees/{id}/reinstate` | Admin | Back at the company after leaving |
 | `POST /api/employees/{id}/leave` | Admin | Record leave for someone (approved right away, past dates allowed) |
 | `GET /api/leave-requests/pending` · `POST /api/leave-requests/{id}/approve` · `/reject` `{note}` · `/cancel` | Admin | Leave approvals |
 | `GET /api/me/leave` · `POST /api/me/leave` · `POST /api/me/leave/{id}/cancel` | Admin, Staff | Your own balance and requests (needs your login linked to an employee record) |
 
 A manager's or the CEO's departure is handled by the CEO alone, and nobody handles their own. During a handover the account is no longer the management or HR: it reads what it read before and changes only what was named for it, plus its own attendance, leave, notifications, tasks to finish and custody. Anything else answers `403 handover_scope`.
+
+The settlement shows the money open in the treasury between the employee and the company, to whoever sees the treasury. What the employee owes holds the close (`409 not_settled`) until it is paid back, set against what the company owes them, or cancelled; what the company owes them holds nothing. With nothing else left, the CEO alone may close while it is still owed, with a written note: nothing is forgiven, and the debt stays open under their name.
 
 Leave is counted in working days, using the company's **work calendar**: weekly days off (Saturday and Sunday by default) and public holidays. Each request keeps the day count it got when it was made, so changing the calendar later doesn't move past balances. Annual leave comes out of a yearly allowance (14 days by default, per employee). Two pending or approved leaves for the same person can't overlap; a PostgreSQL exclusion constraint enforces this too. Employee records also hold an optional monthly salary (admins only).
 
@@ -234,7 +237,7 @@ A schedule applies from its date, and each attendance day keeps the shift it was
 | Endpoint | Who | Purpose |
 |---|---|---|
 | `GET /api/partners/faculties?universityIds=` | Agreements | The faculties an agreement's rules can name |
-| `PUT /api/agreements/{id}` | Agreements | A draft's terms: one commission for everyone, or ordered rules by passport country, degree, faculty, language and semester (the first that fits decides; none means by hand); exclusivity |
+| `PUT /api/agreements/{id}` | Agreements | A draft's terms: one commission for everyone, or ordered rules by passport country, degree, faculty, language and semester, and on a company's agreement by university, so one company can pay a different commission at each (the first that fits decides; none means by hand); exclusivity |
 | `PUT /api/applications/{id}/route` | CEO | The agreement an application goes by. Going around an exclusive partner needs a note |
 | `POST /api/commissions/{id}/evidence` · `DELETE …/evidence/{condition}` | Finance | Prove a condition with its date and a file or a reference / take the proof off. No money is recorded |
 | `POST /api/commissions/{id}/claims` · `POST /api/commissions/claims/{id}/files` | Finance | Open a review claim, on a commission already collected too / attach a paper to it |
@@ -245,7 +248,7 @@ A schedule applies from its date, and each attendance day keeps the shift it was
 | Endpoint | Who | Purpose |
 |---|---|---|
 | `GET /api/grants/origins?universityId=` | Grant entry | Partners a grant could come from, with their agreements that cover the university |
-| `POST /api/grants` · `PUT /api/grants/{id}/terms` | Grant entry | Enter a grant with its agreement / correct its origin, coverage, validity and attempts allowed. The capital isn't touched |
+| `POST /api/grants` · `PUT /api/grants/{id}/terms` | Grant entry | Enter a grant with its agreement / correct its origin, coverage, validity and attempts allowed. The capital isn't touched. A grant received before the books opened, or entered while no safe or account is open, is opening stock: it comes in with `legacyRef`, its reference in the old records. The same reference twice → 409 `legacy_ref_used` |
 | `POST /api/grants/{id}/attempts` · `POST …/attempts/{id}/answer` · `DELETE …/attempts/{id}` | Grant entry | Try a sold grant for a student, within what the agreement allows / the university's answer (accepted issues the grant) / take back one entered by mistake |
 
 ## Dashboard and notifications API

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Permission } from '../auth/types'
 import { api } from '../lib/api'
+import type { Currency } from '../lib/format'
 import type { NamedRef } from '../students/types'
 import { employeeKeys } from './api'
 
@@ -18,6 +19,15 @@ export interface AssetRow {
   returnNote: string | null
   returnedTo: NamedRef | null
   note: string | null
+}
+
+/** An open balance in the treasury between the company and the leaving employee. */
+export interface DepartureMoney {
+  id: string
+  reason: string
+  balance: number
+  currency: Currency
+  dueOn: string | null
 }
 
 export type DepartureDecision = 'Pending' | 'Stop' | 'Handover'
@@ -44,7 +54,19 @@ export interface DepartureView {
   closedBy: NamedRef | null
   closedAt: string | null
   settlementNote: string | null
-  checklist: { assetsHeld: AssetRow[]; openTasks: NamedRef[]; cashLocations: NamedRef[]; extraPermissions: number; students: number; settled: boolean }
+  checklist: {
+    assetsHeld: AssetRow[]
+    openTasks: NamedRef[]
+    cashLocations: NamedRef[]
+    extraPermissions: number
+    students: number
+    /** Debts and advances they still owe the company: they hold the close (R09-04). */
+    owesCompany: number
+    /** Those, and what the company owes them: only for whoever sees the treasury. */
+    owedByThem: DepartureMoney[] | null
+    owedToThem: DepartureMoney[] | null
+    settled: boolean
+  }
   positionPermissions: Permission[]
 }
 

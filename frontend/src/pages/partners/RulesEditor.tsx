@@ -8,16 +8,22 @@ import { ruleDraft, type RuleDraft } from '../../partners/rules'
 import { rateKinds, type RateKind } from '../../partners/types'
 import { degrees, studyLanguages, type Degree, type StudyLanguage } from '../../programs/types'
 
-/** The commission by nationality, degree, faculty, language and semester (R04-02): tried in order, the first that fits. */
+/**
+ * The commission by nationality, degree, faculty, language and semester, and for a company by university (R04-02):
+ * tried in order, the first that fits.
+ */
 export default function RulesEditor({
   rules,
   onChange,
   universityIds,
+  universities = [],
 }: {
   rules: RuleDraft[]
   onChange: (rules: RuleDraft[]) => void
   /** The universities the agreement covers: their faculties can be picked. */
   universityIds: string[]
+  /** For a company: the universities the version covers, which a rule can be about. */
+  universities?: { id: string; name: string }[]
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -59,6 +65,17 @@ export default function RulesEditor({
                 onChange={(e) => set(i, { rate: e.target.value })}
               />
             </label>
+            {/* With one university there is nothing to tell apart. */}
+            {universities.length > 1 && (
+              <PickMany
+                label={t('partners.rules.university')}
+                name={`rules[${i}].universities`}
+                any={all}
+                options={universities.map((u) => ({ value: u.id, label: u.name }))}
+                value={r.universities}
+                onChange={(v) => set(i, { universities: v })}
+              />
+            )}
             <PickMany
               label={t('partners.rules.nationality')}
               name={`rules[${i}].nationalities`}

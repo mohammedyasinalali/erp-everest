@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/context'
 import { can } from '../../auth/types'
 import QueryState from '../../components/QueryState'
 import { ApiError } from '../../lib/api'
-import { currencies, type Currency } from '../../lib/format'
+import { currencies, formatDate, type Currency } from '../../lib/format'
 import { useManagement } from '../../reports/api'
 import { filterQuery, noMarket, periods, readFilter, type Period, type PeriodFilter } from '../../reports/types'
 import ManagementView from './ManagementView'
@@ -36,6 +36,8 @@ export default function ManagementPage() {
   const data = query.data
   const period = data?.period ?? filter.period ?? 'month'
   const noSeason = query.error instanceof ApiError && query.error.errors.season
+  // A season that hasn't started has no "season to date": with no period chosen the figures are this month's.
+  const ahead = data?.season && data.season.startsOn > data.today ? data.season : null
 
   return (
     <>
@@ -123,6 +125,12 @@ export default function ManagementPage() {
             </select>
           </label>
         </div>
+        {ahead && (
+          <p className="notice" role="status">
+            {t('reports.seasonAhead', { name: ahead.name, date: formatDate(ahead.startsOn, i18n.language, { withYear: true }) })}
+            {!filter.period && ` ${t('reports.seasonAheadMonth')}`}
+          </p>
+        )}
         {filter.market && <p className="muted">{t('reports.filters.companyWide')}</p>}
         {noSeason && (
           <p className="notice" role="alert">

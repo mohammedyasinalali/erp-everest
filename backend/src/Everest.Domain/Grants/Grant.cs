@@ -44,9 +44,9 @@ public enum WithdrawalReason
     WrittenOff,
 }
 
-/// <summary>Raised when a sale at or under the grant's capital has no prior approval from the CEO or the deputy (R06-02).</summary>
+/// <summary>Raised when a sale at or under the grant's capital has no prior approval from the CEO (R06-02).</summary>
 public sealed class GrantLossApprovalRequired(decimal valuation, decimal price)
-    : DomainException($"Selling at {price:0.##} against a capital of {valuation:0.##} needs the prior approval of the CEO or the deputy.")
+    : DomainException($"Selling at {price:0.##} against a capital of {valuation:0.##} needs the CEO's prior approval.")
 {
     public decimal Valuation { get; } = valuation;
 
@@ -64,6 +64,7 @@ public class Grant : Entity
 {
     public const int MaxTextLength = 500;
     public const int MaxNoteLength = 1000;
+    public const int MaxLegacyRefLength = 80;
 
     /// <summary>A running number for people to refer to (G-12).</summary>
     public int Number { get; private set; }
@@ -118,7 +119,7 @@ public class Grant : Entity
 
     public DateOnly? MarketPriceOn { get; private set; }
 
-    /// <summary>The lowest price the CEO or the deputy allowed in writing for a sale at or under its capital.</summary>
+    /// <summary>The lowest price the CEO allowed in writing for a sale at or under its capital.</summary>
     public decimal? LossFloor { get; private set; }
 
     public Guid? LossApprovedById { get; private set; }
@@ -128,6 +129,9 @@ public class Grant : Entity
     public string? LossNote { get; private set; }
 
     public DateOnly ReceivedOn { get; private set; }
+
+    /// <summary>Its reference in the old records, so a grant of the opening stock comes in once (R08-01).</summary>
+    public string? LegacyRef { get; private set; }
 
     public GrantStatus Status { get; private set; }
 
@@ -174,7 +178,8 @@ public class Grant : Entity
         string? language = null,
         string? note = null,
         DateTimeOffset? at = null,
-        int? allowedAttempts = null)
+        int? allowedAttempts = null,
+        string? legacyRef = null)
     {
         Number = number;
         Source = source;
@@ -228,10 +233,24 @@ public class Grant : Entity
         Language = Text(language, "The language");
         Note = Text(note, "The note", MaxNoteLength);
         AllowedAttempts = Allowed(allowedAttempts);
+        LegacyRef = Guard.Optional(legacyRef);
+        if (LegacyRef?.Length > MaxLegacyRefLength)
+        {
+            throw new DomainException("The old reference is too long.", "legacyRef");
+        }
+
         ReceivedOn = receivedOn;
         CreatedById = createdById;
         Status = GrantStatus.InStock;
     }
+
+    /// <summary>
+    /// Whether a grant entered into stock belongs to the opening stock (R08-01): it was received before the day the
+    /// books opened, or the books haven't opened yet, so everything on hand is from the old records. A bought grant
+    /// never is: it is bought against a sale already agreed, never for stock.
+    /// </summary>
+    public static bool IsOpeningStock(GrantSource source, DateOnly receivedOn, DateOnly? booksOpenedOn) =>
+        source != GrantSource.Purchased && (booksOpenedOn is not { } opened || receivedOn < opened);
 
     /// <summary>A grant a partner paid a commission with: its capital is the amount collected, so selling it never counts the commission again.</summary>
     public static Grant FromCommission(int number, Guid collectionId, Guid partnerId, Guid? agreementId, Guid universityId, Currency currency,
@@ -342,7 +361,7 @@ public class Grant : Entity
     }
 
     /// <summary>
-    /// The CEO or the deputy allows, in writing and ahead of the sale, selling at or under the capital down to
+    /// The CEO allows, in writing and ahead of the sale, selling at or under the capital down to
     /// <paramref name="floor"/> (R06-02).
     /// </summary>
     public void ApproveLoss(decimal floor, string? note, Guid byId, DateTimeOffset at)

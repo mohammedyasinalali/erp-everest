@@ -344,4 +344,89 @@ public class DeparturesTests(ApiFactory factory)
             (await leaving.PostAsJsonAsync("/api/me/leave", new { type = "Annual", startsOn = "2026-11-20", endsOn = "2026-11-20" })).StatusCode);
         await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/cancel", new { note = "باقي بالشركة" }));
     }
+
+    private static async Task<Everest.Api.Treasury.ObligationRow> MoneyAsync(HttpClient finance, Guid userId, string direction, decimal amount) =>
+        await ReadAsync<Everest.Api.Treasury.ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", new
+        {
+            kind = "Debt",
+            direction,
+            partyKind = "Employee",
+            partyId = userId,
+            amount,
+            currency = "USD",
+            reason = direction == "OwedToUs" ? "سلفة على الراتب" : "مصروف دفعه من جيبه",
+            costCentreId = direction == "OwedByUs" ? await TestMoney.GeneralCentreAsync(finance) : (Guid?)null,
+            spendingClass = direction == "OwedByUs" ? "Variable" : null,
+        }), HttpStatusCode.Created);
+
+    [Fact]
+    public async Task What_a_leaving_employee_owes_the_company_holds_the_close()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var leavingId = (await MeAsync(await factory.NewUserAsync("Staff", position: "Marketing"))).Id;
+        var employee = await EmployeeAsync(ceo, leavingId, "Marketing");
+        var url = $"/api/departures/{(await OpenAsync(ceo, employee.Id)).Id}";
+        await ReadAsync<DepartureView>(await deputy.PostAsJsonAsync($"{url}/decide", new { decision = "Stop" }));
+        async Task<DepartureView> ViewAsync() => await ReadAsync<DepartureView>(await deputy.GetAsync($"/api/employees/{employee.Id}/departure"));
+
+        // They took 300 ahead of their pay, and the company owes them 120 they paid out of their pocket.
+        var taken = await MoneyAsync(finance, leavingId, "OwedToUs", 300);
+        var due = await MoneyAsync(finance, leavingId, "OwedByUs", 120);
+
+        // R09-04: the settlement shows both, and what they owe holds the close. What they are owed holds nothing.
+        var list = (await ViewAsync()).Checklist;
+        Assert.Equal((1, false), (list.OwesCompany, list.Settled));
+        Assert.Equal((taken.Id, 300m), (list.OwedByThem!.Single().Id, list.OwedByThem!.Single().Balance));
+        Assert.Equal((due.Id, 120m), (list.OwedToThem!.Single().Id, list.OwedToThem!.Single().Balance));
+        var refused = await deputy.PostAsJsonAsync($"{url}/complete", new { note = "تصفية" });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("not_settled", await CodeAsync(refused));
+
+        // Set against what the company owes them, 180 is still theirs to pay back.
+        await ReadAsync<Everest.Api.Treasury.AllocationRow>(
+            await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(due.Id, 120, source: taken.Id)), HttpStatusCode.Created);
+        list = (await ViewAsync()).Checklist;
+        Assert.Equal((1, 180m, 0, false), (list.OwesCompany, list.OwedByThem!.Single().Balance, list.OwedToThem!.Count, list.Settled));
+        Assert.Equal("not_settled", await CodeAsync(await deputy.PostAsJsonAsync($"{url}/complete", new { note = "تصفية" })));
+
+        // They bring the rest: nothing holds it any more.
+        var safe = await ObligationTests.SafeAsync(ceo, await ObligationTests.IdOfAsync(finance), 0);
+        var receipt = await ObligationTests.MoveAsync(finance, "Receipt", safe.Id, 180);
+        await ReadAsync<Everest.Api.Treasury.AllocationRow>(
+            await finance.PostAsync("/api/treasury/allocations", ObligationTests.Allocate(taken.Id, 180, movement: receipt.Id)), HttpStatusCode.Created);
+        list = (await ViewAsync()).Checklist;
+        Assert.Equal((0, 0, true), (list.OwesCompany, list.OwedByThem!.Count, list.Settled));
+        var closed = await ReadAsync<DepartureView>(await deputy.PostAsJsonAsync($"{url}/complete", new { note = "تصفية نهائية" }));
+        Assert.Equal(DepartureStatus.Completed, closed.Status);
+    }
+
+    [Fact]
+    public async Task Only_the_ceo_lets_an_employee_go_owing_and_the_debt_stays_in_the_treasury()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var leavingId = (await MeAsync(await factory.NewUserAsync("Staff", position: "Hospitality"))).Id;
+        var employee = await EmployeeAsync(ceo, leavingId);
+        var url = $"/api/departures/{(await OpenAsync(ceo, employee.Id)).Id}";
+        await ReadAsync<DepartureView>(await deputy.PostAsJsonAsync($"{url}/decide", new { decision = "Stop" }));
+        var taken = await MoneyAsync(finance, leavingId, "OwedToUs", 300);
+        var laptop = await ReadAsync<AssetRow>(await ceo.PostAsJsonAsync($"/api/employees/{employee.Id}/assets", new { kind = "Device", name = "Laptop" }),
+            HttpStatusCode.Created);
+
+        // A device still out is nobody's to wave through, and neither is the debt without a written word.
+        Assert.Equal("not_settled", await CodeAsync(await ceo.PostAsJsonAsync($"{url}/complete", new { note = "اتفقنا يدفعها بعدين" })));
+        await ReadAsync<AssetRow>(await ceo.PostAsJsonAsync($"/api/employee-assets/{laptop.Id}/return", new { }));
+        Assert.Equal("not_settled", await CodeAsync(await ceo.PostAsJsonAsync($"{url}/complete", new { })));
+        // The deputy doesn't decide that the company waits for its money.
+        Assert.Equal("not_settled", await CodeAsync(await deputy.PostAsJsonAsync($"{url}/complete", new { note = "اتفقنا يدفعها بعدين" })));
+
+        var closed = await ReadAsync<DepartureView>(await ceo.PostAsJsonAsync($"{url}/complete", new { note = "اتفقنا يدفعها على قسطين" }));
+        Assert.Equal((DepartureStatus.Completed, "اتفقنا يدفعها على قسطين"), (closed.Status, closed.SettlementNote));
+        // Nothing was forgiven: it is still owed, under their name.
+        var still = await ReadAsync<Everest.Api.Treasury.ObligationView>(await finance.GetAsync($"/api/treasury/obligations/{taken.Id}"));
+        Assert.Equal((Everest.Domain.Treasury.ObligationStatus.Open, 300m), (still.Obligation.Status, still.Obligation.Balance));
+    }
 }

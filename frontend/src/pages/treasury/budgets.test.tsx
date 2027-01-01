@@ -133,6 +133,7 @@ describe('Budgets', { timeout: 20000 }, () => {
     await act(async () => fireEvent.change(within(dialog).getByLabelText('من'), { target: { value: 'safe' } }))
     await act(async () => fireEvent.change(within(dialog).getByLabelText('المبلغ بالـ USD'), { target: { value: '400' } }))
     await act(async () => fireEvent.change(within(dialog).getByLabelText('ليش ما في إثبات'), { target: { value: 'الفاتورة لاحقاً' } }))
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('لمين أو من مين (صاحب الذمة)'), { target: { value: 'مطبعة النور' } }))
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'MKT · Marketing' })).toBeInTheDocument())
     await act(async () => fireEvent.change(within(dialog).getByLabelText('مركز التكلفة'), { target: { value: 'mkt' } }))
 

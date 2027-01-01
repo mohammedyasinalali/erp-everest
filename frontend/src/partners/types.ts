@@ -50,6 +50,8 @@ export interface AgreementRule {
   terms: IntakeTerm[]
   rateKind: RateKind
   rate: number
+  /** On a company's agreement: the universities the rule is for, of those the version covers. Empty or missing: all of them. */
+  universities?: string[]
 }
 
 export interface PartnerRow {

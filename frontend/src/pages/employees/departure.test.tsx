@@ -60,7 +60,7 @@ const departure: DepartureView = {
   closedBy: null,
   closedAt: null,
   settlementNote: null,
-  checklist: { assetsHeld: [laptop], openTasks: [{ id: 't1', name: 'متابعة ملف طالب' }], cashLocations: [], extraPermissions: 0, students: 3, settled: false },
+  checklist: { assetsHeld: [laptop], openTasks: [{ id: 't1', name: 'متابعة ملف طالب' }], cashLocations: [], extraPermissions: 0, students: 3, owesCompany: 0, owedByThem: [], owedToThem: [], settled: false },
   positionPermissions: ['applications.route', 'data.export'],
 }
 
@@ -172,7 +172,7 @@ describe('Employee departure (R09-04)', () => {
       decision: 'Handover',
       handoverUntil: '2026-12-31T20:59:59Z',
       handoverPermissions: ['applications.route'],
-      checklist: { assetsHeld: [], openTasks: [], cashLocations: [], extraPermissions: 2, students: 0, settled: true },
+      checklist: { assetsHeld: [], openTasks: [], cashLocations: [], extraPermissions: 2, students: 0, owesCompany: 0, owedByThem: [], owedToThem: [], settled: true },
     }
     mockApi({ signedIn: admin, routes: routes(calls, settled, []) })
     await renderApp('/employees/sara')
@@ -187,6 +187,46 @@ describe('Employee departure (R09-04)', () => {
     fireEvent.change(within(dialog).getByLabelText('ملاحظة التصفية'), { target: { value: 'استلم مستحقاته' } })
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أغلق المغادرة' })))
     expect(calls[0]).toEqual({ url: '/api/departures/dep1/complete', body: { note: 'استلم مستحقاته' } })
+  })
+
+  it('holds the close on what they owe the company, and leaves letting them go owing to the CEO, in writing', async () => {
+    const owing: DepartureView = {
+      ...departure,
+      decision: 'Stop',
+      checklist: {
+        assetsHeld: [], openTasks: [], cashLocations: [], extraPermissions: 0, students: 0, owesCompany: 1,
+        owedByThem: [{ id: 'adv1', reason: 'سلفة على الراتب', balance: 300, currency: 'USD', dueOn: null }],
+        owedToThem: [{ id: 'pay1', reason: 'Payroll 2026-11', balance: 120, currency: 'USD', dueOn: null }],
+        settled: false,
+      },
+    }
+    // The deputy sees it all and can't close.
+    const deputy = { ...admin, permissions: admin.permissions!.filter((p) => p !== 'payroll.approve') }
+    mockApi({ signedIn: deputy, routes: routes([], owing, []) })
+    const first = await renderApp('/employees/sara')
+    let card = (await screen.findByRole('heading', { name: 'المغادرة' }, slow)).closest('section')!
+    expect(within(card).getByText('ذمة أو سلفة واحدة عليه للشركة')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'سلفة على الراتب' })).toHaveAttribute('href', '/treasury/obligations/adv1')
+    expect(within(card).getByRole('link', { name: 'Payroll 2026-11' })).toHaveAttribute('href', '/treasury/obligations/pay1')
+    expect(within(card).getByRole('button', { name: 'إغلاق المغادرة' })).toBeDisabled()
+    first.unmount()
+    vi.unstubAllGlobals()
+
+    // The CEO can, once the agreement is written down.
+    const calls: Call[] = []
+    mockApi({ signedIn: admin, routes: routes(calls, owing, []) })
+    await renderApp('/employees/sara')
+    card = (await screen.findByRole('heading', { name: 'المغادرة' }, slow)).closest('section')!
+    await act(async () => fireEvent.click(within(card).getByRole('button', { name: 'إغلاق المغادرة' })))
+    const dialog = screen.getByRole('dialog', { name: 'إغلاق المغادرة' })
+    expect(within(dialog).getByRole('note')).toHaveTextContent('الذمة بتضل مفتوحة بالخزنة باسمه')
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أغلق المغادرة' })))
+    const note = within(dialog).getByRole('textbox', { name: 'ملاحظة التصفية' })
+    expect(note).toHaveAccessibleDescription('هالحقل لازم.')
+    expect(calls).toHaveLength(0)
+    fireEvent.change(note, { target: { value: 'بيدفعها على قسطين' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'أغلق المغادرة' })))
+    expect(calls[0]).toEqual({ url: '/api/departures/dep1/complete', body: { note: 'بيدفعها على قسطين' } })
   })
 
   it('hands their students on to someone else', async () => {

@@ -13,9 +13,16 @@ import type { EnrollmentView, StudentProfile } from '../../students/types'
 
 const NEW_UNIVERSITY = '__new__'
 
+/** The day before an ISO day. */
+function dayBefore(day: string): string {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, date - 1)).toISOString().slice(0, 10)
+}
+
 /**
- * Enroll a student at a university with an installment plan (and the agent's commission), or edit
- * an enrollment's university, program and date when `enrollment` is given.
+ * Enter a student's old registration at a university with an installment plan (and the agent's commission), or edit
+ * a registration's university, program and date when `enrollment` is given. One entered by hand is dated before the
+ * books opened: a new one comes from an application.
  */
 export default function EnrollmentFormDialog({
   open,
@@ -60,7 +67,8 @@ export default function EnrollmentFormDialog({
       setNewName('')
       setNewCountry('')
       setProgram(enrollment?.program ?? '')
-      setEnrolledOn(enrollment?.enrolledOn ?? todayIso())
+      // An old registration's day is never today once the books are open: it is asked for.
+      setEnrolledOn(enrollment?.enrolledOn ?? (student.handRegistrationsBefore ? '' : todayIso()))
       setCount('2')
       setAmount('')
       setCurrency('USD')
@@ -77,6 +85,8 @@ export default function EnrollmentFormDialog({
   const editing = enrollment !== undefined
   // An application's registration follows it: here only its date is corrected.
   const follows = !!enrollment?.fromApplication
+  // Entered by hand it is an old registration, dated before the books opened.
+  const before = follows ? null : (student.handRegistrationsBefore ?? null)
   const entersShare = !editing && !!student.agent && student.canSetCommission
   // What the agent's own commission table gives for this university, program and day.
   const agreed = useRateMatch(
@@ -130,6 +140,7 @@ export default function EnrollmentFormDialog({
             ? { text: t('students.enrollment.fromApplication') }
             : refused(err, t, {
                 universityId: t('form.needsChoice'),
+                enrolledOn: t('students.enrollment.oldDate'),
                 commission: t('students.commission.ownerOnly'),
                 commissionReason: t('students.commission.reasonNeeded'),
               }),
@@ -149,6 +160,13 @@ export default function EnrollmentFormDialog({
       onSubmit={() => void submit()}
       onClose={onClose}
     >
+      {!follows && (
+        <p className="notice" role="note">
+          {before
+            ? t('students.enrollment.oldOnly', { date: formatDate(before, lang, { withYear: true }) })
+            : t('students.enrollment.oldOnlyOpen')}
+        </p>
+      )}
       <label className="field">
         <span>{t('students.enrollment.university')}</span>
         <select name="universityId" required disabled={follows} value={universityId} onChange={(e) => setUniversityId(e.target.value)}>
@@ -190,7 +208,14 @@ export default function EnrollmentFormDialog({
         </label>
         <label className="field">
           <span>{t('students.enrollment.enrolledOn')}</span>
-          <input name="enrolledOn" type="date" required value={enrolledOn} onChange={(e) => setEnrolledOn(e.target.value)} />
+          <input
+            name="enrolledOn"
+            type="date"
+            required
+            max={before ? dayBefore(before) : undefined}
+            value={enrolledOn}
+            onChange={(e) => setEnrolledOn(e.target.value)}
+          />
         </label>
       </div>
 

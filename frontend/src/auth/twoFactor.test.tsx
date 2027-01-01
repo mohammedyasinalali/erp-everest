@@ -107,7 +107,7 @@ describe('Two-step sign-in', () => {
 
   it('lets the CEO read the activity log', async () => {
     const log: Route = (url) =>
-      url.includes('/api/audit')
+      url.includes('/api/audit?')
         ? json({
             items: [
               {

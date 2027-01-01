@@ -123,7 +123,12 @@ public record StudentProfile(
     /// <summary>The signed-in user may change the student's details.</summary>
     bool CanEdit = false,
     /// <summary>The signed-in user may give the student to another agent, or to none.</summary>
-    bool CanMoveAgent = false);
+    bool CanMoveAgent = false,
+    /// <summary>
+    /// A registration added by hand is an old one, dated before this day: the day the books opened (R01-02). Null
+    /// while they aren't open yet.
+    /// </summary>
+    DateOnly? HandRegistrationsBefore = null);
 
 /// <summary>One employee's time with a student. <see cref="SetBy"/> is null for those taken from the old inquiries.</summary>
 public record ResponsibleRow(NamedRef Employee, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string? SetBy);
@@ -164,6 +169,9 @@ public record CreateEnrollmentRequest(
     [MaxLength(Everest.Domain.Agents.AgentRate.MaxNoteLength)] string? CommissionReason = null);
 
 public record UpdateEnrollmentRequest(Guid UniversityId, [MaxLength(200)] string? Program, DateOnly EnrolledOn);
+
+/// <summary>Why a registration added by hand is cancelled (R01-04).</summary>
+public record CancelEnrollmentRequest([Required, MaxLength(Everest.Domain.Students.Enrollment.MaxCancelReasonLength)] string Reason);
 
 /// <summary>Null amount removes a commission that isn't paid yet.</summary>
 /// <param name="Reason">Why the share isn't what the agent's commission table gives.</param>

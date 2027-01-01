@@ -86,7 +86,10 @@ public record SaveTermsRequest(
     List<Guid>? UniversityIds,
     [MaxLength(2000)] string? Exceptions,
     [MaxLength(2000)] string? Notes,
-    /// <summary>The commission by nationality, degree, faculty, language and semester; none when every student gets <c>Rate</c>.</summary>
+    /// <summary>
+    /// The commission by nationality, degree, faculty, language and semester, and for a company by university; none
+    /// when every student gets <c>Rate</c>.
+    /// </summary>
     List<AgreementRule>? Rules = null,
     bool Exclusive = false);
 

@@ -185,6 +185,13 @@ internal static class FundingEndpoints
                     responsible, request.Guarantors, request.Note);
             }
 
+            var takenBy = string.IsNullOrWhiteSpace(request.ActualRecipient) ? null : request.ActualRecipient;
+            if (takenBy is not null && (funding.Advance <= 0 || funding.AdvanceObligationId is not null || request.MovementId is not null))
+            {
+                // R07-03: it is said about the payment this step posts. One already in the treasury says it there.
+                return Problems.Validation("actualRecipient", "Who took the money is said with the payment that pays a new advance out.");
+            }
+
             if (funding.Advance > 0 && funding.AdvanceObligationId is null)
             {
                 var student = installment.Enrollment.Student;
@@ -216,7 +223,7 @@ internal static class FundingEndpoints
                 {
                     var (posted, problem) = await CashDesk.PostAsync(db, books, http, clock, CashMovementKind.Payment, request.LocationId!.Value,
                         "locationId", currency, funding.Advance, request.UsdRate, clock.Today, student.FullName, reason, null,
-                        string.IsNullOrWhiteSpace(request.PaymentNote) ? "Student advance: attach the payment's proof" : request.PaymentNote);
+                        string.IsNullOrWhiteSpace(request.PaymentNote) ? "Student advance: attach the payment's proof" : request.PaymentNote, takenBy);
                     if (problem is not null)
                     {
                         return problem;

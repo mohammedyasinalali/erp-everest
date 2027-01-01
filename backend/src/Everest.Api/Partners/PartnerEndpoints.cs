@@ -2,8 +2,10 @@ using Everest.Api.Applications;
 using Everest.Api.Audit;
 using Everest.Api.Auth;
 using Everest.Api.Common;
+using Everest.Api.Notifications;
 using Everest.Api.Students;
 using Everest.Domain.Common;
+using Everest.Domain.Notifications;
 using Everest.Domain.Partners;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
@@ -307,7 +309,7 @@ internal static class PartnerEndpoints
         .Where(a => a.Partner.Covers(a, universityId)).ToList();
 
     private static async Task<Results<Ok<ApplicationDetail>, NotFound, ValidationProblem, ProblemHttpResult>> SetRouteAsync(
-        Guid id, RouteRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+        Guid id, RouteRequest request, HttpContext http, EverestDbContext db, CompanyClock clock, Notifier notifier)
     {
         var application = await ApplicationViews.LoadAsync(db, id);
         var agreement = await db.Agreements.Include(a => a.Partner).SingleOrDefaultAsync(a => a.Id == request.AgreementId);
@@ -329,6 +331,8 @@ internal static class PartnerEndpoints
             return Problems.Validation("note", $"{exclusive.Partner.Name} has these students exclusively. Write why this one goes another way.");
         }
 
+        // The student has paid: another route now is the documented exception of R04-01.
+        var exception = application.RouteNeedsReason && application.AgreementId != agreement.Id;
         try
         {
             application.SetRoute(agreement, request.Note, http.User.UserId(), clock.Now);
@@ -356,7 +360,35 @@ internal static class PartnerEndpoints
             return Problems.Conflict("stale", "The application changed meanwhile. Reload and try again.");
         }
 
+        if (exception)
+        {
+            await RouteChangedAsync(db, notifier, application, agreement, http);
+        }
+
         return TypedResults.Ok(await ApplicationViews.DetailAsync(db, application, http.User));
+    }
+
+    /// <summary>
+    /// Tells those concerned that a route moved after payment, with its reason (R04-01). They are told, not asked: the
+    /// deputy, whoever runs admissions, and the employee who answers for the student. Each of them sees the route on
+    /// the application already.
+    /// </summary>
+    private static async Task RouteChangedAsync(
+        EverestDbContext db, Notifier notifier, Domain.Applications.StudentApplication application, Agreement agreement, HttpContext http)
+    {
+        var me = http.User.UserId();
+        var data = ApplicationEndpoints.Data(application);
+        data["partner"] = agreement.Partner.Name;
+        data["reason"] = application.RouteNote ?? "";
+        data["by"] = http.User.FindFirst(EverestClaims.FullName)?.Value ?? "";
+        var link = ApplicationEndpoints.Link(application);
+        string[] positions = [Positions.Deputy, Positions.AdmissionsManager];
+        await notifier.ToPositionsAsync(positions, NotificationType.ApplicationRouteChanged, data, link, me, application.StudentId);
+        if (application.Student.ResponsibleId is { } responsible && responsible != me
+            && !await db.Users.AnyAsync(u => u.Id == responsible && positions.Contains(u.Position)))
+        {
+            await notifier.ToUsersAsync([responsible], NotificationType.ApplicationRouteChanged, data, link);
+        }
     }
 
     private static Task<Partner?> LoadAsync(EverestDbContext db, Guid id) =>

@@ -103,7 +103,11 @@ public sealed class TreasuryBooks(EverestDbContext db, CompanyClock clock)
     /// The day the books opened: the opening day of the first safe or account, which came in with its opening balance.
     /// Null while none was opened. What's dated before it is an opening balance from the old records (R08-01).
     /// </summary>
-    public async Task<DateOnly?> OpenedOnAsync() => await db.CashLocations.AsNoTracking().MinAsync(l => (DateOnly?)l.OpenedOn);
+    public Task<DateOnly?> OpenedOnAsync() => OpenedOnAsync(db);
+
+    /// <inheritdoc cref="OpenedOnAsync()"/>
+    public static async Task<DateOnly?> OpenedOnAsync(EverestDbContext db) =>
+        await db.CashLocations.AsNoTracking().MinAsync(l => (DateOnly?)l.OpenedOn);
 
     public async Task<SpendingPolicy?> SpendingAsync() =>
         await db.SpendingPolicies.AsNoTracking().OrderByDescending(p => p.Version).FirstOrDefaultAsync();

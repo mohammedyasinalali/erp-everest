@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import QueryState from '../../components/QueryState'
@@ -16,11 +18,12 @@ import {
   type AssetKind,
   type AssetRow,
   type DepartureAction,
+  type DepartureMoney,
   type DepartureView,
 } from '../../employees/departure'
 import type { EmployeeProfile } from '../../employees/types'
 import { ApiError } from '../../lib/api'
-import { endOfCompanyDay, formatDate, todayIso } from '../../lib/format'
+import { endOfCompanyDay, formatDate, formatMoney, todayIso } from '../../lib/format'
 import { refused } from '../../lib/refusal'
 import { useAssignees } from '../../tasks/api'
 
@@ -262,7 +265,8 @@ type Step = 'decide' | 'reassign' | 'students' | 'complete' | 'cancel'
 function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
   const { t, i18n } = useTranslation()
   const query = useDeparture(e.id)
-  const me = useAuth().state.user?.id
+  const user = useAuth().state.user
+  const me = user?.id
   const own = e.userId !== null && e.userId === me
   const [opening, setOpening] = useState(false)
   const [step, setStep] = useState<Step | null>(null)
@@ -341,7 +345,7 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
                           <button
                             type="button"
                             className="btn primary"
-                            disabled={d.decision === 'Pending' || !d.checklist.settled}
+                            disabled={d.decision === 'Pending' || !(d.checklist.settled || (onlyOwes(d) && can(user, 'payroll.approve')))}
                             onClick={() => setStep('complete')}
                           >
                             {t('departure.complete')}
@@ -365,15 +369,32 @@ function LeavingCard({ employee: e }: { employee: EmployeeProfile }) {
   )
 }
 
-function Checklist({ departure: d }: { departure: DepartureView }) {
-  const { t } = useTranslation()
+/** Nothing is left with them but money they owe the company: the CEO alone closes then, in writing (R09-04). */
+function onlyOwes(d: DepartureView) {
   const c = d.checklist
-  const line = (done: boolean, text: string, items: string[] = []) => (
+  return c.owesCompany > 0 && c.assetsHeld.length === 0 && c.openTasks.length === 0 && c.cashLocations.length === 0
+}
+
+function Checklist({ departure: d }: { departure: DepartureView }) {
+  const { t, i18n } = useTranslation()
+  const c = d.checklist
+  const names = (list: string[]) => (list.length > 0 ? list.join('، ') : null)
+  // The figures come only to whoever sees the treasury, so the link is theirs to follow.
+  const money = (rows: DepartureMoney[] | null) =>
+    rows && rows.length > 0
+      ? rows.map((m, i) => (
+          <span key={m.id}>
+            {i > 0 && '، '}
+            <Link to={`/treasury/obligations/${m.id}`}>{m.reason}</Link> <bdi>{formatMoney({ amount: m.balance, currency: m.currency }, i18n.language)}</bdi>
+          </span>
+        ))
+      : null
+  const line = (done: boolean, text: string, items: ReactNode = null) => (
     <li style={{ marginBottom: 8 }}>
       <span className={`pill ${done ? 'ok' : 'warn'}`}>{t(done ? 'departure.checklist.done' : 'departure.checklist.pending')}</span> {text}
-      {items.length > 0 && (
+      {items && (
         <div className="muted" dir="auto" style={{ marginInlineStart: 8, marginTop: 4 }}>
-          {items.join('، ')}
+          {items}
         </div>
       )}
     </li>
@@ -385,20 +406,27 @@ function Checklist({ departure: d }: { departure: DepartureView }) {
         {line(
           c.assetsHeld.length === 0,
           t('departure.checklist.assets', { count: c.assetsHeld.length }),
-          c.assetsHeld.map((a) => a.name),
+          names(c.assetsHeld.map((a) => a.name)),
         )}
         {line(
           c.openTasks.length === 0,
           t('departure.checklist.tasks', { count: c.openTasks.length }),
-          c.openTasks.map((x) => x.name),
+          names(c.openTasks.map((x) => x.name)),
         )}
         {line(
           c.cashLocations.length === 0,
           t('departure.checklist.cash', { count: c.cashLocations.length }),
-          c.cashLocations.map((x) => x.name),
+          names(c.cashLocations.map((x) => x.name)),
         )}
         {line(c.students === 0, t('departure.checklist.students', { count: c.students }))}
+        {line(c.owesCompany === 0, t('departure.checklist.owes', { count: c.owesCompany }), money(c.owedByThem))}
       </ul>
+      {c.owesCompany > 0 && <p className="muted">{t('departure.checklist.owesNote')}</p>}
+      {c.owedToThem && c.owedToThem.length > 0 && (
+        <p className="muted" dir="auto">
+          {t('departure.checklist.due')} {money(c.owedToThem)}
+        </p>
+      )}
       {c.extraPermissions > 0 && <p className="muted">{t('departure.checklist.extraPermissions', { count: c.extraPermissions })}</p>}
     </>
   )
@@ -571,12 +599,13 @@ function StepDialogs({
           </select>
         </label>
       )}
+      {step === 'complete' && d.checklist.owesCompany > 0 && <p role="note">{t('departure.letGo')}</p>}
       {step !== 'reassign' && step !== 'students' && (
         <label className="field">
           <span>{t(step === 'cancel' ? 'departure.cancelReason' : step === 'complete' ? 'departure.settlement' : 'departure.note')}</span>
           <textarea
             name="note"
-            required={step === 'cancel'}
+            required={step === 'cancel' || (step === 'complete' && d.checklist.owesCompany > 0)}
             dir="auto"
             maxLength={1000}
             rows={2}

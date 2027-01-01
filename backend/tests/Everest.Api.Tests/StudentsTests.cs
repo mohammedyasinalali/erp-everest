@@ -326,6 +326,50 @@ public class StudentsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync($"/api/students/{student.Id}")).StatusCode);
     }
 
+    /// <summary>The one field a refused request names.</summary>
+    private static async Task<string?> FieldAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name).SingleOrDefault();
+    }
+
+    [Fact]
+    public async Task A_registration_added_by_hand_is_dated_before_the_books_opened()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        // The books open with the first safe or account: in the tests, all of them open on 16 November.
+        await TestMoney.SafeAsync(factory, 100);
+        var university = await UniversityAsync(ceo);
+        var student = await StudentAsync(ceo);
+        var url = $"/api/students/{student.Id}/enrollments";
+        object On(string day, string program = "Medicine") => new { universityId = university.Id, program, enrolledOn = day };
+
+        // R01-02: from the day the books opened a registration comes from an application, whoever asks.
+        foreach (var client in new[] { finance, ceo })
+        {
+            foreach (var day in new[] { "2026-11-16", "2026-12-01" })
+            {
+                Assert.Equal("enrolledOn", await FieldAsync(await client.PostAsJsonAsync(url, On(day))));
+            }
+        }
+
+        var profile = await ReadAsync<StudentProfile>(await finance.GetAsync($"/api/students/{student.Id}"));
+        Assert.Empty(profile.Enrollments);
+        // The form is told the day, to ask for an earlier one.
+        Assert.Equal(new DateOnly(2026, 11, 16), profile.HandRegistrationsBefore);
+
+        // An old registration, from before the books, is still entered by hand.
+        var old = await ReadAsync<EnrollmentView>(await finance.PostAsJsonAsync(url, On("2026-11-15")), HttpStatusCode.Created);
+
+        // Correcting its date keeps it an old one; the rest of it is corrected as before.
+        var registration = $"/api/enrollments/{old.Id}";
+        Assert.Equal("enrolledOn", await FieldAsync(await ceo.PutAsJsonAsync(registration, On("2026-11-16"))));
+        var corrected = await ReadAsync<EnrollmentView>(await ceo.PutAsJsonAsync(registration, On("2026-09-01", "Law")));
+        Assert.Equal((new DateOnly(2026, 9, 1), "Law"), (corrected.EnrolledOn, corrected.Program));
+    }
+
     [Fact]
     public async Task University_names_are_unique()
     {

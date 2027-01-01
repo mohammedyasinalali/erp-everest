@@ -286,6 +286,11 @@ internal static class TreasuryEndpoints
             return Problems.Forbidden("finance_only", "Movements are entered by finance.");
         }
 
+        if (advanceTo == PartyKind.Agent && !http.User.Can(Permissions.ApprovePayouts))
+        {
+            return Commissions.AgentDebts.AdvanceProblem();
+        }
+
         if (from?.ClosedOn is not null || to?.ClosedOn is not null)
         {
             return Problems.Conflict("location_closed", "That location is closed.");
@@ -328,6 +333,19 @@ internal static class TreasuryEndpoints
                 return Problems.Conflict("insufficient", $"{from.Name} holds {available:0.##} {from.Currency}.",
                     new Dictionary<string, object?> { ["available"] = available });
             }
+        }
+
+        // R07-01: money that goes out names who it is to. A payment that pays a debt or opens an advance is to that
+        // party, unless it says otherwise.
+        if (kind == CashMovementKind.Payment && string.IsNullOrWhiteSpace(counterparty))
+        {
+            var (party, nobody) = await BeneficiaryAsync(db, settlesId, advanceTo, advancePartyId, advancePartyName);
+            if (nobody is not null)
+            {
+                return nobody;
+            }
+
+            counterparty = party;
         }
 
         Domain.Files.StoredFile? evidence = null;
@@ -400,6 +418,36 @@ internal static class TreasuryEndpoints
         return TypedResults.Created($"/api/treasury/movements/{movement.Id}", await RowAsync(db, movement));
     }
 
+    /// <summary>
+    /// Who a payment that names nobody is to (R07-01): whoever is owed the debt it pays, or whoever owes back the advance
+    /// it opens. Spending has nobody of its own, so it says who is paid.
+    /// </summary>
+    private static async Task<(string? Name, ValidationProblem? Problem)> BeneficiaryAsync(
+        EverestDbContext db, Guid? settlesId, PartyKind? advanceTo, Guid? advancePartyId, string? advancePartyName)
+    {
+        if (settlesId is { } debtId)
+        {
+            var owed = await db.Obligations.Where(o => o.Id == debtId).Select(o => o.PartyName).SingleOrDefaultAsync();
+            return owed is null ? (null, Problems.Validation("settlesId", "Choose the debt it pays.")) : (owed, null);
+        }
+
+        if (advanceTo is { } partyKind)
+        {
+            var name = await AdvancePartyAsync(db, partyKind, advancePartyId, advancePartyName);
+            return string.IsNullOrWhiteSpace(name) ? (null, NoAdvanceParty(partyKind)) : (name, null);
+        }
+
+        return (null, Problems.Validation("counterparty", "Say who the payment is to."));
+    }
+
+    private static async Task<string?> AdvancePartyAsync(EverestDbContext db, PartyKind partyKind, Guid? partyId, string? partyName) =>
+        partyKind == PartyKind.Other
+            ? partyName
+            : partyId is { } pid ? await ObligationEndpoints.PartyNameAsync(db, partyKind, pid) : null;
+
+    private static ValidationProblem NoAdvanceParty(PartyKind partyKind) =>
+        Problems.Validation(partyKind == PartyKind.Other ? "advancePartyName" : "advancePartyId", "Choose who the advance is to.");
+
     /// <summary>The whole payment settles a debt the company owes, in the same step.</summary>
     private static async Task<IResult?> SettleAsync(EverestDbContext db, CashMovement movement, Guid debtId, Guid me, DateTimeOffset at)
     {
@@ -434,12 +482,10 @@ internal static class TreasuryEndpoints
     private static async Task<IResult?> AdvanceAsync(
         EverestDbContext db, CashMovement movement, PartyKind partyKind, Guid? partyId, string? partyName, DateOnly? dueOn, Guid me)
     {
-        var name = partyKind == PartyKind.Other
-            ? partyName
-            : partyId is { } pid ? await ObligationEndpoints.PartyNameAsync(db, partyKind, pid) : null;
+        var name = await AdvancePartyAsync(db, partyKind, partyId, partyName);
         if (string.IsNullOrWhiteSpace(name))
         {
-            return Problems.Validation(partyKind == PartyKind.Other ? "advancePartyName" : "advancePartyId", "Choose who the advance is to.");
+            return NoAdvanceParty(partyKind);
         }
 
         try

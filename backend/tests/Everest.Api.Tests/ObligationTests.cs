@@ -120,14 +120,14 @@ public class ObligationTests(ApiFactory factory)
         var (agent, _) = await PartiesAsync();
         var safe = await SafeAsync(ceo, await IdOfAsync(finance), 30000);
 
-        // The advance leaves the safe once, as a payment, and opens what the agent owes back.
-        var payment = await MoveAsync(finance, "Payment", safe.Id, 20000, ("advanceTo", "Agent"), ("advancePartyId", agent), ("advanceDueOn", "2026-12-01"));
+        // The advance leaves the safe once, as a payment, and opens what the agent owes back. The CEO opens it (R05-01).
+        var payment = await MoveAsync(ceo, "Payment", safe.Id, 20000, ("advanceTo", "Agent"), ("advancePartyId", agent), ("advanceDueOn", "2026-12-01"));
         var advance = (await ReadAsync<ObligationsView>(await finance.GetAsync($"/api/treasury/obligations?partyKind=Agent&partyId={agent}"))).Items.Single();
         Assert.Equal(PartyKind.Agent, advance.PartyKind);
         Assert.Equal(CashMovementKind.Payment, advance.OriginKind);
         Assert.Equal(10000m, await BalanceAsync(finance, safe.Id));
         // The same payment can't open a second advance.
-        Assert.Equal("exceeds", await CodeAsync(await finance.PostAsJsonAsync("/api/treasury/obligations", new
+        Assert.Equal("exceeds", await CodeAsync(await ceo.PostAsJsonAsync("/api/treasury/obligations", new
         {
             kind = "Advance", direction = "OwedToUs", partyKind = "Agent", partyId = agent, amount = 1, currency = "USD", reason = "again",
             originMovementId = payment.Id,
@@ -167,6 +167,58 @@ public class ObligationTests(ApiFactory factory)
             (await finance.PostAsJsonAsync($"/api/treasury/allocations/{first.Id}/reverse", new { reason = "x" })).StatusCode);
         await ReadAsync<AllocationRow>(await deputy.PostAsJsonAsync($"/api/treasury/allocations/{first.Id}/reverse", new { reason = "wrong agent" }));
         Assert.Equal(17000m, (await ViewAsync(finance, advance.Id)).Obligation.Balance);
+    }
+
+    [Fact]
+    public async Task What_an_agent_will_owe_is_opened_only_by_whoever_approves_payouts()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await FinanceAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var (agent, partner) = await PartiesAsync();
+        var safe = await SafeAsync(ceo, await IdOfAsync(finance), 30000);
+
+        // R05-01: an advance pays the agent ahead of a payout, and no budget stands over it. Finance doesn't open one,
+        // and neither does the deputy: it's the CEO's, like the payout it stands for.
+        foreach (var client in new[] { finance, deputy })
+        {
+            var refused = await client.PostAsync("/api/treasury/movements", TestMoney.Form(
+                ("kind", "Payment"), ("amount", 500), ("fromId", safe.Id), ("exceptionReason", "Receipt to follow"),
+                ("advanceTo", "Agent"), ("advancePartyId", agent), ("advanceDueOn", "2026-12-01")));
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal("agent_advance", await CodeAsync(refused));
+        }
+
+        Assert.Equal(30000m, await BalanceAsync(finance, safe.Id));
+
+        // Nor what an agent owes entered by hand, a debt or an advance: set against a commission, it would pay it.
+        foreach (var kind in new[] { "Debt", "Advance" })
+        {
+            var refused = await finance.PostAsJsonAsync("/api/treasury/obligations", new
+            {
+                kind, direction = "OwedToUs", partyKind = "Agent", partyId = agent, amount = 500, currency = "USD", reason = "by hand",
+            });
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal("agent_advance", await CodeAsync(refused));
+        }
+
+        Assert.Empty((await ReadAsync<ObligationsView>(await ceo.GetAsync($"/api/treasury/obligations?partyKind=Agent&partyId={agent}"))).Items);
+
+        // Anyone else's advance stays with finance, and so does what the company owes the agent.
+        await MoveAsync(finance, "Payment", safe.Id, 100, ("advanceTo", "Partner"), ("advancePartyId", partner));
+        await OweAsync(finance, "OwedToUs", 50, "Partner", partner);
+        await OweAsync(finance, "OwedByUs", 70, "Agent", agent);
+
+        // The CEO opens it. The money leaves the safe finance holds, and finance attaches its proof.
+        var payment = await MoveAsync(ceo, "Payment", safe.Id, 500, ("advanceTo", "Agent"), ("advancePartyId", agent), ("advanceDueOn", "2026-12-01"));
+        Assert.Equal(29400m, await BalanceAsync(finance, safe.Id));
+        var advance = (await ReadAsync<ObligationsView>(
+            await finance.GetAsync($"/api/treasury/obligations?direction=OwedToUs&partyKind=Agent&partyId={agent}"))).Items.Single();
+        Assert.Equal((ObligationKind.Advance, 500m), (advance.Kind, advance.Balance));
+        var proved = await ReadAsync<MovementRow>(await finance.PostAsync($"/api/treasury/movements/{payment.Id}/evidence",
+            new MultipartFormDataContent().WithPdf()));
+        Assert.False(proved.NeedsEvidence);
+        await OweAsync(ceo, "OwedToUs", 40, "Agent", agent);
     }
 
     [Fact]
@@ -255,12 +307,12 @@ public class ObligationTests(ApiFactory factory)
     {
         var ceo = await factory.AdminAsync();
         var finance = await FinanceAsync();
-        var (agent, _) = await PartiesAsync();
+        var (agent, partner) = await PartiesAsync();
 
         // An agent is chosen, not typed; the name comes from the record.
         Assert.Equal(HttpStatusCode.BadRequest, (await finance.PostAsJsonAsync("/api/treasury/obligations", new
         {
-            kind = "Debt", direction = "OwedToUs", partyKind = "Agent", partyId = Guid.NewGuid(), amount = 10, currency = "USD", reason = "x",
+            kind = "Debt", direction = "OwedByUs", partyKind = "Agent", partyId = Guid.NewGuid(), amount = 10, currency = "USD", reason = "x",
         })).StatusCode);
         // By the whole name: the list stops at 30, and other tests add agents too.
         var agentName = await factory.WithDbAsync(db => db.Agents.Where(a => a.Id == agent).Select(a => a.FullName).SingleAsync());
@@ -269,17 +321,17 @@ public class ObligationTests(ApiFactory factory)
 
         // R08-01: an opening balance from the old records comes in once.
         var legacy = $"OLD-{Guid.NewGuid():N}"[..20];
-        await OweAsync(finance, "OwedToUs", 100, "Agent", agent, legacyRef: legacy);
+        await OweAsync(finance, "OwedToUs", 100, "Partner", partner, legacyRef: legacy);
         var again = await finance.PostAsJsonAsync("/api/treasury/obligations", new
         {
-            kind = "Debt", direction = "OwedToUs", partyKind = "Agent", partyId = agent, amount = 100, currency = "USD", reason = "x", legacyRef = legacy,
+            kind = "Debt", direction = "OwedToUs", partyKind = "Partner", partyId = partner, amount = 100, currency = "USD", reason = "x", legacyRef = legacy,
         });
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
 
         // An earlier day needs the deputy or the CEO, like any movement.
         Assert.Equal("backdate_not_allowed", await CodeAsync(await finance.PostAsJsonAsync("/api/treasury/obligations", new
         {
-            kind = "Debt", direction = "OwedToUs", partyKind = "Agent", partyId = agent, amount = 10, currency = "USD", reason = "x",
+            kind = "Debt", direction = "OwedToUs", partyKind = "Partner", partyId = partner, amount = 10, currency = "USD", reason = "x",
             openedOn = "2026-11-01",
         })));
 

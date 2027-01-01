@@ -156,7 +156,8 @@ describe('Treasury', { timeout: 20000 }, () => {
 
   it('records a payment with the reason there is no proof, and never more than the location holds', async () => {
     const calls: Call[] = []
-    mockApi({ signedIn: admin, routes: routes(calls) })
+    const answers = [json({ status: 400, errors: { counterparty: ['Say who the payment is to.'] } }, 400)]
+    mockApi({ signedIn: admin, routes: routes(calls, () => answers.shift()) })
     await renderApp('/treasury')
     await screen.findByRole('region', { name: 'السيولة' }, slow)
     await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'سجّل حركة' }, slow)))
@@ -170,24 +171,36 @@ describe('Treasury', { timeout: 20000 }, () => {
     const amount = within(dialog).getByRole('textbox', { name: 'المبلغ بالـ USD' })
     const centre = within(dialog).getByRole('combobox', { name: 'مركز التكلفة' })
     const spendingClass = within(dialog).getByRole('combobox', { name: 'نوع المصروف' })
+    // Money that goes out names who it is to.
+    const paidTo = within(dialog).getByRole('textbox', { name: 'لمين أو من مين (صاحب الذمة)' })
     // Every wrong field says its own, at once.
+    expect(paidTo).toHaveAccessibleDescription('هالحقل لازم.')
     expect(centre).toHaveAccessibleDescription('اختار من الخيارات.')
     expect(spendingClass).toHaveAccessibleDescription('اختار من الخيارات.')
     expect(amount).toHaveAccessibleDescription(/المكان فيه بس \$7,000/)
+    // Spaces name nobody.
+    await act(async () => fireEvent.change(paidTo, { target: { value: '   ' } }))
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'GEN · General' })).toBeInTheDocument())
     await act(async () => fireEvent.change(centre, { target: { value: 'gen' } }))
     await act(async () => fireEvent.change(spendingClass, { target: { value: 'Variable' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
     expect(centre).toBeValid()
+    expect(paidTo).toHaveAccessibleDescription('هالحقل لازم.')
     expect(amount).toHaveAccessibleDescription(/المكان فيه بس \$7,000/)
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
 
+    await act(async () => fireEvent.change(paidTo, { target: { value: '.' } }))
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('مين استلم فعلياً'), { target: { value: 'سائق المطبعة' } }))
     await act(async () => fireEvent.change(amount, { target: { value: '250' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
+    // What the API refuses about it is said under the same field, in words.
+    await waitFor(() => expect(paidTo).toHaveAccessibleDescription('اكتب لمين الدفعة.'))
+    await act(async () => fireEvent.change(paidTo, { target: { value: ' مطبعة النور ' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'سجّل' })))
     await waitFor(() =>
-      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      expect(calls.filter((c) => c.method === 'POST').at(-1)?.body).toMatchObject({
         kind: 'Payment', fromId: 'safe', amount: '250', exceptionReason: 'الإيصال لاحقاً', operationOn: '2026-11-16', costCentreId: 'gen',
-        spendingClass: 'Variable',
+        spendingClass: 'Variable', counterparty: 'مطبعة النور', actualRecipient: 'سائق المطبعة',
       }),
     )
   })
@@ -212,6 +225,9 @@ describe('Treasury', { timeout: 20000 }, () => {
     let dialog = await start('400')
     await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'سداد دين علينا' })))
     expect(within(dialog).queryByLabelText('مركز التكلفة')).not.toBeInTheDocument()
+    // It is to whoever is owed the debt: nobody types the name again, only who took it in hand when that is someone else.
+    expect(within(dialog).queryByLabelText('لمين أو من مين (صاحب الذمة)')).not.toBeInTheDocument()
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('مين استلم فعلياً'), { target: { value: 'ابن صاحب المطبعة' } }))
     await waitFor(() => expect(within(dialog).getByRole('option', { name: /المطبعة/ })).toBeInTheDocument())
     // Not an agent's commission, which the CEO pays from the agent's page, and not another currency.
     expect(within(dialog).queryByRole('option', { name: /وكيل أ/ })).not.toBeInTheDocument()
@@ -223,12 +239,14 @@ describe('Treasury', { timeout: 20000 }, () => {
     await act(async () => fireEvent.change(amount, { target: { value: '300' } }))
     await save(dialog)
     await waitFor(() => expect(sent()).toHaveLength(1))
-    expect(sent()[0]).toMatchObject({ kind: 'Payment', amount: '300', settlesId: 'print' })
+    expect(sent()[0]).toMatchObject({ kind: 'Payment', amount: '300', settlesId: 'print', actualRecipient: 'ابن صاحب المطبعة' })
     expect(sent()[0]).not.toHaveProperty('costCentreId')
+    expect(sent()[0]).not.toHaveProperty('counterparty')
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     dialog = await start('1000')
     await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'سلفة' })))
+    expect(within(dialog).queryByLabelText('لمين أو من مين (صاحب الذمة)')).not.toBeInTheDocument()
     await save(dialog)
     const party = within(dialog).getByRole('combobox', { name: 'صاحب الذمة' })
     expect(party).toHaveAccessibleDescription('اختار من الخيارات.')
@@ -237,6 +255,21 @@ describe('Treasury', { timeout: 20000 }, () => {
     await save(dialog)
     await waitFor(() => expect(sent()).toHaveLength(2))
     expect(sent()[1]).toMatchObject({ kind: 'Payment', amount: '1000', advanceTo: 'Agent', advancePartyId: 'agent-a' })
+    expect(sent()[1]).not.toHaveProperty('counterparty')
+  })
+
+  it("doesn't offer an advance to an agent to someone who doesn't approve payouts", async () => {
+    const finance = { ...admin, permissions: admin.permissions!.filter((p) => p !== 'payouts.approve') }
+    mockApi({ signedIn: finance, routes: routes([]) })
+    await renderApp('/treasury')
+    const add = await screen.findByRole('button', { name: 'سجّل حركة' }, slow)
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('نوع الحركة'), { target: { value: 'Payment' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'سلفة' })))
+    const kinds = dialog.querySelector<HTMLSelectElement>('[name="advanceTo"]')!
+    expect([...kinds.options].map((o) => o.value)).toEqual(['Partner', 'Student', 'Employee', 'Other'])
+    expect(kinds.value).toBe('Partner')
   })
 
   it('says under each field of a location what is wrong, from the form or from the API', async () => {

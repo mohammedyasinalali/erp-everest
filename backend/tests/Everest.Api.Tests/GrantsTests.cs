@@ -11,6 +11,7 @@ using Everest.Domain.Common;
 using Everest.Domain.Grants;
 using Everest.Domain.Partners;
 using Everest.Domain.Treasury;
+using Microsoft.EntityFrameworkCore;
 using static Everest.Api.Tests.PartnersTests;
 
 namespace Everest.Api.Tests;
@@ -30,6 +31,13 @@ public class GrantsTests(ApiFactory factory)
     private static async Task<Guid> IdOfAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<Everest.Api.Auth.CurrentUser>("/api/auth/me", Json))!.Id;
 
+    /// <summary>A reference in the old records that no other grant carries.</summary>
+    internal static string OldRef() => $"OLD-G-{Guid.NewGuid():N}"[..24];
+
+    /// <summary>
+    /// A grant in stock. It carries an old reference so that it comes in whichever test runs first: until a test opens
+    /// the books with a safe, every grant entered is opening stock (R08-01).
+    /// </summary>
     private static async Task<GrantDetail> GrantAsync(HttpClient finance, Guid universityId, string source = "Target", decimal nominal = 4000) =>
         await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants", new
         {
@@ -41,6 +49,7 @@ public class GrantsTests(ApiFactory factory)
             validUntil = "2027-09-30",
             faculties = "Engineering",
             language = "English",
+            legacyRef = OldRef(),
         }), HttpStatusCode.Created);
 
     /// <summary>A posted receipt of <paramref name="amount"/> USD into a new safe held by <paramref name="ceo"/>.</summary>
@@ -167,8 +176,8 @@ public class GrantsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-request", new { price = 1500, note = "Agent asks" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval", new { floor = 1500, note = "Me" })).StatusCode);
-        var approved = await ReadAsync<GrantDetail>(await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval",
-            new { floor = 1500, note = "موافقة خطية من النائب" }));
+        var approved = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval",
+            new { floor = 1500, note = "موافقة خطية من المدير التنفيذي" }));
         Assert.Equal(1500m, approved.Grant.LossFloor);
 
         var sold = await ReadAsync<GrantDetail>(await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", Sale(1500)));
@@ -192,6 +201,36 @@ public class GrantsTests(ApiFactory factory)
         Assert.Equal((GrantSaleStatus.Cancelled, GrantIssuance.Refused), (cancelled.Sales.Single().Status, cancelled.Sales.Single().Issuance));
         Assert.Equal(2000m, (await ObligationAsync(ceo, owedToAgent.Id)).Balance);
         Assert.Equal(ObligationStatus.Cancelled, (await ObligationAsync(ceo, sale.ObligationId!.Value)).Status);
+    }
+
+    [Fact]
+    public async Task A_sale_under_the_capital_is_approved_by_the_ceo_alone()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var grant = (await GrantAsync(finance, await ProgramsTests.UniversityAsync(ceo))).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+
+        // R06-02: a price under the capital is the CEO's word alone. The deputy sells and asks, like anyone who sells.
+        var me = await deputy.GetFromJsonAsync<Everest.Api.Auth.CurrentUser>("/api/auth/me", Json);
+        Assert.DoesNotContain("grants.approve-loss", me!.Permissions!);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval", new { floor = 1500, note = "Me" })).StatusCode);
+        Assert.Null((await ReadAsync<GrantDetail>(await ceo.GetAsync($"/api/grants/{grant.Id}"))).Grant.LossFloor);
+
+        // What the deputy asks for reaches the CEO, and no other deputy is told to decide it.
+        var other = await factory.NewUserAsync("Admin", position: "Deputy");
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-request", new { price = 1500, note = "Agent asks" })).StatusCode);
+        bool Asked(Everest.Api.Notifications.NotificationsResponse? list) =>
+            list!.Items.Any(n => n.Type == Everest.Domain.Notifications.NotificationType.GrantLossRequested && n.Link == $"/grants/{grant.Id}");
+        Assert.True(Asked(await ceo.GetFromJsonAsync<Everest.Api.Notifications.NotificationsResponse>("/api/notifications", Json)));
+        Assert.False(Asked(await other.GetFromJsonAsync<Everest.Api.Notifications.NotificationsResponse>("/api/notifications", Json)));
+
+        var approved = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval",
+            new { floor = 1500, note = "موافقة خطية من المدير التنفيذي" }));
+        Assert.Equal(1500m, approved.Grant.LossFloor);
     }
 
     [Fact]
@@ -382,6 +421,56 @@ public class GrantsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_opening_stock_grant_carries_its_old_reference_and_comes_in_once()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var universityId = await ProgramsTests.UniversityAsync(ceo);
+        // The books open with the first safe or account: in the tests, all of them open on 16 November.
+        await TestMoney.SafeAsync(factory, 0);
+        object Stock(string? legacyRef, string? receivedOn = "2026-10-01", string source = "Target") => new
+        {
+            source, universityId, currency = "USD", nominalValue = 4000, cashCost = 0, receivedOn, legacyRef,
+        };
+        static async Task<string?> RefOfAsync(HttpClient client, Guid id)
+        {
+            using var json = JsonDocument.Parse(await client.GetStringAsync($"/api/grants/{id}"));
+            return json.RootElement.TryGetProperty("legacyRef", out var legacy) ? legacy.GetString() : null;
+        }
+
+        // R08-01: what was in stock before the books opened comes from the old records, with its reference there.
+        Assert.Equal("legacyRef", await RefusedFieldAsync(await finance.PostAsJsonAsync("/api/grants", Stock(null))));
+        Assert.Equal("legacyRef", await RefusedFieldAsync(await finance.PostAsJsonAsync("/api/grants", Stock("   "))));
+        Assert.Equal("legacyRef", await RefusedFieldAsync(await finance.PostAsJsonAsync("/api/grants", Stock(new string('9', 81)))));
+        var reference = OldRef();
+        var first = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants", Stock($"  {reference} ")), HttpStatusCode.Created);
+        Assert.Equal((new DateOnly(2026, 10, 1), GrantStatus.InStock), (first.Grant.ReceivedOn, first.Grant.Status));
+        Assert.Equal(reference, await RefOfAsync(finance, first.Grant.Id));
+
+        // The same grant a second time is refused with a code of its own, whoever enters it and whatever else it says.
+        var stock = await factory.WithDbAsync(db => db.Grants.CountAsync());
+        foreach (var again in new[] { Stock(reference), Stock(reference, "2026-09-15", "Free"), Stock(reference, null) })
+        {
+            var refused = await ceo.PostAsJsonAsync("/api/grants", again);
+            Assert.Equal((HttpStatusCode.Conflict, "legacy_ref_used"), (refused.StatusCode, await CodeAsync(refused)));
+        }
+
+        Assert.Equal(stock, await factory.WithDbAsync(db => db.Grants.CountAsync()));
+
+        // A grant received since the books opened isn't opening stock: it needs no reference, and keeps one it is given.
+        var fresh = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants", Stock(null, null)), HttpStatusCode.Created);
+        Assert.Null(await RefOfAsync(finance, fresh.Grant.Id));
+        var noted = OldRef();
+        var withRef = await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants", Stock(noted, "2026-11-16")), HttpStatusCode.Created);
+        Assert.Equal(noted, await RefOfAsync(finance, withRef.Grant.Id));
+
+        // The form asks for the reference by the day the books opened: whoever enters grants is told it, nobody else.
+        var seller = await factory.NewUserAsync("Staff", position: "SalesManager");
+        Assert.Equal(new DateOnly(2026, 11, 16), (await ReadAsync<GrantsView>(await finance.GetAsync("/api/grants"))).BooksOpenedOn);
+        Assert.Null((await ReadAsync<GrantsView>(await seller.GetAsync("/api/grants"))).BooksOpenedOn);
+    }
+
+    [Fact]
     public async Task No_reservation_without_payment_and_no_purchase_for_stock()
     {
         var ceo = await factory.AdminAsync();
@@ -552,6 +641,7 @@ public class GrantsTests(ApiFactory factory)
         object New(Guid partnerId, Guid agreement) => new
         {
             source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0, partnerId, agreementId = agreement, allowedAttempts = 1,
+            legacyRef = OldRef(),
         };
         foreach (var wrong in new[] { New(partner.Id, other.Versions[0].Id), New(other.Id, other.Versions[0].Id) })
         {

@@ -272,6 +272,8 @@ describe('partners and agreements', () => {
     await act(async () => fireEvent.click(within(v2).getByRole('button', { name: /أضف قاعدة/ })))
     const [one, two] = [1, 2].map((n) => within(v2).getByRole('group', { name: `القاعدة ${n}` }))
     await within(one).findByRole('option', { name: 'Medicine' })
+    // A university's own agreement is about that one university: its rules tell no universities apart.
+    expect(within(one).queryByLabelText('الجامعة')).not.toBeInTheDocument()
     const pick = (group: HTMLElement, label: string, value: string) =>
       act(async () => fireEvent.change(within(group).getByLabelText(label), { target: { value } }))
     await pick(one, 'النسبة %', '10')
@@ -293,6 +295,56 @@ describe('partners and agreements', () => {
       rules: [
         { ...any, nationalities: ['SY'], degrees: ['Master'], faculties: ['Medicine'], rate: 30 },
         { ...any, rate: 10 },
+      ],
+    })
+  })
+
+  it("lets a company's rule be about some of its universities, and never one it stopped covering", { timeout: 15000 }, async () => {
+    const calls: Call[] = []
+    const covered = [
+      { id: 'u1', name: 'Bahçeşehir University' },
+      { id: 'u2', name: 'Medipol University' },
+    ]
+    const any = { nationalities: [], degrees: [], faculties: [], languages: [], terms: [], rateKind: 'Percent' as const }
+    const byUniversity = { rate: 0, universities: covered, rules: [{ ...any, rate: 20, universities: ['u1'] }, { ...any, rate: 10 }] }
+    const company: PartnerDetail = {
+      ...partner,
+      name: 'شركة النور',
+      kind: 'Company',
+      university: null,
+      versions: [{ ...draft, ...byUniversity }, { ...active, ...byUniversity }],
+    }
+    const catalog: Route = (url) =>
+      url.endsWith('/api/universities')
+        ? json([...covered, { id: 'u3', name: 'Özyeğin University' }].map((u) => ({ ...u, country: 'Turkey', city: null, students: 0 })))
+        : undefined
+    mockApi({ signedIn: admin, routes: [catalog, ...partnerRoutes(calls, { detail: company })] })
+    await renderApp('/partners/pa1')
+
+    // The version in force says which university each rule is for.
+    const v1 = await screen.findByRole('region', { name: 'الإصدار 1' }, slow)
+    expect(v1).toHaveTextContent(/1\. Bahçeşehir University: 20%/)
+    expect(v1).toHaveTextContent(/2\. كل الطلاب: 10%/)
+
+    const v2 = screen.getByRole('region', { name: 'الإصدار 2' })
+    const [one, two] = [1, 2].map((n) => within(v2).getByRole('group', { name: `القاعدة ${n}` }))
+    // A rule is picked from the universities the version covers, not from the whole catalog.
+    await within(two).findByRole('option', { name: 'Medipol University' })
+    expect(within(one).getByRole('button', { name: 'شيل Bahçeşehir University' })).toBeInTheDocument()
+    expect(within(two).queryByRole('option', { name: 'Özyeğin University' })).not.toBeInTheDocument()
+    await act(async () => fireEvent.change(within(two).getByLabelText('الجامعة'), { target: { value: 'u2' } }))
+    expect(within(two).getByRole('button', { name: 'شيل Medipol University' })).toBeInTheDocument()
+
+    // No longer covered, no longer in any rule.
+    await act(async () => fireEvent.click(within(v2).getByRole('checkbox', { name: 'Medipol University' })))
+    expect(within(v2).queryByRole('button', { name: 'شيل Medipol University' })).not.toBeInTheDocument()
+    await act(async () => fireEvent.click(within(v2).getByRole('button', { name: 'احفظ المسودة' })))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')!.body).toMatchObject({
+      universityIds: ['u1'],
+      rules: [
+        { ...any, rate: 20, universities: ['u1'] },
+        { ...any, rate: 10, universities: [] },
       ],
     })
   })

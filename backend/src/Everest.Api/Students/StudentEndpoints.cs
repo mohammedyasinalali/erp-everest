@@ -46,6 +46,8 @@ internal static class StudentEndpoints
             .AddEndpointFilter(LiveRegistrations.Standing);
         enrollments.MapDelete("/{id:guid}", DeleteEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered))
             .AddEndpointFilter(LiveRegistrations.Standing);
+        enrollments.MapPost("/{id:guid}/cancel", CancelEnrollmentAsync).RequireAuthorization(Policies.For(Permissions.EditRegistered))
+            .AddEndpointFilter(LiveRegistrations.Standing);
         enrollments.MapPut("/{id:guid}/commission", SetCommissionAsync)
             .InHandover(Permissions.ReviewCommissions, Permissions.ManageAgents);
         enrollments.MapPost("/{id:guid}/commission/approve", ApproveCommissionAsync)
@@ -397,6 +399,11 @@ internal static class StudentEndpoints
             return Problems.Validation("installments", "At most 60 installments.");
         }
 
+        if (await HandRegistrations.DateProblemAsync(db, request.EnrolledOn) is { } dated)
+        {
+            return dated;
+        }
+
         var enrollment = new Enrollment(student, university, request.EnrolledOn, request.Program);
         try
         {
@@ -450,11 +457,18 @@ internal static class StudentEndpoints
         // A registration made from an application follows it: its university and program change there, where the
         // route and Everest's commission are kept in step with them (R04-01). Here only its date is corrected.
         var program = string.IsNullOrWhiteSpace(request.Program) ? null : request.Program.Trim();
-        if ((request.UniversityId != enrollment.UniversityId || program != enrollment.Program)
-            && await db.Applications.AnyAsync(a => a.EnrollmentId == id))
+        var fromApplication = await db.Applications.AnyAsync(a => a.EnrollmentId == id);
+        if ((request.UniversityId != enrollment.UniversityId || program != enrollment.Program) && fromApplication)
         {
             return Problems.Conflict("from_application",
                 "This registration came from an application; change its university or program there.");
+        }
+
+        // Entered by hand it is an old registration, and stays one when its date is corrected (R01-02).
+        if (!fromApplication && request.EnrolledOn != enrollment.EnrolledOn
+            && await HandRegistrations.DateProblemAsync(db, request.EnrolledOn) is { } dated)
+        {
+            return dated;
         }
 
         var university = await db.Universities.SingleOrDefaultAsync(u => u.Id == request.UniversityId);
@@ -497,6 +511,45 @@ internal static class StudentEndpoints
         db.Enrollments.Remove(enrollment);
         await db.SaveChangesAsync();
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// The documented cancellation of a registration added by hand (R01-04): the deputy or the CEO, with a reason. It is
+    /// kept with everything on it and counts nowhere from here on, like one whose application was cancelled.
+    /// </summary>
+    private static async Task<Results<Ok<EnrollmentView>, NotFound, ValidationProblem, ProblemHttpResult>> CancelEnrollmentAsync(
+        Guid id, CancelEnrollmentRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
+    {
+        var enrollment = await db.Enrollments.SingleOrDefaultAsync(e => e.Id == id);
+        if (enrollment is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // One made from an application is cancelled there, where its route and Everest's commission are settled with it.
+        if (await db.Applications.AnyAsync(a => a.EnrollmentId == id))
+        {
+            return Problems.Conflict("from_application", "This registration came from an application; cancel it there.");
+        }
+
+        // What a receipt under review says about a payment is settled before the registration is closed for good.
+        if (await db.PaymentReceipts.AnyAsync(r => r.Status == ReceiptStatus.Pending && r.Installment.EnrollmentId == id))
+        {
+            return Problems.Conflict("receipt_pending",
+                "A payment receipt on this registration is waiting for review. Confirm or reject it first.");
+        }
+
+        try
+        {
+            enrollment.Cancel(request.Reason, http.User.UserId(), clock.Now);
+        }
+        catch (DomainException ex)
+        {
+            return Problems.Validation("reason", ex);
+        }
+
+        await db.SaveChangesAsync();
+        return TypedResults.Ok(await ViewAsync(db, id, clock.Today));
     }
 
     /// <summary>The agent's account owner enters, corrects or removes the agent's share (R05-01).</summary>

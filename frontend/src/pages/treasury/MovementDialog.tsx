@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import FileDrop from '../../components/FileDrop'
 import type { FormProblem } from '../../components/Form'
@@ -9,7 +11,7 @@ import { fileProblem } from '../../lib/uploads'
 import { useObligations, useRecordMovement } from '../../treasury/api'
 import { appendBooking, bookingRefusals, noBooking } from '../../treasury/booking'
 import { treasuryRefusal } from '../../treasury/refusal'
-import { enteredKinds, type Booking, type LocationRow, type MovementKind, type Party } from '../../treasury/types'
+import { enteredKinds, owingKinds, type Booking, type LocationRow, type MovementKind, type Party } from '../../treasury/types'
 import BookingFields, { OverBudget } from './BookingFields'
 import PartyFields from './PartyFields'
 
@@ -59,9 +61,14 @@ export default function MovementDialog({
   const [purpose, setPurpose] = useState<Purpose>('spending')
   const [booking, setBooking] = useState<Booking>(noBooking)
   const [debtId, setDebtId] = useState('')
-  const [party, setParty] = useState<Party>({ kind: 'Agent', id: '', name: '' })
+  const { state } = useAuth()
+  // An advance to an agent is the CEO's to open (R05-01): nobody else is offered the agent.
+  const advanceKinds = owingKinds(can(state.user, 'payouts.approve'))
+  const [party, setParty] = useState<Party>({ kind: advanceKinds[0], id: '', name: '' })
   const [dueOn, setDueOn] = useState('')
   const pays = kind === 'Payment' && !personal
+  // A payment says who it is to (R07-01). One that pays a debt or opens an advance is to that party: nobody types it twice.
+  const toItsParty = pays && purpose !== 'spending'
   const owed = useObligations({ direction: 'OwedByUs' }, open && pays && purpose === 'debt')
 
   const open_ = locations.filter((l) => !l.closedOn)
@@ -108,7 +115,7 @@ export default function MovementDialog({
     if (kind === 'Exchange') form.append('toAmount', toAmount.trim())
     if (askRate) form.append('usdRate', rate.trim())
     form.append('operationOn', on)
-    if (counterparty.trim()) form.append('counterparty', counterparty.trim())
+    if (!toItsParty && counterparty.trim()) form.append('counterparty', counterparty.trim())
     if (recipient.trim()) form.append('actualRecipient', recipient.trim())
     if (description.trim()) form.append('description', description.trim())
     if (exception.trim()) form.append('exceptionReason', exception.trim())
@@ -134,6 +141,7 @@ export default function MovementDialog({
           settlesId: t('treasury.record.debtChanged'),
           advancePartyId: t('form.needsChoice'),
           advanceDueOn: t('treasury.obligations.dueTooEarly'),
+          counterparty: t('treasury.record.counterpartyNeeded'),
           file: t('documents.badFile'),
         }
         setProblem(treasuryRefusal(e, t, known, canBackdate && 'operationOn'))
@@ -232,10 +240,12 @@ export default function MovementDialog({
         )}
       </div>
       <div className="toolbar">
-        <label className="field">
-          <span>{t('treasury.record.counterparty')}</span>
-          <input name="counterparty" value={counterparty} maxLength={200} onChange={(e) => setCounterparty(e.target.value)} />
-        </label>
+        {!toItsParty && (
+          <label className="field">
+            <span>{t('treasury.record.counterparty')}</span>
+            <input name="counterparty" required={pays} value={counterparty} maxLength={200} onChange={(e) => setCounterparty(e.target.value)} />
+          </label>
+        )}
         <label className="field">
           <span>{t('treasury.record.recipient')}</span>
           <input name="actualRecipient" value={recipient} maxLength={200} onChange={(e) => setRecipient(e.target.value)} />
@@ -272,7 +282,12 @@ export default function MovementDialog({
       )}
       {pays && purpose === 'advance' && (
         <>
-          <PartyFields value={party} onChange={setParty} names={{ kind: 'advanceTo', id: 'advancePartyId', name: 'advancePartyName' }} />
+          <PartyFields
+            value={party}
+            onChange={setParty}
+            kinds={advanceKinds}
+            names={{ kind: 'advanceTo', id: 'advancePartyId', name: 'advancePartyName' }}
+          />
           <label className="field">
             <span>{t('treasury.record.advanceDueOn')}</span>
             <input name="advanceDueOn" type="date" value={dueOn} min={on} onChange={(e) => setDueOn(e.target.value)} />

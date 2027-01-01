@@ -134,6 +134,8 @@ export interface SaveFunding {
   locationId: string | null
   movementId: string | null
   usdRate: number | null
+  /** With the payment this step posts: who took the money in hand, when it was not the student themself. */
+  actualRecipient: string | null
 }
 
 /** Where a student's advance can come from: a location, or a payment already entered and not used. */

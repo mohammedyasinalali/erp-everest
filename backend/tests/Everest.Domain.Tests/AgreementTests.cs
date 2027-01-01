@@ -19,11 +19,12 @@ public class AgreementTests
         return a;
     }
 
-    private static readonly AgreementSubject Syrian = new("SY", Degree.Bachelor, "Engineering", StudyLanguage.English, IntakeTerm.Fall);
+    private static readonly AgreementSubject Syrian = new("SY", Degree.Bachelor, "Engineering", StudyLanguage.English, IntakeTerm.Fall, Guid.NewGuid());
 
     private static AgreementRule Rule(decimal rate, string[]? nationalities = null, Degree[]? degrees = null, string[]? faculties = null,
-        StudyLanguage[]? languages = null, IntakeTerm[]? terms = null, RateKind kind = RateKind.Percent) =>
-        new([.. nationalities ?? []], [.. degrees ?? []], [.. faculties ?? []], [.. languages ?? []], [.. terms ?? []], kind, rate);
+        StudyLanguage[]? languages = null, IntakeTerm[]? terms = null, RateKind kind = RateKind.Percent, Guid[]? universities = null) =>
+        new([.. nationalities ?? []], [.. degrees ?? []], [.. faculties ?? []], [.. languages ?? []], [.. terms ?? []], kind, rate,
+            [.. universities ?? []]);
 
     [Fact]
     public void The_first_rule_that_fits_the_student_decides_and_without_one_nothing_is_worked_out()
@@ -45,10 +46,46 @@ public class AgreementTests
         Assert.Equal(600, a.Calculate(fee, null, Syrian with { Faculty = null })!.Amount);
 
         // R04-02: no rule fits, so nothing is automatic.
-        var other = new AgreementSubject(null, Degree.PhD, "Law", StudyLanguage.Turkish, IntakeTerm.Fall);
+        var other = new AgreementSubject(null, Degree.PhD, "Law", StudyLanguage.Turkish, IntakeTerm.Fall, Guid.NewGuid());
         Assert.False(a.Fits(other));
         Assert.Null(a.Calculate(fee, null, other));
         Assert.Equal((900m, 1200m), (a.Example(fee)!.Amount, a.Example(fee, 1)!.Amount));
+    }
+
+    [Fact]
+    public void A_companys_rule_can_be_for_some_of_its_universities_only()
+    {
+        var company = Partner.Company("شركة", "Turkey");
+        var (first, second, third) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var fee = new Money(6000, Currency.USD);
+        var terms = Terms(company.NewDraft(Currency.USD, Jan1), 0, universities: [first, second, third], rules:
+        [
+            Rule(20, universities: [first, first]),
+            Rule(900, degrees: [Degree.Master], kind: RateKind.FixedAmount, universities: [second]),
+            Rule(10),
+        ]);
+
+        // R04-02: one company, a different commission at each university. The first rule that fits still decides.
+        Assert.Equal([first], terms.Rules[0].Universities);
+        Assert.Equal(1200, terms.Calculate(fee, null, Syrian with { UniversityId = first })!.Amount);
+        Assert.Equal(900, terms.Calculate(fee, null, Syrian with { UniversityId = second, Degree = Degree.Master })!.Amount);
+        Assert.Equal(600, terms.Calculate(fee, null, Syrian with { UniversityId = second })!.Amount);
+        Assert.Equal(600, terms.Calculate(fee, null, Syrian with { UniversityId = third })!.Amount);
+
+        // With no rule for the rest, a university it covers and names in no rule is worked out by hand.
+        Terms(terms, 0, universities: [first, second], rules: [Rule(20, universities: [first])]);
+        Assert.False(terms.Fits(Syrian with { UniversityId = second }));
+        Assert.Null(terms.Calculate(fee, null, Syrian with { UniversityId = second }));
+
+        // A rule names only universities the version covers. A university's own agreement is about one, and names none.
+        Assert.Equal("rules[0].universities",
+            Assert.Throws<DomainException>(() => Terms(terms, 0, universities: [first], rules: [Rule(20, universities: [second])])).Field);
+        var own = Partner.ForUniversity(new University("جامعة", "Turkey"));
+        Assert.Equal("rules[0].universities",
+            Assert.Throws<DomainException>(() => Terms(own.NewDraft(Currency.USD, Jan1), 0, rules: [Rule(20, universities: [first])])).Field);
+
+        // A rule written before universities could be named is about all of them.
+        Assert.True(new AgreementRule([], [], [], [], [], RateKind.Percent, 10).Fits(Syrian with { UniversityId = third }));
     }
 
     [Fact]

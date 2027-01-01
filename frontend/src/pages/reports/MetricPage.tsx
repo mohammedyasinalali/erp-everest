@@ -37,6 +37,9 @@ function Details({ metric, filter, back }: { metric: Metric; filter: PeriodFilte
   const byMarket = !companyMetrics.includes(metric) && filter.market
   const markets = useMarkets({ enabled: !!byMarket && byMarket !== noMarket })
   const market = markets.data?.find((m) => m.id === byMarket)
+  /** A row's part is named by the figure it is a part of. */
+  const partName = (part: string) =>
+    t(metric === 'aging' ? `reports.aging.groups.${part}` : metric === 'receivables' ? `reports.receivableParts.${part}` : `reports.netParts.${part}`)
   const narrowed = [
     byMarket === noMarket ? t('reports.filters.noMarket') : market && marketName(market, lang),
     withMoney && filter.currency,
@@ -65,8 +68,20 @@ function Details({ metric, filter, back }: { metric: Metric; filter: PeriodFilte
             <section className="card">
               <p>
                 <strong>{t('reports.details.count', { count: page.count })}</strong>
-                {withMoney && ` · ${t('reports.details.total')}: ${formatMoneyList(page.sums, lang)}`}
+                {withMoney && !page.parts && ` · ${t('reports.details.total')}: ${formatMoneyList(page.sums, lang)}`}
               </p>
+              {/* What is only expected isn't in the card: the two are totalled apart, never as one figure. */}
+              {page.parts && (
+                <>
+                  {page.parts.map((p) => (
+                    <p key={p.part}>
+                      {partName(p.part)}: <strong>{formatMoneyList(p.sums, lang)}</strong>{' '}
+                      <span className="muted">({t('reports.details.count', { count: p.count })})</span>
+                    </p>
+                  ))}
+                  <p className="muted">{t('reports.receivablesSplit')}</p>
+                </>
+              )}
               {page.rows.length === 0 ? (
                 <p className="empty">{t('reports.details.none')}</p>
               ) : (
@@ -80,7 +95,7 @@ function Details({ metric, filter, back }: { metric: Metric; filter: PeriodFilte
                             {(r.subtitle || r.part) && (
                               <div>
                                 <small className="muted">
-                                  {[r.part && t(metric === 'aging' ? `reports.aging.groups.${r.part}` : `reports.netParts.${r.part}`), r.subtitle].filter(Boolean).join(' · ')}
+                                  {[r.part && partName(r.part), r.subtitle].filter(Boolean).join(' · ')}
                                 </small>
                               </div>
                             )}

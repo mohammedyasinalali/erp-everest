@@ -241,6 +241,17 @@ public class EverestDbContext(DbContextOptions<EverestDbContext> options)
         }
     }
 
+    /// <summary>
+    /// Stamps a record that an interceptor adds while the save is under way. It joins after the stamping below, so
+    /// without this it is saved with no time at all, and a notice dated year 1 is listed under every other one.
+    /// </summary>
+    internal static T Stamped<T>(T added)
+        where T : Entity
+    {
+        added.CreatedAt = added.UpdatedAt = DateTimeOffset.UtcNow;
+        return added;
+    }
+
     private void StampTimestamps()
     {
         ChangeTracker.DetectChanges();

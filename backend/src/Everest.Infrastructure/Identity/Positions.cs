@@ -220,7 +220,7 @@ public static class Permissions
     /// <summary>Sell a grant at a price within the seller's authority (R06-02: sales and the market managers).</summary>
     public const string SellGrants = "grants.sell";
 
-    /// <summary>Approve in writing, ahead of it, a sale at or under a grant's capital (R06-02: the CEO or the deputy).</summary>
+    /// <summary>Approve in writing, ahead of it, a sale at or under a grant's capital (R06-02: the CEO alone).</summary>
     public const string ApproveGrantLoss = "grants.approve-loss";
 
     /// <summary>Set a grant's capital (R06-02: the CEO alone).</summary>
@@ -298,7 +298,7 @@ public static class Permissions
             ManageLeads, SeeAllLeads, ApproveOffers, ViewReports,
             ViewTreasury, RecordCash, SuperviseTreasury,
             ManagePayroll,
-            ViewGrants, ManageGrants, SellGrants, ApproveGrantLoss,
+            ViewGrants, ManageGrants, SellGrants,
             ManageServices, ManageFunding, AssignTasks, SeeDirectStudents, AssignStudents, EditStudents, ManagePrograms,
         ],
         [Positions.MarketManager] =

@@ -94,6 +94,16 @@ internal static class AgentDebts
             "Setting an agent's commission against an advance or another debt pays it: the CEO does it, as with a payout.");
 
     /// <summary>
+    /// What an agent will owe is an advance on their commission whatever it is called: money paid ahead, or a debt
+    /// entered by hand that a commission is later set against. No budget stands over it, so opening it is the CEO's,
+    /// like the payout it stands for (R05-01). What the system opens itself, a grant's price or a loss taken back,
+    /// doesn't pass here.
+    /// </summary>
+    public static ProblemHttpResult AdvanceProblem() =>
+        Problems.Forbidden("agent_advance",
+            "An advance to an agent, or a debt they will owe, stands for a payout: the CEO opens it.");
+
+    /// <summary>
     /// Whether nothing may be paid or set against this debt for now: another source claims the registration (R03-03),
     /// Everest's own commission is under review or fell below the share (R05-02). False for any other debt.
     /// </summary>
