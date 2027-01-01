@@ -155,7 +155,7 @@ describe('Grants', { timeout: 20000 }, () => {
       }),
     )
     await waitFor(() =>
-      expect(within(dialog).getByRole('textbox', { name: 'سعر البيع' })).toHaveAccessibleDescription(/بدو موافقة المدير التنفيذي أو النائب أول/),
+      expect(within(dialog).getByRole('textbox', { name: 'سعر البيع' })).toHaveAccessibleDescription(/بدو موافقة المدير التنفيذي أول/),
     )
     expect(within(dialog).getByRole('alert')).toHaveTextContent('صلّح هالحقول: سعر البيع.')
   })

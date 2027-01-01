@@ -3320,7 +3320,7 @@
       "noOffsets": "The company owes this agent nothing in this currency"
     },
     "errors": {
-      "lossApproval": "This price is at or under the capital: it needs the CEO's or the deputy's approval first.",
+      "lossApproval": "This price is at or under the capital: it needs the CEO's approval first.",
       "exceeds": "Only {{available}} is left to set against the sale.",
       "stale": "The grant changed meanwhile. Reload and try again.",
       "legacyUsed": "A grant with this reference was already brought in.",

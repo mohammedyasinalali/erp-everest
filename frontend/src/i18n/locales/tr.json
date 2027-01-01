@@ -3272,7 +3272,7 @@
       "noOffsets": "Şirketin bu acenteye bu para biriminde borcu yok"
     },
     "errors": {
-      "lossApproval": "Bu fiyat sermayede veya altında: önce CEO'nun ya da yardımcısının onayı gerekir.",
+      "lossApproval": "Bu fiyat sermayede veya altında: önce CEO'nun onayı gerekir.",
       "exceeds": "Satıştan düşülecek yalnızca {{available}} kaldı.",
       "stale": "Burs bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
       "legacyUsed": "Bu referansla bir burs zaten girildi.",

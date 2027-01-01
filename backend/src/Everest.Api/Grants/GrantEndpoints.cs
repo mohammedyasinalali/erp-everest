@@ -20,8 +20,8 @@ namespace Everest.Api.Grants;
 
 /// <summary>
 /// The grant stock and its sales (owner spec R06). Finance enters grants and tracks them; the CEO alone sets a grant's
-/// capital; sellers sell within their authority; a sale at or under the capital needs the CEO's or the deputy's
-/// approval ahead of it. What a buyer owes is an obligation in the treasury: settled by a receipt, by an offset
+/// capital; sellers sell within their authority; a sale at or under the capital needs the CEO's approval
+/// ahead of it. What a buyer owes is an obligation in the treasury: settled by a receipt, by an offset
 /// against what the company owes the agent, or later on a documented credit sale.
 /// </summary>
 internal static class GrantEndpoints

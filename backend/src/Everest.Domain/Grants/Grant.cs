@@ -44,9 +44,9 @@ public enum WithdrawalReason
     WrittenOff,
 }
 
-/// <summary>Raised when a sale at or under the grant's capital has no prior approval from the CEO or the deputy (R06-02).</summary>
+/// <summary>Raised when a sale at or under the grant's capital has no prior approval from the CEO (R06-02).</summary>
 public sealed class GrantLossApprovalRequired(decimal valuation, decimal price)
-    : DomainException($"Selling at {price:0.##} against a capital of {valuation:0.##} needs the prior approval of the CEO or the deputy.")
+    : DomainException($"Selling at {price:0.##} against a capital of {valuation:0.##} needs the CEO's prior approval.")
 {
     public decimal Valuation { get; } = valuation;
 
@@ -119,7 +119,7 @@ public class Grant : Entity
 
     public DateOnly? MarketPriceOn { get; private set; }
 
-    /// <summary>The lowest price the CEO or the deputy allowed in writing for a sale at or under its capital.</summary>
+    /// <summary>The lowest price the CEO allowed in writing for a sale at or under its capital.</summary>
     public decimal? LossFloor { get; private set; }
 
     public Guid? LossApprovedById { get; private set; }
@@ -361,7 +361,7 @@ public class Grant : Entity
     }
 
     /// <summary>
-    /// The CEO or the deputy allows, in writing and ahead of the sale, selling at or under the capital down to
+    /// The CEO allows, in writing and ahead of the sale, selling at or under the capital down to
     /// <paramref name="floor"/> (R06-02).
     /// </summary>
     public void ApproveLoss(decimal floor, string? note, Guid byId, DateTimeOffset at)

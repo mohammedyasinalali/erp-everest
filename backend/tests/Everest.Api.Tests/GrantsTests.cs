@@ -176,8 +176,8 @@ public class GrantsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-request", new { price = 1500, note = "Agent asks" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval", new { floor = 1500, note = "Me" })).StatusCode);
-        var approved = await ReadAsync<GrantDetail>(await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval",
-            new { floor = 1500, note = "موافقة خطية من النائب" }));
+        var approved = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval",
+            new { floor = 1500, note = "موافقة خطية من المدير التنفيذي" }));
         Assert.Equal(1500m, approved.Grant.LossFloor);
 
         var sold = await ReadAsync<GrantDetail>(await seller.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", Sale(1500)));
@@ -201,6 +201,36 @@ public class GrantsTests(ApiFactory factory)
         Assert.Equal((GrantSaleStatus.Cancelled, GrantIssuance.Refused), (cancelled.Sales.Single().Status, cancelled.Sales.Single().Issuance));
         Assert.Equal(2000m, (await ObligationAsync(ceo, owedToAgent.Id)).Balance);
         Assert.Equal(ObligationStatus.Cancelled, (await ObligationAsync(ceo, sale.ObligationId!.Value)).Status);
+    }
+
+    [Fact]
+    public async Task A_sale_under_the_capital_is_approved_by_the_ceo_alone()
+    {
+        var ceo = await factory.AdminAsync();
+        var deputy = await factory.NewUserAsync("Admin", position: "Deputy");
+        var finance = await factory.NewUserAsync("Staff", position: "FinanceOfficer");
+        var grant = (await GrantAsync(finance, await ProgramsTests.UniversityAsync(ceo))).Grant;
+        await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 1600 }));
+
+        // R06-02: a price under the capital is the CEO's word alone. The deputy sells and asks, like anyone who sells.
+        var me = await deputy.GetFromJsonAsync<Everest.Api.Auth.CurrentUser>("/api/auth/me", Json);
+        Assert.DoesNotContain("grants.approve-loss", me!.Permissions!);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval", new { floor = 1500, note = "Me" })).StatusCode);
+        Assert.Null((await ReadAsync<GrantDetail>(await ceo.GetAsync($"/api/grants/{grant.Id}"))).Grant.LossFloor);
+
+        // What the deputy asks for reaches the CEO, and no other deputy is told to decide it.
+        var other = await factory.NewUserAsync("Admin", position: "Deputy");
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await deputy.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-request", new { price = 1500, note = "Agent asks" })).StatusCode);
+        bool Asked(Everest.Api.Notifications.NotificationsResponse? list) =>
+            list!.Items.Any(n => n.Type == Everest.Domain.Notifications.NotificationType.GrantLossRequested && n.Link == $"/grants/{grant.Id}");
+        Assert.True(Asked(await ceo.GetFromJsonAsync<Everest.Api.Notifications.NotificationsResponse>("/api/notifications", Json)));
+        Assert.False(Asked(await other.GetFromJsonAsync<Everest.Api.Notifications.NotificationsResponse>("/api/notifications", Json)));
+
+        var approved = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/loss-approval",
+            new { floor = 1500, note = "موافقة خطية من المدير التنفيذي" }));
+        Assert.Equal(1500m, approved.Grant.LossFloor);
     }
 
     [Fact]
