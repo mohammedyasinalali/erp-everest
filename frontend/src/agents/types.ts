@@ -289,6 +289,8 @@ export interface StaffCommissions {
 export interface ApprovePayout {
   from: { currency: Currency; locationId: string; usdRate: number | null }[]
   note: string | null
+  /** Who took the money in hand, when it was not the agent themself. */
+  actualRecipient: string | null
 }
 
 export interface PayoutResult {

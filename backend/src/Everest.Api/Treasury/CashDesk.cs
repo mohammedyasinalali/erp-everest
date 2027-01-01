@@ -21,10 +21,12 @@ internal static class CashDesk
     /// A receipt into, or a payment out of, a location in <paramref name="currency"/>: not on a closed day, not back-dated
     /// without the right, and never more than the location holds. Added to the context, not saved. Call it in a transaction.
     /// </summary>
+    /// <param name="counterparty">Who the money is for or from. A payment always names it (R07-01).</param>
+    /// <param name="actualRecipient">Who took or handed over the money, when that is someone else (R07-03).</param>
     public static async Task<(CashMovement? Movement, IResult? Problem)> PostAsync(
         EverestDbContext db, TreasuryBooks books, HttpContext http, CompanyClock clock, CashMovementKind kind, Guid locationId, string field,
         Currency currency, decimal amount, decimal? usdRate, DateOnly day, string? counterparty, string? description,
-        Guid? evidenceFileId, string? exceptionReason)
+        Guid? evidenceFileId, string? exceptionReason, string? actualRecipient = null)
     {
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM cash_locations WHERE id = {locationId} FOR UPDATE");
         var location = await db.CashLocations.AsNoTracking().SingleOrDefaultAsync(l => l.Id == locationId);
@@ -57,7 +59,7 @@ internal static class CashDesk
         try
         {
             var movement = new CashMovement(kind, pays ? locationId : null, pays ? null : locationId, amount, currency, null, null, usdRate, day,
-                clock.Now, http.User.UserId(), counterparty, null, description, evidenceFileId, exceptionReason);
+                clock.Now, http.User.UserId(), counterparty, actualRecipient, description, evidenceFileId, exceptionReason);
             db.CashMovements.Add(movement);
             return (movement, null);
         }

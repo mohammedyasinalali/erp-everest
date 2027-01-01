@@ -14,7 +14,7 @@ public class FounderEntryTests
 
     private static CashMovement Cash(CashMovementKind kind) =>
         new(kind, kind == CashMovementKind.Payment ? Guid.NewGuid() : null, kind == CashMovementKind.Payment ? null : Guid.NewGuid(), 500,
-            Currency.USD, null, null, null, Day, At, Ceo, null, null, null, null, "no paper");
+            Currency.USD, null, null, null, Day, At, Ceo, "Founder", null, null, null, "no paper");
 
     [Fact]
     public void Cash_has_its_movement_or_an_old_reference_and_a_credit_has_neither()

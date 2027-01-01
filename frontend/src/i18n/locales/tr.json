@@ -629,6 +629,7 @@
     "remaining": "Mahsuptan sonra kalan {{money}}",
     "inTreasury": "Hazinedeki borcunu aç",
     "payFrom": "{{money}} şuradan ödensin",
+    "takenBy": "Parayı kim aldı, acentenin kendisi değilse (isteğe bağlı)",
     "payNote": "Not (isteğe bağlı)",
     "payProof": "Ödeme hazineye kaydedilir; transfer belgesini oradan ekleyin.",
     "heldPayout": "{{count}} ödendi. {{held}} incelemede, ödenmedi.",
@@ -2628,6 +2629,7 @@
       "on": "İşlem günü",
       "counterparty": "Kimin için / kimden (borçlu veya alacaklı)",
       "recipient": "Fiilen kim aldı",
+      "counterpartyNeeded": "Ödemenin kime yapıldığını yazın.",
       "description": "Açıklama",
       "proof": "Belge",
       "exception": "Neden belge yok",
@@ -3482,6 +3484,7 @@
       "movement": "Bu ödeme artık kullanılamaz. Başka birini seçin."
     },
     "from": "Avans nereden ödendi",
+    "takenBy": "Avansı kim aldı, öğrencinin kendisi değilse (isteğe bağlı)",
     "advanceFinance": "Avansı finans öder."
   },
   "disputes": {

@@ -316,14 +316,21 @@ describe('Installment funding', () => {
     expect(calls).toHaveLength(0)
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'الخزنة الرئيسية' })).toBeInTheDocument())
     expect(within(dialog).getByRole('option', { name: /عمر الشامي · باقي \$300/ })).toBeInTheDocument()
+    // Who took the money is said with the payment this step posts: one already in the treasury says it there.
+    const takenBy = 'مين استلم السلفة، إذا مو الطالب نفسه (اختياري)'
+    expect(within(dialog).queryByLabelText(takenBy)).not.toBeInTheDocument()
+    fireEvent.change(source, { target: { value: 'm:p1' } })
+    expect(within(dialog).queryByLabelText(takenBy)).not.toBeInTheDocument()
     fireEvent.change(source, { target: { value: 'l:safe' } })
+    expect(within(dialog).getByLabelText(takenBy)).not.toBeRequired()
+    fireEvent.change(within(dialog).getByLabelText(takenBy), { target: { value: ' والد الطالب ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
 
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({
       url: '/api/installments/i2/funding',
       method: 'PUT',
-      body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01', locationId: 'safe', movementId: null },
+      body: { studentShare: 1000, cashback: 0, advance: 300, advanceDueOn: '2027-02-01', locationId: 'safe', movementId: null, actualRecipient: 'والد الطالب' },
     })
   })
 

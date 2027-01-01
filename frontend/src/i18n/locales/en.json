@@ -656,6 +656,7 @@
     "remaining": "{{money}} left after offsets",
     "inTreasury": "Open its debt in the treasury",
     "payFrom": "Pay {{money}} from",
+    "takenBy": "Who took the money, if not the agent (optional)",
     "payNote": "Note (optional)",
     "payProof": "The payment is entered in the treasury; attach the transfer's proof there.",
     "heldPayout": "{{count}} paid. {{held}} are held for review and were not paid.",
@@ -2676,6 +2677,7 @@
       "on": "Day it happened",
       "counterparty": "For or from whom (who owes or is owed)",
       "recipient": "Who actually took it",
+      "counterpartyNeeded": "Say who the payment is to.",
       "description": "Description",
       "proof": "Proof",
       "exception": "Why there's no proof",
@@ -3530,6 +3532,7 @@
       "movement": "That payment can't be used any more. Choose another."
     },
     "from": "Where the advance was paid from",
+    "takenBy": "Who took the advance, if not the student (optional)",
     "advanceFinance": "Advances are paid out by finance."
   },
   "disputes": {

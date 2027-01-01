@@ -384,6 +384,10 @@ describe('Agent profile', () => {
     await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: 'ادفع $600 من' }), { target: { value: 'safe' } }))
     await act(async () => fireEvent.change(within(dialog).getByRole('combobox', { name: /ادفع .*300.* من/ }), { target: { value: 'eur' } }))
     await act(async () => fireEvent.change(within(dialog).getByRole('textbox', { name: 'كم EUR بالدولار' }), { target: { value: '0.9' } }))
+    // The payout is the agent's: who took it in hand is written only when that was someone else.
+    const takenBy = within(dialog).getByRole('textbox', { name: 'مين استلم المبلغ، إذا مو الوكيل نفسه (اختياري)' })
+    expect(takenBy).not.toBeRequired()
+    await act(async () => fireEvent.change(takenBy, { target: { value: ' أخو الوكيل ' } }))
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'تأكيد الدفع' })))
     await waitFor(() =>
       expect(posts.find((p) => p.url.endsWith('/approve-payout'))?.body).toEqual({
@@ -392,6 +396,7 @@ describe('Agent profile', () => {
           { currency: 'EUR', locationId: 'eur', usdRate: 0.9 },
         ],
         note: null,
+        actualRecipient: 'أخو الوكيل',
       }),
     )
   })

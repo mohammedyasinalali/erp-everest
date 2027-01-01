@@ -211,7 +211,7 @@ internal static class AgentTabEndpoints
             var (payment, problem) = await CashDesk.PostAsync(db, books, http, clock, CashMovementKind.Payment, sources[0].LocationId,
                 $"from[{chosen.IndexOf(sources[0])}].locationId", group.Key, group.Sum(c => c.Remaining), sources[0].UsdRate, paidOn,
                 agentName, $"Commissions ({group.Count()})", null,
-                string.IsNullOrWhiteSpace(request.Note) ? "Payout approved: attach the transfer's proof" : request.Note);
+                string.IsNullOrWhiteSpace(request.Note) ? "Payout approved: attach the transfer's proof" : request.Note, request.ActualRecipient);
             if (problem is not null)
             {
                 return problem;

@@ -53,6 +53,26 @@ public class TreasuryTests
     }
 
     [Fact]
+    public void A_payment_names_who_it_is_to_and_who_took_it_when_that_is_someone_else()
+    {
+        static CashMovement Out(string? to, string? takenBy = null) => new(
+            CashMovementKind.Payment, Guid.NewGuid(), null, 100, Currency.USD, null, null, null, Day, At, User, to, takenBy, null, null, "no receipt yet");
+
+        // R07-01: money that goes out names who it is to.
+        Assert.Equal("counterparty", Assert.Throws<DomainException>(() => Out(null)).Field);
+        Assert.Equal("counterparty", Assert.Throws<DomainException>(() => Out("   ")).Field);
+        Assert.Equal("Agent North", Out(" Agent North ").Counterparty);
+        // Money that comes in may say who it is from; a move between two of the company's own places names nobody.
+        Assert.Null(new CashMovement(
+            CashMovementKind.Receipt, null, Guid.NewGuid(), 100, Currency.USD, null, null, null, Day, At, User, null, null, null, null, "no receipt yet").Counterparty);
+
+        // R07-03: who took it in hand is kept when that is someone else.
+        Assert.Equal("His brother", Out("Agent North", "  His brother ").ActualRecipient);
+        Assert.Null(Out("Agent North").ActualRecipient);
+        Assert.Null(Out("Agent North", "agent north").ActualRecipient);
+    }
+
+    [Fact]
     public void Each_kind_has_its_own_ends()
     {
         var a = Guid.NewGuid();

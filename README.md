@@ -130,7 +130,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/agents/{id}/installments` | Installments with receipt status, most urgent first |
 | `POST /api/receipts/{id}/confirm` · `/reject` `{reason}` | Review a receipt (409 if it was already reviewed) |
 | `GET /api/agents/{id}/documents` · `POST` (multipart) | Papers and missing required ones; upload PDF/images ≤ 10 MB |
-| `GET /api/agents/{id}/commissions` · `POST …/commissions/request-payout` · `…/withdraw-payout` · `…/approve-payout` | The agent's shares. Accounting asks for the payout of what is owed, and can take the request back until it is approved; the CEO approves it and it is paid from the treasury |
+| `GET /api/agents/{id}/commissions` · `POST …/commissions/request-payout` · `…/withdraw-payout` · `…/approve-payout` | The agent's shares. Accounting asks for the payout of what is owed, and can take the request back until it is approved; the CEO approves it and it is paid from the treasury, to the agent. `actualRecipient` names whoever took the money in hand when that was someone else |
 | `GET /api/agents/{id}/report` | Totals and monthly activity (last 12 months) |
 | `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
 
