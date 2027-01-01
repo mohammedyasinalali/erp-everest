@@ -2665,6 +2665,7 @@
       "commission_held": "Bu komisyon incelemede: sonuçlanana kadar mahsup yapılamaz.",
       "commission_payout": "Acente komisyonu, CEO onayından sonra acente sayfasından ödenir.",
       "payout_approval": "Acente komisyonunu avans veya başka bir borçla mahsup etmek onu öder: bunu CEO yapar.",
+      "agent_advance": "Acenteye avans ya da acentenin borçlanacağı tutar ödeme yerine geçer: bunu CEO açar.",
       "commission_debt": "Bu bir acente komisyonu: payı kayıttan değiştirin veya silin.",
       "payroll_debt": "Bu bir bordro borcu: bordrodan, CEO'nun onayladığı bir düzeltmeyle düzeltin.",
       "allocated": "Önce mahsuplarını geri alın ve ondan açılan borçları iptal edin.",

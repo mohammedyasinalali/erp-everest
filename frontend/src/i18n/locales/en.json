@@ -2713,6 +2713,7 @@
       "commission_held": "This commission is held for review: nothing is set against it until that is settled.",
       "commission_payout": "An agent's commission is paid from the agent's page, once the CEO approves the payout.",
       "payout_approval": "Setting an agent's commission against an advance or another debt pays it: the CEO does it.",
+      "agent_advance": "An advance to an agent, or a debt they will owe, stands for a payout: the CEO opens it.",
       "commission_debt": "It is an agent's commission: change or remove the share on the registration.",
       "payroll_debt": "It is what a payslip owes: correct it in payroll, with an adjustment on the payslip that the CEO approves.",
       "allocated": "Reverse its allocations and cancel the debts opened from it first.",

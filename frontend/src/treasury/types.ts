@@ -168,6 +168,11 @@ export type ObligationDirection = 'OwedToUs' | 'OwedByUs'
 export const directions: ObligationDirection[] = ['OwedToUs', 'OwedByUs']
 export type PartyKind = 'Agent' | 'Partner' | 'Student' | 'Employee' | 'Other'
 export const partyKinds: PartyKind[] = ['Agent', 'Partner', 'Student', 'Employee', 'Other']
+/**
+ * Who can be made to owe the company: an advance, or a debt entered by hand. An agent only by whoever approves payouts,
+ * since what an agent owes is set against their commission (R05-01).
+ */
+export const owingKinds = (approvesPayouts: boolean): PartyKind[] => (approvesPayouts ? partyKinds : partyKinds.filter((k) => k !== 'Agent'))
 export type ObligationStatus = 'Open' | 'Settled' | 'Cancelled'
 export type AllocationKind = 'Cash' | 'Offset' | 'Settlement'
 

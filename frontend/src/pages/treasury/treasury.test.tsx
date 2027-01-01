@@ -258,6 +258,20 @@ describe('Treasury', { timeout: 20000 }, () => {
     expect(sent()[1]).not.toHaveProperty('counterparty')
   })
 
+  it("doesn't offer an advance to an agent to someone who doesn't approve payouts", async () => {
+    const finance = { ...admin, permissions: admin.permissions!.filter((p) => p !== 'payouts.approve') }
+    mockApi({ signedIn: finance, routes: routes([]) })
+    await renderApp('/treasury')
+    const add = await screen.findByRole('button', { name: 'سجّل حركة' }, slow)
+    await act(async () => fireEvent.click(add))
+    const dialog = screen.getByRole('dialog')
+    await act(async () => fireEvent.change(within(dialog).getByLabelText('نوع الحركة'), { target: { value: 'Payment' } }))
+    await act(async () => fireEvent.click(within(dialog).getByRole('radio', { name: 'سلفة' })))
+    const kinds = dialog.querySelector<HTMLSelectElement>('[name="advanceTo"]')!
+    expect([...kinds.options].map((o) => o.value)).toEqual(['Partner', 'Student', 'Employee', 'Other'])
+    expect(kinds.value).toBe('Partner')
+  })
+
   it('says under each field of a location what is wrong, from the form or from the API', async () => {
     const calls: Call[] = []
     const answers = [

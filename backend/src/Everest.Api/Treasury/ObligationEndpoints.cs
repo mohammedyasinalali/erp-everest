@@ -210,6 +210,11 @@ internal static class ObligationEndpoints
     private static async Task<Results<Created<ObligationRow>, ValidationProblem, ProblemHttpResult>> CreateAsync(
         SaveObligationRequest request, HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock)
     {
+        if (request is { Direction: ObligationDirection.OwedToUs, PartyKind: PartyKind.Agent } && !http.User.Can(Permissions.ApprovePayouts))
+        {
+            return Commissions.AgentDebts.AdvanceProblem();
+        }
+
         var day = request.OpenedOn ?? clock.Today;
         if (await TreasuryEndpoints.DateProblemAsync(http, books, clock, day) is { } dateProblem)
         {

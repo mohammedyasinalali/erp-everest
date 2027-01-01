@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/context'
+import { can } from '../../auth/types'
 import Dialog from '../../components/Dialog'
 import type { FormProblem } from '../../components/Form'
 import { ApiError } from '../../lib/api'
@@ -11,6 +13,8 @@ import { treasuryRefusal } from '../../treasury/refusal'
 import {
   directions,
   obligationKinds,
+  owingKinds,
+  partyKinds,
   type MovementRow,
   type ObligationDirection,
   type ObligationKind,
@@ -46,10 +50,14 @@ export default function ObligationDialog({
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const save = useSaveObligation()
+  const { state } = useAuth()
+  // What an agent will owe is the CEO's to open (R05-01): nobody else is offered the agent on that side.
+  const owing = owingKinds(can(state.user, 'payouts.approve'))
+  const kindsFor = (d: ObligationDirection) => (d === 'OwedToUs' ? owing : partyKinds)
   // Money paid out ahead is owed back to the company; money taken in ahead is owed by it.
   const [direction, setDirection] = useState<ObligationDirection>(origin?.kind === 'Receipt' ? 'OwedByUs' : 'OwedToUs')
   const [kind, setKind] = useState<ObligationKind>(origin ? 'Advance' : 'Debt')
-  const [party, setParty] = useState<Party>({ kind: 'Agent', id: '', name: origin?.counterparty ?? '' })
+  const [party, setParty] = useState<Party>({ kind: kindsFor(direction)[0], id: '', name: origin?.counterparty ?? '' })
   const [amount, setAmount] = useState(originLeft !== undefined ? String(originLeft) : '')
   const [currency, setCurrency] = useState<Currency>(origin?.currency ?? 'USD')
   const [openedOn, setOpenedOn] = useState(today)
@@ -126,7 +134,16 @@ export default function ObligationDialog({
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.obligations.direction')}</span>
-          <select name="direction" value={direction} disabled={!!origin} onChange={(e) => setDirection(e.target.value as ObligationDirection)}>
+          <select
+            name="direction"
+            value={direction}
+            disabled={!!origin}
+            onChange={(e) => {
+              const next = e.target.value as ObligationDirection
+              setDirection(next)
+              if (!kindsFor(next).includes(party.kind)) setParty({ ...party, kind: kindsFor(next)[0], id: '' })
+            }}
+          >
             {directions.map((d) => (
               <option key={d} value={d}>
                 {t(`treasury.directions.${d}`)}
@@ -145,7 +162,7 @@ export default function ObligationDialog({
           </select>
         </label>
       </div>
-      <PartyFields value={party} onChange={setParty} names={{ kind: 'partyKind', id: 'partyId', name: 'partyName' }} />
+      <PartyFields value={party} onChange={setParty} kinds={kindsFor(direction)} names={{ kind: 'partyKind', id: 'partyId', name: 'partyName' }} />
       <div className="toolbar">
         <label className="field">
           <span>{t('treasury.record.amount')}</span>

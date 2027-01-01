@@ -8,9 +8,12 @@ export default function PartyFields({
   value,
   onChange,
   names,
+  kinds = partyKinds,
 }: {
   value: Party
   onChange: (p: Party) => void
+  /** The kinds offered: the ones this user may pick here. */
+  kinds?: PartyKind[]
   /** What the request calls them. */
   names: { kind: string; id: string; name: string }
 }) {
@@ -23,7 +26,7 @@ export default function PartyFields({
         <label className="field">
           <span>{t('treasury.obligations.partyKind')}</span>
           <select name={names.kind} value={value.kind} onChange={(e) => onChange({ ...value, kind: e.target.value as PartyKind, id: '' })}>
-            {partyKinds.map((k) => (
+            {kinds.map((k) => (
               <option key={k} value={k}>
                 {t(`treasury.partyKinds.${k}`)}
               </option>

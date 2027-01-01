@@ -286,6 +286,11 @@ internal static class TreasuryEndpoints
             return Problems.Forbidden("finance_only", "Movements are entered by finance.");
         }
 
+        if (advanceTo == PartyKind.Agent && !http.User.Can(Permissions.ApprovePayouts))
+        {
+            return Commissions.AgentDebts.AdvanceProblem();
+        }
+
         if (from?.ClosedOn is not null || to?.ClosedOn is not null)
         {
             return Problems.Conflict("location_closed", "That location is closed.");

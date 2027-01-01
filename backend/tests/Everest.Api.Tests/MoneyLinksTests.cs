@@ -344,8 +344,8 @@ public class MoneyLinksTests(ApiFactory factory)
         var agentId = await AgentAsync(ceo);
         var safe = await SafeAsync(factory, 30000);
 
-        // The advance leaves the safe once and opens what the agent owes back, in one step.
-        await ReadAsync<MovementRow>(await finance.PostAsync("/api/treasury/movements", Form(
+        // The advance leaves the safe once and opens what the agent owes back, in one step. The CEO opens it (R05-01).
+        await ReadAsync<MovementRow>(await ceo.PostAsync("/api/treasury/movements", Form(
             ("kind", "Payment"), ("fromId", safe), ("amount", 20000), ("advanceTo", "Agent"), ("advancePartyId", agentId),
             ("description", "سلفة وكيل"), ("exceptionReason", "Slip to follow"))), HttpStatusCode.Created);
         var advance = Assert.Single((await ReadAsync<ObligationsView>(
@@ -516,7 +516,7 @@ public class MoneyLinksTests(ApiFactory factory)
         Assert.Equal(100m, (await ObligationAsync(finance, debt.Id)).Balance);
 
         // An advance names who took it.
-        Assert.Equal(HttpStatusCode.BadRequest, (await Pay(50, ("advanceTo", "Agent"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Pay(50, ("advanceTo", "Partner"))).StatusCode);
         await ReadAsync<MovementRow>(await Pay(50, ("advanceTo", "Other"), ("advancePartyName", "سائق")), HttpStatusCode.Created);
         Assert.Equal(4650m, await BalanceAsync(finance, safe));
     }
