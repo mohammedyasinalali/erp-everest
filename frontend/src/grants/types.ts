@@ -134,6 +134,8 @@ export interface GrantDetail {
   withdrawnOn: string | null
   commissionCollectionId: string | null
   sales: GrantSaleRow[]
+  /** Its reference in the old records: a grant of the opening stock comes in with it, once. */
+  legacyRef: string | null
 }
 
 export interface GrantStockTotal {
@@ -148,6 +150,8 @@ export interface GrantStockTotal {
 export interface GrantsView {
   rows: GrantRow[]
   stock: GrantStockTotal[]
+  /** The day the books opened, for whoever enters grants. Null while no safe or account is open. */
+  booksOpenedOn?: string | null
 }
 
 export interface GrantReceiptOption {
@@ -236,6 +240,7 @@ export interface SaveGrant {
   note: string | null
   sale: SellGrant | null
   allowedAttempts: number | null
+  legacyRef: string | null
 }
 
 export interface GrantTerms {

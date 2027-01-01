@@ -64,6 +64,7 @@ public class Grant : Entity
 {
     public const int MaxTextLength = 500;
     public const int MaxNoteLength = 1000;
+    public const int MaxLegacyRefLength = 80;
 
     /// <summary>A running number for people to refer to (G-12).</summary>
     public int Number { get; private set; }
@@ -129,6 +130,9 @@ public class Grant : Entity
 
     public DateOnly ReceivedOn { get; private set; }
 
+    /// <summary>Its reference in the old records, so a grant of the opening stock comes in once (R08-01).</summary>
+    public string? LegacyRef { get; private set; }
+
     public GrantStatus Status { get; private set; }
 
     /// <summary>The grant this one replaced, when it came from a swap.</summary>
@@ -174,7 +178,8 @@ public class Grant : Entity
         string? language = null,
         string? note = null,
         DateTimeOffset? at = null,
-        int? allowedAttempts = null)
+        int? allowedAttempts = null,
+        string? legacyRef = null)
     {
         Number = number;
         Source = source;
@@ -228,10 +233,24 @@ public class Grant : Entity
         Language = Text(language, "The language");
         Note = Text(note, "The note", MaxNoteLength);
         AllowedAttempts = Allowed(allowedAttempts);
+        LegacyRef = Guard.Optional(legacyRef);
+        if (LegacyRef?.Length > MaxLegacyRefLength)
+        {
+            throw new DomainException("The old reference is too long.", "legacyRef");
+        }
+
         ReceivedOn = receivedOn;
         CreatedById = createdById;
         Status = GrantStatus.InStock;
     }
+
+    /// <summary>
+    /// Whether a grant entered into stock belongs to the opening stock (R08-01): it was received before the day the
+    /// books opened, or the books haven't opened yet, so everything on hand is from the old records. A bought grant
+    /// never is: it is bought against a sale already agreed, never for stock.
+    /// </summary>
+    public static bool IsOpeningStock(GrantSource source, DateOnly receivedOn, DateOnly? booksOpenedOn) =>
+        source != GrantSource.Purchased && (booksOpenedOn is not { } opened || receivedOn < opened);
 
     /// <summary>A grant a partner paid a commission with: its capital is the amount collected, so selling it never counts the commission again.</summary>
     public static Grant FromCommission(int number, Guid collectionId, Guid partnerId, Guid? agreementId, Guid universityId, Currency currency,

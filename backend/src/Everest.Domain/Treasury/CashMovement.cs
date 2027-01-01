@@ -74,7 +74,7 @@ public class CashMovement : Entity
 
     public Guid RecordedById { get; private set; }
 
-    /// <summary>Who the money is for or from: the party it's owed by or to.</summary>
+    /// <summary>Who the money is for or from: the party it's owed by or to. A payment always names it (R07-01).</summary>
     public string? Counterparty { get; private set; }
 
     /// <summary>Who actually handed over or took the money, when it isn't the counterparty (R07-03).</summary>
@@ -200,7 +200,19 @@ public class CashMovement : Entity
         RecordedAt = recordedAt;
         RecordedById = recordedById;
         Counterparty = Text(counterparty, MaxTextLength);
+        // R07-01: money that goes out names who it is to.
+        if (kind == CashMovementKind.Payment && Counterparty is null)
+        {
+            throw new DomainException("Say who the payment is to.", "counterparty");
+        }
+
+        // R07-03: kept only when it is someone else.
         ActualRecipient = Text(actualRecipient, MaxTextLength);
+        if (string.Equals(ActualRecipient, Counterparty, StringComparison.OrdinalIgnoreCase))
+        {
+            ActualRecipient = null;
+        }
+
         Description = Text(description, MaxNoteLength);
         EvidenceFileId = evidenceFileId;
         ExceptionReason = Text(exceptionReason, MaxNoteLength);

@@ -36,6 +36,7 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [from, setFrom] = useState<Partial<Record<Currency, { locationId: string; rate: string }>>>({})
   const [note, setNote] = useState('')
+  const [takenBy, setTakenBy] = useState('')
   const [problem, setProblem] = useState<FormProblem | null>(null)
   const locations = useTreasury(confirming === 'approve').data?.locations.filter((l) => !l.closedOn) ?? []
   const data = commissions.data
@@ -52,6 +53,7 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
     approvePayout.reset()
     setFrom({})
     setNote('')
+    setTakenBy('')
     setProblem(null)
     setConfirming(null)
   }
@@ -83,6 +85,7 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
             usdRate: currency === 'USD' ? null : Number(from[currency]!.rate),
           })),
           note: note.trim() || null,
+          actualRecipient: takenBy.trim() || null,
         },
         {
           onSuccess: (result) => {
@@ -220,6 +223,10 @@ export default function CommissionsTab({ agentId }: { agentId: string }) {
                 )}
               </div>
             ))}
+            <label className="field">
+              <span>{t('commissions.takenBy')}</span>
+              <input name="actualRecipient" value={takenBy} maxLength={200} onChange={(e) => setTakenBy(e.target.value)} />
+            </label>
             <label className="field">
               <span>{t('commissions.payNote')}</span>
               <input name="note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />

@@ -224,7 +224,7 @@ public class MoneyLinksTests(ApiFactory factory)
         // A grant sold to the agent at 400 against it: no cash moves and 600 is left.
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var grant = (await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants",
-            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0 }), HttpStatusCode.Created)).Grant;
+            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0, legacyRef = GrantsTests.OldRef() }), HttpStatusCode.Created)).Grant;
         await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 300 }));
         var liquidity = await LiquidityAsync(ceo);
         var sold = await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
@@ -261,6 +261,46 @@ public class MoneyLinksTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_payout_says_who_took_the_money_when_it_was_not_the_agent()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await FinanceAsync();
+        var agentId = await AgentAsync(ceo);
+        var safe = await SafeAsync(factory, 5000);
+        var approve = $"/api/agents/{agentId}/commissions/approve-payout";
+        async Task<HashSet<Guid>> PaymentsAsync() =>
+            (await ReadAsync<LocationView>(await finance.GetAsync($"/api/treasury/locations/{safe}"))).Movements.Select(m => m.Id).ToHashSet();
+        async Task<MovementRow> PaidAsync(decimal share, string? actualRecipient)
+        {
+            await OwedShareAsync(ceo, agentId, share);
+            await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"/api/agents/{agentId}/commissions/request-payout", new { }));
+            var before = await PaymentsAsync();
+            await ReadAsync<PayoutResult>(
+                await ceo.PostAsJsonAsync(approve, new { from = new[] { new { currency = "USD", locationId = safe } }, actualRecipient }));
+            return Assert.Single((await ReadAsync<LocationView>(await finance.GetAsync($"/api/treasury/locations/{safe}"))).Movements, m => !before.Contains(m.Id));
+        }
+
+        // R07-03: the payout is the agent's. Whoever took it in hand is written when that is someone else.
+        await OwedShareAsync(ceo, agentId, 100);
+        var agent = Assert.Single(await OwedToAsync(finance, agentId)).PartyName;
+        var taken = await PaidAsync(900, "  أخو الوكيل ");
+        Assert.Equal((CashMovementKind.Payment, agent, "أخو الوكيل"), (taken.Kind, taken.Counterparty, taken.ActualRecipient));
+
+        // Nothing written: the agent took it, as before.
+        var own = await PaidAsync(500, null);
+        Assert.Equal((agent, null), (own.Counterparty, own.ActualRecipient));
+
+        // A name too long to keep is refused under its field, and nothing is paid.
+        await OwedShareAsync(ceo, agentId, 300);
+        await ReadAsync<PayoutResult>(await finance.PostAsJsonAsync($"/api/agents/{agentId}/commissions/request-payout", new { }));
+        var count = (await PaymentsAsync()).Count;
+        var tooLong = await ceo.PostAsJsonAsync(approve, new { from = new[] { new { currency = "USD", locationId = safe } }, actualRecipient = new string('ن', 201) });
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Contains("ctualRecipient\"", await tooLong.Content.ReadAsStringAsync());
+        Assert.Equal(count, (await PaymentsAsync()).Count);
+    }
+
+    [Fact]
     public async Task A_cancelled_grant_sale_gives_back_what_was_set_against_it_from_the_commissions_page()
     {
         var ceo = await factory.AdminAsync();
@@ -272,7 +312,7 @@ public class MoneyLinksTests(ApiFactory factory)
         // A grant sold to the agent on credit at 1000, against a document.
         var universityId = await ProgramsTests.UniversityAsync(ceo);
         var grant = (await ReadAsync<GrantDetail>(await finance.PostAsJsonAsync("/api/grants",
-            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0 }), HttpStatusCode.Created)).Grant;
+            new { source = "Target", universityId, currency = "USD", nominalValue = 4000, cashCost = 0, legacyRef = GrantsTests.OldRef() }), HttpStatusCode.Created)).Grant;
         await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/value", new { valuation = 700 }));
         var sale = (await ReadAsync<GrantDetail>(await ceo.PostAsJsonAsync($"/api/grants/{grant.Id}/sell", new
         {

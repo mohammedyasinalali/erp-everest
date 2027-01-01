@@ -2109,6 +2109,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("language");
 
+                    b.Property<string>("LegacyRef")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("legacy_ref");
+
                     b.Property<DateTimeOffset?>("LossApprovedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("loss_approved_at");
@@ -2239,6 +2244,11 @@ namespace Everest.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_grants_created_by_id");
+
+                    b.HasIndex("LegacyRef")
+                        .IsUnique()
+                        .HasDatabaseName("ix_grants_legacy_ref")
+                        .HasFilter("legacy_ref IS NOT NULL");
 
                     b.HasIndex("LossApprovedById")
                         .HasDatabaseName("ix_grants_loss_approved_by_id");

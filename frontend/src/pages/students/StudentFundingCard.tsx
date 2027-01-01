@@ -202,7 +202,10 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
   const { state } = useAuth()
   const pays = can(state.user, 'treasury.record')
   const [source, setSource] = useState(noCashSource)
+  const [takenBy, setTakenBy] = useState('')
   const newAdvance = !owed && (amountOrZero(advance) ?? 0) > 0
+  // Who took the money is said with the payment this step posts: one already in the treasury says it there.
+  const posts = newAdvance && source.locationId !== ''
   const cashFrom = useAdvanceCash(installment.id, pays && newAdvance)
   const parts = [student, cash, advance].map(amountOrZero)
   const remaining = parts.every((p) => p !== null) ? installment.amount.amount - parts.reduce<number>((a, p) => a + (p ?? 0), 0) : null
@@ -229,6 +232,7 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
         locationId: (newAdvance && source.locationId) || null,
         movementId: (newAdvance && source.movementId) || null,
         usdRate: newAdvance && source.locationId && currency !== 'USD' ? Number(source.rate) : null,
+        actualRecipient: (posts && takenBy.trim()) || null,
       },
       { onSuccess: onClose, onError: (e) => setProblem(serviceProblem(e, t)) },
     )
@@ -276,6 +280,12 @@ function FundingDialog({ target, cashback, onClose }: { target: Target; cashback
               value={source}
               onChange={setSource}
             />
+          )}
+          {posts && (
+            <label className="field">
+              <span>{t('funding.takenBy')}</span>
+              <input name="actualRecipient" maxLength={200} value={takenBy} onChange={(e) => setTakenBy(e.target.value)} />
+            </label>
           )}
           <label className="field">
             <span>{t('funding.dueOn')}</span>

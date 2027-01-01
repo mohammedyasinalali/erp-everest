@@ -3,6 +3,7 @@ using Everest.Api.Common;
 using Everest.Domain.Agents;
 using Everest.Domain.Common;
 using Everest.Domain.Students;
+using Everest.Domain.Treasury;
 
 namespace Everest.Api.Agents;
 
@@ -88,7 +89,12 @@ public record StaffCommissions(
 public record PayoutSource(Currency Currency, Guid LocationId, decimal? UsdRate = null);
 
 /// <summary>Each currency asked for is paid from one location. The transfer's proof is attached to the payment later.</summary>
-public record ApprovePayoutRequest(DateOnly? PaidOn, List<PayoutSource>? From = null, [MaxLength(500)] string? Note = null);
+/// <param name="ActualRecipient">Who took the money in hand, when it was not the agent themself (R07-03).</param>
+public record ApprovePayoutRequest(
+    DateOnly? PaidOn,
+    List<PayoutSource>? From = null,
+    [MaxLength(500)] string? Note = null,
+    [MaxLength(CashMovement.MaxTextLength)] string? ActualRecipient = null);
 
 /// <summary>How many were asked for or paid, their total, and how many were held for review.</summary>
 public record PayoutResult(int Count, List<MoneyDto> Total, int Held);

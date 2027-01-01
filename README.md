@@ -130,7 +130,7 @@ CI runs the same checks on every push and pull request (`.github/workflows/ci.ym
 | `GET /api/agents/{id}/installments` | Installments with receipt status, most urgent first |
 | `POST /api/receipts/{id}/confirm` · `/reject` `{reason}` | Review a receipt (409 if it was already reviewed) |
 | `GET /api/agents/{id}/documents` · `POST` (multipart) | Papers and missing required ones; upload PDF/images ≤ 10 MB |
-| `GET /api/agents/{id}/commissions` · `POST …/commissions/request-payout` · `…/withdraw-payout` · `…/approve-payout` | The agent's shares. Accounting asks for the payout of what is owed, and can take the request back until it is approved; the CEO approves it and it is paid from the treasury |
+| `GET /api/agents/{id}/commissions` · `POST …/commissions/request-payout` · `…/withdraw-payout` · `…/approve-payout` | The agent's shares. Accounting asks for the payout of what is owed, and can take the request back until it is approved; the CEO approves it and it is paid from the treasury, to the agent. `actualRecipient` names whoever took the money in hand when that was someone else |
 | `GET /api/agents/{id}/report` | Totals and monthly activity (last 12 months) |
 | `GET /api/files/{id}` | Opens a stored file. Staff can open any file; an agent only their own. |
 
@@ -245,7 +245,7 @@ A schedule applies from its date, and each attendance day keeps the shift it was
 | Endpoint | Who | Purpose |
 |---|---|---|
 | `GET /api/grants/origins?universityId=` | Grant entry | Partners a grant could come from, with their agreements that cover the university |
-| `POST /api/grants` · `PUT /api/grants/{id}/terms` | Grant entry | Enter a grant with its agreement / correct its origin, coverage, validity and attempts allowed. The capital isn't touched |
+| `POST /api/grants` · `PUT /api/grants/{id}/terms` | Grant entry | Enter a grant with its agreement / correct its origin, coverage, validity and attempts allowed. The capital isn't touched. A grant received before the books opened, or entered while no safe or account is open, is opening stock: it comes in with `legacyRef`, its reference in the old records. The same reference twice → 409 `legacy_ref_used` |
 | `POST /api/grants/{id}/attempts` · `POST …/attempts/{id}/answer` · `DELETE …/attempts/{id}` | Grant entry | Try a sold grant for a student, within what the agreement allows / the university's answer (accepted issues the grant) / take back one entered by mistake |
 
 ## Dashboard and notifications API

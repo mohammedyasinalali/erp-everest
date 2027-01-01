@@ -178,6 +178,79 @@ public class TreasuryTests(ApiFactory factory)
             (await finance.PostAsync("/api/treasury/movements", Form("Receipt", to: custody.Id, amount: 10, exception: null))).StatusCode);
     }
 
+    private static Task<HttpResponseMessage> PayAsync(HttpClient by, Guid from, decimal amount, params (string Name, object? Value)[] more) =>
+        by.PostAsync("/api/treasury/movements",
+            TestMoney.Form([("kind", "Payment"), ("fromId", from), ("amount", amount), ("exceptionReason", "Receipt to follow"), .. more]));
+
+    [Fact]
+    public async Task Money_that_goes_out_names_who_it_is_to()
+    {
+        var finance = await FinanceAsync();
+        var safe = await TestMoney.SafeAsync(factory, 5000);
+        var centre = await TestMoney.GeneralCentreAsync(finance);
+        (string, object?)[] spending = [("costCentreId", centre), ("spendingClass", "Variable")];
+
+        // R07-01: spending that names nobody is refused under the field that is missing, and nothing leaves the safe.
+        foreach (var nobody in new[] { null, "   " })
+        {
+            var refused = await PayAsync(finance, safe, 100, [.. spending, ("counterparty", nobody)]);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("\"counterparty\"", await refused.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal(5000m, await TestMoney.BalanceAsync(finance, safe));
+
+        // R07-03: named, it goes out, with whoever took it in hand when that is someone else.
+        var paid = await ReadAsync<MovementRow>(
+            await PayAsync(finance, safe, 100, [.. spending, ("counterparty", "مطبعة النور"), ("actualRecipient", "سائق المطبعة")]), HttpStatusCode.Created);
+        Assert.Equal(("مطبعة النور", "سائق المطبعة"), (paid.Counterparty, paid.ActualRecipient));
+
+        // Money that comes in is not a payment out: it is entered as before.
+        await ReadAsync<MovementRow>(await finance.PostAsync("/api/treasury/movements", TestMoney.Form(
+            ("kind", "Receipt"), ("toId", safe), ("amount", 50), ("exceptionReason", "Receipt to follow"))), HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task A_payment_for_a_debt_or_an_advance_is_to_that_party_unless_it_says_otherwise()
+    {
+        var ceo = await factory.AdminAsync();
+        var finance = await FinanceAsync();
+        var safe = await TestMoney.SafeAsync(factory, 5000);
+        var centre = await TestMoney.GeneralCentreAsync(finance);
+        async Task<Guid> RentAsync() => (await ReadAsync<ObligationRow>(await finance.PostAsJsonAsync("/api/treasury/obligations", new
+        {
+            kind = "Debt", direction = "OwedByUs", partyKind = "Other", partyName = "مؤجر المكتب", amount = 300, currency = "USD", reason = "Rent",
+            costCentreId = centre, spendingClass = "Fixed",
+        }), HttpStatusCode.Created)).Id;
+
+        // R07-01: a payment that pays a debt is to whoever is owed it. Nobody types the name a second time.
+        var rent = await ReadAsync<MovementRow>(await PayAsync(finance, safe, 300, ("settlesId", await RentAsync())), HttpStatusCode.Created);
+        Assert.Equal(("مؤجر المكتب", null), (rent.Counterparty, rent.ActualRecipient));
+        // Said otherwise, it stays as said.
+        var other = await ReadAsync<MovementRow>(
+            await PayAsync(finance, safe, 300, ("settlesId", await RentAsync()), ("counterparty", "ورثة المؤجر")), HttpStatusCode.Created);
+        Assert.Equal("ورثة المؤجر", other.Counterparty);
+
+        // One that opens an advance is to whoever owes it back: a name typed, or the party chosen.
+        var typed = await ReadAsync<MovementRow>(await PayAsync(finance, safe, 200,
+            ("advanceTo", "Other"), ("advancePartyName", "مقاول الدهان"), ("actualRecipient", "ابن المقاول")), HttpStatusCode.Created);
+        Assert.Equal(("مقاول الدهان", "ابن المقاول"), (typed.Counterparty, typed.ActualRecipient));
+        var agent = await ReadAsync<Everest.Api.Agents.AgentProfile>(await ceo.PostAsJsonAsync("/api/agents", new
+        {
+            marketId = Everest.Domain.Agents.Market.ArabId, fullName = $"وكيل {Guid.NewGuid():N}"[..14], country = "Turkey", city = "Istanbul", phone = "+90 1",
+        }), HttpStatusCode.Created);
+        var chosen = await ReadAsync<MovementRow>(await PayAsync(ceo, safe, 400, ("advanceTo", "Agent"), ("advancePartyId", agent.Id)), HttpStatusCode.Created);
+        Assert.Equal(agent.FullName, chosen.Counterparty);
+
+        // A debt or a party that isn't there is still what the refusal is about.
+        var noDebt = await PayAsync(finance, safe, 10, ("settlesId", Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.BadRequest, noDebt.StatusCode);
+        Assert.Contains("\"settlesId\"", await noDebt.Content.ReadAsStringAsync());
+        var noParty = await PayAsync(finance, safe, 10, ("advanceTo", "Other"));
+        Assert.Equal(HttpStatusCode.BadRequest, noParty.StatusCode);
+        Assert.Contains("\"advancePartyName\"", await noParty.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task Earlier_days_need_the_deputy_and_closed_days_need_the_ceo_to_reopen()
     {

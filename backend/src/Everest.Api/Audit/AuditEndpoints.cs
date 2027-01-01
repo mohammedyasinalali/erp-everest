@@ -23,6 +23,9 @@ public record AuditEntryDto(
 
 public record AuditPage(List<AuditEntryDto> Items, bool HasMore);
 
+/// <summary>An account the log can be narrowed to. <c>Agent</c>: an agent's portal account, not an employee's.</summary>
+public record AuditAccount(Guid Id, string Name, string? Position, bool Agent, bool Active);
+
 /// <param name="Path">The app's page, such as /payroll/payslips/{id}.</param>
 public record PrintedRequest(string? Path);
 
@@ -49,9 +52,17 @@ internal static class AuditEndpoints
         ["payroll/payslips"] = "Payslip",
     };
 
+    /// <summary>
+    /// A record's line is written under its own name when it is saved, and under its page's name when it is opened or
+    /// taken. For these the two differ, and the lines already written can't be renamed: either name asks for both, so a
+    /// record's lines are all of them (R10-03).
+    /// </summary>
+    private static readonly string[][] SameRecord = [["Application", "StudentApplication"], ["File", "StoredFile"]];
+
     public static void MapAuditEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/audit", ListAsync).WithTags("Audit").RequireAuthorization(Policies.For(Permissions.ViewAudit));
+        api.MapGet("/audit/accounts", AccountsAsync).WithTags("Audit").RequireAuthorization(Policies.For(Permissions.ViewAudit));
         // What someone printed is logged whatever their account may still change.
         api.MapPost("/audit/print", PrintedAsync).WithTags("Audit").RequireAuthorization().OwnInHandover();
     }
@@ -73,6 +84,20 @@ internal static class AuditEndpoints
         var isRecord = Guid.TryParse(path[(at + 1)..], out var id) && Pages.ContainsKey(page);
         await audit.WriteAsync(AuditActions.Print, isRecord ? Pages[page] : null, isRecord ? id : null, new { page = path });
         return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// The accounts the log is narrowed by: employees first, then agents' accounts, stopped ones included, since their
+    /// lines stay. Whoever isn't shown the CEO's activity isn't offered the CEO's account either.
+    /// </summary>
+    private static async Task<Ok<List<AuditAccount>>> AccountsAsync(HttpContext http, EverestDbContext db)
+    {
+        var seesCeo = http.User.FindFirst(EverestClaims.Position)?.Value == Positions.Ceo;
+        return TypedResults.Ok(await db.Users.AsNoTracking()
+            .Where(u => seesCeo || u.Position != Positions.Ceo)
+            .OrderBy(u => u.AgentId != null).ThenBy(u => u.FullName).ThenBy(u => u.Id)
+            .Select(u => new AuditAccount(u.Id, u.FullName, u.Position, u.AgentId != null, u.IsActive))
+            .ToListAsync());
     }
 
     /// <summary>Newest first, <see cref="PageSize"/> lines a page (page 1 is the newest).</summary>
@@ -102,7 +127,8 @@ internal static class AuditEndpoints
 
         if (!string.IsNullOrWhiteSpace(entityType))
         {
-            query = query.Where(a => a.EntityType == entityType);
+            var names = SameRecord.FirstOrDefault(n => n.Contains(entityType)) ?? [entityType];
+            query = query.Where(a => names.Contains(a.EntityType));
         }
 
         if (!string.IsNullOrWhiteSpace(entityId))

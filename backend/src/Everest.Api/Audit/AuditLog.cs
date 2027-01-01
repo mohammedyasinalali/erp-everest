@@ -26,11 +26,30 @@ internal sealed class HttpAuditActorAccessor(IHttpContextAccessor http) : IAudit
 }
 
 /// <summary>
+/// What a download's line says (R10-03): the record the file belongs to, so the line is found with that record's and
+/// opens it; the file's name; what kind of paper it is on that record; the record's name as it was then; and the
+/// stored file itself, since two files on a record can carry one name.
+/// </summary>
+internal sealed record Download(string EntityType, Guid EntityId, string? File, string? Paper, string? Label, Guid? FileId = null)
+{
+    /// <summary>The line's details, without what isn't known.</summary>
+    public Dictionary<string, string> Details() =>
+        new[] { (Key: "file", Value: File), (Key: "paper", Value: Paper), (Key: "label", Value: Label), (Key: "fileId", Value: FileId?.ToString()) }
+            .Where(d => d.Value is not null).ToDictionary(d => d.Key, d => d.Value!);
+}
+
+/// <summary>
 /// Events that aren't a saved record change: viewing, downloading, exporting, signing in. Written
 /// with its own INSERT, so it never saves anything else the request has pending.
 /// </summary>
 internal sealed class AuditLog(EverestDbContext db, IAuditActorAccessor actors, TimeProvider clock)
 {
+    /// <summary>
+    /// What this request hands out, said by the endpoint that knows it. <see cref="AuditFilters.AuditView"/> writes the
+    /// line from it once the answer is a success.
+    /// </summary>
+    public Download? Taken { get; set; }
+
     /// <summary>
     /// A record opened again within this long is the same look at it: an open page reloads its data by itself, and each
     /// time would bury the rest of the log.
@@ -89,8 +108,8 @@ internal static class AuditFilters
             {
                 var http = context.HttpContext;
                 var log = http.RequestServices.GetRequiredService<AuditLog>();
-                await (action == AuditActions.View
-                    ? log.WriteViewAsync(entityType, http.GetRouteValue(key))
+                await (action == AuditActions.View ? log.WriteViewAsync(entityType, http.GetRouteValue(key))
+                    : log.Taken is { } taken ? log.WriteAsync(action, taken.EntityType, taken.EntityId, taken.Details())
                     : log.WriteAsync(action, entityType, http.GetRouteValue(key)));
             }
 

@@ -40,6 +40,9 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
 
     private const int MaxRows = 500;
 
+    /// <summary>The two parts of what partners owe: what the deputy confirmed, which is the card, and what is only expected.</summary>
+    private static readonly string[] ReceivableParts = ["Confirmed", "Expected"];
+
     private static readonly CommissionStatus[] Committed = [CommissionStatus.Due, CommissionStatus.PayoutRequested];
 
     private record Range(DateOnly From, DateOnly To);
@@ -182,8 +185,10 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                 .Select(c => (new DetailRow(c.Student, c.Code, c.On, new MoneyDto(c.Amount, c.Currency), $"/commissions/{c.CommissionId}"), (Currency?)c.Currency, c.Amount)).ToList(),
             "profit" => (await ProfitRowsAsync(range, scope))
                 .Select(p => (new DetailRow(p.Student, p.University, p.On, new MoneyDto(p.Profit, p.Currency), $"/students/{p.StudentId}"), (Currency?)p.Currency, p.Profit)).ToList(),
-            "receivables" => (await ReceivableRowsAsync(scope))
-                .Select(r => (new DetailRow(r.Student, r.Code, null, new MoneyDto(r.Amount, r.Currency), $"/commissions/{r.Id}"), (Currency?)r.Currency, r.Amount)).ToList(),
+            // Each row says whether it was confirmed, the confirmed ones first: they are the card (R12-01).
+            "receivables" => (await ReceivableRowsAsync(scope)).OrderBy(r => !r.Confirmed)
+                .Select(r => (new DetailRow(r.Student, r.Code, null, new MoneyDto(r.Amount, r.Currency), $"/commissions/{r.Id}",
+                    r.Confirmed ? ReceivableParts[0] : ReceivableParts[1]), (Currency?)r.Currency, r.Amount)).ToList(),
             "liquidity" => (await LiquidRowsAsync(scope))
                 .Select(l => (new DetailRow(l.Location.Name, null, null, new MoneyDto(l.Balance, l.Location.Currency), $"/treasury/locations/{l.Location.Id}"), (Currency?)l.Location.Currency, l.Balance)).ToList(),
             "netAssets" => (await NetAssetRowsAsync()).Where(r => scope.Has(r.Currency))
@@ -198,10 +203,16 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
             _ => Commission(await CommissionRowsAsync([CommissionStatus.PayoutRequested], scope)),
         };
 
+        // What is only expected never goes into the card's total: each of the two is totalled by itself.
+        var parts = metric == "receivables"
+            ? ReceivableParts.Select(part => rows.Where(r => r.Row.Part == part).ToList())
+                .Select((of, i) => new DetailPart(ReceivableParts[i], of.Count, Sum(of.Select(r => (r.Currency!.Value, r.Amount))))).ToList()
+            : null;
         return new DetailsPage(
             metric, w.From, w.To, rows.Count,
-            Sum(rows.Where(r => r.Currency is not null).Select(r => (r.Currency!.Value, r.Amount))),
-            rows.Take(MaxRows).Select(r => r.Row).ToList());
+            parts?[0].Sums ?? Sum(rows.Where(r => r.Currency is not null).Select(r => (r.Currency!.Value, r.Amount))),
+            rows.Take(MaxRows).Select(r => r.Row).ToList(),
+            parts);
     }
 
     private static List<(DetailRow, Currency?, decimal)> Commission(List<CommissionRow> rows) =>
@@ -227,7 +238,10 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                      ?? seasons.FirstOrDefault();
         }
 
-        var period = q.Period ?? (season is null ? "month" : "season");
+        // With no period asked for, the season's own: its first day to today. A season that hasn't started has no such
+        // period yet, and it can be the only one there is, so the dashboard opens on this month instead of refusing
+        // (R12-01). A period asked for by name keeps its rules.
+        var period = q.Period ?? (season is null || season.StartsOn > today ? "month" : "season");
         if (!Periods.Contains(period))
         {
             throw new PeriodException("period", "Unknown period.");

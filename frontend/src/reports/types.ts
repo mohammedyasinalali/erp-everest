@@ -201,7 +201,17 @@ export interface DetailRow {
   amount: Money | null
   link: string
   /** Which part of the figure it belongs to, when it has several. */
-  part?: NetAssetsPart | AgingGroup | null
+  part?: NetAssetsPart | AgingGroup | ReceivablePart | null
+}
+
+/** What a partner owes was confirmed, which is what the card counts, or is only expected as it was entered. */
+export type ReceivablePart = 'Confirmed' | 'Expected'
+
+/** One part of a list that holds more than its card counts, totalled by itself. */
+export interface DetailPart {
+  part: ReceivablePart
+  count: number
+  sums: Money[]
 }
 
 export interface DetailsPage {
@@ -209,8 +219,11 @@ export interface DetailsPage {
   from: string
   to: string
   count: number
+  /** Equals the card with the same filters. */
   sums: Money[]
   rows: DetailRow[]
+  /** Only for what partners owe: the confirmed part is the card, the expected one is apart. */
+  parts?: DetailPart[] | null
 }
 
 export interface DailyReportRow {

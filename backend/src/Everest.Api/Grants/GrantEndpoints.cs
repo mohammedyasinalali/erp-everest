@@ -58,7 +58,8 @@ internal static class GrantEndpoints
         grants.MapPost("/sales/{id:guid}/cancel", CancelSaleAsync).RequireAuthorization(manage);
     }
 
-    private static async Task<Ok<GrantsView>> ListAsync(HttpContext http, EverestDbContext db, CompanyClock clock, GrantStatus? status, Guid? universityId)
+    private static async Task<Ok<GrantsView>> ListAsync(
+        HttpContext http, EverestDbContext db, TreasuryBooks books, CompanyClock clock, GrantStatus? status, Guid? universityId)
     {
         var query = db.Grants.AsNoTracking();
         query = status is { } s ? query.Where(g => g.Status == s) : query.Where(g => g.Status != GrantStatus.Replaced);
@@ -69,7 +70,9 @@ internal static class GrantEndpoints
 
         var rows = await RowsAsync(db, clock, http.User, query.OrderByDescending(g => g.Number));
         var stock = await StockAsync(db);
-        return TypedResults.Ok(new GrantsView(rows, stock));
+        // The form that enters a grant asks for its old reference by this day: nobody else is told it.
+        var opened = http.User.Can(Permissions.ManageGrants) ? await books.OpenedOnAsync() : null;
+        return TypedResults.Ok(new GrantsView(rows, stock, opened));
     }
 
     private static async Task<Results<Ok<GrantDetail>, NotFound>> OneAsync(Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
@@ -103,7 +106,7 @@ internal static class GrantEndpoints
             grant.SourceReference, grant.Exceptions, grant.Note,
             grant.ValuedById is { } v ? users.GetValueOrDefault(v) : null, grant.ValuedAt,
             grant.LossApprovedById is { } l ? users.GetValueOrDefault(l) : null, grant.LossNote, grant.SwapDifference,
-            grant.ReplacesId, grant.ReplacedById, grant.WithdrawnFor, grant.WithdrawnOn, grant.CommissionCollectionId, sales);
+            grant.ReplacesId, grant.ReplacedById, grant.WithdrawnFor, grant.WithdrawnOn, grant.CommissionCollectionId, sales, grant.LegacyRef);
     }
 
     internal static async Task<List<GrantRow>> RowsAsync(EverestDbContext db, CompanyClock clock, ClaimsPrincipal user, IQueryable<Grant> query)
@@ -273,6 +276,20 @@ internal static class GrantEndpoints
             return Problems.Forbidden("sell_not_allowed", "Selling a grant needs the right to sell.");
         }
 
+        // R08-01: what was in stock before the books opened comes in from the old records, with the reference it has
+        // there, and once. Any other grant may carry a reference too; none is used twice.
+        var legacy = string.IsNullOrWhiteSpace(request.LegacyRef) ? null : request.LegacyRef.Trim();
+        if (legacy is null && Grant.IsOpeningStock(request.Source, day, await books.OpenedOnAsync()))
+        {
+            return Problems.Validation("legacyRef",
+                "Enter its reference in the old records: a grant from before the books opened is opening stock, and comes in once.");
+        }
+
+        if (legacy is not null && await db.Grants.AnyAsync(g => g.LegacyRef == legacy))
+        {
+            return AlreadyEntered();
+        }
+
         // What a bought grant cost becomes a debt opened on the day it was received: an earlier day, like any earlier
         // entry in the books, is the deputy's or the CEO's to make, and never inside a closed period (R07-01).
         if (request.Sale is not null && await TreasuryEndpoints.DateProblemAsync(http, books, clock, day) is { } dateProblem)
@@ -287,7 +304,7 @@ internal static class GrantEndpoints
         {
             grant = new Grant(await NextNumberAsync(db), request.Source, request.UniversityId, request.Currency, request.NominalValue, day, me,
                 request.PartnerId, request.AgreementId, request.SourceReference, request.CashCost, request.ValidUntil, request.Faculties,
-                request.Exceptions, request.Language, request.Note, clock.Now, request.AllowedAttempts);
+                request.Exceptions, request.Language, request.Note, clock.Now, request.AllowedAttempts, legacy);
         }
         catch (DomainException ex)
         {
@@ -991,6 +1008,9 @@ internal static class GrantEndpoints
         return await SaveAsync(db) is { } conflict ? conflict : TypedResults.Ok(await DetailAsync(db, clock, http.User, grant));
     }
 
+    private static ProblemHttpResult AlreadyEntered() =>
+        Problems.Conflict("legacy_ref_used", "A grant with this reference in the old records was already brought in.");
+
     private static async Task<ProblemHttpResult?> SaveAsync(EverestDbContext db)
     {
         try
@@ -1001,6 +1021,11 @@ internal static class GrantEndpoints
         catch (DbUpdateConcurrencyException)
         {
             return Problems.Conflict("stale", "This grant changed meanwhile. Reload and try again.");
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { ConstraintName: "ix_grants_legacy_ref" })
+        {
+            // Two people brought the same grant in at the same moment.
+            return AlreadyEntered();
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {

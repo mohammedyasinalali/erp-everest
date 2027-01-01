@@ -129,7 +129,7 @@ internal static class ApplicationEndpoints
 
     /// <summary>Every paper on the file in one zip, named by the student's code: for admissions to submit them.</summary>
     private static async Task<Results<FileStreamHttpResult, NotFound, ProblemHttpResult>> DownloadPapersAsync(
-        Guid id, HttpContext http, EverestDbContext db, IFileStorage storage)
+        Guid id, HttpContext http, EverestDbContext db, IFileStorage storage, AuditLog audit)
     {
         if (!http.User.Can(Permissions.ProcessAdmissions))
         {
@@ -142,6 +142,7 @@ internal static class ApplicationEndpoints
             return TypedResults.NotFound();
         }
 
+        audit.Taken = new Download("Student", id, $"{student.Code}.zip", null, Files.FileOwners.Student(student.FullName, student.Code));
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return TypedResults.File(zip, "application/zip", $"{student.Code}.zip");
     }

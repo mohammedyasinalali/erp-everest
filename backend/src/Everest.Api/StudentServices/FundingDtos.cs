@@ -1,6 +1,8 @@
+using System.ComponentModel.DataAnnotations;
 using Everest.Api.Common;
 using Everest.Api.Students;
 using Everest.Domain.Common;
+using Everest.Domain.Treasury;
 
 namespace Everest.Api.StudentServices;
 
@@ -8,6 +10,10 @@ namespace Everest.Api.StudentServices;
 /// <param name="LocationId">The safe or account a new advance is paid from, posted in the same step.</param>
 /// <param name="MovementId">Or the payment already entered that it went out with.</param>
 /// <param name="PaymentNote">Why the payment has no proof yet; the proof is attached to it in the treasury.</param>
+/// <param name="ActualRecipient">
+/// Who took the money of a new advance in hand, when it was not the student themself (R07-03). Said only with the
+/// payment this step posts: one already entered says it in the treasury.
+/// </param>
 public record FundingRequest(
     decimal StudentShare,
     decimal Cashback,
@@ -19,7 +25,8 @@ public record FundingRequest(
     Guid? LocationId = null,
     Guid? MovementId = null,
     decimal? UsdRate = null,
-    string? PaymentNote = null);
+    string? PaymentNote = null,
+    [MaxLength(CashMovement.MaxTextLength)] string? ActualRecipient = null);
 
 /// <summary>Where a student's advance can come from: a location, or a payment already entered and not used.</summary>
 public record AdvanceCash(List<NamedRef> Locations, List<Treasury.FreeMovement> Payments);
