@@ -104,9 +104,18 @@ public record AgingLine(
 /// <param name="Part">Which part of the figure it belongs to, when it has several.</param>
 public record DetailRow(string Title, string? Subtitle, DateOnly? Date, MoneyDto? Amount, string Link, string? Part = null);
 
+/// <summary>One part of a list whose rows aren't all in its card, totalled by itself.</summary>
+public record DetailPart(string Part, int Count, List<MoneyDto> Sums);
+
 /// <param name="Count">How many rows there are in all (only the first ones are listed).</param>
 /// <param name="Sums">Per currency: equals the card with the same filters.</param>
-public record DetailsPage(string Metric, DateOnly From, DateOnly To, int Count, List<MoneyDto> Sums, List<DetailRow> Rows);
+/// <param name="Parts">
+/// Only for a list that holds more than its card counts. What partners owe is listed whole, but its card is what was
+/// confirmed: the confirmed rows and the expected ones are each counted and totalled apart, and <paramref name="Sums"/>
+/// is the confirmed part.
+/// </param>
+public record DetailsPage(
+    string Metric, DateOnly From, DateOnly To, int Count, List<MoneyDto> Sums, List<DetailRow> Rows, List<DetailPart>? Parts = null);
 
 public record SaveSeasonRequest(string? Name, DateOnly StartsOn, DateOnly EndsOn, int Target);
 

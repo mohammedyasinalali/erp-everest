@@ -2320,6 +2320,7 @@
     "liquidityWhy": "Finans modülü gerekli: kullanılabilir nakit ve onaylı aylık gider.",
     "commitmentsNote": "Acentelere borç {{due}} · ödeme talebi {{requested}}",
     "receivablesNote": "Kurumlardan onaylı alacak. Henüz onaylanmamış beklenen: {{expected}}",
+    "receivablesSplit": "Kart yalnızca onaylananları sayar. Beklenenler henüz onaylanmadı ve karta girmez.",
     "noApprovals": "Onay bekleyen bir şey yok.",
     "cashNote": "Nakit {{cash}}",
     "profitNote": "Kayıplar sonrası kurum komisyonu, eksi acente payı, nakit iade ve öğrenci hizmetlerinin net maliyeti.",
@@ -2505,6 +2506,10 @@
       "Grants": "Stoktaki burslar",
       "Assets": "Varlıklar",
       "OwedByUs": "Borcumuz"
+    },
+    "receivableParts": {
+      "Confirmed": "Onaylı",
+      "Expected": "Beklenen"
     },
     "aging": {
       "title": "Borç ve tahsilat vadeleri",

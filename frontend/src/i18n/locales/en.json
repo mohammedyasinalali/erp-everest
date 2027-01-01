@@ -2368,6 +2368,7 @@
     "liquidityWhy": "Needs the finance module: available cash and the approved monthly spending.",
     "commitmentsNote": "Owed to agents {{due}} · payout requested {{requested}}",
     "receivablesNote": "Confirmed, owed by partners. Expected, not yet confirmed: {{expected}}",
+    "receivablesSplit": "The card counts what is confirmed. What is expected is not confirmed yet and is not in it.",
     "noApprovals": "Nothing is waiting for approval.",
     "cashNote": "Of which cash {{cash}}",
     "profitNote": "Partner commission after losses, less the agent's share, cashback and the net cost of student services.",
@@ -2553,6 +2554,10 @@
       "Grants": "Grants in stock",
       "Assets": "Assets",
       "OwedByUs": "We owe"
+    },
+    "receivableParts": {
+      "Confirmed": "Confirmed",
+      "Expected": "Expected"
     },
     "aging": {
       "title": "Debts and collections by age",

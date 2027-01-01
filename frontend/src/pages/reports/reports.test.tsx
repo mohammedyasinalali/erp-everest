@@ -204,6 +204,38 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     expect(screen.getAllByRole('link', { name: 'عمر الشامي' })[0]).toHaveAttribute('href', '/commissions/c1')
   })
 
+  it('marks what partners owe as confirmed or expected and totals the two apart', async () => {
+    const owed: DetailsPage = {
+      metric: 'receivables',
+      from: '2026-11-01',
+      to: '2026-11-16',
+      count: 3,
+      sums: [{ amount: 9000, currency: 'USD' }],
+      parts: [
+        { part: 'Confirmed', count: 2, sums: [{ amount: 9000, currency: 'USD' }] },
+        { part: 'Expected', count: 1, sums: [{ amount: 1500, currency: 'USD' }] },
+      ],
+      rows: [
+        { title: 'عمر الشامي', subtitle: 'EVER-000001', date: null, amount: { amount: 6000, currency: 'USD' }, link: '/commissions/c1', part: 'Confirmed' },
+        { title: 'ليلى حداد', subtitle: 'EVER-000002', date: null, amount: { amount: 3000, currency: 'USD' }, link: '/commissions/c2', part: 'Confirmed' },
+        { title: 'سامر نجار', subtitle: 'EVER-000003', date: null, amount: { amount: 1500, currency: 'USD' }, link: '/commissions/c3', part: 'Expected' },
+      ],
+    }
+    const list: Route = (url) => (url.includes('/api/reports/management/receivables') ? json(owed) : undefined)
+    mockApi({ signedIn: admin, routes: [list, ...routes([])] })
+    await renderApp('/management/receivables?period=month')
+    expect(await screen.findByRole('heading', { name: 'ذمم الجهات' }, slow)).toBeInTheDocument()
+    // The card's figure is the confirmed total; the expected one stands beside it, never added to it.
+    expect(screen.getByText('مؤكدة:', { exact: false })).toHaveTextContent('مؤكدة: $9,000 (2 سطر)')
+    expect(screen.getByText('متوقعة:', { exact: false })).toHaveTextContent('متوقعة: $1,500 (سطر واحد)')
+    expect(screen.queryByText(/المجموع/)).toBeNull()
+    expect(screen.queryByText(/10,500/)).toBeNull()
+    expect(screen.getByText(/الكرت بيحسب المؤكدة بس/)).toBeInTheDocument()
+    // Each row says which of the two it is.
+    expect(screen.getByRole('link', { name: 'عمر الشامي' }).closest('tr')).toHaveTextContent('مؤكدة · EVER-000001')
+    expect(screen.getByRole('link', { name: 'سامر نجار' }).closest('tr')).toHaveTextContent('متوقعة · EVER-000003')
+  })
+
   it('says under each field of a season what is wrong with it', async () => {
     const calls: Call[] = []
     const refuse: Route = (url, method, init) => {
