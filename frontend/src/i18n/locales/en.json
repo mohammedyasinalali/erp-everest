@@ -3678,6 +3678,7 @@
     "successor": "Tasks go to",
     "choose": "Choose…",
     "settlement": "Settlement note",
+    "letGo": "They still owe the company. Closing now forgives nothing: the debt stays open in the treasury under their name. Write what was agreed.",
     "cancelReason": "Reason for cancelling",
     "steps": {
       "decide": {
@@ -3718,6 +3719,10 @@
       "cash_other": "{{count}} custodies in their name",
       "students_one": "{{count}} student in their name",
       "students_other": "{{count}} students in their name",
+      "owes_one": "{{count}} debt or advance they owe the company",
+      "owes_other": "{{count}} debts or advances they owe the company",
+      "owesNote": "What they owe is paid back, set against what the company owes them, or cancelled in the treasury. Only the CEO closes the departure while it is still open.",
+      "due": "The company owes them, shown here and holding nothing:",
       "extraPermissions_one": "They hold one extra permission, taken back when this closes.",
       "extraPermissions_other": "They hold {{count}} extra permissions, taken back when this closes."
     },
@@ -3754,7 +3759,7 @@
       "last_admin": "At least one active admin must remain.",
       "no_account": "This employee has no account to keep for a handover.",
       "not_decided": "The management decides on the account first.",
-      "not_settled": "Something is still with them: an item, open tasks, or a custody.",
+      "not_settled": "Something is still with them: an item, open tasks, a custody, or money they owe the company.",
       "already_returned": "This item was already given back.",
       "givenOn": "It can't be in the future.",
       "handoverUntil": "It must be in the future, within 30 days at most.",

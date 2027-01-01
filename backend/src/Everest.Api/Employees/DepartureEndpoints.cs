@@ -10,6 +10,7 @@ using Everest.Domain.Common;
 using Everest.Domain.Employees;
 using Everest.Domain.Notifications;
 using Everest.Domain.Tasks;
+using Everest.Domain.Treasury;
 using Everest.Infrastructure.Identity;
 using Everest.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -38,7 +39,13 @@ public record ReassignTasksRequest(Guid ToUserId);
 
 public record CloseDepartureRequest(string? Note);
 
-/// <summary>What the leaving employee still holds. The first three must be empty before the departure closes.</summary>
+/// <summary>An open balance in the treasury between the company and the leaving employee.</summary>
+public record DepartureMoney(Guid Id, string Reason, decimal Balance, Currency Currency, DateOnly? DueOn);
+
+/// <summary>
+/// What the leaving employee still holds, and the money open between them and the company. Assets, tasks, custodies
+/// and what they owe the company must be cleared before the departure closes.
+/// </summary>
 public record DepartureChecklist(
     List<AssetRow> AssetsHeld,
     List<NamedRef> OpenTasks,
@@ -48,6 +55,12 @@ public record DepartureChecklist(
     int ExtraPermissions,
     /// <summary>Students they are responsible for: handed to someone else from here.</summary>
     int Students,
+    /// <summary>How many debts and advances they still owe the company (R09-04).</summary>
+    int OwesCompany,
+    /// <summary>Those, one by one: for whoever sees the treasury, null for anyone else.</summary>
+    List<DepartureMoney>? OwedByThem,
+    /// <summary>What the company still owes them, their unpaid pay included. Shown, and holds nothing.</summary>
+    List<DepartureMoney>? OwedToThem,
     bool Settled);
 
 public record DepartureView(
@@ -80,7 +93,8 @@ public record DepartureView(
 /// <summary>
 /// What an employee holds, and their leaving (owner spec R09-04). The management decides on the account: stopped at
 /// once, or kept narrow and temporary for the handover. The departure closes only when devices, accounts and keys
-/// are given back, open tasks handed on and custodies closed. The employee's record stays.
+/// are given back, open tasks handed on, custodies closed and what they owe the company paid back or set against
+/// what it owes them. The employee's record stays.
 /// </summary>
 internal static class DepartureEndpoints
 {
@@ -217,7 +231,8 @@ internal static class DepartureEndpoints
     // ---- Leaving ----
 
     /// <summary>The employee's departure in progress, or their latest one; 204 when they never had one.</summary>
-    private static async Task<Results<Ok<DepartureView>, NoContent, NotFound>> OfEmployeeAsync(Guid id, EverestDbContext db, CompanyClock clock)
+    private static async Task<Results<Ok<DepartureView>, NoContent, NotFound>> OfEmployeeAsync(
+        Guid id, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         if (!await db.Employees.AnyAsync(e => e.Id == id))
         {
@@ -226,17 +241,17 @@ internal static class DepartureEndpoints
 
         var departure = await db.Departures.AsNoTracking().Where(d => d.EmployeeId == id)
             .OrderBy(d => d.Status != DepartureStatus.Open).ThenByDescending(d => d.OpenedAt).FirstOrDefaultAsync();
-        return departure is null ? TypedResults.NoContent() : TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
+        return departure is null ? TypedResults.NoContent() : TypedResults.Ok(await ViewAsync(db, departure, clock.Now, http.User));
     }
 
     /// <summary>Departures in progress, the earliest last day first.</summary>
-    private static async Task<Ok<List<DepartureView>>> OpenListAsync(EverestDbContext db, CompanyClock clock)
+    private static async Task<Ok<List<DepartureView>>> OpenListAsync(HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var open = await db.Departures.AsNoTracking().Where(d => d.Status == DepartureStatus.Open).OrderBy(d => d.LastDay).ToListAsync();
         var views = new List<DepartureView>();
         foreach (var departure in open)
         {
-            views.Add(await ViewAsync(db, departure, clock.Now));
+            views.Add(await ViewAsync(db, departure, clock.Now, http.User));
         }
 
         return TypedResults.Ok(views);
@@ -286,7 +301,7 @@ internal static class DepartureEndpoints
         await notifier.ToPositionsAsync([Positions.Ceo, Positions.Deputy], NotificationType.DepartureOpened,
             new Dictionary<string, string> { ["employee"] = employee.FullName, ["date"] = request.LastDay.ToString("yyyy-MM-dd") },
             $"/employees/{id}", http.User.UserId());
-        return TypedResults.Created($"/api/employees/{id}/departure", await ViewAsync(db, departure, clock.Now));
+        return TypedResults.Created($"/api/employees/{id}/departure", await ViewAsync(db, departure, clock.Now, http.User));
     }
 
     /// <summary>
@@ -368,12 +383,12 @@ internal static class DepartureEndpoints
         }
 
         await tx.CommitAsync();
-        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
+        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now, http.User));
     }
 
     /// <summary>Hands the employee's unfinished tasks to someone else.</summary>
     private static async Task<Results<Ok<DepartureView>, NotFound, ValidationProblem, ProblemHttpResult>> ReassignTasksAsync(
-        Guid id, ReassignTasksRequest request, EverestDbContext db, CompanyClock clock)
+        Guid id, ReassignTasksRequest request, HttpContext http, EverestDbContext db, CompanyClock clock)
     {
         var departure = await db.Departures.SingleOrDefaultAsync(d => d.Id == id);
         if (departure is null)
@@ -403,7 +418,7 @@ internal static class DepartureEndpoints
             await db.SaveChangesAsync();
         }
 
-        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
+        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now, http.User));
     }
 
     /// <summary>Every student in their name goes to one other employee.</summary>
@@ -437,7 +452,7 @@ internal static class DepartureEndpoints
             await db.SaveChangesAsync();
         }
 
-        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
+        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now, http.User));
     }
 
     /// <summary>
@@ -471,15 +486,21 @@ internal static class DepartureEndpoints
             return refusal;
         }
 
-        var checklist = await ChecklistAsync(db, employee.Id, employee.UserId, clock.Now);
-        if (!checklist.Settled)
+        var checklist = await ChecklistAsync(db, employee.Id, employee.UserId, clock.Now, http.User);
+        // What they owe the company holds the close like anything else they hold (R09-04). Only the CEO lets them go
+        // owing, and in writing: nothing is forgiven, the debt stays open in the treasury under their name.
+        var holding = checklist.AssetsHeld.Count > 0 || checklist.OpenTasks.Count > 0 || checklist.CashLocations.Count > 0;
+        var letGo = !holding && http.User.Can(Permissions.ApprovePayroll) && !string.IsNullOrWhiteSpace(request.Note);
+        if (!checklist.Settled && !letGo)
         {
-            return Problems.Conflict("not_settled", "Something is still with the employee: devices, accounts or keys, open tasks, or a custody.",
+            return Problems.Conflict("not_settled",
+                "Something is still with the employee: devices, accounts or keys, open tasks, a custody, or money they owe the company.",
                 new Dictionary<string, object?>
                 {
                     ["assets"] = checklist.AssetsHeld.Count,
                     ["tasks"] = checklist.OpenTasks.Count,
                     ["cashLocations"] = checklist.CashLocations.Count,
+                    ["owed"] = checklist.OwesCompany,
                 });
         }
 
@@ -518,7 +539,7 @@ internal static class DepartureEndpoints
         }
 
         await tx.CommitAsync();
-        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
+        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now, http.User));
     }
 
     /// <summary>The employee stays after all. An account the decision stopped is turned back on.</summary>
@@ -563,7 +584,7 @@ internal static class DepartureEndpoints
         }
 
         await tx.CommitAsync();
-        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now));
+        return TypedResults.Ok(await ViewAsync(db, departure, clock.Now, http.User));
     }
 
     // ---- Shared ----
@@ -572,14 +593,16 @@ internal static class DepartureEndpoints
         await userManager.IsInRoleAsync(user, Roles.Admin)
         && !(await userManager.GetUsersInRoleAsync(Roles.Admin)).Any(a => a.Id != user.Id && a.IsActive);
 
-    private static async Task<DepartureChecklist> ChecklistAsync(EverestDbContext db, Guid employeeId, Guid? userId, DateTimeOffset now)
+    private static async Task<DepartureChecklist> ChecklistAsync(
+        EverestDbContext db, Guid employeeId, Guid? userId, DateTimeOffset now, ClaimsPrincipal viewer)
     {
         var held = await db.EmployeeAssets.AsNoTracking().Where(a => a.EmployeeId == employeeId && a.ReturnedOn == null)
             .OrderBy(a => a.GivenOn).ToListAsync();
         var assets = await RowsAsync(db, held);
+        var seesMoney = viewer.Can(Permissions.ViewTreasury);
         if (userId is not { } uid)
         {
-            return new DepartureChecklist(assets, [], [], 0, 0, assets.Count == 0);
+            return new DepartureChecklist(assets, [], [], 0, 0, 0, seesMoney ? [] : null, seesMoney ? [] : null, assets.Count == 0);
         }
 
         var tasks = await db.Tasks.Where(t => t.AssigneeId == uid && t.Status == WorkTaskStatus.Open)
@@ -588,7 +611,19 @@ internal static class DepartureEndpoints
             .OrderBy(l => l.Name).Select(l => new NamedRef(l.Id, l.Name)).ToListAsync();
         var extra = await db.ExtraPermissions.CountAsync(p => p.UserId == uid && p.RevokedAt == null);
         var students = await db.Students.CountAsync(s => s.ResponsibleId == uid);
-        return new DepartureChecklist(assets, tasks, cash, extra, students, assets.Count == 0 && tasks.Count == 0 && cash.Count == 0);
+        // The money open between them and the company (R09-04). An employee is named on a debt by their account, so one
+        // without an account has none. The figures are the treasury's: only whoever sees it reads them here.
+        var money = await db.Obligations.AsNoTracking()
+            .Where(o => o.PartyKind == PartyKind.Employee && o.PartyId == uid && o.CancelledAt == null && o.Amount > o.Settled)
+            .OrderBy(o => o.OpenedOn)
+            .ToListAsync();
+        var owes = money.Count(o => o.Direction == ObligationDirection.OwedToUs);
+        List<DepartureMoney>? Rows(ObligationDirection direction) => seesMoney
+            ? money.Where(o => o.Direction == direction).Select(o => new DepartureMoney(o.Id, o.Reason, o.Balance, o.Currency, o.DueOn)).ToList()
+            : null;
+        return new DepartureChecklist(assets, tasks, cash, extra, students, owes,
+            Rows(ObligationDirection.OwedToUs), Rows(ObligationDirection.OwedByUs),
+            assets.Count == 0 && tasks.Count == 0 && cash.Count == 0 && owes == 0);
     }
 
     /// <summary>
@@ -616,7 +651,7 @@ internal static class DepartureEndpoints
         return UserEndpoints.MayManage(user, position) ? null : UserEndpoints.CeoOnly;
     }
 
-    private static async Task<DepartureView> ViewAsync(EverestDbContext db, Departure d, DateTimeOffset now)
+    private static async Task<DepartureView> ViewAsync(EverestDbContext db, Departure d, DateTimeOffset now, ClaimsPrincipal viewer)
     {
         var employee = await db.Employees.Where(e => e.Id == d.EmployeeId).Select(e => new { e.Id, e.FullName, e.UserId }).SingleAsync();
         var account = employee.UserId is { } uid
@@ -633,7 +668,7 @@ internal static class DepartureEndpoints
             d.HandoverUntil, d.HandoverPermissions,
             d.IsOpen && d.Decision == DepartureDecision.Handover && d.BlocksAccess(now),
             d.ClosedById is { } cb ? Person(cb) : null, d.ClosedAt, d.SettlementNote,
-            await ChecklistAsync(db, employee.Id, employee.UserId, now),
+            await ChecklistAsync(db, employee.Id, employee.UserId, now, viewer),
             Permissions.For(account?.Position).ToList());
     }
 

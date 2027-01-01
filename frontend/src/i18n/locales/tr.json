@@ -3630,6 +3630,7 @@
     "successor": "Görevler kime geçecek",
     "choose": "Seçin…",
     "settlement": "Tasfiye notu",
+    "letGo": "Şirkete hâlâ borcu var. Şimdi kapatmak hiçbir şeyi silmez: borç hazinede onun adına açık kalır. Neyin kararlaştırıldığını yazın.",
     "cancelReason": "İptal gerekçesi",
     "steps": {
       "decide": {
@@ -3670,6 +3671,10 @@
       "cash_other": "Adına {{count}} kasa/zimmet var",
       "students_one": "Adına kayıtlı {{count}} öğrenci",
       "students_other": "Adına kayıtlı {{count}} öğrenci",
+      "owes_one": "Şirkete {{count}} borcu veya avansı var",
+      "owes_other": "Şirkete {{count}} borcu veya avansı var",
+      "owesNote": "Borcu ödenir, şirketin ona olan borcuyla mahsup edilir ya da hazinede iptal edilir. Borç açıkken ayrılışı yalnızca CEO kapatır.",
+      "due": "Şirketin ona borcu; bilgi içindir, kapanışı engellemez:",
       "extraPermissions_one": "Kapanışta geri alınacak bir ek yetkisi var.",
       "extraPermissions_other": "Kapanışta geri alınacak {{count}} ek yetkisi var."
     },
@@ -3706,7 +3711,7 @@
       "last_admin": "En az bir etkin yönetici kalmalı.",
       "no_account": "Bu çalışanın devir için tutulacak hesabı yok.",
       "not_decided": "Önce yönetim hesap için karar verir.",
-      "not_settled": "Üzerinde hâlâ bir şey var: zimmet, açık görev veya kasa.",
+      "not_settled": "Üzerinde hâlâ bir şey var: zimmet, açık görev, kasa veya şirkete borcu.",
       "already_returned": "Bu zimmet zaten iade edildi.",
       "givenOn": "Gelecek bir tarih olamaz.",
       "handoverUntil": "Gelecekte ve en fazla 30 gün içinde olmalı.",
