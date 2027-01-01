@@ -2362,6 +2362,8 @@
     "title": "Management dashboard",
     "updated": "Updated {{at}}",
     "seasonLabel": "Season {{name}}",
+    "seasonAhead": "Season {{name}} hasn't started: it starts on {{date}}.",
+    "seasonAheadMonth": "Until then the dashboard opens on this month.",
     "needSeason": "No season yet. Add one with its start, end and target, or pick another period.",
     "badPeriod": "That period isn't valid. Make sure the last day comes after the first.",
     "unavailable": "Not available",

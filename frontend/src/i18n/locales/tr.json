@@ -2314,6 +2314,8 @@
     "title": "Yönetim paneli",
     "updated": "Son güncelleme: {{at}}",
     "seasonLabel": "Sezon {{name}}",
+    "seasonAhead": "{{name}} sezonu henüz başlamadı: {{date}} tarihinde başlıyor.",
+    "seasonAheadMonth": "O zamana kadar panel bu ayı gösterir.",
     "needSeason": "Henüz sezon yok. Başlangıç, bitiş ve hedefiyle bir sezon ekleyin ya da başka bir dönem seçin.",
     "badPeriod": "Dönem geçerli değil. Son günün ilk günden sonra olduğundan emin olun.",
     "unavailable": "Mevcut değil",

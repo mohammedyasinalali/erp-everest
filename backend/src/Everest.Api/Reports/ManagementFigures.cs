@@ -238,7 +238,10 @@ public sealed class ManagementFigures(EverestDbContext db, CompanyClock clock, E
                      ?? seasons.FirstOrDefault();
         }
 
-        var period = q.Period ?? (season is null ? "month" : "season");
+        // With no period asked for, the season's own: its first day to today. A season that hasn't started has no such
+        // period yet, and it can be the only one there is, so the dashboard opens on this month instead of refusing
+        // (R12-01). A period asked for by name keeps its rules.
+        var period = q.Period ?? (season is null || season.StartsOn > today ? "month" : "season");
         if (!Periods.Contains(period))
         {
             throw new PeriodException("period", "Unknown period.");

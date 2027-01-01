@@ -196,6 +196,35 @@ public class ReportsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_season_that_has_not_started_opens_on_this_month()
+    {
+        var ceo = await factory.AdminAsync();
+        var ahead = await SeasonAsync(ceo, "2028-2029", "2028-09-01", "2029-08-31", 100);
+
+        // No period asked for: the season's own runs from its first day to today, and that day hasn't come. The
+        // dashboard opens all the same, on this month, and says which season it is waiting for.
+        var opened = await ceo.GetAsync($"/api/reports/management?season={ahead.Id}");
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        var summary = await ReadAsync<ManagementSummary>(opened);
+        Assert.Equal(("month", new DateOnly(2026, 11, 1), Today), (summary.Period, summary.From, summary.To));
+        Assert.Equal((ahead.Id, new DateOnly(2028, 9, 1), 0), (summary.Season!.Id, summary.Season.StartsOn, summary.Season.Day));
+        Assert.Equal((0, 0, false), (summary.Target!.People.Achieved, summary.Target.Registrations.Achieved, summary.Target.Ended));
+        Assert.Equal("notStarted", summary.Comparisons.Single(c => c.Span == "Season").Unavailable);
+
+        // The rows behind a figure open the same way and add up to it.
+        var rows = await ceo.GetAsync($"/api/reports/management/registrations?season={ahead.Id}");
+        Assert.Equal(HttpStatusCode.OK, rows.StatusCode);
+        var page = await ReadAsync<DetailsPage>(rows);
+        Assert.Equal((new DateOnly(2026, 11, 1), Today, summary.Counts.Registrations), (page.From, page.To, page.Count));
+
+        // Asked for by name, a period keeps its rules: the season's own is still no period before its first day.
+        var asked = await ceo.GetAsync($"/api/reports/management?period=season&season={ahead.Id}");
+        Assert.Equal(HttpStatusCode.BadRequest, asked.StatusCode);
+        Assert.Contains("\"to\"", await asked.Content.ReadAsStringAsync());
+        Assert.Equal("year", (await SummaryAsync(ceo, $"period=year&season={ahead.Id}")).Period);
+    }
+
+    [Fact]
     public async Task A_market_or_a_currency_narrows_every_figure_and_its_rows_alike()
     {
         var ceo = await factory.AdminAsync();

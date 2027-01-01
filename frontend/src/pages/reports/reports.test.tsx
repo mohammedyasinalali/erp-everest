@@ -204,6 +204,37 @@ describe('Management dashboard and reports', { timeout: 20000 }, () => {
     expect(screen.getAllByRole('link', { name: 'عمر الشامي' })[0]).toHaveAttribute('href', '/commissions/c1')
   })
 
+  it('opens on this month while the season has not started, and says so', async () => {
+    const ahead = { id: 's2', name: '2027-2028', startsOn: '2027-09-01', endsOn: '2028-08-31', target: 4000 }
+    const waiting: ManagementSummary = {
+      ...summary,
+      period: 'month',
+      from: '2026-11-01',
+      season: { ...ahead, day: 0, length: 366, daysLeft: 366 },
+      seasons: [ahead],
+    }
+    const asked: string[] = []
+    const only: Route = (url) => {
+      if (!url.includes('/api/reports/management') || url.includes('/management/')) return undefined
+      asked.push(url.slice(url.indexOf('management') + 'management'.length))
+      return json(waiting)
+    }
+    mockApi({ signedIn: admin, routes: [only, ...routes([])] })
+    await renderApp('/management')
+    // Nothing was asked for, and the answer is this month: the page says why it isn't the season.
+    const line = await screen.findByText(/الموسم 2027-2028 لسا ما بلّش/, {}, slow)
+    expect(line).toHaveTextContent('الموسم 2027-2028 لسا ما بلّش: بيبلّش 1 أيلول 2027. لوقتها اللوحة بتفتح على هالشهر.')
+    expect(asked).toEqual(['?'])
+    expect(screen.getByLabelText('الفترة')).toHaveValue('month')
+    // The figures' rows are asked for the month that is shown.
+    expect(screen.getByRole('link', { name: '$1,100' })).toHaveAttribute('href', '/management/collections?period=month&season=s2')
+
+    // A period the reader picks is theirs: the line keeps the season's day and drops the month.
+    await act(async () => fireEvent.change(screen.getByLabelText('الفترة'), { target: { value: 'year' } }))
+    await waitFor(() => expect(asked.at(-1)).toBe('?period=year'))
+    expect(screen.getByText(/الموسم 2027-2028 لسا ما بلّش/)).not.toHaveTextContent('هالشهر')
+  })
+
   it('marks what partners owe as confirmed or expected and totals the two apart', async () => {
     const owed: DetailsPage = {
       metric: 'receivables',
